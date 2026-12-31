@@ -23,16 +23,16 @@ from fastapi.responses import Response
 from psycopg import sql
 
 from ...auth.sessions import require_permission
-from ...civic_time import city_timezone
-from ...csv_utils import MOST_ROWS, Downloaded, csv_download, log_download, rows_that_fit
-from ...dates import long_date, parse_optional_date
+from ...values.civic_time import city_timezone
+from ...answers.csv_utils import MOST_ROWS, Downloaded, csv_download, log_download, rows_that_fit
+from ...values.dates import long_date, parse_optional_date
 from ...db import pool
 from ...pdf.file_names import named_for_title
-from ...rows import Conn, Row
+from ...db.rows import Conn, Row
 from .report_common import BAD_DATE
 from .report_pdf import render_landscape_table_pdf
 from .schema import CITY_ACTION_PERMIT_STATUSES
-from ...words import words_for, counted
+from ...text.words import words_for, counted
 from .staff_answers import InspectorReportOut
 
 router = APIRouter()

@@ -23,7 +23,8 @@ import unittest
 from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
 
-from app import notifications, rate_limit
+from app.accounts import notifications
+from app.limits import rate_limit
 from app.db import pool
 from fastapi import HTTPException
 from pydantic import ValidationError
@@ -173,7 +174,7 @@ def test_notifications_role_based_pending_and_resolve(admin_client, anon_client)
 
 def test_all_public_submissions_gavel_and_channel_routing(admin_client, anon_client):
     """All public submissions appear in Gavel and respect per-event user/email/gavel routing."""
-    from app import mail
+    from app.messages import mail
 
     # Enable full module set so all tables exist
     assert admin_client.post("/api/modules/admin/preset", json={"preset": "full"}).status_code == 200
@@ -276,7 +277,7 @@ def test_all_public_submissions_gavel_and_channel_routing(admin_client, anon_cli
 
 class ActionItemsTests(unittest.TestCase):
     def test_notifications_models_enforce_bounds(self) -> None:
-        from app.notifications import ResolveManyIn, ResolveOneIn
+        from app.accounts.notifications import ResolveManyIn, ResolveOneIn
 
         with self.assertRaises(ValidationError):
             ResolveOneIn(item_key="x" * 121)
@@ -289,7 +290,7 @@ class ActionItemsTests(unittest.TestCase):
         self.assertEqual(len(ok.item_keys), 2)
 
     def test_should_show_gavel_event_cannot_bypass_module_permission(self):
-        from app.mail import should_show_gavel_event
+        from app.messages.mail import should_show_gavel_event
 
         routing = {"complaints_submitted": {"gavel_enabled": True, "user_ids": [42]}}
         self.assertFalse(should_show_gavel_event(routing, "complaints_submitted", 42, False))
@@ -320,7 +321,7 @@ class ActionItemsTests(unittest.TestCase):
     def test_last_alert_at_respects_max_keys_cap(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app import observability
+        from app.monitoring import observability
 
         original_cache = dict(observability._LAST_ALERT_AT)
         try:

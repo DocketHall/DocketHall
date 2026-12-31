@@ -39,9 +39,9 @@ from .schema import (
     MAX_ZIP_UNCOMPRESSED_BYTES,
 )
 from ...auth import config as auth_config
-from ... import external_search, http_client
-from ...untrusted_text import storable_text
-from ...words import counted
+from ...other_sites import external_search, http_client
+from ...text.untrusted_text import storable_text
+from ...text.words import counted
 import logging
 import urllib.request
 from .staff_answers import DiscoveredPdfsOut

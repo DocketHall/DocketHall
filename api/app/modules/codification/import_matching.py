@@ -24,10 +24,10 @@ from typing import Any, Literal
 from fastapi import HTTPException
 from pydantic import ValidationError
 
-from ...dates import day_text, parse_optional_date
-from ...web_addresses import web_address
+from ...values.dates import day_text, parse_optional_date
+from ...values.web_addresses import web_address
 from ...db import pool
-from ...rows import Conn, Row
+from ...db.rows import Conn, Row
 from .models import ChapterIn, SectionIn
 from .published import section_publicly_visible
 from .services import norm_node_type, require_printable

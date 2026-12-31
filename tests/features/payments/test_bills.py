@@ -27,7 +27,7 @@ from app.payments import bill_access
 from app.payments.bill_fields import BillLineItemIn
 from pydantic import ValidationError
 
-from app.words import in_sentence
+from app.text.words import in_sentence
 from tests.support.days import day
 from tests.support.payments import (
     account,

@@ -50,7 +50,7 @@ def _answers(monkeypatch, status, body=None):
 
 def _in_use():
     """The key saved and switched on."""
-    from app.crypto import decrypt_secret
+    from app.credentials.crypto import decrypt_secret
 
     row = sql("SELECT api_key FROM core_integrations WHERE provider = 'google_cloud' AND enabled")
     return decrypt_secret(row[0]) if row and row[0] else None

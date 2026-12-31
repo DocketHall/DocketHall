@@ -28,8 +28,8 @@ from cryptography.exceptions import InvalidTag
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
-from ..crypto import decrypt_secret
-from ..rows import Conn
+from ..credentials.crypto import decrypt_secret
+from ..db.rows import Conn
 
 SUFFIX = ".enc"
 _MARK = b"DOCKETHALL-ENCRYPTED-BACKUP-1\n"

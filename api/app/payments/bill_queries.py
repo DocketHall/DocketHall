@@ -23,9 +23,9 @@ import json
 from psycopg import sql
 
 from ..registry import find_billed_accounts
-from ..search_words import each_word
-from ..writes import insert_row, insert_row_if_new, NOW, update_row
-from ..rows import Conn, Row, require_row, returned_row
+from ..text.search_words import each_word
+from ..saving.writes import insert_row, insert_row_if_new, NOW, update_row
+from ..db.rows import Conn, Row, require_row, returned_row
 from .bill_parts import PART_COLS, save_parts, split
 from .bill_kinds import kind_of
 from .bill_status import OPEN_BILL_STATUSES

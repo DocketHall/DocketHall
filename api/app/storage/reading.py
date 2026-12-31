@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from fastapi import HTTPException, UploadFile
 
-from ..field_errors import field_error
+from ..values.field_errors import field_error
 from .file_types import UploadKind
 
 

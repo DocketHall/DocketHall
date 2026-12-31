@@ -1,10 +1,11 @@
 """Dates that were once kept as text: what an upgrade and an older backup make of them."""
 import pytest
 
-from app import registry, startup, tenancy
+from app import registry, tenancy
+from app.setup import startup
 from app.db import pool
 from app.migrations import MIGRATIONS
-from app.text_to_dates import TextToDates
+from app.schema_changes.text_to_dates import TextToDates
 from tests.support.backup import download_archive, rebuild, restore, rows
 from tests.support.payments import ok, sql
 

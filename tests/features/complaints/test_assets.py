@@ -21,7 +21,7 @@ import unittest
 from datetime import timedelta
 from unittest.mock import MagicMock
 
-from app.civic_time import city_today
+from app.values.civic_time import city_today
 
 
 def test_asset_inventory_pm_generation_and_completion_sync(admin_client, applicant_client, anon_client):

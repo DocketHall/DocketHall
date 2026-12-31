@@ -20,11 +20,11 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
-from ..dates import day_text, parse_optional_date
-from ..bounded_types import Email, RequiredText
-from ..field_errors import field_error
-from ..money import format_cents, read_cents, read_signed_cents
-from ..words import PAID_BY, words_for
+from ..values.dates import day_text, parse_optional_date
+from ..values.bounded_types import Email, RequiredText
+from ..values.field_errors import field_error
+from ..values.money import format_cents, read_cents, read_signed_cents
+from ..text.words import PAID_BY, words_for
 from .bill_kinds import kind_of
 from .bill_status import less_than_paid, owed_cents
 from .values import BillType

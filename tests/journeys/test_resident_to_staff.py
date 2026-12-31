@@ -22,7 +22,7 @@ import pytest
 import uuid
 from datetime import date, timedelta
 
-from app.civic_time import city_today, is_business_day
+from app.values.civic_time import city_today, is_business_day
 from tests.support.pdf_files import small_pdf
 from tests.support.questions import agree
 

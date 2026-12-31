@@ -74,7 +74,7 @@ def test_only_statements_that_went_out_are_charged(admin_client, run):
 @pytest.mark.parametrize("run", [by_hand, daily])
 def test_without_outgoing_email_nothing_is_held_back(admin_client, monkeypatch, run):
     """Nobody could ever email these, so they would never get a late fee."""
-    monkeypatch.setattr("app.mail.is_set_up", lambda _conn: False)
+    monkeypatch.setattr("app.messages.mail.is_set_up", lambda _conn: False)
     waiting, no_address = statement(admin_client), statement(admin_client, email="")
     because = asked(admin_client.post(BY_HAND))["because"]
     assert "2 overdue bills" in because[0] and not any("left out" in line for line in because)
@@ -84,9 +84,9 @@ def test_without_outgoing_email_nothing_is_held_back(admin_client, monkeypatch, 
 
 @pytest.mark.parametrize(("mail_on", "reminded"), [(True, []), (False, ["pat@example.com"])])
 def test_a_reminder_is_held_back_only_while_the_statement_can_be_emailed(admin_client, monkeypatch, mail_on, reminded):
-    monkeypatch.setattr("app.mail.is_set_up", lambda _conn: mail_on)
+    monkeypatch.setattr("app.messages.mail.is_set_up", lambda _conn: mail_on)
     asked_for = []
-    monkeypatch.setattr("app.mail.send_direct_email", lambda to, *_a, **_k: asked_for.extend(to))
+    monkeypatch.setattr("app.messages.mail.send_direct_email", lambda to, *_a, **_k: asked_for.extend(to))
     statement(admin_client)
     sql("UPDATE municipal_bills SET late_fee_applied = TRUE")
     daily(admin_client)

@@ -108,7 +108,7 @@ def test_the_built_in_password_may_stay_only_where_the_server_allows_it(admin_cl
 
 
 def test_a_temporary_password_is_looked_up_and_retired_for_its_own_account_only(admin_client):
-    from app import user_queries
+    from app.auth import user_queries
     from app.db import pool
 
     hires = [ok(admin_client.post("/api/users", json={"username": name, "role": "admin_staff"}), 201)

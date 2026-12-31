@@ -23,29 +23,29 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 
-from ...bounded_types import Email, Phone, RequiredText
-from ...ask_first import ask_to_delete
-from ...civic_time import clock_in_words
-from ...dates import in_words
+from ...values.bounded_types import Email, Phone, RequiredText
+from ...saving.ask_first import ask_to_delete
+from ...values.civic_time import clock_in_words
+from ...values.dates import in_words
 from ...audit import record_audit
-from ...confirm_pages import email_link_page
+from ...messages.confirm_pages import email_link_page
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import current_user, in_person
-from ...field_errors import require_contact
+from ...values.field_errors import require_contact
 from ...db import pool
-from ...mail import email_base_url, send_notification_email
-from ...public_limits import client_key, may_email_staff
-from ...public_names import comment_display_name, public_author_name
-from ...rate_limit import get_client_ip
-from ...receipts import send_receipt
+from ...messages.mail import email_base_url, send_notification_email
+from ...limits.public_limits import client_key, may_email_staff
+from ...people.public_names import comment_display_name, public_author_name
+from ...limits.rate_limit import get_client_ip
+from ...messages.receipts import send_receipt
 from ...registry import require_public_card_enabled
-from ...rows import Conn, Row, returned_row
+from ...db.rows import Conn, Row, returned_row
 from .finality import is_council_finalized
 from .helpers import get_staff_user
 from .participation import SIGNUP_CANCELLED, SIGNUP_CLOSED, meeting_of, speakers_open
 from .answers import LiveBoardOut, PublicSpeakerOut
 from .member_names import with_public_names
-from ...words import in_sentence, words_for
+from ...text.words import in_sentence, words_for
 from ...answers import DeletedOut
 from .staff_answers import AgendaSpeakerOut, StaffLiveBoardOut
 from .values import SpeakerStance, SpeakerStatus

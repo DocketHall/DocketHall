@@ -14,10 +14,10 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Utility Billing module definition."""
-from ...module_parts import TableLink
-from ...payable import BilledAccounts, BillKind
+from ...registry.module_parts import TableLink
+from ...registry.payable import BilledAccounts, BillKind
 from ...payments.sample import add_sample
-from ...module_parts import BackupTable, Billing, PublicCard, PublicSite
+from ...registry.module_parts import BackupTable, Billing, PublicCard, PublicSite
 from ...registry import CivicModule
 from . import balances, billing, routes, schema, statement_pdfs, tools
 from .address_records import ADDRESS_RECORDS

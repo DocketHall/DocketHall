@@ -22,9 +22,9 @@ from fastapi import HTTPException
 from psycopg.errors import UniqueViolation
 
 from ...audit import record_audit
-from ...civic_time import city_today
+from ...values.civic_time import city_today
 from ...db import pool
-from ...rows import Conn
+from ...db.rows import Conn
 from . import queries
 from .helpers import load_preferences, log_agenda_event
 from .models import AgendaIn

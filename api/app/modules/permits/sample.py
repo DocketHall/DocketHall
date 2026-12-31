@@ -17,8 +17,8 @@
 
 from datetime import timedelta
 
-from ...civic_time import city_today
-from ...rows import Conn, returned_row
+from ...values.civic_time import city_today
+from ...db.rows import Conn, returned_row
 
 
 _SEED_CATALOG: list[tuple[str, str, list[tuple[str, bool, bool, bool]]]] = [

@@ -16,13 +16,13 @@
 
 """What records add to the shared pages: search, transparency figures, the bell and My Account."""
 
-from ...dates import day_text
-from ...module_parts import AccountPage
-from ...money import format_cents
-from ...notification_items import ActionItem, Bell, snippet, table_exists
+from ...values.dates import day_text
+from ...registry.module_parts import AccountPage
+from ...values.money import format_cents
+from ...registry.notification_items import ActionItem, Bell, snippet, table_exists
 from ...registry import is_feature_enabled
-from ...rows import Conn, returned_row
-from ...search_words import each_word
+from ...db.rows import Conn, returned_row
+from ...text.search_words import each_word
 from .links import request_link
 from .queries import PUBLIC_RECORDS
 

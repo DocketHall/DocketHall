@@ -20,14 +20,14 @@ from fastapi import APIRouter, Depends
 from fastapi.responses import Response
 
 from ...auth.sessions import require_permission
-from ...civic_time import city_timezone, city_today
-from ...dates import day_in_words, in_words
+from ...values.civic_time import city_timezone, city_today
+from ...values.dates import day_in_words, in_words
 from ...db import pool
-from ...money import format_cents
+from ...values.money import format_cents
 from ...pdf.file_names import named_for_title
 from ...pdf.letterhead import letterhead_html
 from ...pdf.ua import data_table_html, esc, kv_table_html, render_pdf_ua
-from ...words import words_for
+from ...text.words import words_for
 from .loading import check_permit_access, get_permit_or_404
 from .printed import money_was_received
 

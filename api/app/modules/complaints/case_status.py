@@ -16,8 +16,8 @@
 """What else changes when a case gets a new status, whichever screen gives it: its stage, when it closed, how it ended."""
 from typing import Any
 
-from ...rows import Row
-from ...words import in_sentence
+from ...db.rows import Row
+from ...text.words import in_sentence
 from .queries import now_unless_set
 
 CLOSED = frozenset({"resolved", "dismissed"})

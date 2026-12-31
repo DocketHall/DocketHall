@@ -24,7 +24,7 @@ from tests.support.integrations import open_network, web_server  # noqa: F401
 
 @pytest.mark.parametrize("moved", [False, True])
 def test_an_alert_goes_only_to_the_address_that_was_set(web_server, open_network, monkeypatch, moved):  # noqa: F811
-    from app import observability
+    from app.monitoring import observability
 
     web_server.moved_to = f"{web_server.address}/elsewhere" if moved else ""
     monkeypatch.setenv("ERROR_ALERT_WEBHOOK_URL", f"{web_server.address}/alert")

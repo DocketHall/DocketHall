@@ -18,11 +18,11 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 
-from ...civic_time import city_today
+from ...values.civic_time import city_today
 from ...db import pool
-from ...offers import Bookings, PublicBookings
+from ...registry.offers import Bookings, PublicBookings
 from ...registry import is_feature_enabled
-from ...rows import Conn, Row
+from ...db.rows import Conn, Row
 from . import queries
 from .city_use import city_slots
 from .facilities import facility_dict

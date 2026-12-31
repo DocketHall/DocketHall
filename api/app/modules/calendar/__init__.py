@@ -14,9 +14,9 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """City Calendar module definition."""
-from ...module_parts import Alerts, BackupTable, PublicCard, PublicSite
+from ...registry.module_parts import Alerts, BackupTable, PublicCard, PublicSite
 from ...registry import CivicModule
-from ...search_words import RECORD
+from ...text.search_words import RECORD
 from . import routes, schema, search, tools
 from .gatherings import CITY_GATHERINGS
 

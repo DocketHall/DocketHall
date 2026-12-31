@@ -4,12 +4,12 @@ from dataclasses import replace
 import pytest
 
 from app.db import pool
-from app.text_to_cents import OldAmount, TextToCents, one_amount
+from app.schema_changes.text_to_cents import OldAmount, TextToCents, one_amount
 from tests.support.payments import sql
 
 
 def _with_deposit(text):
-    from app.money import read_cents
+    from app.values.money import read_cents
 
     fee, _, deposit = text.partition(" + ")
     return {"fee_cents": read_cents(fee), "deposit_cents": read_cents(deposit.removesuffix(" deposit")) or 0}

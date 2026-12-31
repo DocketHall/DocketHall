@@ -3,7 +3,7 @@ import json
 
 import pytest
 
-from app.civic_time import clock_in_words
+from app.values.civic_time import clock_in_words
 from app.modules.reservations.migrations import MIGRATIONS
 from app.modules.reservations.reservation_rules import compute_reservation_fee
 from tests.support.paths import REPO

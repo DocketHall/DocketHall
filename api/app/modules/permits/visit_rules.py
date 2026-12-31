@@ -17,12 +17,12 @@
 
 from fastapi import HTTPException
 
-from ...ask_first import ask_first
-from ...field_errors import field_error
-from ...rows import Row
+from ...saving.ask_first import ask_first
+from ...values.field_errors import field_error
+from ...db.rows import Row
 from .certificate_rule import latest_inspections
 from .inspection_checklists import inspects_permitted_work
-from ...words import in_sentence, counted
+from ...text.words import in_sentence, counted
 
 # Put before what an applicant wrote, so that it is never taken for an inspector's words.
 APPLICANT_NOTE = "From the applicant: "

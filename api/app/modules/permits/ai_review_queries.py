@@ -17,7 +17,7 @@
 
 from datetime import datetime
 
-from ...rows import Conn, Row, returned_row
+from ...db.rows import Conn, Row, returned_row
 
 
 def permit_number(conn: Conn, permit_id: int) -> str | None:

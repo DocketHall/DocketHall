@@ -14,8 +14,8 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Municipal Citations module definition."""
-from ...payable import BillKind
-from ...module_parts import Alerts, BellItems, Billing, PublicCard, PublicSite
+from ...registry.payable import BillKind
+from ...registry.module_parts import Alerts, BellItems, Billing, PublicCard, PublicSite
 from ...registry import CivicModule
 from . import bills, notifications, papers, routes, tools
 

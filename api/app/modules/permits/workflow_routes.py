@@ -18,7 +18,7 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from psycopg import sql
 from pydantic import BaseModel, Field
 
-from ...ask_first import ask_to_delete
+from ...saving.ask_first import ask_to_delete
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...auth.config import require_not_demo_mode
@@ -26,7 +26,7 @@ from ...auth.sessions import require_permission
 from ...db import pool
 from .activity import log_activity
 from .notices import notify_permit_staff
-from ...field_errors import field_error
+from ...values.field_errors import field_error
 from .reviewers import job_of, require_reviewers, reviewer_of_step, reviewers, send_review_request_email
 from .review_steps import change_step, start_next_step, step_words, sync_assigned_to_from_workflow
 from .loading import get_permit_or_404
@@ -36,8 +36,8 @@ from .models import (
 )
 from .schema import REVIEW_PERMIT_STATUSES, WORKFLOW_STATUSES
 from .status_changes import move_permit, notify_permit_status_change, review_started
-from ...rows import Conn, Row, returned_row
-from ...words import counted
+from ...db.rows import Conn, Row, returned_row
+from ...text.words import counted
 from .staff_answers import PermitDetailOut
 
 router = APIRouter()

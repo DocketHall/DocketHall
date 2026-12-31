@@ -25,7 +25,7 @@ from tests.support.payments import clerk
     ("GET", "/api/public/search", 60), ("POST", "/api/utilities/accounts/apply", 15),
 ])
 def test_a_stranger_can_only_ask_so_often(anon_client, monkeypatch, method, path, limit):
-    from app import rate_limit
+    from app.limits import rate_limit
 
     monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
     monkeypatch.setattr(rate_limit, "rate_limiter", rate_limit.SlidingWindowLimiter())

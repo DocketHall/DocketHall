@@ -126,7 +126,7 @@ def test_late_fees_charge_only_the_requested_bill_type_and_only_when_staff_agree
 
 def test_contested_citations_get_no_late_fee_or_overdue_notice(admin_client, monkeypatch):
     sent: list[str] = []
-    monkeypatch.setattr("app.mail.send_direct_email", lambda _to, subject, *_a, **_k: sent.append(subject) or 1)
+    monkeypatch.setattr("app.messages.mail.send_direct_email", lambda _to, subject, *_a, **_k: sent.append(subject) or 1)
     monkeypatch.setattr(late_fees, "is_module_enabled", lambda _m: True)
     due = day(-60)
     contested = _create_bill(admin_client, due_date=due, payer_email="a@example.com")
@@ -228,7 +228,7 @@ class LateFeesTests(unittest.TestCase):
         fake_pool = MagicMock()
         fake_pool.connection.return_value = _SettingsAndBillsConn()
 
-        with patch.object(utility_billing, "pool", fake_pool), patch("app.mail.is_set_up", return_value=False):
+        with patch.object(utility_billing, "pool", fake_pool), patch("app.messages.mail.is_set_up", return_value=False):
             out = utility_billing.apply_utility_late_fees(
                 send_emails=False,
                 user={"username": "util_clerk"},
@@ -261,7 +261,7 @@ class LateFeesTests(unittest.TestCase):
 
         email_mock = MagicMock()
         deferred_emails: list[tuple[str, str, str]] = []
-        with patch("app.mail.send_direct_email", email_mock), patch("app.mail.is_set_up", return_value=True):
+        with patch("app.messages.mail.send_direct_email", email_mock), patch("app.messages.mail.is_set_up", return_value=True):
             applied = late_fees.apply_late_fees_impl(
                 _LateFeeRaceConn(),
                 flat_cents=1000,
@@ -276,7 +276,7 @@ class LateFeesTests(unittest.TestCase):
         email_mock.assert_not_called()
 
     def test_apply_utility_late_fees_saves_email_with_the_fees(self):
-        from app import mail
+        from app.messages import mail
         from app.modules.utilities import billing as utility_billing
 
         state = {"in_conn": False}

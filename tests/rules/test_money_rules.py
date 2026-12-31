@@ -42,8 +42,8 @@ def test_the_server_reads_a_typed_amount_only_in_money_py():
     pattern = r"""replace\((["'])[,$]\1, ?(["'])\2\)"""
     readings = "modules/utilities/imports.py"  # `_num_field`: meter readings, not money
     upgrade = "modules/permits/migrations.py"  # the first number in a project value that said more, as the reports counted it
-    copies = _places(API, (".py",), pattern, {"money.py"})
-    assert [c for c in copies if not c.startswith((readings, upgrade))] == [], "Use a reader in app/money.py"
+    copies = _places(API, (".py",), pattern, {"values/money.py"})
+    assert [c for c in copies if not c.startswith((readings, upgrade))] == [], "Use a reader in app/values/money.py"
     assert len(copies) <= 2
 
 
@@ -61,12 +61,12 @@ def test_an_amount_is_typed_in_a_field_that_keeps_what_was_typed():
 
 @pytest.mark.parametrize("pattern", ["amount_dollars: float", "amount: float = Body"])
 def test_no_request_takes_dollars_as_a_binary_number(pattern):
-    assert _places(API, (".py",), re.escape(pattern), set()) == [], "Use TypedCents from app/bounded_types.py"
+    assert _places(API, (".py",), re.escape(pattern), set()) == [], "Use TypedCents from app/values/bounded_types.py"
 
 
 def test_a_payment_page_is_opened_only_with_an_amount_in_cents():
     """Reading the amount out of a text left it off for "$100 + $50 deposit" and took a part payment off twice."""
-    assert _places(API, (".py",), r"cpteller\.com\"", {"payment_links.py"}) == [], "Use build_external_payment_url()"
+    assert _places(API, (".py",), r"cpteller\.com\"", {"payments/payment_links.py"}) == [], "Use build_external_payment_url()"
     assert _places(WEB, (".ts", ".tsx"), r"cpteller\.com'", {"core/paymentUrl.ts"}) == [], "Use buildPaymentUrl()"
 
 
@@ -85,7 +85,7 @@ def test_dollars_are_written_in_one_place():
     web = re.compile(r"currency: 'USD'|minimumFractionDigits: 2|/ 100\)\.toFixed\(2\)|\$\$\{[^}]*toFixed\(2\)")
     copies = [str(p.relative_to(API)) for p in sorted(API.rglob("*.py")) if python.search(p.read_text(encoding="utf-8"))]
     copies += [str(p.relative_to(WEB)) for p in sorted(WEB.rglob("*.ts*")) if "__tests__" not in p.parts and web.search(p.read_text(encoding="utf-8"))]
-    assert copies == ["money.py", "core/money.ts"], "Use format_cents() or format_dollars(); in the browser formatCents() or formatMoney()"
+    assert copies == ["values/money.py", "core/money.ts"], "Use format_cents() or format_dollars(); in the browser formatCents() or formatMoney()"
 
 
 def test_whether_a_permit_is_paid_is_said_in_one_place():

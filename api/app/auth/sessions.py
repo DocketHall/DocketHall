@@ -39,7 +39,7 @@ from .platform_support import (
 )
 from .roles import does_staff_work, effective_permissions, has_permission
 from .usernames import sign_in_name
-from ..rows import Conn
+from ..db.rows import Conn
 
 def _device_signature(account: str, nonce: str) -> str:
     slug = tenancy.get_current_tenant_slug()

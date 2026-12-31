@@ -20,7 +20,7 @@ import secrets
 
 import pytest
 
-from app.field_errors import CONTACT_NEEDED
+from app.values.field_errors import CONTACT_NEEDED
 from tests.support.days import day
 from tests.support.outbox import mail_settings
 from tests.support.payments import ok, sql
@@ -70,7 +70,7 @@ def refused(client, form, answers, message, *fields, **sender):
 @pytest.fixture()
 def mail(api_client, monkeypatch):
     """Outgoing mail is set up and staff are told of new answers. Returns a function that reads what waits to be sent."""
-    from app.crypto import decrypt_secret
+    from app.credentials.crypto import decrypt_secret
     from app.db import pool
 
     monkeypatch.setenv("APP_BASE_URL", "https://city.example")
@@ -330,7 +330,7 @@ def test_an_unnamed_sender_is_called_anonymous_and_gets_no_mail(admin_client, an
 
 
 def test_no_answer_is_kept_if_its_mail_cannot_be_saved(admin_client, anon_client, mail, monkeypatch):
-    from app import mail as city_mail
+    from app.messages import mail as city_mail
 
     def cannot_save(*_, **__):
         raise RuntimeError("cannot save the message")
@@ -417,7 +417,7 @@ def test_an_answer_is_marked_and_a_deleted_form_takes_its_answers_along(admin_cl
 
 
 def test_a_sender_who_has_had_enough_confirmations_gets_no_more(admin_client, anon_client, mail, monkeypatch):
-    from app import rate_limit
+    from app.limits import rate_limit
 
     monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
     rate_limit.rate_limiter.reset()

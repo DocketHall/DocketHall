@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import re
 
-from ...dates import day_text
+from ...values.dates import day_text
 from ...auth.roles import has_permission
 from .casework import edit_complaint
 from .filing import create_complaint_row
@@ -31,10 +31,10 @@ from .public import (
     edit_work_order,
 )
 from .work_orders import find_orders
-from ...tool_call import ToolCall, ToolResult
-from ...tool_helpers import id_by_number, sent_args, text_arg
-from ...untrusted_text import wrap_untrusted
-from ...words import in_sentence
+from ...registry.tool_call import ToolCall, ToolResult
+from ...registry.tool_helpers import id_by_number, sent_args, text_arg
+from ...text.untrusted_text import wrap_untrusted
+from ...text.words import in_sentence
 
 
 def anonymous_without_a_name(args: dict) -> dict:

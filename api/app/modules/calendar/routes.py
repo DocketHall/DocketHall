@@ -22,7 +22,7 @@ from fastapi import APIRouter, Depends, Query, Response
 
 from ...auth.sessions import require_permission
 from ...db import pool
-from ...paging import cut_page
+from ...answers.paging import cut_page
 from ...registry import require_public_card_enabled
 from . import editing
 from .answers import PublicCalendarOut

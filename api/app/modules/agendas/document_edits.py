@@ -22,14 +22,14 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from ...file_use import remove_unused_files
+from ...registry.file_use import remove_unused_files
 from ...auth.config import require_not_demo_mode
 from ...db import pool
-from ...rows import Conn, Row, returned_row
+from ...db.rows import Conn, Row, returned_row
 from ...storage import document_bucket, document_storage, staged_object
 from ...tenancy import tenant_object_key
-from ...two_editors import NOT_NAMED
-from ...writes import update_row
+from ...saving.two_editors import NOT_NAMED
+from ...saving.writes import update_row
 from .finality import require_agenda_not_finalized
 from .helpers import get_staff_user, load_agenda, renumber_docs, touch_agenda
 from .models import DocPatch

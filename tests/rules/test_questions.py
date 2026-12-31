@@ -13,14 +13,14 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""One way to ask the person something before going on: `app/ask_first.py`, shown by `web/src/core/http.ts`."""
+"""One way to ask the person something before going on: `app/saving/ask_first.py`, shown by `web/src/core/http.ts`."""
 
 import re
 
 import pytest
 from fastapi.routing import iter_route_contexts
 
-from tests.support.call_graph import reaches
+from tests.support.call_graph import name_of, reaches
 from tests.support.paths import REPO
 from tests.support.screen_questions import matches, questions_of, requests_after_a_question
 
@@ -90,8 +90,8 @@ def test_the_server_asks_every_question_about_money():
 
 # Files that encrypt something, but not a setting that a person replaces.
 _NOT_A_SAVED_SECRET = {
-    "crypto.py": "does the encrypting",
-    "outbox.py": "encrypts the messages that wait to be sent",
+    "credentials/crypto.py": "does the encrypting",
+    "messages/outbox.py": "encrypts the messages that wait to be sent",
     "sign_in/two_factor_routes.py": "refuses a new two-factor code while one is on",
 }
 
@@ -105,7 +105,7 @@ def test_what_saves_a_secret_asks_before_the_old_one_is_lost():
 
 
 # About the file that was chosen, or what somebody else saved meanwhile. No screen can know that beforehand.
-_NEWS_TO_THE_SCREEN = frozenset({"pdf_accessibility/companions.py:_go_past_the_checks", "two_editors.py:ask_about"})
+_NEWS_TO_THE_SCREEN = frozenset({"pdf_accessibility/companions.py:_go_past_the_checks", "saving/two_editors.py:ask_about"})
 
 
 def _routes_that_ask() -> list[tuple[str, str]]:
@@ -114,11 +114,10 @@ def _routes_that_ask() -> list[tuple[str, str]]:
 
     found = []
     for route in iter_route_contexts(app.routes):
-        if (function := getattr(route, "endpoint", None)) and function.__module__.startswith("app."):
-            name = f"{function.__module__.removeprefix('app.').replace('.', '/')}.py:{function.__name__}"
-            path = name if (APP / name.split(":")[0]).is_file() else name.replace(".py:", "/__init__.py:")
-            if reaches(path, "ask_first.py:ask_first", leaving_out=_NEWS_TO_THE_SCREEN):
-                found += [(method, route.path) for method in route.methods or ()]
+        function = getattr(route, "endpoint", None)
+        ours = function and function.__module__.startswith("app.")
+        if ours and reaches(name_of(function), "saving/ask_first.py:ask_first", leaving_out=_NEWS_TO_THE_SCREEN):
+            found += [(method, route.path) for method in route.methods or ()]
     return found
 
 

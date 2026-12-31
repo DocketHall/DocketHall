@@ -223,7 +223,7 @@ def test_merge_packet_with_attachments_enforces_page_limit(monkeypatch):
 
 
 def test_generated_doc_sidecar_kept_by_storage_and_removed_with_doc(admin_client):
-    from app import file_use
+    from app.registry import file_use
     from app.backup import storage_admin
     from app.db import pool
     from app.storage import document_bucket, document_storage
@@ -634,7 +634,7 @@ def test_a_damaged_attachment_is_left_out_of_the_print_packet():
 
 
 def test_a_packet_is_never_made_without_the_agenda_itself():
-    from app.separate_process import UnreadablePdfError
+    from app.processes.separate_process import UnreadablePdfError
 
     with pytest.raises(UnreadablePdfError):
         merge_packet_with_attachments(b"%PDF-1.7 junk", _packet_of("good"), lambda _key: _one_page_pdf("Good one"))
@@ -656,7 +656,7 @@ def test_attachments_are_joined_outside_the_web_server(monkeypatch):
 def test_a_print_packet_past_a_limit_is_refused_with_advice(monkeypatch):
     import pytest
     from fastapi import HTTPException
-    from app import separate_process
+    from app.processes import separate_process
     from app.modules.agendas import packet_merge
 
     base, extra = _one_page_pdf("Base"), _one_page_pdf("Extra")

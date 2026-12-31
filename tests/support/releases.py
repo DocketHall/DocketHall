@@ -133,7 +133,8 @@ def add_sample_rows(conn) -> list[str]:
 
 def make_city() -> None:
     """A city of this version with a row in every table. No password or key is in it."""
-    from app import registry, startup, tenancy
+    from app import registry, tenancy
+    from app.setup import startup
     from app.db import pool
 
     with pool.connection() as conn:

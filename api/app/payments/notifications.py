@@ -16,12 +16,12 @@
 """Action items about bills and payments for the notification bell."""
 from __future__ import annotations
 
-from ..money import format_cents
+from ..values.money import format_cents
 from ..auth import roles as auth_roles
-from ..notification_items import ActionItem, Bell, snippet
+from ..registry.notification_items import ActionItem, Bell, snippet
 from .bills import bill_types_allowed_for, bill_ledger_route
-from ..stripe_api import KEY_REJECTED
-from ..words import words_for
+from .stripe_api import KEY_REJECTED
+from ..text.words import words_for
 
 
 def unapplied_payment_items(bell: Bell) -> list[ActionItem]:

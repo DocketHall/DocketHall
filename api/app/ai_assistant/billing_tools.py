@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from .. import registry
 from ..db import pool
-from ..money import format_cents
+from ..values.money import format_cents
 from ..payments.bill_kinds import find_bill_kind
 from ..payments.bills import (
     BillPatchIn,
@@ -27,9 +27,9 @@ from ..payments.bills import (
     bill_types_allowed_for,
     edit_bill,
 )
-from ..tool_call import ToolResult
-from ..tool_helpers import cents_arg, date_arg, sent_args, text_arg
-from ..words import PAID_BY
+from ..registry.tool_call import ToolResult
+from ..registry.tool_helpers import cents_arg, date_arg, sent_args, text_arg
+from ..text.words import PAID_BY
 
 
 def _module_refusal(bill_type: str) -> str | None:

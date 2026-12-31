@@ -17,8 +17,8 @@
 from __future__ import annotations
 
 from ...registry import is_feature_enabled
-from ...rows import Conn
-from ...search_words import has_every_word
+from ...db.rows import Conn
+from ...text.search_words import has_every_word
 from . import program_queries, queries
 
 

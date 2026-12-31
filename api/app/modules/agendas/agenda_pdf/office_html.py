@@ -32,7 +32,7 @@ from defusedxml import ElementTree as ET
 from ....pdf.check_office import relationship_targets
 from ....pdf.lists import MAX_LIST_DEPTH, NestedLists
 from ....pdf.ua import is_placeholder_alt, names_the_rows
-from ....words import counted
+from ....text.words import counted
 
 logger = logging.getLogger(__name__)
 

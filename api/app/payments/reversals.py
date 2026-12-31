@@ -26,14 +26,14 @@ import urllib.parse
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from ..stand_ins import STRIPE
-from ..bounded_types import RequiredText
-from ..money import format_cents
-from .. import stripe_api
-from ..ask_first import ask_first
+from ..text.stand_ins import STRIPE
+from ..values.bounded_types import RequiredText
+from ..values.money import format_cents
+from . import stripe_api
+from ..saving.ask_first import ask_first
 from ..audit import record_audit
 from ..db import pool
-from ..rows import Conn
+from ..db.rows import Conn
 from ..tenancy import get_current_tenant_slug
 from . import stripe_queries
 from .bill_checkout import payable_kind

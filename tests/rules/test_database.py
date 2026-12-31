@@ -23,7 +23,7 @@ import os
 import re
 import unittest
 
-from app.locks import AdvisoryLock
+from app.db.locks import AdvisoryLock
 
 from tests.support.paths import REPO
 

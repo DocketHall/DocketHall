@@ -21,8 +21,8 @@ from datetime import date, datetime, timedelta, UTC
 
 import pytest
 
-from app.field_errors import CONTACT_NEEDED
-from app.civic_time import city_today
+from app.values.field_errors import CONTACT_NEEDED
+from app.values.civic_time import city_today
 from tests.support.complaints import audits, during
 from tests.support.integrations import staff
 from tests.support.outbox import mail_settings
@@ -87,7 +87,7 @@ def hold_days(registration) -> float:
 @pytest.fixture()
 def mail(monkeypatch):
     """Working mail that also tells the recreation office. Returns a reader of what is waiting to be sent, oldest first."""
-    from app.crypto import decrypt_secret
+    from app.credentials.crypto import decrypt_secret
 
     monkeypatch.setenv("APP_BASE_URL", "https://city.example")
     mail_settings()
@@ -518,7 +518,7 @@ def test_mail_repeats_a_typed_name_only_to_a_confirmed_address(admin_client, ano
 
 
 def test_one_internet_address_has_only_so_many_unconfirmed_registrations(admin_client, anon_client, api_app, mail, monkeypatch):
-    from app import rate_limit
+    from app.limits import rate_limit
 
     monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
     rate_limit.rate_limiter.reset()
@@ -612,7 +612,7 @@ def test_plus_addresses_share_the_limit_of_their_mailbox(admin_client, anon_clie
 
 
 def test_other_systems_hear_of_a_registration(admin_client, anon_client):
-    from app.crypto import decrypt_secret
+    from app.credentials.crypto import decrypt_secret
 
     sql("INSERT INTO outbound_webhooks (name, target_url, events) VALUES ('CRM', 'https://crm.example', '[\"program.registered\"]')")
     pid = program(admin_client)
@@ -651,7 +651,7 @@ def test_cancelling_a_program_tells_everyone_with_an_email_and_takes_no_money(ad
     assert (found["status"], found["program_cancelled"], found["hold_expires_at"]) == ("cancelled", True, None)
     assert waiting["status"] == "waitlisted"
 
-    monkeypatch.setattr("app.stripe_api.get_active_stripe_secrets", lambda: ("sk_test_1", "whsec_1", "usd"))
+    monkeypatch.setattr("app.payments.stripe_api.get_active_stripe_secrets", lambda: ("sk_test_1", "whsec_1", "usd"))
     monkeypatch.setattr(stripe_routes, "get_app_base_url", lambda *a, **k: "https://city.example")
     res = admin_client.post("/api/payments/checkout", json={
         "item_type": "program_registration", "item_id": unpaid["id"], "reference_number": unpaid["registration_number"]})
@@ -737,7 +737,7 @@ def test_confirming_by_email_answers_what_is_left_to_pay(admin_client, anon_clie
 
 def test_an_account_with_no_verified_address_is_shown_no_registrations(admin_client, anon_client):
     from app.db import pool
-    from app.module_parts import AccountPage
+    from app.registry.module_parts import AccountPage
     from app.modules.reservations.pages import account_registrations
 
     ok(join(anon_client, program(admin_client)), 201)  # by phone, so the registration has no address

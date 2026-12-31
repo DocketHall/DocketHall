@@ -21,7 +21,7 @@ import unittest
 import xml.etree.ElementTree as ET
 from datetime import date, datetime, UTC
 
-from app.images import detect_safe_image_type
+from app.storage.images import detect_safe_image_type
 from app.modules.communications.blog.rules import (
     build_rss_xml,
     compute_post_status,
@@ -30,7 +30,7 @@ from app.modules.communications.blog.rules import (
     post_included_in_rss,
     validate_comment_input,
 )
-from app.slugs import slugify
+from app.values.slugs import slugify
 
 
 class BlogRulesTests(unittest.TestCase):

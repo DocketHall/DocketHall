@@ -27,7 +27,7 @@ from contextlib import contextmanager
 from unittest import mock
 from unittest.mock import MagicMock, patch
 
-from app import rate_limit
+from app.limits import rate_limit
 
 
 def test_mail_webhook_requires_configured_secret(anon_client):

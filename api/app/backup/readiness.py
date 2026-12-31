@@ -24,7 +24,7 @@ from ..integrations import load_email_state
 from .archive import load_backup_status
 from .offsite import load_backup_policy
 from ..registry import modules_shown
-from ..rows import returned_row
+from ..db.rows import returned_row
 from ..site_settings.general import get_preferences_branding
 from .answers import ReadinessOut
 

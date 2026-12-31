@@ -16,10 +16,10 @@
 
 """What the assistant can do with this module. The work is in ``handlers.py``."""
 
-from ...civic_time import clock_in_words
-from ...dates import in_words
-from ...module_parts import AssistantTool, PublicSection
-from ...tool_helpers import rest_action
+from ...values.civic_time import clock_in_words
+from ...values.dates import in_words
+from ...registry.module_parts import AssistantTool, PublicSection
+from ...registry.tool_helpers import rest_action
 from . import handlers
 
 

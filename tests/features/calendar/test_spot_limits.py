@@ -2,7 +2,7 @@
 
 import pytest
 
-from app import rate_limit
+from app.limits import rate_limit
 
 ORDERS = "/api/calendar/spots/public/orders"
 

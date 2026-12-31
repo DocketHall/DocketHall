@@ -18,8 +18,8 @@ from __future__ import annotations
 
 import re
 
-from ...search_words import containing
-from ...rows import Conn, Row
+from ...text.search_words import containing
+from ...db.rows import Conn, Row
 from .finality import AGENDA_IS_FINALIZED, MINUTES_ARE_APPROVED
 
 _EXCERPT = (

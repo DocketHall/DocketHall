@@ -22,12 +22,12 @@ from __future__ import annotations
 import hashlib
 import secrets
 
-from ...stand_ins import SYSTEM
+from ...text.stand_ins import SYSTEM
 from ...audit import record_audit
-from ...civic_time import city_today
+from ...values.civic_time import city_today
 from ...db import pool
-from ...money import Fee
-from ...rows import Conn, Row
+from ...values.money import Fee
+from ...db.rows import Conn, Row
 from . import program_queries as queries
 from .program_mail import Promotion, email_new_status, email_promotions
 

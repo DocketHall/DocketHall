@@ -107,7 +107,7 @@ def test_every_json_endpoint_says_what_it_answers():
         key for key, route in sorted(_routes().items())
         if key not in _listed(OTHER_PROTOCOL) and _sends_json(route) and _holds_untyped(route.response_model or dict)
     ]
-    assert not missing, f"Give these a response_model made of Answer (app/answers.py): {missing}"
+    assert not missing, f"Give these a response_model made of Answer (app/answers/__init__.py): {missing}"
 
 
 def test_public_responses_send_only_listed_fields():

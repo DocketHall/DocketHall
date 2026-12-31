@@ -16,7 +16,7 @@
 """The city's name and contact details, for the top of a letter or certificate."""
 from __future__ import annotations
 
-from ..rows import Conn
+from ..db.rows import Conn
 from ..site_settings.queries import load_city_title_or_name, load_site_settings
 from .ua import esc
 

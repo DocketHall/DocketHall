@@ -18,8 +18,8 @@ from __future__ import annotations
 
 from ...payments.bill_queries import find_bills
 from ...payments.bill_status import OPEN_BILL_STATUSES
-from ...notification_items import Bell
-from ...rows import Conn, Row
+from ...registry.notification_items import Bell
+from ...db.rows import Conn, Row
 
 
 def search_citations(conn: Conn, text: str, payment_status: str, limit: int) -> list[Row]:

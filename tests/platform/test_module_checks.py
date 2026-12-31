@@ -20,16 +20,18 @@ import importlib
 
 import pytest
 
-from app import module_checks, registry, startup
+from app import registry
+from app.registry import module_checks
+from app.setup import startup
 from app.ai_assistant import catalog
 from app.backup.offsite import BackupPolicyIn
-from app.module_parts import (
+from app.registry.module_parts import (
     Account, AccountList, AlertTopic, Alerts, AssistantTool, Billing, Files, PublicCard, PublicPage, PublicSection,
     PublicSite, StoredFiles,
 )
-from app.payable import BillKind
+from app.registry.payable import BillKind
 from app.registry import CivicModule
-from app.search_models import PerformanceOut, PerformanceSummaryOut
+from app.search.models import PerformanceOut, PerformanceSummaryOut
 
 SHEDS = CivicModule(
     id="sheds", name="Sheds", description="Garden sheds.",

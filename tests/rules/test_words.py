@@ -22,7 +22,7 @@ import re
 import pytest
 from app.modules.utilities.mailing import _MAIL_STATUSES
 from app.pdf.check_report import named_pages, pages_said
-from app.words import WORDS, counted
+from app.text.words import WORDS, counted
 from tests.support.paths import REPO
 
 # Where each list of codes is kept. The words must cover every code that the database allows.
@@ -134,7 +134,7 @@ def test_no_server_text_shows_a_stored_code():
     found = [
         f"{path.relative_to(app)}:{line}" for path in sorted(app.rglob("*.py")) for line in _raw_codes(path.read_text(encoding="utf-8"))
     ]
-    assert not found, "Use words_for or in_sentence from app/words.py"
+    assert not found, "Use words_for or in_sentence from app/text/words.py"
 
 
 def test_every_code_in_an_agendas_log_has_words():
@@ -190,12 +190,12 @@ def test_no_text_leaves_the_plural_open():
     for path in sorted(app.rglob("*.py")):
         source, name = path.read_text(encoding="utf-8"), path.relative_to(app).as_posix()
         found += [f"{name}:{line}" for line, text in _texts(source) if _UNSURE_PLURAL.search(text)]
-        if name not in {"words.py", "pdf/check_report.py"}:  # The two owners.
+        if name not in {"text/words.py", "pdf/check_report.py"}:  # The two owners.
             found += [f"{name}:{number}" for number, line in enumerate(source.splitlines(), 1) if _OWN_PLURAL.search(line)]
     for path in sorted(app.rglob("*.md")):
         found += [f"{path.relative_to(app)}:{number}" for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1)
                   if _UNSURE_PLURAL.search(line)]
-    assert not found, "Use counted() from app/words.py"
+    assert not found, "Use counted() from app/text/words.py"
 
 
 @pytest.mark.parametrize("pages", [[3], [2, 5, 6, 7], [10, 12]])

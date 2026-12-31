@@ -23,7 +23,7 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from app.auth import passwords as auth_passwords
-from app import users
+from app.accounts import users
 from fastapi import HTTPException
 from tests.support.rows import row
 
@@ -55,7 +55,7 @@ class _FakeConn:
 
 
 def test_password_reset_link_ignores_untrusted_origin_when_unconfigured(monkeypatch):
-    from app.mail import get_app_base_url
+    from app.messages.mail import get_app_base_url
     from starlette.requests import Request
 
     monkeypatch.delenv("APP_BASE_URL", raising=False)
@@ -81,7 +81,7 @@ class PasswordsTests(unittest.TestCase):
         self.assertFalse(verify_password("x" * 2048, stored))
 
     def test_rate_limiter_per_account_password_reset_window(self):
-        from app.rate_limit import SlidingWindowLimiter
+        from app.limits.rate_limit import SlidingWindowLimiter
 
         limiter = SlidingWindowLimiter()
         for _ in range(3):

@@ -33,8 +33,8 @@ import unicodedata
 
 from fastapi import HTTPException
 
-from ..child_process import minimal_env
-from ..render_limits import RenderFailed
+from ..processes.child_process import minimal_env
+from ..processes.render_limits import RenderFailed
 
 logger = logging.getLogger(__name__)
 

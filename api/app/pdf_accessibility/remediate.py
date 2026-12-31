@@ -34,7 +34,7 @@ from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_permission
 from ..db import pool
-from ..module_parts import StoredPdfKind
+from ..registry.module_parts import StoredPdfKind
 from ..storage import (
     PDF_TO_CHECK, document_bucket, document_storage, open_stored_file, read_upload, staged_object, StoredFileResponse,
 )
@@ -44,15 +44,15 @@ from ..pdf.access import require_document_staff
 from ..pdf.check_report import is_placeholder_title, named_pages
 from ..pdf.ocr import extract_pdf_document
 from ..pdf.limits import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
-from ..separate_process import PdfJobError, UnreadablePdfError, run_job
+from ..processes.separate_process import PdfJobError, UnreadablePdfError, run_job
 from .language_tag import LanguageTag
-from ..rows import Conn
+from ..db.rows import Conn
 from . import stored_files
 from .stored_audit import _audit_report, _check_slot, _load_audit_context, _scan_audit_targets
 from .stored_files import is_key_in_current_tenant, original_bytes, repaired_from, resolve_single_target, stored_pdf_kind
 from .web_versions import remember_conversion, unsure_word_warnings
 from .status import mark_companion_stale_if_changed, require_source_permission, source_types_for, what_a_change_withdraws
-from ..ask_first import ask_first
+from ..saving.ask_first import ask_first
 from .answers import PdfAuditOut, ConvertedDocumentOut, RepairedPdfOut, UploadRemediationOut
 
 logger = logging.getLogger(__name__)

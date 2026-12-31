@@ -17,18 +17,18 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from ...bounded_types import RequiredText
-from ...ask_first import ask_to_delete
+from ...values.bounded_types import RequiredText
+from ...saving.ask_first import ask_to_delete
 from ...audit import record_audit
 from ...auth.sessions import current_user, db_user_id, in_person
 from ...auth.config import require_not_demo_mode
 from ...db import pool
-from ...mail import send_notification_email
-from ...public_limits import client_key, may_email_staff
-from ...public_names import comment_display_name
-from ...rate_limit import get_client_ip
+from ...messages.mail import send_notification_email
+from ...limits.public_limits import client_key, may_email_staff
+from ...people.public_names import comment_display_name
+from ...limits.rate_limit import get_client_ip
 from ...registry import require_public_card_enabled
-from ...rows import Conn, returned_row
+from ...db.rows import Conn, returned_row
 from .finality import is_council_finalized
 from .helpers import get_staff_user
 from .participation import COMMENTS_CLOSED, comments_open, meeting_of

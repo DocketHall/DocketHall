@@ -20,7 +20,7 @@ import re
 
 import pytest
 
-from app.civic_time import city_today
+from app.values.civic_time import city_today
 
 from tests.support.complaints import audits, during
 from tests.support.outbox import mail_settings
@@ -36,8 +36,8 @@ def make_order(admin, **fields):
 
 def test_a_status_counts_however_it_is_typed(admin_client, monkeypatch):
     told = []
-    monkeypatch.setattr("app.webhooks.dispatch_webhook_event", lambda event, data, **_: told.append(event))
-    monkeypatch.setattr("app.mail.send_direct_email", lambda to, *a, **kw: told.append(to))
+    monkeypatch.setattr("app.messages.webhooks.dispatch_webhook_event", lambda event, data, **_: told.append(event))
+    monkeypatch.setattr("app.messages.mail.send_direct_email", lambda to, *a, **kw: told.append(to))
     asset = ok(admin_client.post("/api/complaints/assets", json={"name": "Hydrant", "maintenance_interval_days": 30}), 201)["id"]
     order = make_order(admin_client, asset_record_id=asset, reporter_email="pat@example.com")
     told.clear()
@@ -113,7 +113,7 @@ def test_orders_are_found_by_what_they_say(admin_client):
 def test_the_email_to_a_reporter_repeats_nothing_they_typed(admin_client, anon_client, monkeypatch, status):
     """Anyone can enter someone else's address, so the city must not pass on their words."""
     told = []
-    monkeypatch.setattr("app.mail.send_direct_email", lambda to, subject, body, **_: told.append((to, subject, body)))
+    monkeypatch.setattr("app.messages.mail.send_direct_email", lambda to, subject, body, **_: told.append((to, subject, body)))
     typed = {key: f"Visit {key}.evil.example" for key in ("reporter_name", "location", "description", "category")}
     order = ok(anon_client.post(f"{URL}/public", json={**typed, "reporter_email": "pat@example.com"}), 201)
     told.clear()  # the receipt, which tests/features/complaints/test_receipts.py covers

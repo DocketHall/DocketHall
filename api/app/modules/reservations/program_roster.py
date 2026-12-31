@@ -21,22 +21,22 @@ import re
 
 from fastapi import HTTPException, Response
 from ...audit import record_audit
-from ...civic_time import city_timezone
-from ...csv_utils import Downloaded, csv_download, csv_moment
-from ...told import was_told, who_is_told
-from ...ask_first import ask_first
+from ...values.civic_time import city_timezone
+from ...answers.csv_utils import Downloaded, csv_download, csv_moment
+from ...messages.told import was_told, who_is_told
+from ...saving.ask_first import ask_first
 from ...db import pool
-from ...money import Fee
-from ...notification_items import ActionItem, Bell
-from ...payment_receipts import ask_to_settle, email_payment_receipt
-from ...rows import Conn, Row
+from ...values.money import Fee
+from ...registry.notification_items import ActionItem, Bell
+from ...payments.payment_receipts import ask_to_settle, email_payment_receipt
+from ...db.rows import Conn, Row
 from . import program_queries as queries
 from .links import roster_link
 from .program_mail import Promotion, email_new_status, email_promotions
 from .program_models import RegistrationPatch
 from .program_places import is_current, promote_waitlist, sweep_expired_holds
 from .program_registration import registration_dict
-from ...words import in_sentence, words_for, counted
+from ...text.words import in_sentence, words_for, counted
 
 _CSV_COLUMNS = {
     "registration_number": "Registration #", "participant_name": "Participant", "participant_age": "Age",

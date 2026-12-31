@@ -19,15 +19,15 @@ from __future__ import annotations
 from fastapi import HTTPException
 
 from ...auth.config import require_not_demo_mode
-from ...ask_first import ask_to_delete
+from ...saving.ask_first import ask_to_delete
 from ...audit import record_audit
-from ...civic_time import parse_clock
-from ...dates import parse_date
+from ...values.civic_time import parse_clock
+from ...values.dates import parse_date
 from ...db import pool
-from ...field_errors import field_error
-from ...offers import FacilityRentals
+from ...values.field_errors import field_error
+from ...registry.offers import FacilityRentals
 from ...registry import find_offer
-from ...rows import Conn, Row
+from ...db.rows import Conn, Row
 from . import queries
 from .models import CalendarEventIn, CalendarEventPatch
 

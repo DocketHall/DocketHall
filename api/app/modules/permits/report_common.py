@@ -18,7 +18,7 @@ import logging
 from datetime import date
 from typing import Any
 
-from ...rows import Conn
+from ...db.rows import Conn
 from ...site_settings.queries import load_city_title
 
 logger = logging.getLogger(__name__)

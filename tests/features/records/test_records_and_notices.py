@@ -56,7 +56,7 @@ def _viewer(api_app):
 def sent_emails(monkeypatch):
     sent = []
     monkeypatch.setattr(
-        "app.mail.send_direct_email",
+        "app.messages.mail.send_direct_email",
         lambda to, subject, body, **kw: sent.append({"to": to, "subject": subject, "body": body, **kw}),
     )
     return sent
@@ -236,7 +236,7 @@ def test_new_foia_request_email_opens_that_request(anon_client, monkeypatch):
 
     links = []
     monkeypatch.setattr(
-        "app.mail.send_notification_email", lambda *a, link_path="", **kw: links.append(link_path)
+        "app.messages.mail.send_notification_email", lambda *a, link_path="", **kw: links.append(link_path)
     )
     _foia(anon_client)
     with pool.connection() as conn:

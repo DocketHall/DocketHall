@@ -23,7 +23,7 @@ import zipfile
 from fastapi import HTTPException
 import pytest
 
-from app import document_privacy
+from app.storage import document_privacy
 from app.tenancy import tenant_context
 from tests.support.complaints import attach, file_complaint, picture, staff, stored
 from tests.support.payments import ok, sql
@@ -198,7 +198,7 @@ def test_the_recorded_size_is_that_of_the_cleaned_file(anon_client, complaint):
 
 
 def _clean(raw=None, name="note.docx"):
-    from app.document_privacy import without_private_details
+    from app.storage.document_privacy import without_private_details
 
     return without_private_details(name, raw or word())
 

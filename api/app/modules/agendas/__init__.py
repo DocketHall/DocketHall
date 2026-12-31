@@ -14,11 +14,11 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Agendas & Council Submissions module definition."""
-from ...module_parts import (
+from ...registry.module_parts import (
     AlertTopic, Alerts, BackupTable, BellItems, Files, Jobs, PublicCard, PublicSite, SavedCopies, StoredFiles,
 )
 from ...registry import CivicModule
-from ...search_words import RECORD
+from ...text.search_words import RECORD
 from .preferences import MEETING_DEFAULTS
 from .queries import CITY_GATHERINGS, PUBLIC_MEETINGS
 from .services import AGENDA_BACKLOG, MEETING_ITEMS

@@ -22,7 +22,7 @@ import pytest
 
 from app.modules.reservations import handlers, queries, schema, tools
 from app.modules.reservations.models import RESERVATION_STATUSES, ReservationPatch
-from app.tool_call import ToolCall
+from app.registry.tool_call import ToolCall
 
 
 def _described(name):

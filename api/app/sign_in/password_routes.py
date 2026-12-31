@@ -20,14 +20,17 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from .. import audit, mail, rate_limit, tenancy, user_queries
+from .. import audit, tenancy
+from ..limits import rate_limit
+from ..messages import mail
+from ..auth import user_queries
 from ..auth import session_queries
 from ..auth.config import require_not_demo_mode, session_token_hash
 from ..auth.passwords import hash_password, min_password_length, validate_password_strength
 from ..auth.sessions import require_session_authenticated
 from ..auth.usernames import NAMED_ACCOUNT
 from ..db import pool
-from ..rows import Conn, Row
+from ..db.rows import Conn, Row
 from . import account_writes
 from .attempts import confirm_password, forget_wrong_confirmations, refuse_confirming_if_locked
 from .models import PasswordResetCheckOut, PasswordResetConfirmOut, PasswordResetRequestOut

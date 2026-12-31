@@ -24,7 +24,7 @@ from tests.support.payments import make_permit, ok, sql
 
 
 def test_a_deadline_is_still_today_at_11pm_in_the_city(admin_client, applicant_client, monkeypatch):
-    from app import civic_time
+    from app.values import civic_time
     from app.modules.permits import compliance_rows, loading
 
     deadline = dt.date(2026, 12, 21)

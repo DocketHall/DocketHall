@@ -18,10 +18,10 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 
-from ...announcements import who_hears, who_is_emailed
-from ...ask_first import ask_first
-from ...offers import AdoptedText, CodeAdoption
-from ...rows import Conn, returned_row
+from ...subscriptions.announcements import who_hears, who_is_emailed
+from ...saving.ask_first import ask_first
+from ...registry.offers import AdoptedText, CodeAdoption
+from ...db.rows import Conn, returned_row
 from .queries import insert_revision
 from .published import TOPIC, note_visible, section_publicly_visible, with_all_below
 from .services import announce_section_update, require_number_free, require_text_to_publish

@@ -16,7 +16,7 @@
 
 import ast
 
-from app.notifications import _KEY_RE
+from app.accounts.notifications import _KEY_RE
 from tests.support.paths import REPO
 from tests.support.web_source import source_files
 

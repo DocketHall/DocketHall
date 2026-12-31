@@ -23,7 +23,7 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from app import registry as registry_mod
-from app import module_switches, registry_routes
+from app.registry import module_switches, routes as registry_routes
 from fastapi import HTTPException
 
 

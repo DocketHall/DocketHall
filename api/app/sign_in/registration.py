@@ -20,16 +20,18 @@ from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
 from ..auth.usernames import address_taken, refuse_reserved_username, require_plain_username
-from ..bounded_types import Email, RequiredText
-from .. import audit, mail, rate_limit, tenancy
+from ..values.bounded_types import Email, RequiredText
+from .. import audit, tenancy
+from ..limits import rate_limit
+from ..messages import mail
 from ..auth import session_queries
 from ..auth.config import require_not_demo_mode, session_token_hash
 from ..auth.passwords import hash_password, validate_password_strength
 from ..auth.sessions import issue_email_verification_token, require_session_authenticated
 from ..db import pool
-from ..email_addresses import checked_email
+from ..values.email_addresses import checked_email
 from ..registry import get_all_registered_modules
-from ..rows import Conn
+from ..db.rows import Conn
 from . import account_writes
 from .models import SignedInOut
 from .session_cookie import set_session_cookie

@@ -16,8 +16,8 @@
 """Changes to the tables of facilities and programs since they were first released."""
 """Changes to the tables of rentals and programs since the first release."""
 from ...migrations import Migration
-from ...money import read_fee
-from ...text_to_cents import OldAmount, TextToCents, amount_or_free
+from ...values.money import read_fee
+from ...schema_changes.text_to_cents import OldAmount, TextToCents, amount_or_free
 
 _FEE_COLUMNS = (
     ("fee_amount_cents", "BIGINT NOT NULL DEFAULT 0 CHECK (fee_amount_cents >= 0)"),

@@ -33,7 +33,7 @@ TAG = "[DocketHall] "  # who a message is from, in front of its subject
 @pytest.fixture()
 def mail(api_client, monkeypatch):
     """Working mail settings and a mail server that can be made to fail. Returns what arrived."""
-    from app import mail_server
+    from app.messages import mail_server
 
     class Server(list):
         down = False
@@ -51,7 +51,7 @@ def mail(api_client, monkeypatch):
 
 
 def queue(subject="Hello", body="Open https://city.example.com/?reset=secret-token", **kwargs) -> int:
-    from app.mail import send_direct_email
+    from app.messages.mail import send_direct_email
 
     return send_direct_email(["pat@example.com"], subject, body, **kwargs)
 
@@ -61,7 +61,7 @@ def rows() -> int:
 
 
 def test_a_waiting_message_survives_a_restart(mail):
-    from app.startup import bootstrap_tenant_schema
+    from app.setup.startup import bootstrap_tenant_schema
 
     queue()
     bootstrap_tenant_schema("default", "public")  # what a starting process does to the saved city
@@ -127,7 +127,7 @@ def test_the_body_of_an_expired_message_is_cleared(admin_client, mail):
 
 
 def test_no_more_messages_are_taken_than_asked_for(mail):
-    from app import outbox
+    from app.messages import outbox
     from app.tenancy import tenant_context
 
     for subject in ("one", "two", "three"):
@@ -159,7 +159,7 @@ def test_a_waiting_alert_is_not_sent_to_someone_who_has_unsubscribed(mail):
 
 
 def test_a_text_message_is_dropped_when_there_is_no_longer_a_service_to_take_it(api_client, monkeypatch):
-    from app import outbox
+    from app.messages import outbox
     from app.db import pool
 
     monkeypatch.delenv("SMS_WEBHOOK_URL", raising=False)
@@ -186,7 +186,7 @@ def test_a_failed_message_that_has_expired_cannot_be_sent_again(admin_client, ma
 
 
 def test_two_dispatchers_send_each_message_once(mail, monkeypatch):
-    from app import mail_server
+    from app.messages import mail_server
 
     queue("one")
     queue("two")
@@ -221,7 +221,7 @@ def test_a_message_is_dropped_with_its_transaction(mail):
 
 
 def test_a_change_is_not_kept_when_its_message_cannot_be_saved(admin_client, mail, monkeypatch):
-    from app import outbox
+    from app.messages import outbox
 
     def broken(*_, **__):
         raise RuntimeError("cannot save the message")
@@ -252,7 +252,7 @@ def test_a_demo_site_saves_and_sends_nothing(mail, monkeypatch):
 
 
 def test_nothing_is_sent_for_a_module_that_was_switched_off(mail):
-    from app import webhooks
+    from app.messages import webhooks
 
     sql("INSERT INTO outbound_webhooks (name, target_url, events) VALUES ('Hook', 'https://hooks.example.com/a', '[\"*\"]'::jsonb)")
     webhooks.dispatch_webhook_event("agenda.finalized", {"agenda_id": 1})
@@ -263,7 +263,7 @@ def test_nothing_is_sent_for_a_module_that_was_switched_off(mail):
 
 
 def test_a_webhook_is_retried_until_it_is_accepted(api_client, monkeypatch):
-    from app import webhook_delivery, webhooks
+    from app.messages import webhook_delivery, webhooks
 
     answers = [False, True]
     monkeypatch.setattr(webhook_delivery, "send_delivery",
@@ -278,7 +278,7 @@ def test_a_webhook_is_retried_until_it_is_accepted(api_client, monkeypatch):
 
 
 def test_the_background_dispatcher_sends_what_is_saved(mail):
-    from app import outbox
+    from app.messages import outbox
 
     queue()
     outbox.start_dispatcher()
@@ -290,7 +290,7 @@ def test_the_background_dispatcher_sends_what_is_saved(mail):
 
 
 def test_a_message_that_expires_while_another_is_sent_is_not_sent(mail, monkeypatch):
-    from app import mail_server
+    from app.messages import mail_server
 
     sent = []
 
@@ -313,7 +313,7 @@ def test_a_message_that_cannot_be_read_says_so(mail):
 
 
 def test_sending_one_message_leaves_the_others_alone(mail, monkeypatch):
-    from app import mail_server
+    from app.messages import mail_server
 
     failures = {"one": OSError, "two": TimeoutError}
 
@@ -331,7 +331,7 @@ def test_sending_one_message_leaves_the_others_alone(mail, monkeypatch):
 
 @pytest.mark.parametrize("fails", [False, True])
 def test_a_dispatcher_does_not_touch_a_message_another_has_taken_over(mail, monkeypatch, fails):
-    from app import mail_server
+    from app.messages import mail_server
 
     def send(*_args, **_):
         sql("UPDATE core_outbox SET attempts = attempts + 1")  # as the other dispatcher's claim does
@@ -345,7 +345,7 @@ def test_a_dispatcher_does_not_touch_a_message_another_has_taken_over(mail, monk
 
 
 def test_a_webhook_that_was_switched_off_while_a_message_waited_gets_nothing(api_client, monkeypatch):
-    from app import webhook_delivery, webhooks
+    from app.messages import webhook_delivery, webhooks
 
     calls = []
     monkeypatch.setattr(webhook_delivery, "send_delivery", lambda *a: calls.append(a) or {"success": True})
@@ -374,7 +374,7 @@ def test_staff_see_and_retry_one_problem_at_a_time(admin_client, mail):
 
 
 def test_signed_rewrites_subject_when_present_and_handles_missing_subject():
-    from app.outbox import _signed
+    from app.messages.outbox import _signed
 
     with_subject = _signed({"subject": "Notice", "body": "Details"}, "Oakridge")
     assert with_subject == {"subject": "[Oakridge] Notice", "body": "Details\n\nOakridge"}
@@ -384,7 +384,7 @@ def test_signed_rewrites_subject_when_present_and_handles_missing_subject():
 
 
 def test_staff_are_told_only_of_email_that_was_given_up_on(admin_client, mail):
-    from app import outbox
+    from app.messages import outbox
     from app.db import pool
 
     def told():

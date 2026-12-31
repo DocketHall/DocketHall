@@ -25,8 +25,8 @@ from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 
 from ..db import pool
-from ..rows import Conn, Row
-from ..untrusted_text import storable_text
+from ..db.rows import Conn, Row
+from ..text.untrusted_text import storable_text
 from .safe_html import conversion_fingerprint, html_to_plain_text
 
 # What the conversion writes where it could not carry something over, which a person has to replace

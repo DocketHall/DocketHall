@@ -26,7 +26,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from app import updates
+from app.setup import updates
 
 from tests.support.paths import REPO
 
@@ -37,7 +37,7 @@ class UpgradesTests(unittest.TestCase):
     def test_fetch_github_commits_sanitizes_network_errors(self):
         from unittest import mock
 
-        from app import updates
+        from app.setup import updates
 
         with mock.patch("urllib.request.urlopen", side_effect=OSError("internal-proxy-secret.local:3128 refused")):
             commits, err = updates._fetch_github_commits("example/repo")
@@ -59,7 +59,7 @@ class UpgradesTests(unittest.TestCase):
             self.assertEqual(st_mode & 0o007, 0)
 
     def test_updates_repo_validation_and_nofollow_status_read(self):
-        from app import updates
+        from app.setup import updates
 
         for bad_repo in ("", "noslash", "a/b/c", "a/..", "../b", "a/b?x=1", "a/b#frag"):
             commits, err = updates._fetch_github_commits(bad_repo)

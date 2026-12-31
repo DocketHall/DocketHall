@@ -18,23 +18,15 @@ from tests.support.paths import REPO
 APP = REPO / "api" / "app"
 LISTED = REPO / "tests" / "rules" / "table_writes.txt"
 
-# A feature's shared queries live in a module of their own when lower layers use them too.
-PART_OF = {
-    "auth": "auth",
-    "user_queries": "auth",
-    "integration_queries": "integrations",
-    "module_queries": "registry",
-    "webhook_delivery": "webhooks",
-}
 # These make or change the tables of every feature, because that is their job.
-EXEMPT = {"migrations", "server_tables"}
+EXEMPT = {"migrations", "schema_changes"}
 # The tables of server_tables.py, and who writes to them.
 SERVER_TABLES = {
-    "platform_tenants": "tenancy", "rate_limit_hits": "rate_limit", "login_lockout_state": "rate_limit", "revoked_platform_tokens": "auth",
+    "platform_tenants": "tenancy", "rate_limit_hits": "limits", "login_lockout_state": "limits", "revoked_platform_tokens": "auth",
 }
 
 # Core code cannot import the site settings. Backups look for stored files in every table.
-READS_SITE_SETTINGS = {"site_settings", "civic_time", "backup"}
+READS_SITE_SETTINGS = {"site_settings", "values", "backup"}
 
 CREATE = re.compile(r"CREATE TABLE (?:IF NOT EXISTS )?(?:public\.)?(\w+)")
 WRITE = re.compile(r"\b(?:INSERT INTO|UPDATE|DELETE FROM)\s+(?:ONLY\s+)?(?:public\.)?(\w+)")
@@ -45,8 +37,7 @@ def _feature(path):
     parts = path.relative_to(APP).parts
     if parts[0] == "modules" and len(parts) > 2:  # a module with a folder of its own
         return f"modules/{parts[1]}"
-    name = parts[0].removesuffix(".py")
-    return PART_OF.get(name, name)
+    return parts[0].removesuffix(".py")
 
 
 @cache
@@ -85,7 +76,7 @@ def _writes_to_others():
 
 
 def test_every_table_of_the_server_has_an_owner():
-    source = (APP / "server_tables.py").read_text(encoding="utf-8")
+    source = (APP / "schema_changes/server_tables.py").read_text(encoding="utf-8")
     made = set(re.findall(r"CREATE (?:UNLOGGED )?TABLE IF NOT EXISTS public\.(\w+)", source))
     assert made - {"server_migrations"} == set(SERVER_TABLES)
 

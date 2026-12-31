@@ -17,7 +17,7 @@
 from . import blog, directory, forms, newsletters, notices, pages, parts, tools
 from .directory.seats import BODY_SEATS
 from .directory.queries import CITY_DEPARTMENTS, official_names
-from ...module_parts import (
+from ...registry.module_parts import (
     Account, AccountList, AlertTopic, Alerts, BackupTable, BellItems, Files, Jobs, PublicCard, PublicSite,
     StoredFiles, StoredPdfKind, StoredPdfTable,
 )
@@ -29,7 +29,7 @@ from .migrations import MIGRATIONS
 from .notices import schema as notices_schema
 from .pages import schema as pages_schema
 from ...registry import CivicModule
-from ...rows import Conn
+from ...db.rows import Conn
 
 BACKUP_TABLES: list[BackupTable] = [
     (

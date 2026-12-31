@@ -22,7 +22,7 @@ from tests.support.payments import sql
 
 
 def test_a_short_limit_does_not_erase_a_long_one(api_client, monkeypatch):
-    from app import rate_limit
+    from app.limits import rate_limit
 
     clock = SimpleNamespace(now=10_000.0, monotonic=lambda: clock.now)
     clock.time = clock.monotonic
@@ -50,7 +50,7 @@ def test_a_short_limit_does_not_erase_a_long_one(api_client, monkeypatch):
 
 
 def test_only_old_failures_are_forgotten(api_client, monkeypatch):
-    from app import rate_limit
+    from app.limits import rate_limit
 
     clock = SimpleNamespace(now=10_000.0, monotonic=lambda: clock.now)
     clock.time = clock.monotonic

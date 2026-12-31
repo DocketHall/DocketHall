@@ -14,8 +14,8 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Public photo albums in the public search, found by their own words or by their photos'."""
-from ...rows import Conn
-from ...search_words import each_word
+from ...db.rows import Conn
+from ...text.search_words import each_word
 from .records import PHOTO_ON_SHOW
 
 

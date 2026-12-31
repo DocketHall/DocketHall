@@ -7,7 +7,7 @@ from fastapi import HTTPException
 from PIL import Image, ImageFile
 from pypdf import PdfWriter
 
-from app import picture_process, picture_worker, separate_process
+from app.processes import picture_process, picture_worker, separate_process
 from app.storage import COMPLAINT_FILE, validate_document_upload
 from tests.support.payments import ok
 from tests.support.pdf_files import small_pdf

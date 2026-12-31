@@ -23,8 +23,9 @@ from fastapi import HTTPException
 from PIL import Image
 import pytest
 
-from app import images, picture_process
-from app.child_process import TooMuchOutput
+from app.processes import picture_process
+from app.storage import images
+from app.processes.child_process import TooMuchOutput
 
 
 def webp(size=(8, 8)) -> bytes:

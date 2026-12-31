@@ -332,7 +332,7 @@ def test_the_summary_of_a_change_says_what_got_past_what_was_not_tried_and_what_
 
 
 @pytest.mark.parametrize(("path", "stops"), [
-    ("api/app/payments/late_fees.py", True), ("api/app/money.py", True), ("api/app/sso.py", True), ("api/app/storage/routes.py", True),
+    ("api/app/payments/late_fees.py", True), ("api/app/values/money.py", True), ("api/app/sign_in/sso.py", True), ("api/app/storage/routes.py", True),
     ("api/app/modules/agendas/queries.py", False), ("api/app/payments_report.py", False),
 ])
 def test_only_money_sign_in_and_who_sees_what_stop_a_merge(monkeypatch, capsys, path, stops):

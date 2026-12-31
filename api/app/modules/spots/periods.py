@@ -21,16 +21,16 @@ from datetime import datetime, UTC
 from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 
-from ...dates import box_text, parse_optional_timestamp
-from ... import residency
-from ...ask_first import ask_to_delete
+from ...values.dates import box_text, parse_optional_timestamp
+from ...people import residency
+from ...saving.ask_first import ask_to_delete
 from ...audit import record_audit
-from ...file_use import remove_unused_files
-from ...civic_time import city_timezone
+from ...registry.file_use import remove_unused_files
+from ...values.civic_time import city_timezone
 from ...db import pool
-from ...field_errors import field_error
-from ...reserve_links import is_link_name
-from ...rows import Conn, Row
+from ...values.field_errors import field_error
+from ...registry.reserve_links import is_link_name
+from ...db.rows import Conn, Row
 from . import queries
 from .links import new_link_name, period_link_name
 from .models import PeriodIn

@@ -70,7 +70,7 @@ def test_a_fee_estimate_is_one_amount_or_free(admin_client, fee, shown):
 @pytest.mark.parametrize(("status", "told"), [("ready", 1), ("fulfilled", 1), ("denied", 0)])
 def test_a_first_file_added_after_the_answer_is_emailed_once(admin_client, monkeypatch, status, told):
     sent = []
-    monkeypatch.setattr("app.mail.send_direct_email", lambda to, subject, body, **kw: sent.append(body))
+    monkeypatch.setattr("app.messages.mail.send_direct_email", lambda to, subject, body, **kw: sent.append(body))
     url = new_request(admin_client)
     sql("UPDATE public_records_requests SET requester_email = 'pat@example.com' WHERE id = %s", int(url.rsplit("/", 1)[1]))
     ok(agree(admin_client, "PATCH", url, json={"status": status, "response_notes": "Being copied."}))

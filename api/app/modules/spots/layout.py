@@ -20,16 +20,16 @@ from fastapi import HTTPException
 from psycopg.errors import UniqueViolation
 
 from ... import registry
-from ...ask_first import ask_to_delete
+from ...saving.ask_first import ask_to_delete
 from ...audit import record_audit
 from ...db import pool
-from ...field_errors import field_error
-from ...offers import PermitSales
-from ...rows import Conn
+from ...values.field_errors import field_error
+from ...registry.offers import PermitSales
+from ...db.rows import Conn
 from . import queries
 from .models import GroupIn, GroupPatch, MapIn, MapPatch, SpotPatch
 from .orders import expire_holds
-from ...words import counted
+from ...text.words import counted
 
 MAX_SPOTS_IN_GROUP = 2000
 

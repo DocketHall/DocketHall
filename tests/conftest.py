@@ -160,8 +160,8 @@ _started = None
 @pytest.fixture(autouse=True)
 def _isolated_database(request):
     """Every test starts from a freshly installed city, whatever ran before it."""
-    from app import rate_limit
-    from app.lookup_guard import forget_wrong_guesses
+    from app.limits import rate_limit
+    from app.limits.lookup_guard import forget_wrong_guesses
 
     global _started
     forget_wrong_guesses()

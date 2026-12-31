@@ -20,9 +20,9 @@ from fastapi import HTTPException, Request
 
 from ...audit import record_audit
 from ...db import pool
-from ...field_errors import field_error
-from ...money import format_cents
-from ...payment_receipts import email_payment_receipt
+from ...values.field_errors import field_error
+from ...values.money import format_cents
+from ...payments.payment_receipts import email_payment_receipt
 from .activity import log_activity
 from .models import FEE_CATEGORIES, FEE_ENTRY_TYPES, FEE_ITEM_STATUSES, FeeEntryIn
 from .fees import (
@@ -47,8 +47,8 @@ from .credit_notices import tell_applicant_of_credit
 from .loading import get_permit_or_404
 from .schema import FINISHED_PERMIT_STATUSES
 from .status_changes import maybe_auto_issue_permit
-from ...rows import Conn, returned_row
-from ...words import in_sentence, words_for
+from ...db.rows import Conn, returned_row
+from ...text.words import in_sentence, words_for
 
 # A finished permit takes no new charges. Money received, money returned and waivers are still recorded on it.
 _SETTLING_ENTRY_TYPES = ("payment", "refund", "escrow_refund", "waiver")

@@ -16,8 +16,8 @@
 """Telling a customer that a bill has been issued to them."""
 """What an applicant is told about each status of a permit: a headline, a plain sentence and what to do next."""
 
-from ...dates import shown_date
-from ...money import format_cents
+from ...values.dates import shown_date
+from ...values.money import format_cents
 from .certificate_rule import latest_inspections
 from .schema import REVIEW_PERMIT_STATUSES
 

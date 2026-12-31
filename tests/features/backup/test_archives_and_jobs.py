@@ -142,7 +142,7 @@ def test_readiness_counts_a_backup_reminder_and_needs_working_email(admin_client
 
 
 def test_daily_job_runs_once_a_day_across_restarts(db):
-    from app import job_runs
+    from app.monitoring import job_runs
 
     key = "test_job"
     db("DELETE FROM core_job_runs WHERE job_key = %s", (key,))

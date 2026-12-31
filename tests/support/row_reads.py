@@ -24,7 +24,7 @@ by_position: list[str] = []
 
 
 def watch_row_reads() -> None:
-    from app.rows import Row
+    from app.db.rows import Row
 
     read = Row.__getitem__
 

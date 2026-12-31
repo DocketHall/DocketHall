@@ -25,9 +25,9 @@ from fastapi import HTTPException
 from psycopg import sql
 
 from ..db import pool
-from ..module_parts import AssistantTool, RecordToChange
-from ..rows import Conn
-from ..tool_helpers import find_cms_record, require_new_title
+from ..registry.module_parts import AssistantTool, RecordToChange
+from ..db.rows import Conn
+from ..registry.tool_helpers import find_cms_record, require_new_title
 from .action_text import action_value_text
 from .catalog import find_tool
 

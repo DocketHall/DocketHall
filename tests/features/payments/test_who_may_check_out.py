@@ -115,7 +115,7 @@ def test_an_unverified_address_does_not_make_someone_the_owner(public_cards):
 @pytest.fixture()
 def pay(monkeypatch):
     """Start a checkout, and return its status and what the checkout page was sent."""
-    from app import stripe_api
+    from app.payments import stripe_api
 
     forms = []
     monkeypatch.setenv("APP_BASE_URL", "https://city.example")

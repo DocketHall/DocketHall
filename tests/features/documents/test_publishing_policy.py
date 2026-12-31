@@ -26,7 +26,7 @@ from unittest.mock import MagicMock
 
 import pymupdf
 import pytest
-from app.ask_first import AskFirst
+from app.saving.ask_first import AskFirst
 from app.db import pool
 from app.pdf_accessibility.web_page import _clean_companion_body_html, _render_companion_html_page
 from app.pdf_accessibility.companions import (

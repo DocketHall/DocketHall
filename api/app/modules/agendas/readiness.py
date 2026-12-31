@@ -19,11 +19,11 @@ Publishing checks the same things again and refuses at the first; see ``publishi
 """
 from fastapi import APIRouter, Depends
 
-from ...civic_time import city_now
+from ...values.civic_time import city_now
 from ...db import pool
 from ...pdf_accessibility import companions as pdf_companions
-from ...rows import Conn
-from ...words import counted
+from ...db.rows import Conn
+from ...text.words import counted
 from .helpers import get_staff_user, images_without_description, load_preferences, media_row, media_text_problem
 from .publishing import posting_deadline
 from .queries import agenda_details

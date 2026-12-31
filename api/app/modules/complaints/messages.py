@@ -18,11 +18,11 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 
-from ... import mail
+from ...messages import mail
 from ...auth.roles import has_permission
 from ...db import pool
-from ...mail import send_notification_email
-from ...rows import Conn, Row
+from ...messages.mail import send_notification_email
+from ...db.rows import Conn, Row
 from . import queries
 from .case_status import CLOSED
 from .case_view import (

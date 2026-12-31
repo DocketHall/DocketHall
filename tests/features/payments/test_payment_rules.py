@@ -24,10 +24,10 @@ import time
 import uuid
 
 import pytest
-from app import stripe_api
+from app.payments import stripe_api
 from app.db import pool
 from app.modules.citations.bills import bill_fine
-from app import lookup_guard
+from app.limits import lookup_guard
 from tests.support.questions import agree
 from tests.support.payments import post_bill
 from tests.support.pdf_files import small_pdf

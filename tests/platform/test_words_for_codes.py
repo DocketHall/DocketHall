@@ -17,7 +17,7 @@
 
 import pytest
 
-from app.words import in_sentence, words_for
+from app.text.words import in_sentence, words_for
 from tests.support.payments import make_bill, ok, sql
 
 

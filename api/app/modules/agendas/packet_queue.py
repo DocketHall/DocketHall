@@ -27,8 +27,8 @@ import logging
 from fastapi import HTTPException
 
 from ...db import pool
-from ...render_limits import RenderFailed
-from ...rows import Conn, Row
+from ...processes.render_limits import RenderFailed
+from ...db.rows import Conn, Row
 
 logger = logging.getLogger(__name__)
 

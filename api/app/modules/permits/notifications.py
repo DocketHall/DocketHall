@@ -16,16 +16,16 @@
 """Action items about permits for the notification bell."""
 from __future__ import annotations
 
-from ...search_words import containing
-from ...money import format_cents
-from ...dates import in_words
-from ...public_names import STAFF_BYLINE, names_for_public
-from ...notification_items import MOST_OF_A_KIND, ActionItem, Bell, permit_label, snippet
+from ...text.search_words import containing
+from ...values.money import format_cents
+from ...values.dates import in_words
+from ...people.public_names import STAFF_BYLINE, names_for_public
+from ...registry.notification_items import MOST_OF_A_KIND, ActionItem, Bell, permit_label, snippet
 from ...sla import evaluate_sla_alerts
 from .visit_rules import visit_state
 from .schema import FINISHED_PERMIT_STATUSES
 from .links import own_permit_link, staff_contractor_link, staff_permit_link
-from ...words import in_sentence
+from ...text.words import in_sentence
 
 
 def resident_permit_items(bell: Bell, has_messages: bool) -> list[ActionItem]:

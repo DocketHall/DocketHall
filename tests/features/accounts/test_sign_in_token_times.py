@@ -29,7 +29,7 @@ TENANT = "11111111-1111-1111-1111-111111111111"
     (-60, 300, True), (None, 300, True), (10, 300, True), (3600, 7200, False), (-7200, -3600, False),
 ])
 def test_a_token_is_accepted_only_while_it_is_valid(api_client, monkeypatch, start, end, accepted):
-    from app import sso_oidc
+    from app.sign_in import sso_oidc
     from cryptography.hazmat.primitives.asymmetric import rsa
 
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -52,7 +52,7 @@ def test_a_token_is_accepted_only_while_it_is_valid(api_client, monkeypatch, sta
 
 
 def test_a_sign_in_that_microsoft_refused_clears_what_the_browser_kept(anon_client):
-    from app.sso import _STATE_COOKIE
+    from app.sign_in.sso import _STATE_COOKIE
 
     res = anon_client.get("/api/auth/o365/callback?error=access_denied", follow_redirects=False)
     assert res.status_code == 302

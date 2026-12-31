@@ -20,15 +20,15 @@ from collections import Counter
 
 from .. import audit, registry
 from ..db import pool
-from ..notifications import pending_action_items
-from ..offers import MeetingDefaults
-from ..module_switches import ModuleToggleIn, change_module
+from ..accounts.notifications import pending_action_items
+from ..registry.offers import MeetingDefaults
+from ..registry.module_switches import ModuleToggleIn, change_module
 from ..site_settings.general import update_general_preferences
 from ..site_settings.models import GeneralPreferencesIn
-from ..tool_call import ToolCall, ToolResult
-from ..tool_helpers import text_arg
-from ..untrusted_text import wrap_untrusted
-from ..users import UpdateUserIn, change_account
+from ..registry.tool_call import ToolCall, ToolResult
+from ..registry.tool_helpers import text_arg
+from ..text.untrusted_text import wrap_untrusted
+from ..accounts.users import UpdateUserIn, change_account
 
 
 def toggle_module(args: dict, user: dict) -> ToolResult:

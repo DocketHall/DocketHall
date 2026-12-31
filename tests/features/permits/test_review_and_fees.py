@@ -30,7 +30,7 @@ from tests.support.platform import stored
 from tests.support.days import day
 from tests.support.questions import agree
 
-from app.dates import in_words
+from app.values.dates import in_words
 
 
 def _catalog(admin, *, fee="", **type_fields):

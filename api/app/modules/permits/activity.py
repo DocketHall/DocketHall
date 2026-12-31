@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """The history shown on a permit."""
-from ...rows import Conn
+from ...db.rows import Conn
 
 
 def log_activity(conn: Conn, permit_id: int, action: str, username: str, note: str) -> None:

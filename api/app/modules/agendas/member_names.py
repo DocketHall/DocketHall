@@ -21,8 +21,8 @@ from __future__ import annotations
 
 import re
 
-from ...public_names import ANONYMOUS_NAME, public_author_name
-from ...rows import Conn
+from ...people.public_names import ANONYMOUS_NAME, public_author_name
+from ...db.rows import Conn
 from . import queries
 
 UNNAMED_MEMBER = "Council Member"

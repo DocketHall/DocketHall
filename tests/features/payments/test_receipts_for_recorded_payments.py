@@ -17,8 +17,8 @@
 
 import pytest
 
-from app.civic_time import city_today
-from app.dates import in_words
+from app.values.civic_time import city_today
+from app.values.dates import in_words
 from tests.support.mail import collect, to
 from tests.support.payments import make_bill, make_permit, make_registration, make_reservation, ok, sql
 from tests.support.questions import agree

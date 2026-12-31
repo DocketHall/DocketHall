@@ -18,16 +18,16 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from psycopg import sql
 
-from ...money import read_cents
+from ...values.money import read_cents
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
 from ...auth.sessions import in_person, require_permission
-from ...civic_time import city_today
-from ...dates import parse_optional_date
+from ...values.civic_time import city_today
+from ...values.dates import parse_optional_date
 from ...db import pool
-from ...mail import send_direct_email, send_notification_email
-from ...rows import Conn, Row, returned_row
+from ...messages.mail import send_direct_email, send_notification_email
+from ...db.rows import Conn, Row, returned_row
 from .contractor_changes import may_email_staff_about, refuse_barred_contractor, save_contractor, typed_changes, unused_license_number
 from .contractor_uploads import store_contractor_document
 from .contractors import (
@@ -38,7 +38,7 @@ from .contractors import (
 )
 from .models import ContractorSelfPatchIn, ContractorSelfRegisterIn
 from .links import staff_contractor_link
-from ...words import in_sentence
+from ...text.words import in_sentence
 from .staff_answers import MyContractorOut
 
 router = APIRouter()

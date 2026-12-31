@@ -21,7 +21,7 @@ from zoneinfo import ZoneInfo
 from fastapi import HTTPException
 import pytest
 
-from app.dates import date_text, iso_date, parse_date, parse_optional_date, parse_optional_timestamp, read_date, require_order
+from app.values.dates import date_text, iso_date, parse_date, parse_optional_date, parse_optional_timestamp, read_date, require_order
 from tests.support.payments import ok
 from tests.support.website import picture
 

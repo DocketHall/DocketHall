@@ -34,22 +34,17 @@ FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 # docs/ARCHITECTURE.md says what belongs in each.
 LAYERS = {
     "core": """
-        answers ask_first audit audit_names bounded_types child_process civic_time contact_answers crypto csv_utils dates db document_privacy document_privacy_worker
-        email_addresses env
-        external_search facility_answers field_errors http_client images key_masks locks metrics migration money observability page_reader paging performance_groups phone_numbers picture_process picture_worker read_deadline render_limits rental_modes request_memory
-        rows saved_secrets search_words separate_process server_tables slugs stand_ins storage tenancy tenant_state text_to_cents text_to_dates tool_call two_editors unique_names untrusted_text web_addresses words writes
+        answers audit credentials db env monitoring other_sites processes saving schema_changes storage tenancy text values
     """,
     "services": """
-        announcements auth body_guard confirm_pages email_layout feature_gate file_use integration_queries integrations job_runs lookup_guard mail mail_server module_answers module_checks module_parts module_queries module_switches newsletter_digest_layout newsletter_digests notification_items offers outbox
-        payable payment_links payment_receipts pdf pdf_accessibility positions public_limits public_names rate_limit receipts registry registry_models registry_routes reserve_links residency saved_contact site_settings
-        stripe_api subscriptions subscriptions_models told tool_helpers user_queries webhook_delivery webhooks
+        auth integrations limits messages pdf pdf_accessibility people registry site_settings subscriptions
     """,
     "features": """
-        branding branding_models docs docs_models payments sla
+        branding docs payments sla
     """,
     "app": """
-        ai_assistant audit_routes background backup city_modules main main_models mcp middleware migrations modules
-        my_account new_city notifications residency_routes search search_models sign_in sso sso_models sso_oidc startup updates upgrade_check users worker
+        accounts ai_assistant background backup city_modules main main_models mcp middleware migrations modules search
+        setup sign_in upgrade_check worker
     """,
 }
 LAYER_OF = {name: rank for rank, names in enumerate(LAYERS.values()) for name in names.split()}

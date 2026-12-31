@@ -13,12 +13,12 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""What the endpoints for signed-in people answer. See ``app/answers.py``."""
+"""What the endpoints for signed-in people answer. See ``app/answers/__init__.py``."""
 
 from __future__ import annotations
 
 from ...answers import LEFT_OUT, Answer
-from ...rental_modes import RentalMode
+from ...answers.rental_modes import RentalMode
 from .values import FeeStatus, ProgramStatus, RegistrationStatus, ReservationStatus
 
 

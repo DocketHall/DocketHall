@@ -22,7 +22,7 @@ import time
 from types import SimpleNamespace
 
 import pytest
-from app import sso_oidc
+from app.sign_in import sso_oidc
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from tests.features.accounts.test_microsoft_sign_in import _b64u, _make_signed_jwt

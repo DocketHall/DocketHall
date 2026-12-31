@@ -20,11 +20,11 @@ import time
 
 from fastapi import HTTPException
 
-from ...stand_ins import STRIPE
+from ...text.stand_ins import STRIPE
 from ...env import constant_time_equal
-from ...payable import Charge, PayableItem, PayableKind
+from ...registry.payable import Charge, PayableItem, PayableKind
 from ...registry import is_module_enabled
-from ...rows import Conn
+from ...db.rows import Conn
 from . import queries
 from .links import spot_order_page
 from .orders import confirm_order, send_confirmation

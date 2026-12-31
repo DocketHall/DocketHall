@@ -17,9 +17,9 @@
 
 from fastapi import HTTPException
 
-from ..money import format_dollars
-from ..external_search import normalize_external_urls
-from ..saved_secrets import ask_to_replace_secrets
+from ..values.money import format_dollars
+from ..other_sites.external_search import normalize_external_urls
+from ..credentials.saved_secrets import ask_to_replace_secrets
 from . import queries
 from .models import AiConfigIn
 from .providers import (

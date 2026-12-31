@@ -100,7 +100,7 @@ def test_a_see_through_picture_stays_see_through(upload):
 def test_a_picture_that_cannot_be_cleaned_is_not_stored(upload, monkeypatch, fmt):
     import subprocess
 
-    from app import picture_process
+    from app.processes import picture_process
 
     monkeypatch.setattr(picture_process, "run_limited", lambda *_, **__: subprocess.CompletedProcess([], 1, b"", b"broken data stream"))
     refused(upload(picture(fmt, private=True)), "Invalid or unsupported")

@@ -22,13 +22,13 @@ from typing import NamedTuple
 from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 
-from ...dates import date_text, day_from, iso_date, require_order
-from ... import mail
-from ...ask_first import ask_first
+from ...values.dates import date_text, day_from, iso_date, require_order
+from ...messages import mail
+from ...saving.ask_first import ask_first
 from ...audit import record_audit
 from ...db import pool
-from ...money import format_cents, to_cents
-from ...payable import LateFeeRule
+from ...values.money import format_cents, to_cents
+from ...registry.payable import LateFeeRule
 from ...payments import late_fees
 from ...pdf_accessibility.status import other_format_html
 from ...payments.bill_emails import email_new_bill, is_past_due, waits_for_release
@@ -38,7 +38,7 @@ from ...payments.bill_queries import BILL_COLS as _BILL_COLS
 from ...payments.bill_status import owed_cents
 from ...payments.bill_queries import insert_bill, mark_released
 from ...payments.carried_debt import roll_over_earlier_statements
-from ...rows import Conn, Row
+from ...db.rows import Conn, Row
 from . import queries
 from .statement_pdfs import render_utility_batch_pdf
 from .balances import BACKWARDS_READING, dropped_balance_message, drops_balance
@@ -46,7 +46,7 @@ from .common import to_decimal, row_to_account, row_to_settings
 from .models import GenerateBillIn, MeterReadingIn
 from .billed_periods import service_period, statement_description
 from .rates import LineItemOverrideIn, late_fee_label, late_fee_on, RatesMissing, calculate_utility_charges, credit_note, line_items_total, off_typed, rates_note, use_credit
-from ...words import counted
+from ...text.words import counted
 
 
 # ------------------------------------------------------------------ one statement

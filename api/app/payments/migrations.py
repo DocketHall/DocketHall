@@ -17,8 +17,8 @@
 from collections.abc import Callable
 from dataclasses import dataclass
 
-from ..migration import Migration
-from ..rows import Conn
+from ..schema_changes.migration import Migration
+from ..db.rows import Conn
 
 BILL_PARTS = """
 CREATE TABLE IF NOT EXISTS citation_bills (

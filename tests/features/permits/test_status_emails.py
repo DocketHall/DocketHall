@@ -18,7 +18,7 @@
 
 import pytest
 
-from app.dates import in_words
+from app.values.dates import in_words
 from app.modules.permits.inspections import _result_text
 from app.modules.permits.schema import INSPECTION_RESULTS, STORED_PERMIT_STATUSES
 from app.modules.permits.status_emails import status_news

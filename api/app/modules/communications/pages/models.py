@@ -16,7 +16,7 @@
 """What the staff page and quick link endpoints accept."""
 from pydantic import BaseModel, Field
 
-from ....bounded_types import RequiredText
+from ....values.bounded_types import RequiredText
 
 
 class PageIn(BaseModel):

@@ -16,8 +16,8 @@
 """Who sits on a council or board: its filled seats, or else the elected people the directory lists under its name."""
 from __future__ import annotations
 
-from ....offers import BodySeats
-from ....rows import Conn
+from ....registry.offers import BodySeats
+from ....db.rows import Conn
 
 
 def _members(conn: Conn, body: str) -> list[str]:

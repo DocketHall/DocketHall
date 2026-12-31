@@ -23,9 +23,9 @@ from zoneinfo import ZoneInfo
 
 from fastapi import HTTPException
 
-from ...civic_time import city_timezone, parse_clock
+from ...values.civic_time import city_timezone, parse_clock
 from ...db import pool
-from ...rows import Conn
+from ...db.rows import Conn
 from . import queries
 from .meetings import meetings_are_public, published_meeting
 

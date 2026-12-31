@@ -85,7 +85,7 @@ class ProviderAndSpendingTests(unittest.TestCase):
         from app.modules.communications.notices import NoticeResponseIn
         from app.modules.citations.routes import ContestCitationIn
         from app.modules.records.models import FoiaRequestIn
-        from app.webhooks import _validate_webhook_events
+        from app.messages.webhooks import _validate_webhook_events
         from fastapi import HTTPException
         from pydantic import ValidationError
 

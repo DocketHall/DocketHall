@@ -21,7 +21,7 @@ from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
 from ...db import pool
-from ...paging import Search, cut_page
+from ...answers.paging import Search, cut_page
 from ...registry import require_public_card_enabled
 from ...storage import RECORD_FILE, read_upload
 from . import documents, files

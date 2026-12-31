@@ -23,7 +23,7 @@ from collections.abc import Callable
 from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.responses import Response
 
-from ...confirm_pages import email_link_page
+from ...messages.confirm_pages import email_link_page
 from ...auth.sessions import current_user
 from ...auth.roles import has_permission
 from ...db import pool
@@ -35,7 +35,7 @@ from ...storage import (
 )
 from ...pdf.check import _PDF_CHECK_SEMAPHORE, _TENANT_CHECK_LIMITER, check_pdf_compliance
 from ...registry import is_module_enabled, is_public_card_enabled, require_public_card_enabled
-from ...render_limits import RenderGate, render_gate
+from ...processes.render_limits import RenderGate, render_gate
 from ...tenancy import get_current_tenant_slug, tenant_object_key
 from ... import storage
 from .agenda_pdf import build_agenda_packet_pdf, build_minutes_pdf

@@ -28,10 +28,10 @@ An API request then passes, in this order (`api/app/main.py`):
 2. **Rate limit, logging and security headers.**
 3. **Origin check** for requests that change something.
 4. **Demo guard**, which refuses infrastructure changes in demo mode.
-5. **Body limits** (`body_guard.py`): 1 MiB, more for a file upload by someone signed in. A module says which of its screens save more text (`long_texts`).
-6. **Feature switches** (`feature_gate.py`), then, for a module's routes, a check that the module is on.
+5. **Body limits** (`middleware/body_guard.py`): 1 MiB, more for a file upload by someone signed in. A module says which of its screens save more text (`long_texts`).
+6. **Feature switches** (`registry/feature_gate.py`), then, for a module's routes, a check that the module is on.
 7. **The route**, which states who may call it, usually with `Depends(require_permission(...))`.
-8. **The answer**, which has the fields of the route's `response_model` (`answers.py`). A page for the public sends only the fields that its `PublicAnswer` names. For somebody signed in, an `Answer` that does not fit its model is still sent, and logged; in the tests it fails. `web/openapi.json` describes all of them, and the web app's types are made from it ([how](TYPESCRIPT.md#the-apis-types)).
+8. **The answer**, which has the fields of the route's `response_model` (`answers/`). A page for the public sends only the fields that its `PublicAnswer` names. For somebody signed in, an `Answer` that does not fit its model is still sent, and logged; in the tests it fails. `web/openapi.json` describes all of them, and the web app's types are made from it ([how](TYPESCRIPT.md#the-apis-types)).
 
 ## Tenancy
 
@@ -40,8 +40,8 @@ Each city has its own PostgreSQL schema. The default city uses `public`; others 
 - `tenancy.tenant_context(slug, schema)` sets the current city.
 - `db.pool.connection()` gives a connection that finds that schema's tables, so queries do not name it. On a server with several cities it refuses work that has no current city.
 - A request holds one database connection at a time. Pass `conn` on, or use `db.pool.reading()` for a short read that may run inside someone else's `with`. Requests that hold one and wait for another stop each other when many come at once. The tests fail on it.
-- `db.raw_connection()` finds the tables in `public`. Use it only for data shared by all cities. Those tables are in `server_tables.py`, with migrations of their own.
-- What many functions look up for one page, such as which modules are on, is read once in a request (`request_memory.py`). Whoever changes it calls `forget`.
+- `db.raw_connection()` finds the tables in `public`. Use it only for data shared by all cities. Those tables are in `schema_changes/server_tables.py`, with migrations of their own.
+- What many functions look up for one page, such as which modules are on, is read once in a request (`db/request_memory.py`). Whoever changes it calls `forget`.
 - `storage.get_storage_client()` prefixes file keys with `tenants/<slug>/` for every city but the default. Always use it for files.
 - Work that runs outside a request, including background threads, must enter a tenant context itself.
 
@@ -51,7 +51,7 @@ Each city has its own PostgreSQL schema. The default city uses `public`; others 
 
 ## Modules
 
-A module is a feature a city can turn off. Each is a `CivicModule` (`registry.py`), which lists what the feature adds to the shared parts of the app: its routers, tables, permissions, feature switches, menu entries and backup tables, and six groups for the rest: `public` (the city's website), `account` (My Account), `alerts` (who is told what), `billing`, `files` (what is in storage) and `jobs` (background work). The types are in `module_parts.py`, and for payments in `payable.py`. Leave out what the module does not have:
+A module is a feature a city can turn off. Each is a `CivicModule` (`registry/`), which lists what the feature adds to the shared parts of the app: its routers, tables, permissions, feature switches, menu entries and backup tables, and six groups for the rest: `public` (the city's website), `account` (My Account), `alerts` (who is told what), `billing`, `files` (what is in storage) and `jobs` (background work). The types are in `registry/module_parts.py`, and for payments in `registry/payable.py`. Leave out what the module does not have:
 
 ```python
 MODULE = CivicModule(
@@ -67,7 +67,7 @@ MODULE = CivicModule(
 )
 ```
 
-mypy finds a misspelt field or key. The server does not start when a module contradicts itself or another (`module_checks.py`): a menu item for a switch that does not exist, a stored file that no backup has, or two modules with the same permission. A module's assistant tool may not have the name of a shared one either (`ai_assistant/catalog.py`).
+mypy finds a misspelt field or key. The server does not start when a module contradicts itself or another (`registry/module_checks.py`): a menu item for a switch that does not exist, a stored file that no backup has, or two modules with the same permission. A module's assistant tool may not have the name of a shared one either (`ai_assistant/catalog.py`).
 
 `modules/__init__.py` finds them by looking in `api/app/modules/`, so nothing else lists them:
 
@@ -126,7 +126,7 @@ A module can also add to these shared screens and jobs, each through a field of 
 | Help guides | `help_docs/` in the module's folder. Only cities that have the module see them |
 | Addresses that close with a feature switch | `routes` in that entry of `features` |
 
-Shared pages, except the deadline alerts, ask a module through `answer_of` (`module_answers.py`), so one that fails is left out, logged and sent as an error alert while the rest of the page still shows. Shared code asks every module for what it supplies and does not name one. `tests/rules/test_module_names.py` fails when it does. Every feature a city can turn off is a module of this kind. Only the AI assistant is not: its code is in `ai_assistant/`, because shared code and every module's tools use it. `tests/fixtures/modules/garden_plots/` is a small made-up module that the tests add and use without a change to shared code.
+Shared pages, except the deadline alerts, ask a module through `answer_of` (`registry/module_answers.py`), so one that fails is left out, logged and sent as an error alert while the rest of the page still shows. Shared code asks every module for what it supplies and does not name one. `tests/rules/test_module_names.py` fails when it does. Every feature a city can turn off is a module of this kind. Only the AI assistant is not: its code is in `ai_assistant/`, because shared code and every module's tools use it. `tests/fixtures/modules/garden_plots/` is a small made-up module that the tests add and use without a change to shared code.
 
 Code every city needs, such as sign-in, users, payments and backups, is not a module. It is included directly in `main.py`.
 
@@ -136,19 +136,19 @@ Some areas of that shared code are split by job; import each name from the modul
 - `modules/permits/`: `loading.py` and `related_records.py` (reading), `queries.py` (the lists and lookups shared by the screens and the assistant), `applications.py` (applying and submitting), `custom_fields.py` (a type's own fields), `edits.py` (what staff change), `fees.py`, `fee_ledger.py` (adding to the fee ledger), `fee_changes.py` (changing it), `contractors.py`, `contractor_changes.py`, `workflow.py`, `status_changes.py`, `decision_deadline.py` (how long the city has to decide) and `notices.py`. The routes are in `routes.py` and the `*_routes.py` files, put together in `all_routes.py`. The assistant's checks of a permit are in `ai_reviews.py`, with their routes in `ai_review_routes.py`.
 - `ai_assistant/`: `conversation.py` (asks the model and runs its tools), `providers.py` (calls the model, within the daily budget), `provider_formats.py` (each provider's request and reply), `prompts.py` (what the model is told), `streaming.py` (sends the answer as it comes), `confirmations.py` (signs and runs proposed changes), `provider_settings.py`, and `queries.py` for its SQL. The routes are in `routes.py` and `settings_routes.py`. A feature that wants a report written uses `staff_reports.py` and nothing else from it.
 - `mcp/`: an experimental MCP server at `/api/mcp`, which lets an outside AI program use the assistant's tools with a personal access token. Both are off unless `ENABLE_EXPERIMENTAL_FEATURES` is set.
-- Webhooks: `webhooks.py` is the settings and queues events; `webhook_delivery.py` sends them.
-- Stripe: `stripe_api.py` holds the settings and sends requests; `payments/` starts a checkout and records what Stripe collected. What can be paid for is in each feature's `online_payments.py` (bills: `payments/bill_checkout.py`), or a module's own folder, listed in `billing.payables` of its `CivicModule` using the types in `payable.py`.
+- Webhooks: `messages/webhooks.py` is the settings and queues events; `messages/webhook_delivery.py` sends them.
+- Stripe: `payments/stripe_api.py` holds the settings and sends requests; `payments/` starts a checkout and records what Stripe collected. What can be paid for is in each feature's `online_payments.py` (bills: `payments/bill_checkout.py`), or a module's own folder, listed in `billing.payables` of its `CivicModule` using the types in `registry/payable.py`.
 - Permits that come with a purchase, such as a rental, are issued and revoked through the `PermitSales` offer (`modules/permits/sold_permits.py`).
 - A file somebody else may later open: `document_privacy.without_private_details` removes the place of a photo and the author of a document, or refuses the file and says what to send instead.
 - A program that reads a file somebody sent is started with `child_process.run_limited`: it is stopped when it takes too long or answers with too much, and it is the first to go when memory runs out.
-- PDFs: `pdf/` checks, reads (with OCR in `ocr.py`) and builds them; both folders open a stored or uploaded PDF only in a separate process with time and memory limits (`app/separate_process.py` starts `document_worker.py`, or `pdf_accessibility/repair_worker.py`); `pdf_accessibility/` repairs stored ones and publishes web versions, and knows them only through `Files.pdfs`.
-- Email: `mail.py` queues messages, `mail_server.py` holds the saved server settings and SMTP delivery, and `integrations/` is the provider settings screens.
+- PDFs: `pdf/` checks, reads (with OCR in `ocr.py`) and builds them; both folders open a stored or uploaded PDF only in a separate process with time and memory limits (`app/processes/separate_process.py` starts `document_worker.py`, or `pdf_accessibility/repair_worker.py`); `pdf_accessibility/` repairs stored ones and publishes web versions, and knows them only through `Files.pdfs`.
+- Email: `messages/mail.py` queues messages, `messages/mail_server.py` holds the saved server settings and SMTP delivery, and `integrations/` is the provider settings screens.
 
 ### When one module uses another
 
 A module may be off, or its folder may be gone, so no module imports another. What one may use of another is an offer:
 
-1. `offers.py` has a frozen dataclass for each kind, made of typed functions, and the types those functions take.
+1. `registry/offers.py` has a frozen dataclass for each kind, made of typed functions, and the types those functions take.
 2. The module that does the work lists one in `CivicModule.offers`. Its functions take the caller's connection, so both changes are saved together.
 3. The module that uses it asks `registry.find_offer(<the class>)`, and carries on when the answer is None. A page leaves that part out. An action that cannot do without it answers 404.
 
@@ -219,29 +219,51 @@ Each module or package directly under `api/app/` is in one layer, and may import
 | Layer | What belongs there |
 | --- | --- |
 | App | What puts features together: `main.py`, the worker and background loops, `modules/`, the AI assistant, search, notifications, backups |
-| Features | One subject each: the modules in `modules/`, and what every city has, such as `payments/`, `docs.py` and `sla.py`. A module never imports another |
-| Services | What features share: `auth/`, `registry.py`, `site_settings/` (city name, time zone, logo, colors, alert banner, home page text), the PDF tools, email, the outbox, webhooks, rate limits |
-| Core | What everything uses, such as `db.py`, `tenancy.py`, `storage/`, `audit.py` and `money.py` |
+| Features | One subject each: the modules in `modules/`, and what every city has, such as `payments/`, `docs/` and `sla.py`. A module never imports another |
+| Services | What features share: `auth/`, `registry/`, `site_settings/` (city name, time zone, logo, colors, alert banner, home page text), the PDF tools, email, the outbox, webhooks, rate limits |
+| Core | What everything uses, such as `db/`, `tenancy.py`, `storage/`, `audit/` and `values/money.py` |
+
+Files at the top of `api/app/` are either started by themselves (`main.py`, `worker.py`, `city_modules.py`, `upgrade_check.py`), or one subject that needs no folder. Shared code is in packages, each with a first line that says what belongs there:
+
+| Package | What is in it |
+| --- | --- |
+| `values/` | One kind of value each: dates, the city's time, money, addresses, phone numbers, and the errors that name a field |
+| `text/` | The words for stored codes, search words, text that outsiders wrote |
+| `db/` | The connection pool, rows, locks, and what a request has read already |
+| `saving/` | Asking first, two people who edit one record, one-row statements |
+| `schema_changes/` | The kinds of migration, and the tables that all cities share |
+| `answers/` | The bases of the response models, paging, spreadsheets |
+| `credentials/` | Encrypting saved secrets, and masking them |
+| `processes/` | Running work on uploaded files in a separate process |
+| `other_sites/` | Calling outside services and reading other websites |
+| `monitoring/` | Logs, basic numbers, when each daily job ran |
+| `registry/` | The modules: what each can supply, their switches, offers, and what their assistant tools share |
+| `limits/` | How often somebody may ask |
+| `messages/` | Email, text messages and webhooks |
+| `subscriptions/` | Who signed up for what, announcements, the newsletter |
+| `people/` | Residency, saved contact details, names shown to the public |
+| `accounts/` | Users, My Account, notifications, the audit log's screen |
+| `setup/` | What is done to a server or city before it serves anybody |
 
 `tests/rules/test_import_boundaries.py` lists every name by layer and fails on an import that goes up or makes a loop. A new module needs a line there. There are no exceptions: move the shared code down a layer, or have the feature register what the other code needs, as `StoredPdfKind` and `PayableKind` do. That rule covers Python imports only.
 
-**Tables:** only the feature that owns a table writes to it, and only the owner's module reads it. The owner is whichever one creates the table. Every module may read the accounts, the audit log, the list of modules and the bills. To use another feature's data, call one of its functions and pass your connection, so that changes are saved together: `payments/bill_queries.py`, `integration_queries.py` (settings of outside services) and `auth/session_queries.py` are examples. If the owner is a module, use [what it offers](#when-one-module-uses-another). `tests/rules/test_table_owners.py` checks writing, and `table_writes.txt` lists the few writes that still break the rule. `tests/rules/test_table_reads.py` checks reading. No other feature reads the `site_settings` table directly: use `site_settings/queries.py`, such as `load_city_title`.
+**Tables:** only the feature that owns a table writes to it, and only the owner's module reads it. The owner is whichever one creates the table. Every module may read the accounts, the audit log, the list of modules and the bills. To use another feature's data, call one of its functions and pass your connection, so that changes are saved together: `payments/bill_queries.py`, `integrations/queries.py` (settings of outside services) and `auth/session_queries.py` are examples. If the owner is a module, use [what it offers](#when-one-module-uses-another). `tests/rules/test_table_owners.py` checks writing, and `table_writes.txt` lists the few writes that still break the rule. `tests/rules/test_table_reads.py` checks reading. No other feature reads the `site_settings` table directly: use `site_settings/queries.py`, such as `load_city_title`.
 
 ### Inside a feature
 
-Only some features have a separate service or query layer (files named `queries.py`, `*_queries.py` or `services.py`; `writes.py` builds their one-row statements). Many route files check the request, apply the rules and run SQL in the same function. `tests/rules/routes_with_sql.txt` lists them, and `test_sql_in_routes.py` fails when one runs more SQL than before or a new one runs any. In new and refactored code, keep routes (request and permission), rules and SQL apart, as `modules/spots/` does. In `payments/` and `users.py` the SQL is apart, but the rules are still beside the routes. See Phase 4 of the [engineering checklist](ENGINEERING_CHECKLIST.md).
+Only some features have a separate service or query layer (files named `queries.py`, `*_queries.py` or `services.py`; `saving/writes.py` builds their one-row statements). Many route files check the request, apply the rules and run SQL in the same function. `tests/rules/routes_with_sql.txt` lists them, and `test_sql_in_routes.py` fails when one runs more SQL than before or a new one runs any. In new and refactored code, keep routes (request and permission), rules and SQL apart, as `modules/spots/` does. In `payments/` and `accounts/users.py` the SQL is apart, but the rules are still beside the routes. See Phase 4 of the [engineering checklist](ENGINEERING_CHECKLIST.md).
 
-What the AI assistant can do is listed by each module in its `tools.py`, or in `ai_assistant/shared_tools.py` for what belongs to none. The work is beside it, in `handlers.py` if it is long. `tool_helpers.py` has what they share. The tool also says what is filled in, which record it changes and who will see the result, so the assistant itself knows nothing about any one tool. A tool that only reads has a `handler`. One that changes data has an `action`, made with `rest_action`, which calls the function the screen's route calls and runs no `INSERT`, `UPDATE` or `DELETE` of its own (`tests/rules/test_assistant_writes.py` checks it). A route cannot be imported by another feature: put its work in a function beside it, as `create_notice` does with `add_notice` in `modules/communications/notices/editing.py` (`tests/rules/test_import_boundaries.py` checks it).
+What the AI assistant can do is listed by each module in its `tools.py`, or in `ai_assistant/shared_tools.py` for what belongs to none. The work is beside it, in `handlers.py` if it is long. `registry/tool_helpers.py` has what they share. The tool also says what is filled in, which record it changes and who will see the result, so the assistant itself knows nothing about any one tool. A tool that only reads has a `handler`. One that changes data has an `action`, made with `rest_action`, which calls the function the screen's route calls and runs no `INSERT`, `UPDATE` or `DELETE` of its own (`tests/rules/test_assistant_writes.py` checks it). A route cannot be imported by another feature: put its work in a function beside it, as `create_notice` does with `add_notice` in `modules/communications/notices/editing.py` (`tests/rules/test_import_boundaries.py` checks it).
 
 ## Database changes
 
-Each feature describes its tables as they were first released, in `TABLES` in its `schema.py` or beside its queries. `new_city.py` makes them in every city, including those that have the module off, and records them in `schema_migrations` as version `0000`, or `<module>:0000`. They change after that only when old migrations are [folded](RELEASE_PROCESS.md#folding-old-migrations) into them: `tests/rules/test_schema_baseline.py` compares them with a recorded hash. Every later change, including a new table, is a migration: in the module's `migrations` if the module owns the table, otherwise in `migrations.py`. Each numbers its own from `0001`, recorded as `0001` or `<module>:0001`. A new city gets the tables and then every migration, so it goes through the same steps as an existing one.
+Each feature describes its tables as they were first released, in `TABLES` in its `schema.py` or beside its queries. `setup/new_city.py` makes them in every city, including those that have the module off, and records them in `schema_migrations` as version `0000`, or `<module>:0000`. They change after that only when old migrations are [folded](RELEASE_PROCESS.md#folding-old-migrations) into them: `tests/rules/test_schema_baseline.py` compares them with a recorded hash. Every later change, including a new table, is a migration: in the module's `migrations` if the module owns the table, otherwise in `migrations.py`. Each numbers its own from `0001`, recorded as `0001` or `<module>:0001`. A new city gets the tables and then every migration, so it goes through the same steps as an existing one.
 
 A module that is added to the app later gets its tables, and the rows it starts with, when the app next starts. A module that is taken out keeps its tables and records in the cities that had it.
 
 A table cannot be made with a foreign key to another module's table, since either module may be missing. The module lists it in `table_links` instead, and it is added once both tables are there. The column is emptied when the other row is deleted.
 
-Add a new table or column to the backup tables too (`tests/rules/test_database.py` checks this). When an older backup is restored, a column it does not have takes its default. A migration that changes data can set `repeat_on_restore`, to run again on what was restored. If it also makes an index that older rows may break, it takes the index away first in `make_way`, as `OneOfEach` in `unique_names.py` does. A column of text that becomes a date uses `TextToDates` in `text_to_dates.py`, which also restores older backups. If a column is renamed or converted in another way, convert it when an older archive is restored.
+Add a new table or column to the backup tables too (`tests/rules/test_database.py` checks this). When an older backup is restored, a column it does not have takes its default. A migration that changes data can set `repeat_on_restore`, to run again on what was restored. If it also makes an index that older rows may break, it takes the index away first in `make_way`, as `OneOfEach` in `schema_changes/unique_names.py` does. A column of text that becomes a date uses `TextToDates` in `schema_changes/text_to_dates.py`, which also restores older backups. If a column is renamed or converted in another way, convert it when an older archive is restored.
 
 The database itself refuses unknown statuses and types, negative amounts and references to missing rows. A new status or type needs a migration that widens its rule before any code writes it.
 
@@ -249,11 +271,11 @@ The database itself refuses unknown statuses and types, negative amounts and ref
 
 A migration that stored data can stop also has a `check`, which lists the rows in its way and only reads. `scripts/deploy.sh` runs these checks for every city, from the new image, before it replaces a running site (`upgrade_check.py`).
 
-The rows a city starts with, such as settings, templates and the first administrator, are added by `add_defaults` when the tables are made, and never again, so what a city deletes stays deleted. `startup.py` does the few things that every start needs: rows for new modules and deadline rules, the server's email settings, deleting expired sessions, and samples on a demo site.
+The rows a city starts with, such as settings, templates and the first administrator, are added by `add_defaults` when the tables are made, and never again, so what a city deletes stays deleted. `setup/startup.py` does the few things that every start needs: rows for new modules and deadline rules, the server's email settings, deleting expired sessions, and samples on a demo site.
 
 A database from before version `0000` was recorded is refused when the app starts, before anything in it changes, and so is a backup archive from then. So is one that lacks a folded migration, with the name of the release to install or restore into first.
 
-Every amount of money is stored as whole cents, in a column named after its form field (`fee_amount_cents` for `fee_amount`). Requests and responses use text such as `$1,234.50`, read and written by `money.py`; the utility settings and balances use numbers of dollars. Only a rate for each unit, such as the price of 1,000 gallons, is a decimal, and what it comes to is rounded to whole cents once (`to_cents`). An amount that a table once kept as text is changed by a `TextToCents` migration (`text_to_cents.py`).
+Every amount of money is stored as whole cents, in a column named after its form field (`fee_amount_cents` for `fee_amount`). Requests and responses use text such as `$1,234.50`, read and written by `values/money.py`; the utility settings and balances use numbers of dollars. Only a rate for each unit, such as the price of 1,000 gallons, is a decimal, and what it comes to is rounded to whole cents once (`to_cents`). An amount that a table once kept as text is changed by a `TextToCents` migration (`schema_changes/text_to_cents.py`).
 
 ## Background work
 
@@ -262,10 +284,10 @@ The API process does it, unless a worker is running (`python -m app.worker`, the
 | Work | How often | Where |
 | --- | --- | --- |
 | Modules' `jobs.minute`: publish scheduled notices, agendas and blog posts | Every minute | `background.py` |
-| Daily jobs, in this order: overdue digest, late fees, modules' `jobs.daily` (compliance digest, renewals), off-site backup, retention | Checked every 10 minutes; each runs at most once a day per city | `background.py`, `job_runs.py` |
+| Daily jobs, in this order: overdue digest, late fees, modules' `jobs.daily` (compliance digest, renewals), off-site backup, retention | Checked every 10 minutes; each runs at most once a day per city | `background.py`, `monitoring/job_runs.py` |
 | Modules' `jobs.queue`: make the PDFs of published agendas, one at a time, with retries | Checked every 10 seconds | `background.py`, `modules/agendas/packet_queue.py` |
-| Send saved email, text and webhook messages | Continuously | `outbox.py` |
-| Log basic numbers | Every five minutes | `metrics.py` |
+| Send saved email, text and webhook messages | Continuously | `messages/outbox.py` |
+| Log basic numbers | Every five minutes | `monitoring/metrics.py` |
 
 `background.py` runs the shared jobs itself and asks each module for the rest, so it names none. A module's jobs run only in cities that have it on. A daily run is recorded in `core_job_runs` as `<module>.<job>`, also while the module is off, so switching a module on can take up to a day to start its daily jobs.
 
@@ -286,7 +308,7 @@ To send a message, add it to the outbox on the same connection as the change tha
 | A public page of a module | `web/src/modules/<name>/`, listed in its `site.tsx` or named `PublicPage.tsx` |
 | A public page every city has, or that several modules share, such as paying a bill | `web/src/public/`, reached from `home.tsx` |
 | A shared component or helper | `web/src/core/`, which imports neither modules nor `admin/` |
-| A schema change | A migration, in the module's own `migrations` or in `api/app/migrations.py`; for a table that all cities share, in `api/app/server_tables.py` |
+| A schema change | A migration, in the module's own `migrations` or in `api/app/migrations.py`; for a table that all cities share, in `api/app/schema_changes/server_tables.py` |
 | A change to a screen | Also its guide: in `api/app/modules/<name>/help_docs/` for a module, otherwise in `api/app/help_docs/` |
 | A test | See [`tests/README.md`](../tests/README.md) and [`web/src/test/README.md`](../web/src/test/README.md) |
 

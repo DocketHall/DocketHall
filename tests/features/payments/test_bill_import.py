@@ -32,7 +32,7 @@ COLUMNS = "reference_number,bill_type,account_number,payer_name,payer_email,amou
 @pytest.fixture()
 def sent(monkeypatch):
     mails = []
-    monkeypatch.setattr("app.mail.send_direct_email", lambda to, *_a, **_k: mails.append(to) or 1)
+    monkeypatch.setattr("app.messages.mail.send_direct_email", lambda to, *_a, **_k: mails.append(to) or 1)
     return mails
 
 
@@ -90,7 +90,7 @@ def test_account_balances_follow_the_imported_bills(admin_client):
 
 
 def test_an_import_over_the_row_limit_saves_nothing(admin_client, monkeypatch):
-    monkeypatch.setattr("app.csv_utils.MAX_UPLOAD_ROWS", 2)
+    monkeypatch.setattr("app.answers.csv_utils.MAX_UPLOAD_ROWS", 2)
     res = upload(admin_client, URL, COLUMNS + "".join(f"IMP-{n},citation,,Pat,,5.00,\n" for n in range(3)))
     assert res.status_code == 400 and "maximum of 2 rows" in res.json()["detail"]
     assert bill("IMP-0") is None
@@ -139,7 +139,7 @@ def test_an_empty_file_is_refused_and_one_with_only_headings_adds_nothing(admin_
 
 
 def test_an_import_of_exactly_the_row_limit_is_saved(admin_client, monkeypatch):
-    monkeypatch.setattr("app.csv_utils.MAX_UPLOAD_ROWS", 2)
+    monkeypatch.setattr("app.answers.csv_utils.MAX_UPLOAD_ROWS", 2)
     assert ok(upload(admin_client, URL, f"{COLUMNS}IMP-1,misc,,Pat,,5,\nIMP-2,misc,,Pat,,5,\n"))["created"] == 2
 
 
@@ -251,7 +251,7 @@ def test_a_failure_late_in_the_file_saves_none_of_it(admin_client, monkeypatch):
 
 def test_each_saved_bill_with_an_address_is_emailed(admin_client, monkeypatch):
     mails = []
-    monkeypatch.setattr("app.mail.send_direct_email", lambda to, subject, body, **over: mails.append((to, subject, body, over)) or 1)
+    monkeypatch.setattr("app.messages.mail.send_direct_email", lambda to, subject, body, **over: mails.append((to, subject, body, over)) or 1)
     make_bill(admin_client, reference_number="IMP-9")
     sql("UPDATE municipal_bills SET payment_status = 'paid' WHERE reference_number = 'IMP-9'")
     columns = COLUMNS.replace("amount_due,", "amount_due,description,")
@@ -281,7 +281,7 @@ def test_each_saved_bill_with_an_address_is_emailed(admin_client, monkeypatch):
 
 def test_a_numbered_bill_is_emailed_under_its_final_reference(admin_client, monkeypatch):
     links = []
-    monkeypatch.setattr("app.mail.send_direct_email", lambda *_, link_path, **__: links.append(link_path))
+    monkeypatch.setattr("app.messages.mail.send_direct_email", lambda *_, link_path, **__: links.append(link_path))
     ok(upload(admin_client, URL, f"{COLUMNS},misc,,Pat,pat@example.com,5,\n", send_emails="true"))
     assert links == ["/pay?ref=" + sql("SELECT reference_number FROM municipal_bills")[0]]
 
@@ -302,7 +302,7 @@ def test_an_import_keeps_a_balance_that_has_no_bill_behind_it(admin_client, open
 
 def test_the_email_about_a_partly_paid_bill_has_what_is_owed_now(admin_client, monkeypatch):
     bodies = []
-    monkeypatch.setattr("app.mail.send_direct_email", lambda _to, _subject, body, **_: bodies.append(body))
+    monkeypatch.setattr("app.messages.mail.send_direct_email", lambda _to, _subject, body, **_: bodies.append(body))
     made = make_bill(admin_client, reference_number="IMP-1")
     ok(admin_client.post(f"/api/payments/bills/{made['id']}/record-payment", json={"payment_amount": "40"}))
     bodies.clear()

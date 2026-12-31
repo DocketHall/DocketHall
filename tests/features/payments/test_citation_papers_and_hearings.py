@@ -17,7 +17,7 @@ TWO_CHARGES = [{"label": "Overnight parking", "amount": "$60.00"}, {"label": "Po
 def sent(monkeypatch):
     mail = []
     monkeypatch.setattr(
-        "app.mail.send_direct_email",
+        "app.messages.mail.send_direct_email",
         lambda to, subject, body, **kw: mail.append({"to": to, "subject": subject, "body": body, **kw}),
     )
     return mail
@@ -151,7 +151,7 @@ def citation(admin, **over) -> dict:
 
 
 def test_a_citation_paper_says_who_what_when_and_how_to_pay_or_contest(admin_client, city):
-    from app.civic_time import city_today
+    from app.values.civic_time import city_today
 
     made = citation(admin_client, due_date="2031-02-03")
     text = paper(admin_client, made)

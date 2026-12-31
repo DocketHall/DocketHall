@@ -20,7 +20,7 @@ from __future__ import annotations
 from email.message import EmailMessage
 from unittest import mock
 
-from app import email_layout, mail_server
+from app.messages import email_layout, mail_server
 
 BIRCHWOOD_BRANDING = {
     "city_title": "City of Birchwood",
@@ -215,7 +215,7 @@ def test_render_email_html_supports_shared_explicit_cta_button():
 
 
 def test_resolve_link_action_derives_default_cta_for_workspace_and_public_links():
-    from app import mail
+    from app.messages import mail
 
     with mock.patch.object(mail, "email_base_url", return_value="https://city.example.gov"):
         body, label, url = mail._resolve_link_action(

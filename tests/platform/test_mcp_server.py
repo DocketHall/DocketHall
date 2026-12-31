@@ -28,10 +28,10 @@ from fastapi.testclient import TestClient
 from starlette.requests import Request
 
 from app.ai_assistant.streaming import Places
-from app.ask_first import AskFirst
+from app.saving.ask_first import AskFirst
 from app.auth import tokens
 from app.mcp import protocol, routes
-from app.module_parts import AssistantTool
+from app.registry.module_parts import AssistantTool
 
 
 def _make_request(method: str = "POST", path: str = "/api/mcp", headers: dict[str, str] | None = None) -> Request:
@@ -402,7 +402,7 @@ def test_mcp_routes_auth_gates(monkeypatch):
 
 def test_mcp_ignores_x_confirmed_header(monkeypatch):
     from fastapi import FastAPI
-    from app.ask_first import HEADER, HeadersMiddleware, ask_first
+    from app.saving.ask_first import HEADER, HeadersMiddleware, ask_first
 
     app = FastAPI()
     app.add_middleware(HeadersMiddleware)

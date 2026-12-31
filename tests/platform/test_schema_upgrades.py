@@ -15,7 +15,8 @@
 """How a city gets its tables: all of them when it is set up, and later only what is new."""
 import pytest
 
-from app import migrations, new_city, registry, startup, tenancy, upgrade_check
+from app import migrations, registry, tenancy, upgrade_check
+from app.setup import new_city, startup
 from app.db import pool
 from app.migrations import Folded, Migration
 from tests.support.backup import download_archive, rebuild, restore, rows

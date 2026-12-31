@@ -26,7 +26,7 @@ from ..auth.roles import has_permission
 from ..auth.sessions import require_permission
 from ..auth.staff import staff_who_may
 from ..db import pool
-from ..mail import load_notification_routing
+from ..messages.mail import load_notification_routing
 from ..registry import SHARED_ALERT_GROUPS, modules_shown, permissions_for_alerts
 from .email_lists import parse_and_validate_email_list
 from .answers import ModuleNotificationOut, NotificationUserOut

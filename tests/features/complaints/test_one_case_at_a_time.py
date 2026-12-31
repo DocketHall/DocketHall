@@ -19,7 +19,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from app.civic_time import city_today
+from app.values.civic_time import city_today
 
 from tests.support.complaints import attach, audits, file_complaint, say, staff
 from tests.support.payments import ok, sql

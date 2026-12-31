@@ -20,8 +20,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from ...bounded_types import Email, NameStr, Phone, RequiredText, ShortStr, TextStr
-from ...reserve_links import LINK_NAME_MAX
+from ...values.bounded_types import Email, NameStr, Phone, RequiredText, ShortStr, TextStr
+from ...registry.reserve_links import LINK_NAME_MAX
 from .values import GroupStyle, Scene, SpotFieldType
 
 MAX_SPOTS_PER_ORDER = 50

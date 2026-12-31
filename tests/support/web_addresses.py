@@ -22,8 +22,9 @@ from pathlib import Path
 
 # `const BASE = '/api/...'`, whose uses are written `${BASE}/...`.
 _CONSTANT = re.compile(r"""^(?:export )?const (\w+) = (['"])(/api/[^'"]*)\2;""", re.MULTILINE)
-# What to ask for again is named by how its addresses begin: `refresh('/api/blog', '/api/notices')`.
-_REFRESH = re.compile(r"""\brefresh\(((?:\s*['"]/api/[^'"]*['"],?)+)\s*\)""")
+# What to ask for again is named by how its addresses begin: `refresh('/api/blog', '/api/notices')`, or `area: '/api/blog'`
+# for a hook that refreshes it.
+_REFRESH = re.compile(r"""\b(?:refresh\(|area: )((?:\s*['"]/api/[^'"]*['"],?)+)\s*\)?""")
 _START = re.compile(r"""(['"`])(?=/api/)""")
 
 

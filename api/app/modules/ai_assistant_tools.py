@@ -17,7 +17,7 @@
 """What the assistant can do with this module. The work is in ``ai_assistant/``."""
 
 from ..ai_assistant import web_search
-from ..module_parts import AssistantTool
+from ..registry.module_parts import AssistantTool
 
 TOOLS: list[AssistantTool] = [
     AssistantTool(

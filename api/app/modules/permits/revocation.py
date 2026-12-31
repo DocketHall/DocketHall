@@ -17,12 +17,12 @@
 from __future__ import annotations
 
 from .activity import log_activity
-from ...money import format_cents
+from ...values.money import format_cents
 from ...audit import record_audit
 from ...payments.bill_queries import restore_revocation_waivers, waive_for_revocation
-from ...rows import Conn, Row
+from ...db.rows import Conn, Row
 from .renewal_bills import contractor_bill_start, license_bill_start
-from ...words import in_sentence
+from ...text.words import in_sentence
 
 
 def cancel_scheduled_inspections(conn: Conn, permit_id: int, *, actor: str, permit_status: str) -> None:

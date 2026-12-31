@@ -18,8 +18,8 @@
 import pytest
 from pydantic import BaseModel, ValidationError
 
-from app.bounded_types import Email, RequiredText
-from app.field_errors import first_problem
+from app.values.bounded_types import Email, RequiredText
+from app.values.field_errors import first_problem
 from tests.support.payments import ok
 from tests.support.questions import agree
 

@@ -18,8 +18,9 @@ from dataclasses import replace
 
 import pytest
 
-from app import city_modules, module_answers, registry
-from app.module_parts import Account, AccountList, BellItems, PublicCard
+from app import city_modules, registry
+from app.registry import module_answers
+from app.registry.module_parts import Account, AccountList, BellItems, PublicCard
 from tests.support.modules import garden_plots_installed
 from tests.support.payments import ok, sql
 

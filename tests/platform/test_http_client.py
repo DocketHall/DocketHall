@@ -5,7 +5,7 @@ import urllib.error
 import urllib.request
 
 import pytest
-from app import http_client
+from app.other_sites import http_client
 
 
 def _failing(monkeypatch, error):
@@ -56,7 +56,7 @@ def test_a_configured_address_is_checked_on_every_attempt(monkeypatch):
         calls.append((timeout, max_redirects))
         raise urllib.error.URLError("refused")
 
-    monkeypatch.setattr("app.external_search.ssrf_safe_urlopen", ssrf_safe_urlopen)
+    monkeypatch.setattr("app.other_sites.external_search.ssrf_safe_urlopen", ssrf_safe_urlopen)
     monkeypatch.setattr(http_client.time, "sleep", lambda _: None)
     with pytest.raises(urllib.error.URLError):
         http_client.public_urlopen(http_client.CODE_SOURCE, urllib.request.Request("https://city.example"), max_redirects=3)

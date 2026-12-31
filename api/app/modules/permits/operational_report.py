@@ -23,17 +23,17 @@ from zoneinfo import ZoneInfo
 from fastapi import APIRouter, Depends
 from psycopg import sql
 
-from ...ask_first import ask_first
+from ...saving.ask_first import ask_first
 from ...audit import record_event
 from ...auth.config import is_demo_mode, require_not_demo_mode
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
-from ...civic_time import city_date_text, city_timezone, city_today
+from ...values.civic_time import city_date_text, city_timezone, city_today
 from ...db import pool
-from ...mail import send_notification_email
-from ...offers import CodeCases
+from ...messages.mail import send_notification_email
+from ...registry.offers import CodeCases
 from ...registry import find_offer, is_feature_enabled, is_module_enabled
-from ...rows import Conn, Row
+from ...db.rows import Conn, Row
 from .compliance_rows import row_to_comp_program
 from .contractors import _CONTRACTOR_COLS, row_to_contractor
 from .fees import fee_totals_by_permit, permit_fee_totals
@@ -42,7 +42,7 @@ from .loading import SUBMITTED_AT
 from .notices import refuse_repeat
 from .queries import _COMP_COLS
 from .schema import FINISHED_PERMIT_STATUSES
-from ...words import counted
+from ...text.words import counted
 from .staff_answers import DigestSentOut
 
 logger = logging.getLogger(__name__)

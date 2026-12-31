@@ -16,9 +16,9 @@
 
 """What the assistant can do with this module. The work is in ``handlers.py``."""
 
-from ...dates import in_words
-from ...module_parts import AssistantTool, PublicSection, RecordToChange
-from ...tool_helpers import rest_action
+from ...values.dates import in_words
+from ...registry.module_parts import AssistantTool, PublicSection, RecordToChange
+from ...registry.tool_helpers import rest_action
 from . import handlers
 
 TOOLS: list[AssistantTool] = [

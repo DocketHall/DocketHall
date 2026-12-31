@@ -27,7 +27,7 @@ from unittest.mock import MagicMock, patch
 
 import pymupdf
 import pytest
-from app import webhook_delivery
+from app.messages import webhook_delivery
 from app.modules.codification import (
     bulk_import,
     bulk_workers,
@@ -583,7 +583,7 @@ def test_codification_demo_guard_and_webhook_error_sanitization(admin_client, mo
     def _fail_urlopen(*_args, **_kwargs):
         raise OSError("gaierror: internal-dns.corp.local failed on fd 17")
 
-    from app import external_search
+    from app.other_sites import external_search
 
     monkeypatch.setattr(external_search, "ssrf_safe_urlopen", _fail_urlopen)
     delivery = webhook_delivery.send_delivery(wid, "https://example.com/hook", "whsec_test", "webhook.test", {"ok": True})

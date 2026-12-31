@@ -24,7 +24,9 @@ from fastapi import Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
-from .. import metrics, observability, rate_limit, tenancy
+from .. import tenancy
+from ..limits import rate_limit
+from ..monitoring import metrics, observability
 from ..auth import config as auth_config
 
 logger = logging.getLogger(__name__)

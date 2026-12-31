@@ -26,16 +26,17 @@ from fastapi import HTTPException
 from psycopg import IntegrityError, sql
 from psycopg.types.json import Jsonb
 
-from .. import external_search, migrations
+from .. import migrations
+from ..other_sites import external_search
 from ..auth.sessions import is_full_admin
 from ..db import pool
 from ..migrations import TABLES_VERSION, version_of
 from ..registry import get_all_registered_modules, module_migrations
-from ..rows import Conn, Row
+from ..db.rows import Conn, Row
 from ..site_settings.queries import keep_latest_backup_time
 from ..storage import document_bucket, document_storage
 from ..tenancy import strip_tenant_prefix, tenant_object_key
-from ..webhooks import validate_target_url
+from ..messages.webhooks import validate_target_url
 from . import encrypted, restore_checks
 from .kept_secrets import KeptSecrets
 from .s3_endpoint import resolve_s3_endpoint_target

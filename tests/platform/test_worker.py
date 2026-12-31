@@ -5,7 +5,9 @@ import threading
 
 import pytest
 
-from app import background, job_runs, outbox, worker
+from app import background, worker
+from app.messages import outbox
+from app.monitoring import job_runs
 from tests.support.payments import sql
 
 

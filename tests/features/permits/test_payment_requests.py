@@ -29,7 +29,7 @@ from tests.support.permits import catch_mail
 def test_an_external_payment_link_has_the_reference_and_the_amount_owed(cents, amount):
     import urllib.parse
 
-    from app.payment_links import build_external_payment_url
+    from app.payments.payment_links import build_external_payment_url
 
     url = build_external_payment_url("https://secure.cpteller.com/terminal/portal/?op=DEMO", "PRM-2026-0042", cents)
     # Nothing else goes in a web address, which logs and histories keep.

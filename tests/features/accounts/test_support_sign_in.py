@@ -127,7 +127,7 @@ def test_a_support_session_token_with_anything_added_or_taken_away_is_refused(ap
 
 
 def test_wrong_guesses_at_the_support_password_count_for_every_city(support_account):
-    from app.rate_limit import LoginAttemptTracker
+    from app.limits.rate_limit import LoginAttemptTracker
     from app.tenancy import tenant_context
 
     tracker = LoginAttemptTracker(account_max_failures=3)

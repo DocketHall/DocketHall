@@ -16,14 +16,14 @@
 """Checks of a password or a code, and the count of failed tries that locks an account for a while."""
 from fastapi import HTTPException, Request
 
-from .. import rate_limit
+from ..limits import rate_limit
 from ..auth.config import SESSION_COOKIE, session_token_hash
 from ..auth.passwords import verify_password
 from ..auth.platform_support import has_second_factor, raise_platform_totp, verify_platform_totp
 from ..auth.two_factor import verify_totp_step
-from ..crypto import decrypt_secret
+from ..credentials.crypto import decrypt_secret
 from ..db import pool
-from ..rows import Row
+from ..db.rows import Row
 
 
 def refuse_for_now(seconds: int, what: str = "login") -> HTTPException:

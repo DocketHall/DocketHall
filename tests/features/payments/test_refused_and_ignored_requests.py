@@ -22,7 +22,7 @@ import time
 
 import pytest
 
-from app import stripe_api
+from app.payments import stripe_api
 from tests.support.payments import deliver, event, make_bill, ok, sql
 
 LOOKUP = "/api/payments/bills/public-lookup"

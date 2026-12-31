@@ -91,7 +91,7 @@ def test_a_tool_that_changes_data_reports_and_logs_like_every_other():
 
 
 def test_a_tool_that_changes_data_has_no_handler():
-    from app.module_parts import AssistantTool
+    from app.registry.module_parts import AssistantTool
 
     AssistantTool(name="look", description="", permissions=(), handler=lambda _call: ({}, None), changes_data=False)
     with pytest.raises(ValueError, match="paint changes data"):

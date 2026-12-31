@@ -19,8 +19,8 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, Field
 
-from ..bounded_types import Phone
-from ..phone_numbers import validate_listed_phone
+from ..values.bounded_types import Phone
+from ..values.phone_numbers import validate_listed_phone
 from .values import HomeBlogPosition, HomeBlogStyle
 
 

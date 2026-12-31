@@ -15,7 +15,7 @@
 """Properties that are inspected again and again: the next day, who is reminded, the certificate, and who may do what."""
 
 import pytest
-from app.dates import in_words
+from app.values.dates import in_words
 
 from tests.support.clock import set_clock
 from tests.support.outbox import mail_settings

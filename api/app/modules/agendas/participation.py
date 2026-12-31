@@ -8,8 +8,8 @@ from __future__ import annotations
 from datetime import date, datetime, time
 from typing import NamedTuple
 
-from ...civic_time import city_now, city_today, parse_clock
-from ...rows import Conn
+from ...values.civic_time import city_now, city_today, parse_clock
+from ...db.rows import Conn
 
 COMMENTS_CLOSED = "Written comments for this meeting are closed. Contact the City Clerk."
 SIGNUP_CANCELLED = "This meeting is cancelled, so speaker sign-up is closed."

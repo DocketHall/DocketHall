@@ -106,7 +106,7 @@ def test_a_link_used_during_the_check_cannot_be_used_again(api_client, while_has
 
 
 def test_a_code_used_during_the_check_cannot_be_used_again(api_client, while_hashing):
-    from app import crypto
+    from app.credentials import crypto
     from app.auth import two_factor
 
     secret = base64.b32encode(secrets.token_bytes(20)).decode()
@@ -118,7 +118,7 @@ def test_a_code_used_during_the_check_cannot_be_used_again(api_client, while_has
 
 
 def test_wrong_codes_lock_the_account_like_wrong_passwords(api_client, lockouts):
-    from app import crypto
+    from app.credentials import crypto
 
     user = make_user("admin", totp_secret=crypto.encrypt_secret("JBSWY3DPEHPK3PXP"), totp_enabled=True)
     body = {"username": user["username"], "password": PASSWORD, "totp_code": "abc"}
@@ -128,7 +128,7 @@ def test_wrong_codes_lock_the_account_like_wrong_passwords(api_client, lockouts)
 
 @pytest.mark.parametrize("action", ["enable", "disable"])
 def test_two_factor_stays_as_it_was_if_the_password_changes_during_the_check(api_client, while_hashing, action):
-    from app import crypto
+    from app.credentials import crypto
     from app.auth import two_factor
 
     secret, was_on = base64.b32encode(secrets.token_bytes(20)).decode(), action == "disable"

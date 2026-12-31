@@ -29,7 +29,7 @@ import pytest
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
 
-from app.crypto import encrypt_secret
+from app.credentials.crypto import encrypt_secret
 from tests.support.accounts import PASSWORD, browser, make_user, sign_in, user_field, while_changing
 from tests.support.payments import ok, sql
 
@@ -80,7 +80,7 @@ class Microsoft:
 
 @pytest.fixture()
 def microsoft(monkeypatch):
-    from app import sso_oidc
+    from app.sign_in import sso_oidc
 
     fake = Microsoft()
     monkeypatch.setattr(urllib.request, "urlopen", fake.urlopen)
@@ -214,7 +214,7 @@ def test_linking_a_residents_account_ends_its_old_password_and_sessions(linking,
 
 
 def test_a_sign_in_that_fails_part_way_changes_nothing(linking, anon_client, monkeypatch):
-    from app import sso
+    from app.sign_in import sso
 
     def broken(*_, **__):
         raise RuntimeError("audit log is down")
@@ -311,7 +311,7 @@ def test_personal_microsoft_accounts_are_not_an_organization(admin_client, micro
 
 def test_an_oversized_answer_from_microsoft_is_refused(linking, anon_client, monkeypatch):
     make_user(email="pat@oakridge.example", email_verified=True)
-    monkeypatch.setattr("app.sso_oidc._MAX_OIDC_RESP_BYTES", 50)
+    monkeypatch.setattr("app.sign_in.sso_oidc._MAX_OIDC_RESP_BYTES", 50)
     res = linking.sign_in(anon_client, email="pat@oakridge.example", email_verified=True)
     assert res.status_code == 401
     assert signed_in_as(anon_client) is None
@@ -375,7 +375,7 @@ def test_a_disabled_account_stays_shut_even_when_linked(linking, anon_client):
 
 
 def test_an_account_is_not_made_when_no_username_is_free(creating, anon_client, monkeypatch):
-    from app import sso
+    from app.sign_in import sso
 
     monkeypatch.setattr(sso, "is_reserved_username", lambda _name: True)
     refused(anon_client, creating.sign_in(anon_client, email="pat@example.com"), 409, "unique username")
@@ -443,7 +443,7 @@ def test_turning_microsoft_sign_in_on_needs_a_client_secret(admin_client):
     ("/app/a\x01b", "/app"), ("/app/a\x7fb", "/app"), ("/app/documents?q=a b", "/app/documents?q=a b"),
 ])
 def test_a_return_address_may_hold_spaces_but_no_control_characters(wanted, lands_on):
-    from app.sso import _sanitize_next_url
+    from app.sign_in.sso import _sanitize_next_url
 
     assert _sanitize_next_url(wanted) == lands_on
 
@@ -484,7 +484,7 @@ def test_the_built_in_accounts_first_password_survives_a_microsoft_sign_in(linki
 
 
 def test_confirming_in_another_tab_ends_on_a_page_that_says_to_go_back(anon_client):
-    from app.sso import _sanitize_next_url
+    from app.sign_in.sso import _sanitize_next_url
 
     url = "/api/auth/o365/confirmed"
     assert _sanitize_next_url(url) == url
@@ -495,7 +495,7 @@ def test_confirming_in_another_tab_ends_on_a_page_that_says_to_go_back(anon_clie
 def test_multi_tenant_auto_provision_refuses_unverified_email():
     from types import SimpleNamespace
     from fastapi import HTTPException
-    from app.sso import _provision_o365_user
+    from app.sign_in.sso import _provision_o365_user
 
     who = SimpleNamespace(
         allowed_domains=["example.com"],

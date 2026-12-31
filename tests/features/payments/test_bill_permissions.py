@@ -16,8 +16,8 @@
 
 import pytest
 
-from app import stripe_api
-from app.words import words_for
+from app.payments import stripe_api
+from app.text.words import words_for
 from tests.support.days import day
 from tests.support.payments import clerk, deliver, event, make_bill, make_permit, ok, sql, turn_off, upload
 from tests.support.questions import agree

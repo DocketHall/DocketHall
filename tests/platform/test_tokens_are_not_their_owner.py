@@ -55,7 +55,7 @@ def test_in_person_is_none_for_a_token():
 
 
 def test_a_verified_owner_is_there_in_person():
-    from app.payable import is_verified_owner
+    from app.registry.payable import is_verified_owner
 
     owner = {"email": "Pat@example.com", "email_verified": True}
     assert is_verified_owner(owner, "pat@example.com")

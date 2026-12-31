@@ -25,7 +25,7 @@ import uuid
 from unittest.mock import MagicMock, patch
 
 from app import registry
-from app.crypto import encrypt_secret
+from app.credentials.crypto import encrypt_secret
 from app.db import pool
 from app.payments import bills as bills_mod
 

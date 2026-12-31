@@ -24,19 +24,19 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from psycopg.errors import UndefinedTable
 from pydantic import BaseModel, Field
 
-from ..paging import Search
+from ..answers.paging import Search
 from ..storage import document_bucket, document_storage, removals
 from ..audit import record_audit
 from ..auth.sessions import require_infra_admin, require_recent_reauth
 from ..auth.config import require_not_demo_mode
 from ..db import pool
 from ..tenancy import get_current_tenant_slug, tenant_object_key
-from ..file_use import file_columns, unused_files
-from ..module_parts import StoredFiles
+from ..registry.file_use import file_columns, unused_files
+from ..registry.module_parts import StoredFiles
 from ..registry import get_all_registered_modules
-from ..rows import Conn
-from ..ask_first import ask_first
-from ..words import counted
+from ..db.rows import Conn
+from ..saving.ask_first import ask_first
+from ..text.words import counted
 from .answers import PurgeResultOut, StorageListingOut, StorageObjectOut
 
 logger = logging.getLogger(__name__)

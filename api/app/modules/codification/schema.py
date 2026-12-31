@@ -19,7 +19,7 @@ from typing import get_args
 import re
 
 from ...env import settings as env_settings
-from ...rows import Conn, returned_row
+from ...db.rows import Conn, returned_row
 from .values import NodeType
 
 MAX_ZIP_FILES = env_settings.max_codification_zip_files

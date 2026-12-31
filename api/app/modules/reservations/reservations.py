@@ -21,26 +21,26 @@ from datetime import date
 
 from fastapi import HTTPException, Request
 
-from ...told import was_told, who_is_told
-from ...ask_first import ask_first, ask_to_delete
+from ...messages.told import was_told, who_is_told
+from ...saving.ask_first import ask_first, ask_to_delete
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
-from ...civic_time import city_today, is_federal_holiday
-from ...dates import in_words
+from ...values.civic_time import city_today, is_federal_holiday
+from ...values.dates import in_words
 from ...db import pool
-from ...field_errors import field_error
-from ...lookup_guard import NumberGuard
-from ...payment_receipts import ask_to_settle, email_payment_receipt
-from ...money import Fee, require_fee
-from ...notification_items import ActionItem, Bell
-from ...rows import Conn, Row, require_row
-from ...writes import NOW
+from ...values.field_errors import field_error
+from ...limits.lookup_guard import NumberGuard
+from ...payments.payment_receipts import ask_to_settle, email_payment_receipt
+from ...values.money import Fee, require_fee
+from ...registry.notification_items import ActionItem, Bell
+from ...db.rows import Conn, Row, require_row
+from ...saving.writes import NOW
 from . import queries
 from .city_use import gathering_during, hours_overlap, unplaced_meetings, when_text
 from .models import ReservationPatch
 from .reservation_mail import tell_new_status
 from .reservation_rules import find_reservation_conflict
-from ...words import in_sentence
+from ...text.words import in_sentence
 
 _NUMBERS = NumberGuard("reservations", r"RES-[0-9]{4}-[0-9]{4,}-[0-9A-F]{8}")
 

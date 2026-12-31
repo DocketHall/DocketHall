@@ -20,7 +20,7 @@ from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
-from ...bounded_types import RequiredText, TypedDay, validate_jsonb_payload
+from ...values.bounded_types import RequiredText, TypedDay, validate_jsonb_payload
 from .schema import DEFAULT_BODIES, DEFAULT_CATEGORIES, DEFAULT_PROPOSAL_BODIES, DEFAULT_SECTIONS
 from .values import MediaType, MinutesStatus, RevisionStatus, TemplateKind
 from .values import Recurrence

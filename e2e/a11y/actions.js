@@ -10,7 +10,7 @@ const QUESTION = {
 
 /**
  * Answer every request that would change something with a refusal, and keep a list of them. What would destroy something
- * is answered as the server does, with a question (`api/app/ask_first.py`): a screen that does not show it asks nobody.
+ * is answered as the server does, with a question (`api/app/saving/ask_first.py`): a screen that does not show it asks nobody.
  */
 export async function holdBack(page) {
   const held = [];

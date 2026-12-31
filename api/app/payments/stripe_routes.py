@@ -31,28 +31,28 @@ from fastapi.concurrency import run_in_threadpool
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
-from ..stand_ins import STRIPE
-from ..web_addresses import web_address
-from ..money import format_cents
+from ..text.stand_ins import STRIPE
+from ..values.web_addresses import web_address
+from ..values.money import format_cents
 from ..env import constant_time_equal
-from ..rows import Conn
+from ..db.rows import Conn
 from ..audit import record_audit
-from ..civic_time import city_today
+from ..values.civic_time import city_today
 from ..auth.sessions import current_user, require_admin, require_admin_recent_reauth
 from ..auth.config import require_not_demo_mode
-from ..crypto import decrypt_secret, encrypt_secret
+from ..credentials.crypto import decrypt_secret, encrypt_secret
 from ..db import pool
-from ..integration_queries import save_provider
-from ..writes import NOW
-from ..mail import get_app_base_url
+from ..integrations.queries import save_provider
+from ..saving.writes import NOW
+from ..messages.mail import get_app_base_url
 from ..tenancy import get_current_tenant_slug, is_multi_tenant, resolve_active_tenant_by_slug, tenant_context
 
 
-from .. import stripe_api
-from ..stripe_api import get_external_payment_url, load_stripe_row
-from ..saved_secrets import ask_to_replace_secrets
-from ..payable import Charge, PayableItem
-from .. import mail, webhooks
+from . import stripe_api
+from .stripe_api import get_external_payment_url, load_stripe_row
+from ..credentials.saved_secrets import ask_to_replace_secrets
+from ..registry.payable import Charge, PayableItem
+from ..messages import mail, webhooks
 from .bills import bill_ledger_route
 from .models import CheckoutOut, PaymentConfigOut, StripeSettingsOut, VerifySessionOut, WebhookOut
 from . import stripe_queries
@@ -60,8 +60,8 @@ from .bill_checkout import payable_kind
 from .bill_queries import bill_type_of
 from .reversals import is_for_this_city, record_reversals
 from .stripe_key import account_status, confirm_saved_key
-from ..dates import in_words
-from ..words import in_sentence
+from ..values.dates import in_words
+from ..text.words import in_sentence
 
 
 logger = logging.getLogger(__name__)

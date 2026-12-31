@@ -18,8 +18,8 @@
 import re
 
 from .published import VISIBLE_SECTIONS_CTE
-from ...rows import Conn
-from ...search_words import each_word
+from ...db.rows import Conn
+from ...text.search_words import each_word
 
 IMAGE_FOLDER = "codification/images/"
 _IMAGE_LINK = re.compile(r"/api/codification/images/(\d+)/([a-f0-9]{12}\.(?:png|jpg|gif|webp))")

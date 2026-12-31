@@ -47,7 +47,7 @@ whoever was given `complaints.manage` by hand; the other two must be granted.
 ## Positions
 
 A position is a suggested user type plus extra permissions. The list is in
-`api/app/positions.py` and served by `GET /api/users/positions`.
+`api/app/accounts/positions.py` and served by `GET /api/users/positions`.
 
 | Position | User type | Extra permissions |
 |---|---|---|

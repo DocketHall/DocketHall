@@ -27,7 +27,7 @@ from fastapi import HTTPException
 
 from ...audit import record_audit
 from ...db import pool
-from ...rows import Row
+from ...db.rows import Row
 from . import ai_review_queries as queries
 
 # Given what to ask, who asks and the tools it may use: the report, or "" for none, and the model that wrote it.

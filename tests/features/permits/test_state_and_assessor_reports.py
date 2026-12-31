@@ -18,7 +18,7 @@
 from __future__ import annotations
 
 import pytest
-from app.civic_time import city_now
+from app.values.civic_time import city_now
 from tests.support.days import day
 from tests.support.questions import agree
 

@@ -23,16 +23,16 @@ from datetime import datetime
 
 from fastapi import HTTPException
 
-from ...dates import day_text
+from ...values.dates import day_text
 from ... import db, registry, storage
-from ...civic_time import city_timezone
+from ...values.civic_time import city_timezone
 from ...db import pool
-from ...money import format_cents
-from ...offers import MeetingItem, MeetingItems
+from ...values.money import format_cents
+from ...registry.offers import MeetingItem, MeetingItems
 from ...registry import is_feature_enabled
-from ...rows import Conn, Row
-from ...tool_call import ToolCall, ToolResult
-from ...tool_helpers import (
+from ...db.rows import Conn, Row
+from ...registry.tool_call import ToolCall, ToolResult
+from ...registry.tool_helpers import (
     cents_arg,
     INSPECTION_RESULT_ALIASES,
     date_arg,
@@ -41,7 +41,7 @@ from ...tool_helpers import (
     sent_args,
     text_arg,
 )
-from ...untrusted_text import wrap_untrusted
+from ...text.untrusted_text import wrap_untrusted
 from . import queries
 from .visit_rules import state_words
 from .applications import apply_for_permit
@@ -63,7 +63,7 @@ from .public_hearing import agenda_text, permit_for_agenda, record_agenda_push
 from .edits import edit_permit
 from .schema import INSPECTION_RESULTS
 from .sold_permits import refuse_if_sold_by_module
-from ...words import in_sentence
+from ...text.words import in_sentence
 
 logger = logging.getLogger(__name__)
 

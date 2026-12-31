@@ -122,7 +122,7 @@ def test_an_application_needs_a_way_to_reply(admin_client, applicant_client):
 
 def test_the_assistant_repeats_a_refusal_in_words(admin_client):
     from app.modules.permits.handlers import create_permit_tool
-    from app.tool_helpers import rest_action
+    from app.registry.tool_helpers import rest_action
 
     use = make_permit(admin_client, admin_client)
     args = {"permit_type_name": use["permit_type_name"], "permit_use_name": use["permit_use_name"], "accepted_terms": True}

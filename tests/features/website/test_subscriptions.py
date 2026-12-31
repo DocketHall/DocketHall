@@ -44,7 +44,7 @@ def test_signing_up_again_cannot_change_a_phone_number_or_text_messages(anon_cli
 
 
 def test_one_address_gets_three_confirmation_emails_an_hour(anon_client, sent, monkeypatch):
-    from app import rate_limit
+    from app.limits import rate_limit
 
     monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
     rate_limit.rate_limiter.reset()

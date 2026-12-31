@@ -17,7 +17,7 @@
 
 import pytest
 
-from app.words import in_sentence
+from app.text.words import in_sentence
 from tests.support.payments import make_bill, ok, sql
 from tests.support.questions import agree
 

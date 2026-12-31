@@ -21,7 +21,7 @@ Only the fields listed here are sent; see ``app.answers``.
 from __future__ import annotations
 
 from ...answers import PublicAnswer
-from ...facility_answers import BookedSlotOut, FacilityOut
+from ...answers.facility_answers import BookedSlotOut, FacilityOut
 from .values import ItemKind
 
 

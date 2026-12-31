@@ -24,10 +24,10 @@ import uuid
 
 from fastapi import HTTPException
 
-from ...file_use import remove_unused_files
+from ...registry.file_use import remove_unused_files
 from ...pdf_accessibility import companions as pdf_companions
 from ...pdf_accessibility.companions import mark_companion_stale_if_changed
-from ...rows import Conn, Row, returned_row
+from ...db.rows import Conn, Row, returned_row
 from ...storage import document_bucket, document_storage, staged_object
 from ...tenancy import tenant_object_key
 from .queries import insert_revision
@@ -44,7 +44,7 @@ from .import_matching import (
 )
 from .published import section_publicly_visible
 from .services import validate_parent_ref
-from ...words import counted
+from ...text.words import counted
 
 _MAX_TREE_DEPTH = 10
 _MAX_TREE_NODES = 2000

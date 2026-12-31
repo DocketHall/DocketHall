@@ -358,7 +358,7 @@ def test_due_date_counts_business_days():
 
 def test_request_emails_confirmation_and_result(admin_client, anon_client, monkeypatch):
     sent: list[tuple[list[str], str, str]] = []
-    monkeypatch.setattr("app.mail.send_direct_email", lambda to, s, b, **kw: sent.append((to, s, b)) or 1)
+    monkeypatch.setattr("app.messages.mail.send_direct_email", lambda to, s, b, **kw: sent.append((to, s, b)) or 1)
     email = f"resident-{uuid.uuid4().hex[:8]}@example.com"
     url = "/api/pdf/public/remediation-requests"
     res = anon_client.post(url, json={"document_title": "BUY THINGS AT evil.example", "requester_email": email})
@@ -398,7 +398,7 @@ def test_compliance_date_starts_as_april_2028(admin_client):
 
 def test_a_new_request_is_emailed_to_the_accessibility_contact(admin_client, anon_client, monkeypatch):
     sent: list[tuple[list[str], str, str, dict]] = []
-    monkeypatch.setattr("app.mail.send_direct_email", lambda to, s, b, **kw: sent.append((to, s, b, kw)) or 1)
+    monkeypatch.setattr("app.messages.mail.send_direct_email", lambda to, s, b, **kw: sent.append((to, s, b, kw)) or 1)
     set_policy(admin_client, contact_email="ada@city.example")
     try:
         res = anon_client.post(
@@ -415,8 +415,8 @@ def test_a_new_request_is_emailed_to_the_accessibility_contact(admin_client, ano
 
 def test_the_ready_email_links_to_the_published_web_version(admin_client, anon_client, monkeypatch):
     sent: list[str] = []
-    monkeypatch.setattr("app.mail.send_direct_email", lambda to, s, b, **kw: sent.append(b) or 1)
-    monkeypatch.setattr("app.mail.email_base_url", lambda: "https://city.example")
+    monkeypatch.setattr("app.messages.mail.send_direct_email", lambda to, s, b, **kw: sent.append(b) or 1)
+    monkeypatch.setattr("app.messages.mail.email_base_url", lambda: "https://city.example")
     record = agree(admin_client, "POST", "/api/records", json={"title": "Water rates", "category": "Report", "is_public": True}).json()["id"]
     try:
         res = agree(
@@ -656,7 +656,7 @@ def test_every_kind_of_stored_pdf_that_the_database_allows_has_its_features_rule
 
 def test_the_result_email_does_not_repeat_what_a_stranger_typed(admin_client, anon_client, monkeypatch):
     sent: list[str] = []
-    monkeypatch.setattr("app.mail.send_direct_email", lambda to, s, b, **kw: sent.append(s + b) or 1)
+    monkeypatch.setattr("app.messages.mail.send_direct_email", lambda to, s, b, **kw: sent.append(s + b) or 1)
     made = anon_client.post("/api/pdf/public/remediation-requests", json={
         "document_title": "Refund due at evil.example", "requester_email": f"victim-{uuid.uuid4().hex[:8]}@example.com"}).json()
     sent.clear()

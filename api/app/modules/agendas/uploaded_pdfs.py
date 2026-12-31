@@ -23,14 +23,14 @@ from typing import Literal
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from psycopg import sql
 
-from ...file_use import remove_unused_files
-from ...ask_first import ask_to_delete, ask_to_replace
+from ...registry.file_use import remove_unused_files
+from ...saving.ask_first import ask_to_delete, ask_to_replace
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import is_full_admin
 from ...db import pool
 from ...pdf_accessibility import companions as pdf_companions
-from ...rows import Conn, Row
+from ...db.rows import Conn, Row
 from ...storage import AGENDA_PDF, document_bucket, document_storage, read_upload_now, staged_object, validate_document_upload
 from ...tenancy import tenant_object_key
 from .finality import is_final, minutes_locked

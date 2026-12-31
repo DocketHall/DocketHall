@@ -23,10 +23,10 @@ from pydantic import BaseModel, Field
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
-from ...dates import day_text, parse_optional_date
+from ...values.dates import day_text, parse_optional_date
 from ...db import pool
-from ...offers import AdoptedText, ArchivedFile, ArchivedRecord, CodeAdoption, RecordsArchive
-from ...rows import Conn, Row
+from ...registry.offers import AdoptedText, ArchivedFile, ArchivedRecord, CodeAdoption, RecordsArchive
+from ...db.rows import Conn, Row
 from ...storage import document_bucket, document_storage, remove_storage_objects
 from ...tenancy import tenant_object_key
 from ... import registry
@@ -34,7 +34,7 @@ from .finality import is_council_finalized
 from .helpers import get_staff_user, log_agenda_event, touch_agenda
 from .models import AdoptToCodeIn
 from .schema import CopySource, _SAFE_NAME_RE
-from ...words import counted
+from ...text.words import counted
 from .staff_answers import AdoptedToCodeOut, FiledInRecordsOut
 
 

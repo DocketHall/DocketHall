@@ -205,7 +205,7 @@ def one_of_each(owner, member) -> dict[str, object]:  # noqa: PLR0915
 
     `owner` (a resident) and `member` (of the council) are the users who own what people can own.
     """
-    from app.crypto import encrypt_secret
+    from app.credentials.crypto import encrypt_secret
 
     made: dict[str, object] = {"users": add("users", email="clerk@example.com")}
     made["staff"] = add("users", email="staff@example.com", role="admin")

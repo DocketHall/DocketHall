@@ -17,9 +17,9 @@
 """Assistant tools that belong to no module: help, users, settings and bills of every kind."""
 
 from ..docs import search_guides
-from ..module_parts import AssistantTool
-from ..tool_call import ToolResult
-from ..tool_helpers import rest_action
+from ..registry.module_parts import AssistantTool
+from ..registry.tool_call import ToolResult
+from ..registry.tool_helpers import rest_action
 from . import admin_tools, billing_tools
 
 

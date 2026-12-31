@@ -15,8 +15,8 @@
 
 """Changes to the tables of complaints and code enforcement since they were first released."""
 from ...migrations import Migration
-from ...text_to_cents import OldAmount, TextToCents, one_amount
-from ...text_to_dates import TextToDates
+from ...schema_changes.text_to_cents import OldAmount, TextToCents, one_amount
+from ...schema_changes.text_to_dates import TextToDates
 
 MIGRATIONS: tuple[Migration, ...] = (
     TextToDates(

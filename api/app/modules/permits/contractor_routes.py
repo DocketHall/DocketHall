@@ -20,16 +20,16 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import Response
 from psycopg import sql
 
-from ...file_use import remove_unused_files
-from ...search_words import each_word
-from ...ask_first import ask_to_delete
+from ...registry.file_use import remove_unused_files
+from ...text.search_words import each_word
+from ...saving.ask_first import ask_to_delete
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
-from ...civic_time import city_today
+from ...values.civic_time import city_today
 from ...db import pool
-from ...paging import Limit, Offset, PAGE_SIZE, Search, cut_page
+from ...answers.paging import Limit, Offset, PAGE_SIZE, Search, cut_page
 from . import contractor_document_routes, contractor_self_routes, queries
 from .contractors import (
     _CONTRACTOR_COLS,

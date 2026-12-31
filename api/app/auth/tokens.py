@@ -26,7 +26,7 @@ from psycopg.types.json import Jsonb
 from ..audit import mark_request_auth_note
 from ..db import pool
 from ..env import settings as env_settings
-from ..rows import Conn, Row, returned_row
+from ..db.rows import Conn, Row, returned_row
 from .config import _must_change_password, session_token_hash
 from .roles import ROLE_PRESET_PERMISSIONS, effective_permissions, has_permission
 from .values import AccessMode

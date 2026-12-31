@@ -62,5 +62,5 @@ def test_every_table_is_in_the_starting_tables_or_a_migration():
     for path in APP.rglob("*.py"):
         if "CREATE TABLE" in path.read_text(encoding="utf-8"):
             found.add(path.relative_to(APP).as_posix())
-    allowed = _starting_tables().keys() | {"server_tables.py"}  # with migrations of its own
+    allowed = _starting_tables().keys() | {"schema_changes/server_tables.py"}  # with migrations of its own
     assert {name for name in found - allowed if not name.endswith("/migrations.py")} == set()

@@ -24,8 +24,8 @@ import pytest
 
 from app.modules.spots.links import default_link_name, period_link_name
 from app.modules.reservations.links import facility_path, program_path
-from app.reserve_links import is_link_name
-from app.slugs import slugify
+from app.registry.reserve_links import is_link_name
+from app.values.slugs import slugify
 from tests.support.payments import ok, sql
 from tests.support.questions import agree
 
@@ -111,7 +111,7 @@ def test_a_period_without_a_stored_link_name_keeps_its_address(admin_client):
 
 @pytest.mark.parametrize("typed", ["café-hours", "Café-Hours"])
 def test_the_assistant_finds_a_page_by_an_accented_address(admin_client, typed):
-    from app.tool_helpers import find_cms_record
+    from app.registry.tool_helpers import find_cms_record
     from app.db import pool
 
     made = ok(agree(admin_client, "POST", "/api/pages", json={"title": "Opening times", "body": "Text"}), 201)

@@ -38,9 +38,9 @@ from .check_worker import image_only_pages as image_only_pages
 from .check_worker import titles_disagree as titles_disagree
 from .limits import _PDF_CHECK_SEMAPHORE, _TENANT_CHECK_LIMITER
 from .verapdf import validate_pdf_with_verapdf
-from ..child_process import TooMuchOutput, run_limited
+from ..processes.child_process import TooMuchOutput, run_limited
 from ..tenancy import get_current_tenant_slug
-from ..untrusted_text import storable
+from ..text.untrusted_text import storable
 from ..storage import PDF_TO_CHECK, read_upload
 from .answers import PdfUploadCheckOut, PdfUaValidationOut
 

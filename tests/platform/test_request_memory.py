@@ -16,7 +16,7 @@
 """One request asks the database once which modules are on, and what the city's time zone is."""
 import pytest
 from app import registry
-from app.request_memory import forget, once, one_request
+from app.db.request_memory import forget, once, one_request
 
 from tests.support.payments import ok, sql
 from tests.support.questions import agree
@@ -63,7 +63,7 @@ def test_switching_a_module_answers_with_the_new_state(admin_client):
 
 def test_an_answer_grows_old_in_a_long_request(monkeypatch):
     now = [100.0]
-    monkeypatch.setattr("app.request_memory.time.monotonic", lambda: now[0])
+    monkeypatch.setattr("app.db.request_memory.time.monotonic", lambda: now[0])
     answers = iter(range(9))
     with one_request():
         assert [once("n", lambda: next(answers)) for _ in range(2)] == [0, 0]

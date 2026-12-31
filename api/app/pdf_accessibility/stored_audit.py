@@ -27,7 +27,7 @@ from psycopg.errors import UndefinedTable
 
 from ..db import pool
 from ..registry import is_module_enabled, stored_pdf_kinds
-from ..rows import Conn, Row
+from ..db.rows import Conn, Row
 from ..storage import document_bucket
 from ..tenancy import get_current_tenant_slug
 from ..pdf import check as pdf_check

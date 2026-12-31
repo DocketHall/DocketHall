@@ -17,7 +17,7 @@
 
 from pydantic import BaseModel, Field
 
-from ...bounded_types import Email
+from ...values.bounded_types import Email
 from .rates import LineItemOverrideIn
 
 

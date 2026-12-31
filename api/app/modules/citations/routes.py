@@ -18,15 +18,15 @@
 from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
-from ...bounded_types import Email, Phone, RequiredText
-from ... import mail
+from ...values.bounded_types import Email, Phone, RequiredText
+from ...messages import mail
 from ...payments.bill_access import pay_link
 from ...db import pool
-from ...field_errors import require_contact
+from ...values.field_errors import require_contact
 from ...payments.bill_queries import contest_bill
 from ...payments.bills import load_verified_public_bill, row_to_bill
 from ...payments.models import PublicBillOut
-from ...receipts import send_receipt
+from ...messages.receipts import send_receipt
 from ...registry import require_public_card_enabled
 from .queries import was_contested
 from .links import contest_link

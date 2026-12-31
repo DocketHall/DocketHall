@@ -20,6 +20,6 @@ from datetime import timedelta
 
 def day(offset: int = 30) -> str:
     """The city's date that many days from today: UTC is already on tomorrow in the evening."""
-    from app.civic_time import city_today
+    from app.values.civic_time import city_today
 
     return (city_today() + timedelta(days=offset)).isoformat()

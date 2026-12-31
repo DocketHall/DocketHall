@@ -33,7 +33,7 @@ def test_guessing_at_a_disabled_account_is_counted(api_client, lockouts):
 
 
 def test_two_factor_that_was_never_turned_on_is_not_asked_for(api_client):
-    from app.crypto import encrypt_secret
+    from app.credentials.crypto import encrypt_secret
 
     sign_in(make_user("admin", totp_secret=encrypt_secret("JBSWY3DPEHPK3PXP"), totp_enabled=False)["username"])
 
@@ -100,7 +100,7 @@ def test_cookies_are_cleared_as_they_were_set(monkeypatch, secure):
     """A browser ignores an answer that clears a __Host- cookie without Secure, and the person stays signed in."""
     from fastapi import Response
 
-    from app import sso
+    from app.sign_in import sso
     from app.sign_in import session_cookie, session_routes
 
     for module in (sso, session_cookie, session_routes):

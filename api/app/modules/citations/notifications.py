@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """What citations add to the staff bell."""
-from ...notification_items import ActionItem, Bell, snippet, table_exists
+from ...registry.notification_items import ActionItem, Bell, snippet, table_exists
 from . import queries
 from .links import contest_link
 

@@ -21,7 +21,7 @@ import pytest
 
 @pytest.mark.parametrize(("method", "allowed"), [("POST", 20), ("GET", 60)])
 def test_speaker_requests_are_limited(anon_client, monkeypatch, method, allowed):
-    from app.rate_limit import rate_limiter
+    from app.limits.rate_limit import rate_limiter
 
     monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
     rate_limiter.reset()

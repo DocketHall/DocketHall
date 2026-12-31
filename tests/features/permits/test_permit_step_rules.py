@@ -17,7 +17,7 @@
 
 import pytest
 
-from app.dates import in_words
+from app.values.dates import in_words
 from tests.support.assistant import ADMIN, act
 from tests.support.days import day
 from tests.support.mail import collect, to

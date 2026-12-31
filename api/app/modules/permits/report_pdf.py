@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """The landscape table that the permit report PDFs share."""
-from ...csv_utils import MOST_ROWS
+from ...answers.csv_utils import MOST_ROWS
 from ...pdf.ua import data_table_html, esc, render_pdf_ua
 
 

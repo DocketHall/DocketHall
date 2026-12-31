@@ -20,7 +20,7 @@ import re
 
 import security_guard
 
-from app import body_guard
+from app.middleware import body_guard
 from app.storage import file_types
 from tests.support.paths import REPO
 from tests.support.payments import ok
@@ -54,11 +54,11 @@ def test_every_route_that_takes_a_file_says_what_kind():
 def test_only_these_look_at_the_first_bytes_of_a_file():
     looks = re.compile(r"""startswith\(\(?b["'](?:%PDF|PK|\\x89PNG|\\xff\\xd8|GIF8)|\bdetect_safe_image_type\(""")
     assert {name for name, text in _python().items() if looks.search(text)} == {
-        "storage/file_types.py", "images.py",
+        "storage/file_types.py", "storage/images.py",
         # Reading what is stored, made or downloaded, or a file that nothing keeps.
         "modules/codification/import_reading.py", "modules/codification/url_discovery.py", "modules/communications/blog/public.py",
         "modules/gallery/public_routes.py", "pdf/check.py", "pdf/typesetting.py", "pdf_accessibility/remediate.py",
-        "document_privacy_worker.py",
+        "storage/document_privacy_worker.py",
     }, "Use validate_document_upload or clean_picture."
 
 

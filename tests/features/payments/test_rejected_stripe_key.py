@@ -20,7 +20,7 @@ import urllib.error
 
 import pytest
 
-from app import stripe_api
+from app.payments import stripe_api
 from tests.support.outbox import mail_settings
 from tests.support.payments import WEBHOOK_SECRET, clerk, make_bill, make_permit, ok, sql, uid
 

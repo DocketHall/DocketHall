@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Answer the server's questions as the web app does (`app/ask_first.py`)."""
+"""Answer the server's questions as the web app does (`app/saving/ask_first.py`)."""
 
 import json
 from urllib.parse import quote

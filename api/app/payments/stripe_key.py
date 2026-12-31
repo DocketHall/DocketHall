@@ -2,10 +2,10 @@
 
 from fastapi import HTTPException
 
-from .. import stripe_api
+from . import stripe_api
 from ..db import pool
-from ..integration_queries import save_provider
-from ..writes import NOW
+from ..integrations.queries import save_provider
+from ..saving.writes import NOW
 
 
 def account_status(secret_key: str) -> str:

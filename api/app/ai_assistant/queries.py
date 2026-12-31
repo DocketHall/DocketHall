@@ -19,13 +19,13 @@ from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 
 from ..audit import record_audit
-from ..crypto import encrypt_secret
+from ..credentials.crypto import encrypt_secret
 from ..db import pool
-from ..integration_queries import delete_provider, forget_provider_key, lock_providers, save_provider, saved_key
-from ..locks import AdvisoryLock
-from ..rows import Conn
-from ..saved_secrets import ask_to_replace_secrets
-from ..writes import NOW
+from ..integrations.queries import delete_provider, forget_provider_key, lock_providers, save_provider, saved_key
+from ..db.locks import AdvisoryLock
+from ..db.rows import Conn
+from ..credentials.saved_secrets import ask_to_replace_secrets
+from ..saving.writes import NOW
 from .providers import DEFAULT_MUSE_MODEL
 
 

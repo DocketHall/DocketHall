@@ -15,9 +15,9 @@
 
 """Changes to the tables of public records since they were first made."""
 from ...migrations import Migration
-from ...rows import Conn
-from ...text_to_cents import OldAmount, TextToCents, amount_or_free
-from ...text_to_dates import TextToDates, unreadable
+from ...db.rows import Conn
+from ...schema_changes.text_to_cents import OldAmount, TextToCents, amount_or_free
+from ...schema_changes.text_to_dates import TextToDates, unreadable
 
 
 def _keep_hidden(conn: Conn) -> None:

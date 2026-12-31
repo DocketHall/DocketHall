@@ -22,12 +22,12 @@ from fastapi import HTTPException
 
 from ...auth.sessions import is_full_admin
 from ...pdf_accessibility import companions as pdf_companions
-from ...rows import Conn
+from ...db.rows import Conn
 from . import queries
 from .finality import is_final, minutes_locked
 from .publishing import withdraw_agenda
-from ...dates import long_date
-from ...words import counted
+from ...values.dates import long_date
+from ...text.words import counted
 
 
 @dataclass(frozen=True)

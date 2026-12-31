@@ -21,10 +21,10 @@ from psycopg import sql
 
 from ...auth.sessions import current_user, in_person, db_user_id
 from ...auth.roles import has_permission
-from ...images import detect_safe_image_type
+from ...storage.images import detect_safe_image_type
 from ...db import pool
-from ...public_limits import within_limit
-from ...rate_limit import get_client_ip
+from ...limits.public_limits import within_limit
+from ...limits.rate_limit import get_client_ip
 from ...registry import is_public_card_enabled, require_public_card_enabled
 from ...storage import WEB_PICTURE, open_stored_file, StoredFileResponse
 from .answers import PhotoLikesOut, PublicAlbumOut, PublicAlbumPageOut

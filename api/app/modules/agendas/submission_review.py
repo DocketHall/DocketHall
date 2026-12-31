@@ -18,13 +18,13 @@
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from ...file_use import remove_unused_files
-from ...dates import long_date
+from ...registry.file_use import remove_unused_files
+from ...values.dates import long_date
 from ...audit import record_audit
-from ...bounded_types import TypedDay
+from ...values.bounded_types import TypedDay
 from ...db import pool
-from ...field_errors import field_error
-from ...rows import Conn, Row, returned_row
+from ...values.field_errors import field_error
+from ...db.rows import Conn, Row, returned_row
 from ...storage import remove_storage_objects
 from .finality import require_agenda_not_finalized, require_minutes_editable
 from .services import ask_about_meeting_day

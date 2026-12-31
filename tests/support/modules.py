@@ -30,7 +30,10 @@ GARDEN_PLOTS = "app.modules.garden_plots"
 @contextmanager
 def garden_plots_installed(app, monkeypatch):
     """The app as it is after the module's folder is added and the server restarted."""
-    from app import main, module_checks, modules, rate_limit, registry, startup, tenancy
+    from app import main, modules, registry, tenancy
+    from app.limits import rate_limit
+    from app.registry import module_checks
+    from app.setup import startup
     from app.db import pool
 
     monkeypatch.setattr(modules, "__path__", [*modules.__path__, str(FOLDER)])

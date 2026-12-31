@@ -17,8 +17,8 @@
 """Which code sections the public may see."""
 from __future__ import annotations
 
-from ...announcements import note_public
-from ...rows import Conn
+from ...subscriptions.announcements import note_public
+from ...db.rows import Conn
 
 TOPIC = "codification"
 

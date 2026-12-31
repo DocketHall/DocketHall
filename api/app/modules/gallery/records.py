@@ -18,8 +18,8 @@ from __future__ import annotations
 
 import re
 
-from ...civic_time import on_show
-from ...rows import Conn
+from ...values.civic_time import on_show
+from ...db.rows import Conn
 
 SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
 

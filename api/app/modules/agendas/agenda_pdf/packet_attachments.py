@@ -18,8 +18,8 @@ import re
 
 from ....pdf.lists import typed_html
 from ....pdf_accessibility.safe_html import sanitize_accessible_html
-from ....separate_process import page_counts
-from ....words import counted
+from ....processes.separate_process import page_counts
+from ....text.words import counted
 from .doc_renderers import (
     escape_html,
     image_attachment_html,

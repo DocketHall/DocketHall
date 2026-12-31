@@ -13,12 +13,12 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""The server's question before it goes on (`app/ask_first.py`)."""
+"""The server's question before it goes on (`app/saving/ask_first.py`)."""
 
 import json
 
 import pytest
-from app import ask_first
+from app.saving import ask_first
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from tests.support.questions import agree, yes

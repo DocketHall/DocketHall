@@ -229,7 +229,7 @@ def test_an_oversized_report_is_refused(mail_on, anon_client, sized):
     ("postgrid", "https://print.example.net/send", "api.postgrid.com"),
 ])
 def test_statements_go_only_to_the_chosen_service(admin_client, monkeypatch, vendor, url, words):
-    from app import external_search
+    from app.other_sites import external_search
 
     monkeypatch.setattr(external_search, "validate_public_url", lambda checked, **_: checked)
     res = admin_client.put(SETTINGS, json={"vendor": vendor, "api_url": url, "api_key": "k"})
@@ -286,7 +286,7 @@ def test_an_imported_statement_is_mailed_to_the_address_in_the_file(admin_client
     ("Oakridge MN 55000-1234", None),
 ])
 def test_the_second_address_line_is_mailed_unless_it_is_the_city_line(admin_client, mail_on, monkeypatch, line2, sent):
-    from app import http_client
+    from app.other_sites import http_client
 
     requests = []
 

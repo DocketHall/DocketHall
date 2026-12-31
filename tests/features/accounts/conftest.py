@@ -22,7 +22,7 @@ import pytest
 @pytest.fixture()
 def sent_emails(monkeypatch):
     """Emails that would have been sent, as (to, subject, body)."""
-    from app import mail
+    from app.messages import mail
 
     sent = []
     monkeypatch.setattr(mail, "send_direct_email", lambda to, subject, body, **_: sent.append((to, subject, body)) or True)
@@ -32,7 +32,7 @@ def sent_emails(monkeypatch):
 @pytest.fixture()
 def lockouts(monkeypatch):
     """Lockouts without the separate limit on requests per address: they hold when that is switched off."""
-    from app import rate_limit
+    from app.limits import rate_limit
 
     monkeypatch.setenv("RATE_LIMIT_ENABLED", "false")
     return rate_limit

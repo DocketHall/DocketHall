@@ -23,7 +23,7 @@ sees one bill. ``save_parts`` is the only way to write them.
 """
 from psycopg import sql
 
-from ..rows import Conn
+from ..db.rows import Conn
 
 # Each column with what a bill without the part has.
 _PARTS: dict[str, dict[str, str]] = {

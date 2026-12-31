@@ -29,21 +29,22 @@ import uuid
 from fastapi import HTTPException, Request
 from psycopg.errors import DeadlockDetected, ExclusionViolation
 
-from ...file_use import remove_unused_files
-from ...money import format_cents
-from ...dates import long_date
-from ... import residency, stripe_api
+from ...registry.file_use import remove_unused_files
+from ...values.money import format_cents
+from ...values.dates import long_date
+from ...payments import stripe_api
+from ...people import residency
 from ...auth.sessions import current_user, in_person
-from ...civic_time import city_timezone, city_today
+from ...values.civic_time import city_timezone, city_today
 from ...db import pool
 from ...env import settings as env_settings
-from ...field_errors import REQUIRED, field_error, require_contact
-from ...mail import email_base_url, send_direct_email, send_notification_email
-from ...mail_server import get_smtp_config
-from ...payment_links import build_external_payment_url
-from ...public_limits import visitor_key
-from ...rate_limit import check_public_confirm_email_rate_limit
-from ...rows import Conn, Row
+from ...values.field_errors import REQUIRED, field_error, require_contact
+from ...messages.mail import email_base_url, send_direct_email, send_notification_email
+from ...messages.mail_server import get_smtp_config
+from ...payments.payment_links import build_external_payment_url
+from ...limits.public_limits import visitor_key
+from ...limits.rate_limit import check_public_confirm_email_rate_limit
+from ...db.rows import Conn, Row
 from ...site_settings.contact import pay_at_city_hall
 from ...storage import get_storage_client, staged_object
 from ...tenancy import tenant_object_key

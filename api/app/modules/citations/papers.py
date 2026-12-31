@@ -16,12 +16,12 @@
 """What a citation must say, and what its email and its paper say about paying and contesting it."""
 from datetime import date
 
-from ... import mail
-from ...field_errors import field_error
+from ...messages import mail
+from ...values.field_errors import field_error
 from ...payments.bill_fields import check_due_date
 from ...pdf.ua import esc
 from ...registry import is_feature_enabled, is_public_card_enabled
-from ...rows import Conn
+from ...db.rows import Conn
 from ...site_settings.contact import city_hall
 
 _MAX_CENTS = 100_000_000  # $1,000,000, the most a fine set on a code case may be too

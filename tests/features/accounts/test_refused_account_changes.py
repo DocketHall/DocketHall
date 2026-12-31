@@ -36,7 +36,7 @@ def refused(res, status, words):
 
 
 def test_a_new_password_is_fourteen_characters_long():
-    from app.users import generate_password
+    from app.accounts.users import generate_password
 
     assert len(generate_password()) == 14
 
@@ -84,7 +84,7 @@ def test_adding_someone_twice_by_email_says_the_address_is_taken(admin_client, s
 
 
 def test_no_confirmation_is_sent_without_an_address_to_open_it_at(api_client, sent_emails, monkeypatch):
-    from app import users
+    from app.accounts import users
 
     monkeypatch.delenv("APP_BASE_URL", raising=False)
     user = users.create_user(

@@ -251,7 +251,7 @@ def opened(record: dict) -> dict[str, str]:
     """The header that a form sends which was opened with this record. The same as in `web/src/core/openedText.ts`."""
     from urllib.parse import quote
 
-    from app.two_editors import HEADER, _crc, _lines, mark
+    from app.saving.two_editors import HEADER, _crc, _lines, mark
 
     parts = {f"{whole}.{name}": part for whole, value in record.items() if isinstance(value, dict) for name, part in value.items()}
     parts |= {f"{name}#{_crc(line)}": part for name, value in (record | parts).items() if isinstance(value, list) for line, part in (_lines(value) or {}).items()}

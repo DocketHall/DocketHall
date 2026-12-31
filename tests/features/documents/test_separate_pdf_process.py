@@ -27,7 +27,7 @@ import pytest
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import DictionaryObject, NameObject
 
-from app import separate_process
+from app.processes import separate_process
 from app.pdf import document_worker
 from app.pdf.ocr import extract_pdf_document
 from app.pdf.ua import data_table_html, render_pdf_ua
@@ -244,7 +244,7 @@ def test_what_a_web_version_leaves_out_is_listed():
 
 
 def test_attachments_and_packets_are_read_in_the_separate_process(monkeypatch):
-    from app import tool_helpers
+    from app.registry import tool_helpers
     from app.modules.agendas import schema
 
     pdf = text_pdf(SENTENCE, "Second page", "Third page")

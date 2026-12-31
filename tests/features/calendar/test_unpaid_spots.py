@@ -6,7 +6,8 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 
-from app import rate_limit, stripe_api
+from app.limits import rate_limit
+from app.payments import stripe_api
 from tests.support.accounts import token_browser
 from tests.support.complaints import audits
 from tests.support.integrations import staff, stored
@@ -39,7 +40,7 @@ def rack(admin_client):
 @pytest.fixture()
 def mail(monkeypatch):
     """Working mail. Returns a reader of the (address, subject, body) of what waits to be sent."""
-    from app.crypto import decrypt_secret
+    from app.credentials.crypto import decrypt_secret
     from app.db import pool
 
     monkeypatch.setenv("APP_BASE_URL", "https://city.example")

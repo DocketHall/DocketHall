@@ -29,7 +29,7 @@ _UNDONE_BY = {
     "modules/permits/link_routes.py:delete_permit_link": "Link Permit, on the same card",
     "modules/spots/routes.py:release_order": "Choose the spots again, on the same page",
     "pdf_accessibility/web_version_routes.py:unpublish_companion": "Publish, on the same screen",
-    "registry_routes.py:apply_module_preset": "The switches of the modules, on the same screen; no record is deleted",
+    "registry/routes.py:apply_module_preset": "The switches of the modules, on the same screen; no record is deleted",
     "modules/communications/newsletters/routes.py:build_digest": "Creates an unsent draft that can be edited before sending",
     "modules/communications/newsletters/routes.py:update_digest": "Edits an unsent draft; sent digests are immutable",
     "modules/communications/newsletters/routes.py:test_digest": "Sends a test preview only to the signed-in staff user",
@@ -38,19 +38,19 @@ _UNDONE_BY = {
 
 # A plain delete, for which the question needs nothing that only the server knows. The screen asks, with `confirmAction`.
 _SCREEN_ASKS = {
-    "branding.py:delete_branding_logo": "admin/preferences/useBrandingImages.ts",
-    "branding.py:delete_branding_hero": "admin/preferences/useBrandingImages.ts",
-    "docs.py:delete_doc": "core/HelpDocsPage.tsx",
+    "branding/__init__.py:delete_branding_logo": "admin/preferences/useBrandingImages.ts",
+    "branding/__init__.py:delete_branding_hero": "admin/preferences/useBrandingImages.ts",
+    "docs/__init__.py:delete_doc": "core/HelpDocsPage.tsx",
     "modules/codification/routes.py:delete_chapter": "modules/codification/admin/ChapterActions.tsx",
     "modules/codification/routes.py:delete_section": "modules/codification/admin/SectionRows.tsx",
-    "modules/gallery/routes.py:delete_album": "modules/gallery/useAlbumActions.ts",
+    "modules/gallery/routes.py:delete_album": "modules/gallery/AlbumList.tsx",
     "modules/gallery/routes.py:delete_photo": "modules/gallery/usePhotoActions.ts",
-    "my_account.py:delete_my_address": "core/myAccount/AddressesCard.tsx",
+    "accounts/my_account.py:delete_my_address": "core/myAccount/AddressesCard.tsx",
     "pdf_accessibility/review_routes.py:remove_human_review": "admin/pdfAccessibility/useAuditActions.ts",
-    "residency_routes.py:withdraw_request": "core/myAccount/AddressesCard.tsx",
-    "subscriptions.py:delete_subscriber": "admin/integrations/useSubscribers.ts",
-    "users.py:delete_user": "admin/users/UserActions.tsx",
-    "webhooks.py:delete_webhook": "admin/integrations/WebhooksTab.tsx",
+    "accounts/residency_routes.py:withdraw_request": "core/myAccount/AddressesCard.tsx",
+    "subscriptions/__init__.py:delete_subscriber": "admin/integrations/useSubscribers.ts",
+    "accounts/users.py:delete_user": "admin/users/UserActions.tsx",
+    "messages/webhooks.py:delete_webhook": "admin/integrations/WebhooksTab.tsx",
 }
 
 # Asks in a function that another module offers, which reaches() cannot follow.
@@ -62,8 +62,8 @@ _ASKS_THROUGH_AN_OFFER = {
 # Shows something to the public without a question. One entry of a list, about which nobody is told, and the same box
 # hides it again at once. Say what it is.
 _SHOWN_WITHOUT_ASKING = {
-    "docs.py:create_doc": "a help guide",
-    "docs.py:update_doc": "a help guide",
+    "docs/__init__.py:create_doc": "a help guide",
+    "docs/__init__.py:update_doc": "a help guide",
     "modules/calendar/routes.py:create_calendar_event": "an event in the calendar",
     "modules/calendar/routes.py:update_calendar_event": "an event in the calendar",
     "modules/codification/routes.py:create_chapter": "a new chapter, which has no sections yet",
@@ -108,13 +108,13 @@ def _is_risky(function: str, route: str) -> bool:
         return False
     return (
         route.startswith("DELETE") or function in _MONEY or bool(_RISKY_WORDS.search(f"{route} {name}"))
-        or reaches(function, "subscriptions.py:notify_topic_subscribers")
+        or reaches(function, "subscriptions/__init__.py:notify_topic_subscribers")
     )
 
 
 def test_a_risky_route_asks_first_or_says_why_not():
     risky = {function for function, route in routes().items() if _is_risky(function, route)}
-    asks = {function for function in risky if reaches(_ASKS_THROUGH_AN_OFFER.get(function, function), "ask_first.py:ask_first")}
+    asks = {function for function in risky if reaches(_ASKS_THROUGH_AN_OFFER.get(function, function), "saving/ask_first.py:ask_first")}
     listed = [*_UNDONE_BY, *_SCREEN_ASKS]
     assert len(listed) == len(set(listed)), "One route stands in two lists"
     missing = sorted(risky - asks - set(listed))
@@ -126,7 +126,7 @@ def test_a_risky_route_asks_first_or_says_why_not():
 def _asks_to_show(function: str) -> bool:
     """Not just ask_first(), which every save can reach: it asks before somebody else's text is replaced."""
     if function in _ASKS_THROUGH_AN_OFFER:
-        return reaches(_ASKS_THROUGH_AN_OFFER[function], "ask_first.py:ask_first")
+        return reaches(_ASKS_THROUGH_AN_OFFER[function], "saving/ask_first.py:ask_first")
     return any(re.match(r"_?ask_to_(make_public|publish|show)", name.split(":")[1]) for name in reached_from(function))
 
 

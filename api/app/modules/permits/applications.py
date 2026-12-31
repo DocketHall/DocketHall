@@ -23,13 +23,13 @@ from dataclasses import dataclass
 
 from fastapi import HTTPException
 
-from ...money import read_cents
+from ...values.money import read_cents
 from ...env import settings as env_settings
 from ...auth.roles import has_permission
 from ...db import pool
-from ...email_addresses import validate_optional_email
-from ...field_errors import REQUIRED, field_error, require_contact
-from ...mail import send_direct_email, send_notification_email
+from ...values.email_addresses import validate_optional_email
+from ...values.field_errors import REQUIRED, field_error, require_contact
+from ...messages.mail import send_direct_email, send_notification_email
 from .activity import log_activity
 from . import application_queries as queries
 from .sold_permits import refuse_if_sold_by_module
@@ -44,9 +44,9 @@ from .reviewers import Reviewer, reviewer_of_step
 from .workflow import seed_permit_workflow_steps
 from .custom_fields import REQUIRED_FIELD_LABELS, clean_custom_data, validate_custom_data
 from .models import PermitCreateIn
-from ... import webhooks
-from ...phone_numbers import validate_optional_phone
-from ...rows import Conn, Row
+from ...messages import webhooks
+from ...values.phone_numbers import validate_optional_phone
+from ...db.rows import Conn, Row
 from .links import own_permit_link, staff_permit_link
 
 _MAX_DRAFTS_PER_USER = env_settings.max_permit_drafts_per_user

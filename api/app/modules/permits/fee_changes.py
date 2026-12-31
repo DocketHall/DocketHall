@@ -21,8 +21,8 @@ from pydantic import BaseModel, Field
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...db import pool
-from ...field_errors import field_error
-from ...money import exact, format_cents, format_dollars, to_cents
+from ...values.field_errors import field_error
+from ...values.money import exact, format_cents, format_dollars, to_cents
 from .activity import log_activity
 from .models import FEE_CATEGORIES, FEE_ITEM_STATUSES, FeeEntryPatch
 from .fees import (
@@ -46,9 +46,9 @@ from .notices import (
 from .credit_notices import tell_applicant_of_credit, tell_applicant_of_edit
 from .loading import get_permit_or_404, load_settings
 from .status_changes import maybe_auto_issue_permit
-from ...rows import Row, require_row
-from ...words import in_sentence
-from ...two_editors import ask_before_overwriting
+from ...db.rows import Row, require_row
+from ...text.words import in_sentence
+from ...saving.two_editors import ask_before_overwriting
 from .fee_ledger import ask_for_payment, lock_mutable_permit, paid_amount, pay_fee_line, require_escrow_covers_releases, send_receipt
 
 def _require_mutable_fee_entry(entry_type: str, payment_method: str, *, action: str) -> None:

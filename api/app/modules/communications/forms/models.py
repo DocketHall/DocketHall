@@ -18,8 +18,8 @@ from typing import Any
 
 from pydantic import BaseModel, Field, field_validator
 
-from ....bounded_types import Email, Phone, RequiredText
-from ....email_addresses import normalize_forward_emails
+from ....values.bounded_types import Email, Phone, RequiredText
+from ....values.email_addresses import normalize_forward_emails
 from .questions import MAX_ANSWERS
 from .values import FormKind, FormSubmissionStatus
 

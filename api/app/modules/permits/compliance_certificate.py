@@ -23,7 +23,7 @@ from psycopg import sql
 from ... import tenancy
 from ...audit import record_audit
 from ...auth.sessions import require_admin
-from ...civic_time import city_today
+from ...values.civic_time import city_today
 from ...db import pool
 from ...pdf.file_names import named_for_title
 from ...pdf.letterhead import letterhead_html
@@ -35,8 +35,8 @@ from .compliance_rows import has_passed, row_to_comp_program
 from .licensing_staff import require_licensing_staff
 from .printed import agent_text, last_inspection_text, overdue_text
 from .queries import _COMP_COLS
-from ...words import in_sentence, words_for, counted
-from ...dates import in_words
+from ...text.words import in_sentence, words_for, counted
+from ...values.dates import in_words
 from .staff_answers import ComplianceProgramOut
 
 router = APIRouter()

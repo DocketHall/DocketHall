@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """City Permitting module definition."""
-from ...module_parts import (
+from ...registry.module_parts import (
     Account, AccountList, Alerts, BackupTable, BellItems, Billing, Files, Jobs, PublicCard, PublicSite, StoredFiles,
     StoredPdfKind, StoredPdfTable,
 )
@@ -29,8 +29,8 @@ from .renewals import run_recurring_renewals
 from .sold_permits import PERMIT_SALES
 from .renewal_bills import lock_renewals_charged_on
 from .status_changes import go_on_when_bill_is_paid
-from ...offers import PaidBills
-from ...payable import BillKind
+from ...registry.offers import PaidBills
+from ...registry.payable import BillKind
 
 BACKUP_TABLES: list[BackupTable] = [
     (

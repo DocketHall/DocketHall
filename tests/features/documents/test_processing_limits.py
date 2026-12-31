@@ -25,7 +25,7 @@ import threading
 import time
 
 import pytest
-from app import render_limits
+from app.processes import render_limits
 from app.pdf import check as pdf_check
 from app.pdf_accessibility import web_page
 from app.modules.agendas.agenda_pdf import doc_renderers

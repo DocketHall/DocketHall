@@ -21,7 +21,7 @@ import uuid
 
 import pytest
 
-from app.ask_first import AskFirst
+from app.saving.ask_first import AskFirst
 from tests.support.assistant import agreed
 
 
@@ -136,7 +136,8 @@ def test_the_confirmation_says_who_will_see_a_permit_change(admin_client, tool, 
 
 
 def test_assistant_finalize_notifies_subscribers_once(admin_client, run, monkeypatch):
-    from app import announcements, webhooks
+    from app.messages import webhooks
+    from app.subscriptions import announcements
 
     sent = []
     monkeypatch.setattr(announcements, "notify_topic_subscribers", lambda topic, *a, **k: sent.append(topic))
@@ -222,7 +223,7 @@ def test_interrupted_upgrade_can_be_started_again(tmp_path, monkeypatch):
     import os
     import time
 
-    from app import updates
+    from app.setup import updates
 
     monkeypatch.setattr(updates, "UPGRADE_DIR", str(tmp_path))
     status = tmp_path / "status.json"

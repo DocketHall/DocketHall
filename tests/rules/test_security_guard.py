@@ -210,7 +210,7 @@ class SecurityGuardTests(unittest.TestCase):
         self.assertEqual(PUBLIC_ROUTES | INLINE_AUTH_ROUTES, PUBLIC_AND_INLINE_AUTH_ROUTES)
 
     def test_read_bounded_bytes(self):
-        from app.external_search import read_bounded_bytes
+        from app.other_sites.external_search import read_bounded_bytes
 
         buf = io.BytesIO(b"hello world")
         self.assertEqual(read_bounded_bytes(buf, max_bytes=32), b"hello world")
@@ -225,7 +225,7 @@ class SecurityGuardTests(unittest.TestCase):
         except ImportError:
             self.skipTest("pydantic not installed in host Python")
 
-        from app.bounded_types import BoundedStrList, ShortStr
+        from app.values.bounded_types import BoundedStrList, ShortStr
 
         class M(BaseModel):
             s: ShortStr

@@ -52,8 +52,8 @@ def _staff(admin):
 @pytest.fixture()
 def smtp(db, monkeypatch):
     """Working email settings, with messages collected instead of sent."""
-    from app import mail_server
-    from app.crypto import encrypt_secret
+    from app.messages import mail_server
+    from app.credentials.crypto import encrypt_secret
 
     sent = []
     monkeypatch.setattr(mail_server, "send_smtp_mail", lambda *a, **k: sent.append(a))
@@ -89,7 +89,7 @@ def test_saving_one_preference_keeps_the_others(admin_client):
 
 
 def test_city_time_zone_is_checked_saved_and_used(admin_client, db):
-    from app.civic_time import city_timezone
+    from app.values.civic_time import city_timezone
     from app.db import pool
 
     bad = admin_client.put("/api/branding", json={"city_timezone": "Mars/Olympus"})
@@ -240,7 +240,7 @@ def test_a_key_that_cannot_be_one_does_not_keep_the_others(admin_client):
 
 
 def test_release_check_is_not_repeated_on_every_poll(monkeypatch):
-    from app import updates
+    from app.setup import updates
 
     calls = []
     monkeypatch.setattr(updates, "_fetch_github_commits", lambda repo: (calls.append(repo), ([], ""))[1])
@@ -251,12 +251,12 @@ def test_release_check_is_not_repeated_on_every_poll(monkeypatch):
 
 
 def test_email_that_cannot_be_saved_is_not_counted_as_queued(smtp, api_client, monkeypatch):
-    from app import mail
+    from app.messages import mail
 
     def cannot_save(*_, **__):
         raise RuntimeError("cannot save the message")
 
-    monkeypatch.setattr("app.outbox.enqueue", cannot_save)
+    monkeypatch.setattr("app.messages.outbox.enqueue", cannot_save)
     assert mail.send_direct_email(["a@example.com"], "Hi", "Body") == 0
 
 

@@ -20,7 +20,7 @@ from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 from .. import tenancy
-from ..request_memory import one_request
+from ..db.request_memory import one_request
 
 
 async def tenant_middleware(request: Request, call_next):

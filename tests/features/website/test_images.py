@@ -22,14 +22,14 @@ import io
 import unittest
 from unittest.mock import AsyncMock, MagicMock, patch
 
-from app import images
+from app.storage import images
 from app.modules.communications.blog import pictures
 from fastapi import HTTPException
 
 
 class ImagesTests(unittest.TestCase):
     def test_strip_image_metadata_removes_jpeg_exif(self) -> None:
-        from app.images import strip_image_metadata
+        from app.storage.images import strip_image_metadata
         from PIL import Image
 
         img = Image.new("RGB", (16, 16), color=(10, 80, 160))

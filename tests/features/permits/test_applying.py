@@ -64,7 +64,7 @@ def rows(query, *params):
 @pytest.fixture()
 def mail(api_client):
     """Outgoing mail is set up and staff are told of new applications. Returns a function that reads what waits to be sent."""
-    from app.crypto import decrypt_secret
+    from app.credentials.crypto import decrypt_secret
 
     mail_settings()
     sql("INSERT INTO core_integrations (provider, enabled, config) VALUES ('email_routing', TRUE, %s::jsonb) "
@@ -402,7 +402,7 @@ def test_nothing_is_saved_if_the_mail_cannot_be(admin_client, applicant_client, 
     def cannot_save(*_, **__):
         raise RuntimeError("cannot save the message")
 
-    monkeypatch.setattr("app.webhooks.dispatch_webhook_event", cannot_save)  # after the mail to staff
+    monkeypatch.setattr("app.messages.webhooks.dispatch_webhook_event", cannot_save)  # after the mail to staff
     chosen = choice(admin_client)
     with pytest.raises(RuntimeError):
         applicant_client.post(URL, json=application(chosen))

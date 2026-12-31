@@ -25,15 +25,15 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, Upl
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 
-from ...file_use import remove_unused_files
-from ...ask_first import ask_to_delete
+from ...registry.file_use import remove_unused_files
+from ...saving.ask_first import ask_to_delete
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
 from ...db import pool
-from ...mail import send_notification_email
+from ...messages.mail import send_notification_email
 from ...pdf_accessibility import companions as pdf_companions
-from ...rows import Conn, Row, returned_row
+from ...db.rows import Conn, Row, returned_row
 from ...storage import (
     AGENDA_FILE,
     document_bucket,

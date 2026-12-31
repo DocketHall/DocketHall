@@ -22,18 +22,19 @@ import urllib.parse
 
 from fastapi import HTTPException
 
-from ...money import format_cents
-from ... import registry, stripe_api, tenancy
-from ...ask_first import ask_first
+from ...values.money import format_cents
+from ... import registry, tenancy
+from ...payments import stripe_api
+from ...saving.ask_first import ask_first
 from ...audit import record_audit
-from ...file_use import remove_unused_files
-from ...civic_time import city_timezone
+from ...registry.file_use import remove_unused_files
+from ...values.civic_time import city_timezone
 from ...db import pool
-from ...field_errors import field_error
-from ...mail import send_direct_email
-from ...offers import PermitSales
-from ...rows import Conn, Row, require_row
-from ...told import who_is_told
+from ...values.field_errors import field_error
+from ...messages.mail import send_direct_email
+from ...registry.offers import PermitSales
+from ...db.rows import Conn, Row, require_row
+from ...messages.told import who_is_told
 from ...storage import SPOT_APPLICATION, get_object_or_404, read_object_limited
 from . import queries
 from .buying import attachment_bucket, bookings_for_order, clean_answers, create_held_order
@@ -41,7 +42,7 @@ from .links import spot_order_page
 from .models import CancelIn, PaymentIn, StaffOrderIn
 from .orders import KEEP_CONFIRMATION, PERMIT_SOURCE, confirm_order, expire_holds, paid_text
 from .periods import get_period
-from ...words import counted
+from ...text.words import counted
 
 
 

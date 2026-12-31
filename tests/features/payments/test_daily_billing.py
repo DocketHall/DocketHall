@@ -27,7 +27,7 @@ from tests.support.questions import agree
 def daily_run(admin_client, monkeypatch):
     from app.payments import late_fees
 
-    monkeypatch.setattr("app.mail.send_direct_email", lambda *_a, **_k: True)
+    monkeypatch.setattr("app.messages.mail.send_direct_email", lambda *_a, **_k: True)
     ok(agree(admin_client, "PUT", "/api/payments/automation-settings", json={"auto_late_fees_enabled": True, "grace_days": 0, "flat_fee": "$15.00"}))
     return late_fees.run_daily_late_fees_and_delinquency
 

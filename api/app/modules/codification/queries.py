@@ -18,10 +18,10 @@ from __future__ import annotations
 
 from psycopg import sql
 
-from ...search_words import containing
-from ...offers import CitedSection, CodeCitations
-from ...rows import Conn, Row, returned_row
-from ...writes import NOW, insert_row, update_row
+from ...text.search_words import containing
+from ...registry.offers import CitedSection, CodeCitations
+from ...db.rows import Conn, Row, returned_row
+from ...saving.writes import NOW, insert_row, update_row
 from .published import VISIBLE_SECTIONS_CTE
 
 _CHAPTER_COLS = "id, code_prefix, title, description, sort_order, is_published"

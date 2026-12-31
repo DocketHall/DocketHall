@@ -14,9 +14,9 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Municipal Codification module definition."""
-from ...module_parts import AlertTopic, Alerts, BackupTable, EmbeddedFiles, Files, PublicCard, PublicSite, SavedCopies, StoredFiles
+from ...registry.module_parts import AlertTopic, Alerts, BackupTable, EmbeddedFiles, Files, PublicCard, PublicSite, SavedCopies, StoredFiles
 from ...registry import CivicModule
-from ...search_words import REFERENCE
+from ...text.search_words import REFERENCE
 from . import parts, routes, schema, tools
 from .adoption import CODE_ADOPTION
 from .migrations import MIGRATIONS

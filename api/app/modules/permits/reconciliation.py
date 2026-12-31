@@ -16,10 +16,10 @@
 """Permit fees in the general ledger reconciliation report."""
 from psycopg import sql
 
-from ...civic_time import CITY_TIMEZONE_SQL
-from ...payable import FeeLines, LedgerLine
+from ...values.civic_time import CITY_TIMEZONE_SQL
+from ...registry.payable import FeeLines, LedgerLine
 from ...registry import permits_sold_by_modules
-from ...rows import Conn, Row
+from ...db.rows import Conn, Row
 from .fees import fee_totals_by_permit
 
 

@@ -19,7 +19,7 @@
 from fastapi import HTTPException, Request
 
 from .. import tenancy
-from ..rate_limit import get_client_ip, is_rate_limiting_enabled, rate_limiter
+from ..limits.rate_limit import get_client_ip, is_rate_limiting_enabled, rate_limiter
 
 
 def _refuse_above(rule: str, who: str, limit: int, window_sec: int) -> None:

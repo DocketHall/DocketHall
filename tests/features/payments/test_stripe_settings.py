@@ -20,7 +20,7 @@ import urllib.error
 
 import pytest
 
-from app import stripe_api
+from app.payments import stripe_api
 from tests.support.payments import ok, sql, turn_off
 
 URL = "/api/payments/admin/stripe"
@@ -87,7 +87,7 @@ def test_keys_are_checked_with_stripe_stored_encrypted_and_never_shown(admin_cli
 
 
 def _stripe_answers(monkeypatch, answer):
-    from app import stripe_api
+    from app.payments import stripe_api
 
     def urlopen(*_a, **_k):
         if isinstance(answer, Exception):
@@ -105,7 +105,7 @@ def test_stripe_error_details_stay_out_of_the_answer(admin_client, monkeypatch):
 
 
 def test_an_endless_answer_from_stripe_is_cut_off(admin_client, monkeypatch):
-    from app import stripe_api
+    from app.payments import stripe_api
 
     class Endless(io.BytesIO):
         def read(self, size=-1):

@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """What an archive holds: its format and the tables, in the order they are restored."""
-from ..module_parts import BackupTable
+from ..registry.module_parts import BackupTable
 from ..registry import get_module_backup_tables
 
 

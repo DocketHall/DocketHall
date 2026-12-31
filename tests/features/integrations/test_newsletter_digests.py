@@ -17,7 +17,7 @@
 
 from __future__ import annotations
 
-from app import newsletter_digest_layout
+from app.subscriptions import newsletter_digest_layout
 
 BIRCHWOOD_BRANDING = {
     "city_title": "City of Birchwood",

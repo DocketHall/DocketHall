@@ -16,7 +16,7 @@
 """What the staff directory endpoints accept."""
 from pydantic import BaseModel, Field
 
-from ....bounded_types import Email, ListedPhone, RequiredText
+from ....values.bounded_types import Email, ListedPhone, RequiredText
 
 
 class ContactIn(BaseModel):

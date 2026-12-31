@@ -3,8 +3,8 @@ from __future__ import annotations
 
 from datetime import date
 
-from ...offers import CityGathering, CityGatherings
-from ...rows import Conn
+from ...registry.offers import CityGathering, CityGatherings
+from ...db.rows import Conn
 from . import queries
 
 

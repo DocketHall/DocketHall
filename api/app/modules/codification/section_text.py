@@ -26,18 +26,18 @@ from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadF
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
-from ...dates import day_from, day_text
-from ...file_use import remove_unused_files
+from ...values.dates import day_from, day_text
+from ...registry.file_use import remove_unused_files
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
-from ...separate_process import PdfJobError
+from ...processes.separate_process import PdfJobError
 from ...pdf_accessibility import companions as pdf_companions
 from ...pdf_accessibility.companions import mark_companion_stale_if_changed
-from ...rate_limit import is_rate_limiting_enabled, rate_limiter
-from ...two_editors import ask_before_overwriting
-from ...rows import Conn, Row, returned_row
+from ...limits.rate_limit import is_rate_limiting_enabled, rate_limiter
+from ...saving.two_editors import ask_before_overwriting
+from ...db.rows import Conn, Row, returned_row
 from ...storage import CODE_PDF, document_bucket, document_storage, read_upload, staged_object, validate_document_upload
 from ...tenancy import get_current_tenant_slug, tenant_object_key
 from .queries import insert_revision
@@ -54,7 +54,7 @@ from .schema import _SAFE_FILENAME_RE
 from .services import require_printable
 from .url_discovery import fetch_public_pdf_bytes
 from .questions import ask_to_split
-from ...words import counted
+from ...text.words import counted
 from .staff_answers import (
     SectionPdfTextOut, SectionReformattedOut, SectionPdfOut, SectionRevisionOut,
     SectionSplitOut,

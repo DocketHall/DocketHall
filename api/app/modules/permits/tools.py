@@ -16,11 +16,11 @@
 
 """What the assistant can do with this module. The work is in ``handlers.py``."""
 
-from ...dates import in_words
-from ...module_parts import AssistantTool
-from ...tool_helpers import rest_action
+from ...values.dates import in_words
+from ...registry.module_parts import AssistantTool
+from ...registry.tool_helpers import rest_action
 from . import handlers
-from ...words import in_sentence
+from ...text.words import in_sentence
 
 
 def _create_permit_title(a: dict) -> str:

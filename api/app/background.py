@@ -29,11 +29,13 @@ import logging
 
 from fastapi.concurrency import run_in_threadpool
 
-from . import backup, job_runs, metrics, outbox, registry, sla, tenancy
+from . import backup, registry, sla, tenancy
+from .messages import outbox
+from .monitoring import job_runs, metrics
 from .auth.config import is_demo_mode
 from .db import advisory_lock
 from .env import settings as env_settings
-from .locks import AdvisoryLock
+from .db.locks import AdvisoryLock
 from .payments.late_fees import run_daily_late_fees_and_delinquency
 
 logger = logging.getLogger(__name__)

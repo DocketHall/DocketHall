@@ -57,7 +57,7 @@ class _FakeConn:
 
 def test_form_forward_emails_on_submit(admin_client, monkeypatch):
     sent_calls = []
-    from app import mail
+    from app.messages import mail
 
     def fake_send_direct_email(recipients, subject, body, **kwargs):
         sent_calls.append((list(recipients), subject, body))

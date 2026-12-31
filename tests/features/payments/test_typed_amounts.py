@@ -16,7 +16,7 @@
 """An amount a person types is read the same way in every form, import and assistant tool."""
 
 import pytest
-from app import money
+from app.values import money
 
 from tests.support.assistant import done, refused
 from tests.support.payments import make_bill, make_permit, ok, sql, upload

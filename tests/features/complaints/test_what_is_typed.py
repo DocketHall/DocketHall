@@ -21,8 +21,8 @@ from datetime import timedelta
 
 import pytest
 
-from app.civic_time import city_today
-from app.phone_numbers import validate_optional_phone
+from app.values.civic_time import city_today
+from app.values.phone_numbers import validate_optional_phone
 
 
 @pytest.mark.parametrize("phone", [

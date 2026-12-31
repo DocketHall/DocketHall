@@ -312,7 +312,7 @@ def test_the_contact_of_a_contest_is_for_staff_and_opens_nothing(admin_client, a
 
 def test_staff_are_emailed_about_a_contest(admin_client, anon_client, monkeypatch):
     sent = []
-    monkeypatch.setattr("app.mail.send_notification_email", lambda *a, **k: sent.append((a, k["link_path"], k["conn"] is not None)))
+    monkeypatch.setattr("app.messages.mail.send_notification_email", lambda *a, **k: sent.append((a, k["link_path"], k["conn"] is not None)))
     bill = make_bill(admin_client)
     ref = bill["reference_number"]
     ok(anon_client.post(CONTEST, json={

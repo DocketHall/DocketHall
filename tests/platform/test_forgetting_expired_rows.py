@@ -34,7 +34,7 @@ def names(query) -> set[str]:
 
 def start_again():
     """What every start of the server does to a city that is already set up."""
-    from app.startup import bootstrap_tenant_schema
+    from app.setup.startup import bootstrap_tenant_schema
 
     bootstrap_tenant_schema("default", "public")
 
@@ -70,7 +70,7 @@ def test_a_used_assistant_confirmation_is_remembered_until_it_expires():
 
 
 def test_only_failed_messages_older_than_a_month_are_dropped(monkeypatch):
-    from app import outbox
+    from app.messages import outbox
 
     monkeypatch.setattr(outbox, "_send_next", lambda: False)
 

@@ -30,7 +30,7 @@ NEW = "Another-Long-Secret-7"
 
 @pytest.fixture(autouse=True)
 def fresh_limits():
-    from app.rate_limit import rate_limiter
+    from app.limits.rate_limit import rate_limiter
 
     rate_limiter.reset()
     yield
@@ -117,7 +117,7 @@ def test_a_link_still_opens_when_only_the_case_of_the_email_changed_or_none_was_
 
 
 def test_opening_a_link_often_leaves_the_tries_at_a_password(link):
-    from app.rate_limit import match_rate_limit_rule
+    from app.limits.rate_limit import match_rate_limit_rule
 
     checking, choosing = (match_rate_limit_rule("POST", f"/api/password-reset/{step}") for step in ("check", "confirm"))
     assert checking == ("/api/password-reset/check", 20, 300) and choosing == ("/api/password-reset", 5, 300)
@@ -226,7 +226,7 @@ def test_a_reset_the_mail_server_refuses_is_logged_and_shown_to_staff(admin_clie
         raise OSError("connection refused")
 
     working_mail(monkeypatch)
-    monkeypatch.setattr("app.mail_server.send_smtp_mail", refuse)
+    monkeypatch.setattr("app.messages.mail_server.send_smtp_mail", refuse)
     user = make_user()
     ok(anon_client.post("/api/password-reset/request", json={"identifier": user["username"]}))
     assert sql("SELECT expires_at - created_at <= interval '30 minutes' FROM core_outbox")[0] is True

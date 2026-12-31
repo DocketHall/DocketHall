@@ -26,7 +26,7 @@ from ..auth.config import SESSION_COOKIE, require_not_demo_mode
 from ..auth.sessions import require_session_authenticated, require_staff_session
 from ..auth.tokens import revoke_all_tokens
 from ..auth.two_factor import build_otpauth_uri, qr_svg, verify_totp_step
-from ..crypto import decrypt_secret, encrypt_secret
+from ..credentials.crypto import decrypt_secret, encrypt_secret
 from ..db import pool
 from . import account_writes
 from .attempts import (

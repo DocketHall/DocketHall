@@ -70,7 +70,7 @@ def _records_requests(admin):
 
 @pytest.mark.parametrize("make", [_form_answers, _permits, _assessor, _inspector, _notice_responses, _records_requests])
 def test_a_spreadsheet_stops_at_ten_thousand_rows_and_says_so(admin_client, make):
-    from app.csv_utils import CUT_SHORT
+    from app.answers.csv_utils import CUT_SHORT
 
     res = admin_client.get(make(admin_client))
     assert res.status_code == 200, res.text

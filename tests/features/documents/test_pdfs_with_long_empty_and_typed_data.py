@@ -276,6 +276,6 @@ def test_a_wide_word_table_is_printed_in_parts_that_each_name_their_rows():
 def test_the_inspection_summary_says_when_the_read_limit_cut_it_short(admin_client, applicant_client, monkeypatch):
     for _ in range(2):
         permit_with_status(admin_client, applicant_client, "issued")
-    monkeypatch.setattr("app.csv_utils.MOST_ROWS", 1)
+    monkeypatch.setattr("app.answers.csv_utils.MOST_ROWS", 1)
     res = admin_client.get("/api/permits/reports/inspector.pdf?inspector=nobody-by-this-name")
     assert "it reached that limit" in _words(res.content)

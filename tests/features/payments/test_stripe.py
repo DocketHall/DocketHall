@@ -28,7 +28,7 @@ import uuid
 from unittest.mock import MagicMock, patch
 
 import pytest
-from app import stripe_api
+from app.payments import stripe_api
 from app.db import pool
 from app.payments import stripe_routes
 from pydantic import ValidationError
@@ -418,7 +418,7 @@ def test_stripe_request_redacts_internal_exception(monkeypatch):
     import urllib.request
 
     import pytest
-    from app import stripe_api
+    from app.payments import stripe_api
     from fastapi import HTTPException
 
     def boom(*_args, **_kwargs):
@@ -502,7 +502,7 @@ class StripeTests(unittest.TestCase):
             TenantUpdateIn(custom_domain="a" * 254)
 
     def test_is_verified_owner_requires_verified_matching_email(self):
-        from app.payable import is_verified_owner
+        from app.registry.payable import is_verified_owner
 
         self.assertFalse(is_verified_owner(None, "alice@example.com"))
         self.assertFalse(is_verified_owner({"email": "alice@example.com", "email_verified": False}, "alice@example.com"))

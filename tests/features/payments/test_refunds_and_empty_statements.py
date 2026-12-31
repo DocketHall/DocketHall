@@ -17,7 +17,7 @@
 
 import pytest
 
-from app import stripe_api
+from app.payments import stripe_api
 from tests.support.payments import WEBHOOK_SECRET, account, clerk, deliver, event, make_account, make_bill, ok, sql
 from tests.support.questions import agree, question
 

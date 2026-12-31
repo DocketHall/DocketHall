@@ -17,7 +17,7 @@
 
 import logging
 
-from app import observability
+from app.monitoring import observability
 
 
 def test_one_time_codes_in_an_address_are_not_logged():

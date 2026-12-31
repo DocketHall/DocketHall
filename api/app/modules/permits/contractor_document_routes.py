@@ -17,13 +17,13 @@
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Response, UploadFile
 from psycopg import sql
 
-from ...file_use import remove_unused_files
-from ...ask_first import ask_to_delete
+from ...registry.file_use import remove_unused_files
+from ...saving.ask_first import ask_to_delete
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
-from ...civic_time import city_today
+from ...values.civic_time import city_today
 from ...db import pool
 from .contractor_changes import NO_COI, save_contractor, sync_contractor_active_coi
 from .contractor_uploads import store_contractor_document

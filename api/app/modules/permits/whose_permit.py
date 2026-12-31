@@ -16,7 +16,7 @@
 """Whose permit it is when staff typed it in, and which address reaches the applicant."""
 
 from ...auth.roles import effective_permissions, has_permission
-from ...rows import Conn, returned_row
+from ...db.rows import Conn, returned_row
 
 # Staff who type in an application become its account until the applicant has one. It is their own permit only when it
 # carries their own address. True or NULL, so write AND (...) around it; `p` is the permit and `u` its account.

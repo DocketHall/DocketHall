@@ -18,12 +18,12 @@ from __future__ import annotations
 
 from fastapi import HTTPException, Response
 
-from ....ask_first import ask_to_delete
+from ....saving.ask_first import ask_to_delete
 from ....audit import record_audit
 from . import queries
 from .rules import COMMENT_STATUSES
 from ....db import pool
-from ....paging import cut_page
+from ....answers.paging import cut_page
 
 
 def page_of(response: Response, *, status: str, post_id: int | None, limit: int, offset: int) -> dict:

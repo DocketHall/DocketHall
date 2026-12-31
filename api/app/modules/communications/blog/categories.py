@@ -22,16 +22,16 @@ from contextlib import contextmanager
 from fastapi import HTTPException
 from psycopg.errors import UniqueViolation
 
-from ....announcements import ask_to_show, note_public
-from ....ask_first import ask_to_delete, goes_too
+from ....subscriptions.announcements import ask_to_show, note_public
+from ....saving.ask_first import ask_to_delete, goes_too
 from ....audit import record_audit
 from . import queries
 from .helpers import CategoryIn, CategoryPatch, row_to_category
-from ....file_use import remove_unused_files
+from ....registry.file_use import remove_unused_files
 from ....db import pool
-from ....rows import Conn, Row
+from ....db.rows import Conn, Row
 from .publishing import TOPIC
-from ....words import counted
+from ....text.words import counted
 
 
 def _typed(body: CategoryIn | CategoryPatch) -> dict:

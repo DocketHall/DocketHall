@@ -26,7 +26,7 @@ from pydantic import ValidationError
 
 class PlanningDataTests(unittest.TestCase):
     def test_validate_jsonb_payload_enforces_size_depth_and_key_caps(self) -> None:
-        from app.bounded_types import validate_jsonb_payload
+        from app.values.bounded_types import validate_jsonb_payload
 
         # Valid payload passes
         ok = validate_jsonb_payload({"a": [1, 2, {"b": "ok"}]})
@@ -81,7 +81,7 @@ class PlanningDataTests(unittest.TestCase):
         from app.integrations.notification_routing import ModuleNotificationsIn
         from app.modules.permits.models import InspectionIn, PermitCreateIn, PermitTypeIn
         from app.modules.permits.workflow_routes import PermitWatchersIn
-        from app.module_switches import ModuleToggleIn
+        from app.registry.module_switches import ModuleToggleIn
 
         with self.assertRaises(ValidationError):
             PermitCreateIn(permit_type_id=1, custom_data={"big": "x" * (65 * 1024)})

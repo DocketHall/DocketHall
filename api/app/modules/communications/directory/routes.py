@@ -28,7 +28,7 @@ from .models import (
 from ....auth.config import require_not_demo_mode
 from ....auth.sessions import require_permission
 from .answers import PublicDirectoryOut
-from ....paging import Limit, Offset, Search
+from ....answers.paging import Limit, Offset, Search
 from ....registry import require_public_card_enabled
 from ....answers import DeletedOut
 from .answers import FaqOut, LocationOut, ResourceOut

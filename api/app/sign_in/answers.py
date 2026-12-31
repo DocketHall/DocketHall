@@ -13,12 +13,12 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""What the endpoints in this folder answer. See ``app/answers.py``."""
+"""What the endpoints in this folder answer. See ``app/answers/__init__.py``."""
 
 from __future__ import annotations
 
 from ..answers import LEFT_OUT, Answer
-from ..saved_contact import SavedAddressOut
+from ..people.saved_contact import SavedAddressOut
 
 
 class EmailVerifiedOut(Answer):

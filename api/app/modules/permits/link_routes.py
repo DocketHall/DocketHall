@@ -20,8 +20,8 @@
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from ...paging import Search
-from ...search_words import each_word
+from ...answers.paging import Search
+from ...text.search_words import each_word
 from ...env import settings as env_settings
 from ...audit import record_audit
 from ...auth.roles import has_permission
@@ -32,7 +32,7 @@ from .activity import log_activity
 from .loading import check_permit_access, get_permit_or_404
 from .models import PermitLinkIn
 from .schema import FINISHED_PERMIT_STATUSES
-from ...words import in_sentence, words_for
+from ...text.words import in_sentence, words_for
 from .staff_answers import LinkCandidateOut, PermitDetailOut
 
 router = APIRouter()

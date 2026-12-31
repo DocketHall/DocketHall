@@ -18,10 +18,10 @@ from __future__ import annotations
 
 from datetime import date
 
-from ...dates import in_words
+from ...values.dates import in_words
 from ...pdf.lists import has_typed_list, typed_html
 from ...pdf.ua import esc_lines
-from ...words import words_for
+from ...text.words import words_for
 
 
 def money_was_received(summary: dict) -> bool:

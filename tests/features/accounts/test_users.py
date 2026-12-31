@@ -24,7 +24,8 @@ import uuid
 from contextlib import contextmanager, nullcontext
 from unittest.mock import MagicMock, patch
 
-from app import db, my_account
+from app import db
+from app.accounts import my_account
 from app.sign_in import registration
 from fastapi import HTTPException
 
@@ -107,7 +108,7 @@ class _FakeConn_2:
 
 
 def test_h3_email_verification_flow_and_swap_protection(admin_client, anon_client, monkeypatch):
-    from app import mail
+    from app.messages import mail
 
     sent_messages: list[tuple[list[str], str, str]] = []
     monkeypatch.setenv("APP_BASE_URL", "http://localhost:8080")
@@ -218,7 +219,7 @@ class UsersTests(unittest.TestCase):
     def test_update_user_behavioral_role_demotion_clears_explicit_permissions(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app import users as users_mod
+        from app.accounts import users as users_mod
         from psycopg.types.json import Jsonb
 
         executed: list[tuple[str, tuple]] = []
@@ -274,7 +275,7 @@ class UsersTests(unittest.TestCase):
         self.assertEqual(perms_arg.obj, [])
 
     def test_delete_user_rejects_admin_and_update_user_rejects_last_admin_disable(self):
-        from app import users
+        from app.accounts import users
         from fastapi import HTTPException
 
         class _FakeConn:
@@ -318,7 +319,7 @@ class UsersTests(unittest.TestCase):
             self.assertEqual(ctx.exception.status_code, 400)
 
     def test_unique_violation_maps_to_409_in_auth_users_and_profile(self):
-        from app import my_account, users
+        from app.accounts import my_account, users
         from fastapi import HTTPException, Response
         from psycopg.errors import UniqueViolation
 

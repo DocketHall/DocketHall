@@ -20,14 +20,14 @@ from dataclasses import dataclass
 from urllib.parse import urlencode
 
 
-from ...mail import send_direct_email, send_notification_email
-from ...money import Fee
-from ...rate_limit import check_public_confirm_email_rate_limit
-from ...rows import Conn, Row
+from ...messages.mail import send_direct_email, send_notification_email
+from ...values.money import Fee
+from ...limits.rate_limit import check_public_confirm_email_rate_limit
+from ...db.rows import Conn, Row
 from .links import program_path, roster_link
 from .reservation_mail import fee_as_sent
-from ...dates import in_words
-from ...words import words_for
+from ...values.dates import in_words
+from ...text.words import words_for
 
 
 @dataclass(frozen=True)

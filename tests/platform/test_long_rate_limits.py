@@ -20,7 +20,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import rate_limit
+from app.limits import rate_limit
 from tests.support.payments import sql
 
 LONG = 86400

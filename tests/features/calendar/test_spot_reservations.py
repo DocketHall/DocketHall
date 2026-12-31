@@ -25,7 +25,7 @@ import uuid
 
 import pytest
 
-from app import stripe_api
+from app.payments import stripe_api
 from tests.support.assistant import sql
 from tests.support.mailbox import working_mail
 from tests.support.pdf_files import small_pdf

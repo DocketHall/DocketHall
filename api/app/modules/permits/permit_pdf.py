@@ -22,7 +22,7 @@ from fastapi.responses import Response
 
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
-from ...civic_time import city_timezone
+from ...values.civic_time import city_timezone
 from ...db import pool
 from ...pdf.file_names import named_for_title
 from ...pdf.letterhead import letterhead_html
@@ -32,8 +32,8 @@ from ...tenancy import resolve_tenant_base_url
 from .certificates import qr_verification_html, verify_url
 from .loading import check_permit_access, get_permit_or_404
 from .printed import answer_text, contractor_text, noted_list_html, pair_text
-from ...words import in_sentence, words_for
-from ...dates import in_words, moment_in_words
+from ...text.words import in_sentence, words_for
+from ...values.dates import in_words, moment_in_words
 
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 router = APIRouter()

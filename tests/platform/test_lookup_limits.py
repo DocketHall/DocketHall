@@ -20,7 +20,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from app import lookup_guard
+from app.limits import lookup_guard
 from tests.support.payments import make_registration, ok, uid
 from tests.support.questions import agree
 

@@ -14,8 +14,8 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """What the PDF accessibility tools need to know about the PDFs of code sections."""
-from ...module_parts import StoredPdfKind, StoredPdfTable
-from ...rows import Conn
+from ...registry.module_parts import StoredPdfKind, StoredPdfTable
+from ...db.rows import Conn
 
 
 def _is_section_public(conn: Conn, section_id: int) -> bool:

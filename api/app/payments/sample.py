@@ -16,8 +16,8 @@
 
 """An example for a city that has nothing yet."""
 
-from ..civic_time import CITY_TODAY_SQL
-from ..rows import Conn, returned_row
+from ..values.civic_time import CITY_TODAY_SQL
+from ..db.rows import Conn, returned_row
 
 
 def add_sample(conn: Conn, username: str) -> dict[str, int]:

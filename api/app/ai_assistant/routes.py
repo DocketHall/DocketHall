@@ -22,7 +22,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from ..auth.config import is_demo_mode
 from ..auth.sessions import require_recent_reauth
-from ..rate_limit import client_rate_key, get_client_ip
+from ..limits.rate_limit import client_rate_key, get_client_ip
 from ..registry import is_feature_enabled, is_module_enabled
 from .access import require_ai_module_enabled, require_ai_user
 from .catalog import PUBLIC_USER

@@ -18,7 +18,7 @@
 import pytest
 from pydantic import TypeAdapter, ValidationError
 
-from app.bounded_types import Email, ListedPhone, Phone
+from app.values.bounded_types import Email, ListedPhone, Phone
 from tests.support.payments import ok, sql
 
 APOSTROPHE = "pat.o'example@example.com"

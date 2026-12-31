@@ -89,7 +89,7 @@ def web_server():
 @pytest.fixture()
 def open_network(monkeypatch):
     """Lets the app call `web_server`, as if it were a public address that may use plain http."""
-    from app import external_search
+    from app.other_sites import external_search
 
     monkeypatch.setenv("ALLOW_INSECURE_HTTP_WEBHOOKS", "true")
     monkeypatch.setattr(external_search, "_is_public_ip", lambda ip: ip == "127.0.0.1")

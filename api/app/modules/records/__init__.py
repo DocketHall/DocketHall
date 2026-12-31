@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Contracts, Resolutions & Document Repository module definition."""
-from ...module_parts import (
+from ...registry.module_parts import (
     Account, AccountList, AlertTopic, Alerts, BackupTable, BellItems, Files, PublicCard, PublicSite, RetentionRule,
     StoredFiles, StoredPdfKind, StoredPdfTable,
 )

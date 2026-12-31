@@ -15,10 +15,10 @@
 
 """What hangs off a set of permits, each read in one query and grouped by permit."""
 
-from ...dates import day_text
-from ...public_names import STAFF_BYLINE, names_for_public
-from ...rows import Conn
-from ...stand_ins import same_person
+from ...values.dates import day_text
+from ...people.public_names import STAFF_BYLINE, names_for_public
+from ...db.rows import Conn
+from ...text.stand_ins import same_person
 from .fees import ListedFee
 from .visit_rules import state_words, visit_state
 

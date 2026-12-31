@@ -42,7 +42,7 @@ from ..pdf.check_tags import (
 )
 from ..pdf.check_worker import barely_typed_pages, image_only_pages, recognised_pages
 from ..pdf.document_worker import serve
-from ..words import counted
+from ..text.words import counted
 
 logger = logging.getLogger("pdf_repair_worker")
 

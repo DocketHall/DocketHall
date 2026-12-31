@@ -18,17 +18,17 @@
 from collections.abc import Callable
 from datetime import date, datetime
 
-from ...dates import day_text
+from ...values.dates import day_text
 from ...auth.roles import has_permission
 from ...auth.sessions import in_person
-from ...civic_time import CITY_TIMEZONE_SQL, CITY_TODAY_SQL, city_timezone, city_today
-from ...module_parts import AccountPage, DeadlineRule, OpenCase, PerformanceReport
-from ...money import format_cents
-from ...notification_items import ActionItem, Bell, table_exists
+from ...values.civic_time import CITY_TIMEZONE_SQL, CITY_TODAY_SQL, city_timezone, city_today
+from ...registry.module_parts import AccountPage, DeadlineRule, OpenCase, PerformanceReport
+from ...values.money import format_cents
+from ...registry.notification_items import ActionItem, Bell, table_exists
 from ...registry import is_feature_enabled
-from ...rows import Conn, returned_row
+from ...db.rows import Conn, returned_row
 from .visit_rules import STATES_TO_COME, visit_state
-from ...search_words import each_word
+from ...text.search_words import each_word
 from .fees import fee_totals_by_permit
 from .decision_deadline import HAS_DEADLINE_SQL, decide_by, type_days
 from .loading import SUBMITTED_AT

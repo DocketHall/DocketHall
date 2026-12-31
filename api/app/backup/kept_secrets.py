@@ -20,7 +20,7 @@ already has, and lists the rest so that somebody can enter them again.
 """
 import re
 
-from ..rows import Conn
+from ..db.rows import Conn
 
 
 SECRET_KEY_RE = re.compile(r"(secret|password|passwd|token|api_key|apikey|private_key|access_key)", re.IGNORECASE)

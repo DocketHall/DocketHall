@@ -331,7 +331,7 @@ def test_what_another_permit_owes_does_not_count_on_this_one(admin_client):
 
 
 def test_a_waived_permit_is_not_marked_paid_on_the_state_report(admin_client):
-    from app.civic_time import city_now
+    from app.values.civic_time import city_now
 
     pid = _permit(admin_client)
     _add(admin_client, pid, "waiver", 100)

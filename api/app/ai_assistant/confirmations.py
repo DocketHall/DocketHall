@@ -25,7 +25,7 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from ..ask_first import AskFirst
+from ..saving.ask_first import AskFirst
 from ..audit import record_event
 from ..auth.platform_support import platform_signing_key
 from ..tenancy import get_current_tenant_slug
@@ -35,7 +35,7 @@ from .catalog import find_tool
 from .executor import execute_tool
 from .models import AiPendingActionIn
 from .proposals import action_details, resolve_action
-from ..words import counted
+from ..text.words import counted
 
 logger = logging.getLogger(__name__)
 

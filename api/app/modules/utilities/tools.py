@@ -16,13 +16,13 @@
 
 """What the assistant can do with this module."""
 
-from ...dates import day_text
-from ...tool_helpers import cents_arg, rest_action, text_arg
-from ...module_parts import AssistantTool
-from ...money import format_cents
+from ...values.dates import day_text
+from ...registry.tool_helpers import cents_arg, rest_action, text_arg
+from ...registry.module_parts import AssistantTool
+from ...values.money import format_cents
 from ...payments.bills import BillIn, enter_bill
-from ...tool_call import ToolCall, ToolResult
-from ...untrusted_text import wrap_untrusted
+from ...registry.tool_call import ToolCall, ToolResult
+from ...text.untrusted_text import wrap_untrusted
 from .queries import search_statements
 
 

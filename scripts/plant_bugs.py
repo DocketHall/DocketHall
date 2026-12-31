@@ -66,7 +66,7 @@ MOST_TEST_SECONDS_FOR_A_CHANGE = 180
 # What each area changes, and the tests that should notice. Paths are relative to api/app and tests.
 AREAS: dict[str, tuple[list[str], list[str]]] = {
     "money": (
-        ["money.py", "payments", "modules/permits/fees.py", "modules/permits/fee_routes.py", "modules/permits/fee_ledger.py",
+        ["values/money.py", "payments", "modules/permits/fees.py", "modules/permits/fee_routes.py", "modules/permits/fee_ledger.py",
          "modules/permits/fee_changes.py", "modules/utilities/rates.py",
          "modules/utilities/billing.py", "modules/utilities/balances.py", "modules/utilities/tax_certification.py"],
         ["features/payments", "features/permits/test_fees.py", "features/permits/test_fee_override.py",
@@ -75,14 +75,14 @@ AREAS: dict[str, tuple[list[str], list[str]]] = {
          "features/permits/test_contact_and_amounts.py", "features/permits/test_printed_papers.py"],
     ),
     "sign-in": (
-        ["auth", "sign_in", "sso.py", "sso_oidc.py", "users.py", "lookup_guard.py", "rate_limit.py", "confirm_pages.py"],
+        ["auth", "sign_in", "sign_in/sso.py", "sign_in/sso_oidc.py", "accounts/users.py", "limits/lookup_guard.py", "limits/rate_limit.py", "messages/confirm_pages.py"],
         ["features/accounts", "platform/test_personal_access_tokens.py", "platform/test_rate_limits.py", "platform/test_lookup_limits.py",
          "platform/test_lockout_cleanup.py", "platform/test_email_confirmation.py", "platform/test_forgetting_expired_rows.py",
          "features/payments/test_oversized_answers.py"],
     ),
     "who sees what": (
-        ["auth/roles.py", "mcp", "tenancy.py", "tenant_state.py", "db.py", "storage", "feature_gate.py", "my_account.py", "residency.py",
-         "residency_routes.py", "modules/complaints/messages.py", "modules/agendas/council_submissions.py",
+        ["auth/roles.py", "mcp", "tenancy.py", "db/tenant_state.py", "db/__init__.py", "storage", "registry/feature_gate.py", "accounts/my_account.py", "people/residency.py",
+         "accounts/residency_routes.py", "modules/complaints/messages.py", "modules/agendas/council_submissions.py",
          "modules/permits/loading.py", "modules/permits/certificates.py"],
         ["platform/test_other_peoples_records.py", "platform/test_city_separation.py", "platform/test_tenancy.py",
          "platform/test_personal_access_tokens.py", "platform/test_mcp_server.py",
@@ -99,7 +99,7 @@ AREAS: dict[str, tuple[list[str], list[str]]] = {
          "features/permits/test_planning_data.py", "features/permits/test_applying.py"],
     ),
     "deletion": (
-        ["audit.py", "outbox.py", "backup/offsite.py", "backup/storage_admin.py", "modules/complaints/retention.py",
+        ["audit/__init__.py", "messages/outbox.py", "backup/offsite.py", "backup/storage_admin.py", "modules/complaints/retention.py",
          "modules/records/queries.py", "modules/reservations/queries.py"],
         ["features/backup", "features/records", "features/complaints/test_deleting_a_complaint.py",
          "platform/test_forgetting_expired_rows.py", "platform/test_audit_entries.py", "platform/test_audit_log.py",
@@ -195,8 +195,8 @@ AREAS: dict[str, tuple[list[str], list[str]]] = {
     ),
     # The assistant itself: who may use which tool, and what waits for the person to confirm it.
     "assistant": (
-        ["ai_assistant", "modules/ai_assistant_module.py", "modules/ai_assistant_tools.py", "tool_call.py", "tool_helpers.py",
-         "untrusted_text.py"],
+        ["ai_assistant", "modules/ai_assistant_module.py", "modules/ai_assistant_tools.py", "registry/tool_call.py", "registry/tool_helpers.py",
+         "text/untrusted_text.py"],
         ["features/assistant", "features/payments/test_assistant_payments.py",
          "features/permits/test_what_the_assistant_finds.py", "platform/test_city_separation.py",
          "platform/test_demo_restrictions.py", "platform/test_demo_mode.py", "platform/test_server_secrets.py",
@@ -225,10 +225,10 @@ STARTS_THE_APP = ("api/app/main.py", "lifespan")
 
 # Programs that run in a process of their own, where nothing can tell which test ran a line, and the file that starts each.
 STARTED_BY = {
-    "api/app/document_privacy_worker.py": "api/app/document_privacy.py",
-    "api/app/pdf/document_worker.py": "api/app/separate_process.py",
+    "api/app/storage/document_privacy_worker.py": "api/app/storage/document_privacy.py",
+    "api/app/pdf/document_worker.py": "api/app/processes/separate_process.py",
     "api/app/pdf_accessibility/repair_worker.py": "api/app/pdf_accessibility/remediate.py",
-    "api/app/picture_worker.py": "api/app/picture_process.py",
+    "api/app/processes/picture_worker.py": "api/app/processes/picture_process.py",
 }
 
 

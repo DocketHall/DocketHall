@@ -39,7 +39,7 @@ def test_open_checklist_items_are_counted_in_one_place():
 
 def test_only_the_field_inspectors_screen_sends_what_a_device_kept():
     """A draft kept on a device is not a result. `useInspectionSync` and Submit Result tell them apart."""
-    assert files_with(WEB, r"\bsendDraft\(", "*.ts*") == {"inspector/useInspectionSync.ts", "inspector/useInspectionActions.ts"}
+    assert files_with(WEB, r"\bsendDraft\(", "*.ts*") == {"inspector/useInspectionSync.ts", "inspector/useVisitDrafts.ts", "inspector/InspectionDetail.tsx"}
 
 
 def test_whose_permit_it_is_is_decided_in_one_place():
@@ -136,7 +136,7 @@ def test_every_deletion_asks_on_the_server():
 def test_a_permit_screen_asks_only_about_what_it_alone_knows():
     """Unsaved rows, photos still on the phone and documents not attached yet. The server asks about everything else."""
     assert files_with(WEB, r"\bconfirmAction\(", "*.ts*") == {
-        "apply/useSaveApplication.ts", "catalog/CustomFieldsEditor.tsx", "catalog/WorkflowTemplateEditor.tsx",
+        "apply/useApplicationForm.ts", "catalog/CustomFieldsEditor.tsx", "catalog/WorkflowTemplateEditor.tsx",
         "inspector/FieldPhotos.tsx",
     }
 

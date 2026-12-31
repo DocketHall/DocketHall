@@ -26,9 +26,9 @@ from fastapi.responses import HTMLResponse
 
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
-from ...confirm_pages import email_link_page
-from ...money import Fee
-from ...paging import cut_page
+from ...messages.confirm_pages import email_link_page
+from ...values.money import Fee
+from ...answers.paging import cut_page
 from ...registry import require_public_card_enabled
 from . import bookings, facilities, program_routes, reservation_requests, reservations
 from .answers import CreatedReservationOut, PublicFacilitiesOut, ReservationLookupOut

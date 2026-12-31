@@ -17,7 +17,7 @@
 
 from pydantic import BaseModel, Field
 
-from ....bounded_types import Email, Phone, RequiredText
+from ....values.bounded_types import Email, Phone, RequiredText
 from .values import NoticeCategory
 
 

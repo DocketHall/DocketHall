@@ -19,7 +19,7 @@ from datetime import datetime
 
 def set_clock(monkeypatch, moment: str, zone: str = "America/Chicago") -> None:
     """Make it this moment, such as 2026-03-11T04:59:59+00:00, in a city with this time zone."""
-    from app import civic_time
+    from app.values import civic_time
     from tests.support.payments import sql
 
     now = datetime.fromisoformat(moment)

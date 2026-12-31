@@ -109,7 +109,7 @@ class DemoModeTests(unittest.TestCase):
     def test_signatures_do_not_expose_action_or_demo_param(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app import webhooks
+        from app.messages import webhooks
         from app.pdf_accessibility import remediate as pdf_remediate
 
         for fn in (

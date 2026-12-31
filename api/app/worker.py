@@ -27,7 +27,9 @@ import signal
 
 from fastapi.concurrency import run_in_threadpool
 
-from . import background, observability, startup
+from . import background
+from .monitoring import observability
+from .setup import startup
 from .db import pool
 
 logger = logging.getLogger(__name__)

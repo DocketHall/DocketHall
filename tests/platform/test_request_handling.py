@@ -25,8 +25,10 @@ import unittest
 import uuid
 from unittest.mock import MagicMock, patch
 
-from app import main, observability, rate_limit
-from app.csv_utils import csv_safe
+from app import main
+from app.limits import rate_limit
+from app.monitoring import observability
+from app.answers.csv_utils import csv_safe
 from pydantic import ValidationError
 from starlette.responses import Response
 
@@ -140,7 +142,7 @@ def test_cross_origin_csrf_rejected(admin_client):
 
 
 def test_csv_formula_injection_neutralized():
-    from app.csv_utils import csv_safe
+    from app.answers.csv_utils import csv_safe
 
     assert csv_safe("=CMD|' /C calc'!A0") == "'=CMD|' /C calc'!A0"
     assert csv_safe("+SUM(A1:A2)") == "'+SUM(A1:A2)"
@@ -194,7 +196,7 @@ class RequestHandlingTests(unittest.TestCase):
         from app.backup.offsite import BackupPolicyIn
         from app.modules.reservations.models import PublicReservationIn
         from app.modules.codification.url_discovery import DiscoverUrlsIn
-        from app.my_account import ProfileUpdateIn
+        from app.accounts.my_account import ProfileUpdateIn
         from app.modules.communications.pages import PageIn
         from app.payments.late_fees import BillingAutomationIn
 
@@ -245,7 +247,7 @@ class RequestHandlingTests(unittest.TestCase):
         with (
             patch.dict(os.environ, {"ERROR_ALERT_WEBHOOK_URL": "http://alerts.example.com/hook", "ENVIRONMENT": "production"}, clear=False),
             patch.object(observability._ALERT_EXECUTOR, "submit", side_effect=lambda fn, *a, **kw: fn(*a, **kw)),
-            patch("app.external_search.ssrf_safe_urlopen", side_effect=_fake_urlopen),
+            patch("app.other_sites.external_search.ssrf_safe_urlopen", side_effect=_fake_urlopen),
         ):
             observability.send_error_alert("RuntimeError", path="/api/test", request_id="req1")
         self.assertEqual(sent_bodies, [])
@@ -255,7 +257,7 @@ class RequestHandlingTests(unittest.TestCase):
         with (
             patch.dict(os.environ, {"ERROR_ALERT_WEBHOOK_URL": "https://alerts.example.com/hook", "ENVIRONMENT": "production"}, clear=False),
             patch.object(observability._ALERT_EXECUTOR, "submit", side_effect=lambda fn, *a, **kw: fn(*a, **kw)),
-            patch("app.external_search.ssrf_safe_urlopen", side_effect=_fake_urlopen),
+            patch("app.other_sites.external_search.ssrf_safe_urlopen", side_effect=_fake_urlopen),
         ):
             observability.send_error_alert("RuntimeError", path="/api/test", request_id="req2")
         self.assertEqual(len(sent_bodies), 1)

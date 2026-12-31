@@ -20,16 +20,16 @@ from fastapi import APIRouter, Depends, HTTPException
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
-from .. import external_search
+from ..other_sites import external_search
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_admin, require_infra_admin, require_recent_reauth
-from ..crypto import decrypt_config_secrets, decrypt_secret, encrypt_config_secrets, encrypt_secret
+from ..credentials.crypto import decrypt_config_secrets, decrypt_secret, encrypt_config_secrets, encrypt_secret
 from ..db import pool
 from ..env import is_managed_hosting, settings as env_settings
-from ..rows import Conn
-from ..key_masks import mask_key
-from ..saved_secrets import ask_to_replace_secrets, require_new_secret
+from ..db.rows import Conn
+from ..credentials.key_masks import mask_key
+from ..credentials.saved_secrets import ask_to_replace_secrets, require_new_secret
 from .answers import PrintMailConfigOut
 
 

@@ -16,13 +16,13 @@
 """Quick links: the short list of addresses beside the city's pages."""
 from fastapi import HTTPException
 
-from ....web_addresses import web_address
-from ....ask_first import ask_to_delete
+from ....values.web_addresses import web_address
+from ....saving.ask_first import ask_to_delete
 from .models import QuickLinkIn, QuickLinkPatch
 from . import queries
 from ....audit import record_audit
 from ....db import pool
-from ....rows import Row
+from ....db.rows import Row
 
 
 def shown_link(r: Row) -> dict:

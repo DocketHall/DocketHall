@@ -19,7 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from app import stripe_api
+from app.payments import stripe_api
 from tests.support.payments import deliver, event, make_bill, ok, sql, uid, upload_confirmed
 from tests.support.questions import agree
 from tests.support.waiting import blocked_sessions, wait_until

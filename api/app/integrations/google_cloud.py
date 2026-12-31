@@ -21,18 +21,18 @@ import urllib.request
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from .. import http_client
+from ..other_sites import http_client
 from ..audit import record_audit
 from ..auth import config as auth_config
 from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_admin, require_infra_admin, require_recent_reauth
-from ..crypto import decrypt_secret, encrypt_secret
+from ..credentials.crypto import decrypt_secret, encrypt_secret
 from ..db import pool
 from ..env import is_managed_hosting
-from ..rows import Conn
-from ..key_masks import mask_key
-from ..integration_queries import saved_key
-from ..saved_secrets import ask_to_replace_secrets
+from ..db.rows import Conn
+from ..credentials.key_masks import mask_key
+from .queries import saved_key
+from ..credentials.saved_secrets import ask_to_replace_secrets
 from .answers import GoogleConfigOut, GoogleKeyCheckedOut
 
 

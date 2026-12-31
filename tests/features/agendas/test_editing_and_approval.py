@@ -36,7 +36,8 @@ from tests.support.questions import agree
 
 @pytest.fixture()
 def notices(monkeypatch):
-    from app import announcements, webhooks
+    from app.messages import webhooks
+    from app.subscriptions import announcements
     from app.modules.agendas import publishing
 
     sent = []

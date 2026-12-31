@@ -59,7 +59,7 @@ def _compose(name):
 
 def test_files_and_answers_are_read_with_a_size_limit():
     unlimited = [where for where, name, call in _calls() if name == "read" and not call.args and not call.keywords]
-    small_local_files = {"db.py", "env.py"}
+    small_local_files = {"db/__init__.py", "env.py"}
     assert [w for w in unlimited if w.split(":")[0] not in small_local_files | {"storage/s3.py"}] == []
 
 
@@ -67,7 +67,7 @@ def test_links_in_messages_never_use_an_address_the_visitor_chose():
     """These send a visitor's own browser somewhere, or write a page that it asked for. None of them writes an email."""
     asked = {where.split(":")[0] for where, name, _ in _calls() if name == "get_app_base_url"}
     assert asked == {
-        "sso.py", "search.py", "payments/stripe_routes.py", "modules/codification/code_pdfs.py",
+        "sign_in/sso.py", "search/__init__.py", "payments/stripe_routes.py", "modules/codification/code_pdfs.py",
         "modules/communications/blog/public.py",
     }
 
@@ -109,10 +109,10 @@ def test_a_change_is_recorded_where_it_is_made():
     messages and letters that are sent, sign-ins and requests that keep nothing here, and work saved in many steps.
     """
     assert {where.split(":")[0] for where, name, _ in _calls() if name == "record_event"} == {
-        "ai_assistant/confirmations.py", "ai_assistant/conversation.py", "backup/archive.py", "backup/offsite.py", "csv_utils.py",
+        "ai_assistant/confirmations.py", "ai_assistant/conversation.py", "backup/archive.py", "backup/offsite.py", "answers/csv_utils.py",
         "modules/codification/bulk_actions.py", "modules/codification/bulk_workers.py", "modules/communications/forms/routes.py",
         "modules/permits/operational_report.py", "modules/permits/reminder_routes.py", "modules/utilities/mailing.py",
-        "sign_in/session_routes.py", "sla.py", "tool_helpers.py", "updates.py", "webhooks.py",
+        "sign_in/session_routes.py", "sla.py", "registry/tool_helpers.py", "setup/updates.py", "messages/webhooks.py",
     }
 
 

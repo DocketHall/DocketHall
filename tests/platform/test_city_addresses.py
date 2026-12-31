@@ -84,7 +84,7 @@ def test_reserved_and_malformed_names_are_no_city(api_client, monkeypatch, name)
 
 @pytest.mark.parametrize("name", ["", "information_schema", "tenant_Oak", "tenant_oak; DROP SCHEMA public", "public, tenant_oak"])
 def test_only_a_citys_own_tables_can_be_chosen(name):
-    from app.tenant_state import get_current_tenant_schema, tenant_context
+    from app.db.tenant_state import get_current_tenant_schema, tenant_context
 
     with pytest.raises(ValueError), tenant_context("oak", name):
         pass

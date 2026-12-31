@@ -194,7 +194,7 @@ def test_publishing_tells_subscribers_and_other_systems_once(admin_client, liste
 
 
 def test_publishing_and_its_messages_are_saved_together(admin_client, listeners, monkeypatch):
-    from app import webhooks
+    from app.messages import webhooks
 
     def broken(*_args, **_kwargs):
         raise RuntimeError("stopped")

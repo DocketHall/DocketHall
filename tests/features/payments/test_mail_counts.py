@@ -83,7 +83,7 @@ def test_the_daily_digest_is_not_sent_without_recipients(admin_client):
 
 def test_code_cases_that_cannot_be_counted_are_unavailable_not_zero(admin_client, monkeypatch):
     from app.modules.permits import operational_report, parcel_views
-    from app.offers import CodeCases
+    from app.registry.offers import CodeCases
 
     def broken(conn, *_):
         conn.execute("SELECT no_such_column")

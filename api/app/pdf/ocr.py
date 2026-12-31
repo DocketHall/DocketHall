@@ -34,11 +34,11 @@ from .ocr_second_look import look_again
 from .. import tenancy
 from ..env import settings as env_settings
 from ..tenancy import get_current_tenant_schema, tenant_context
-from ..untrusted_text import storable_text
+from ..text.untrusted_text import storable_text
 from .extraction import Extraction
 from .limits import _PDF_OCR_SEMAPHORE, _TENANT_OCR_LIMITER
 from .reading_order import layout_order
-from ..separate_process import WORKER, PdfJobError, UnreadablePdfError, run_job
+from ..processes.separate_process import WORKER, PdfJobError, UnreadablePdfError, run_job
 from .stamped_scans import dark_pixels, has_clear_words, is_scanned_text, turn_picture, without_typed
 from .typesetting import normalize_pdf_text
 from .check_report import named_pages

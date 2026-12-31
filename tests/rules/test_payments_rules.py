@@ -22,7 +22,7 @@ from tests.support.paths import REPO
 def test_spreadsheets_are_written_only_with_the_writer_that_disarms_formulas():
     app = REPO / "api" / "app"
     raw = [str(p.relative_to(app)) for p in app.rglob("*.py") if "csv.writer(" in p.read_text(encoding="utf-8")]
-    assert raw == ["csv_utils.py"]
+    assert raw == ["answers/csv_utils.py"]
 
 
 def _app_files(folder: str = ""):

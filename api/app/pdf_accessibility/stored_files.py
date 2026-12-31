@@ -20,9 +20,9 @@ from typing import Any
 from fastapi import HTTPException
 
 from ..db import pool
-from ..module_parts import StoredPdfKind
+from ..registry.module_parts import StoredPdfKind
 from ..registry import find_stored_pdf_kind, is_module_enabled
-from ..rows import Conn, Row
+from ..db.rows import Conn, Row
 from ..storage import PDF_TO_CHECK, document_bucket
 from ..tenancy import get_current_tenant_slug
 from .. import storage

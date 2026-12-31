@@ -19,14 +19,14 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 
-from ..dates import in_words
-from .. import mail
+from ..values.dates import in_words
+from ..messages import mail
 from ..auth.sessions import current_user
-from ..civic_time import city_timezone
+from ..values.civic_time import city_timezone
 from ..db import pool
-from ..money import read_cents
-from ..rows import Conn
-from ..stripe_api import get_external_payment_url
+from ..values.money import read_cents
+from ..db.rows import Conn
+from .stripe_api import get_external_payment_url
 from .bill_kinds import kind_of, public_bill_types
 from .bill_queries import get_bill
 from .bill_status import OPEN_BILL_STATUSES
@@ -43,7 +43,7 @@ from ..pdf.letterhead import letterhead_html
 from ..pdf.ua import data_table_html, esc, esc_lines, kv_table_html, render_pdf_ua
 from ..pdf_accessibility.status import other_format_html
 from ..pdf.file_names import named_for_title
-from ..words import words_for
+from ..text.words import words_for
 
 router = APIRouter()
 

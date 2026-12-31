@@ -19,7 +19,7 @@ from typing import get_args
 from typing import Any
 
 from ...env import settings as env_settings
-from ...rows import Conn
+from ...db.rows import Conn
 from .sample import add_demo_data as add_demo_data
 from .values import FeeItemStatus, PermitKind, PermitPaymentStatus, PermitStatus
 

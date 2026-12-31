@@ -25,14 +25,14 @@ import uuid
 from fastapi import HTTPException
 
 from ...audit import record_audit
-from ...images import clean_picture
-from ...picture_process import MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS
+from ...storage.images import clean_picture
+from ...processes.picture_process import MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS
 from ...db import pool
 from ...pdf.ua import NO_DESCRIPTION_ALT, esc, is_placeholder_alt
 from ...storage import WEB_PICTURE, document_bucket, document_storage, open_stored_file, staged_object, StoredFile
 from ...tenancy import tenant_object_key
 from . import queries
-from ...words import counted
+from ...text.words import counted
 
 logger = logging.getLogger(__name__)
 

@@ -28,15 +28,15 @@ from fastapi import HTTPException, Request
 from ...auth.config import is_demo_mode
 from ...auth.roles import has_permission
 from ...auth.sessions import current_user, in_person
-from ...civic_time import city_today
-from ...dates import parse_date
+from ...values.civic_time import city_today
+from ...values.dates import parse_date
 from ...db import pool
-from ...field_errors import field_error, require_contact
-from ...mail import email_base_url
-from ...mail_server import get_smtp_config
-from ...public_limits import enforce_visitor_limit, visitor_key
-from ...rate_limit import check_public_confirm_email_rate_limit
-from ...rows import Conn, Row, require_row
+from ...values.field_errors import field_error, require_contact
+from ...messages.mail import email_base_url
+from ...messages.mail_server import get_smtp_config
+from ...limits.public_limits import enforce_visitor_limit, visitor_key
+from ...limits.rate_limit import check_public_confirm_email_rate_limit
+from ...db.rows import Conn, Row, require_row
 from . import queries
 from .models import PublicReservationIn
 from .reservation_mail import CONFIRM_LINK_HOURS, ask_to_confirm, say_received, tell_staff

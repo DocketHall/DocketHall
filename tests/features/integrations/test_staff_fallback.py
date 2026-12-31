@@ -68,7 +68,7 @@ def test_who_is_emailed(admin_client, anon_client, api_app, sent, module, permis
 
 def test_other_events_go_only_to_those_chosen(api_app):
     from app.db import pool
-    from app.mail import resolve_event_recipients
+    from app.messages.mail import resolve_event_recipients
 
     sign_up(api_app, "non_admin_staff", "complaints.manage")
     with pool.connection() as conn:

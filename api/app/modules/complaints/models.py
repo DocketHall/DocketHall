@@ -20,8 +20,8 @@ from typing import Annotated
 
 from pydantic import BaseModel, Field, field_validator
 
-from ...bounded_types import Email, Phone, RequiredText
-from ...money import require_one_amount
+from ...values.bounded_types import Email, Phone, RequiredText
+from ...values.money import require_one_amount
 from .schema import DEFAULT_HEARING_BODY, DEFAULT_HEARING_DAYS, DEFAULT_ORDINANCE_PRESETS, check_finite_coord
 from .values import AssetCondition, AssetStatus
 

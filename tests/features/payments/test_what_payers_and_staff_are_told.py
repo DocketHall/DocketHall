@@ -149,7 +149,7 @@ def test_a_file_that_changes_nothing_or_repeats_its_own_new_bill_needs_no_confir
 
 @pytest.mark.parametrize("kind", ["utility", "citation", "license", "misc"])
 def test_no_new_bill_is_due_in_the_past(admin_client, kind):
-    from app.civic_time import city_today
+    from app.values.civic_time import city_today
 
     body = {"bill_type": kind, "payer_name": "Pat", "description": "Weeds", "amount_due": "5"}
     late = admin_client.post(BILLS, json={**body, "due_date": (city_today() - timedelta(days=1)).isoformat()})
@@ -158,7 +158,7 @@ def test_no_new_bill_is_due_in_the_past(admin_client, kind):
 
 
 def test_the_email_about_an_imported_old_bill_says_it_is_past_due(admin_client, mail):
-    from app.civic_time import city_today
+    from app.values.civic_time import city_today
 
     rows = "".join(f"IMP-{n},misc,,Pat,pat{n}@example.com,,Dog,5,{due}\n"
                    for n, due in enumerate(("2020-01-31", city_today().isoformat(), "")))

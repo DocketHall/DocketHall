@@ -23,8 +23,8 @@ from PIL import Image as PILImage
 
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
-from ..images import strip_image_metadata
-from ..picture_process import MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS
+from ..storage.images import strip_image_metadata
+from ..processes.picture_process import MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS
 from ..db import pool
 from ..storage import (
     CITY_BANNER, CITY_LOGO, StoredFileResponse, document_bucket, document_storage, open_stored_file, read_upload, remove_storage_objects,

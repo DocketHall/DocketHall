@@ -16,8 +16,8 @@
 """Utility account locks and balances, used by both utility billing and payments."""
 from collections.abc import Iterable
 
-from ...money import format_cents
-from ...rows import Conn, returned_row
+from ...values.money import format_cents
+from ...db.rows import Conn, returned_row
 
 
 BACKWARDS_READING = "The current reading is lower than the previous reading. Check both readings."

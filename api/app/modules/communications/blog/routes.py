@@ -27,7 +27,7 @@ from fastapi.concurrency import run_in_threadpool
 
 from . import categories, comments, pictures, posts
 from .helpers import CategoryIn, CategoryPatch, CommentModerateIn, PostIn, PostPatch
-from ....paging import Search
+from ....answers.paging import Search
 from ....auth.config import require_not_demo_mode
 from ....auth.sessions import require_permission
 from ....answers import DeletedOut

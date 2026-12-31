@@ -3,7 +3,7 @@
 
 import pytest
 
-from app.civic_time import city_today
+from app.values.civic_time import city_today
 from app.db import pool
 from tests.support.accounts import make_user, sign_in
 from tests.support.agendas import COMING, finalize, get_agenda, make_agenda

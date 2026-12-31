@@ -16,10 +16,10 @@
 """Emails that tell an applicant about a refund, a waiver or an escrow change on their permit."""
 from __future__ import annotations
 
-from ...mail import send_direct_email
-from ...money import format_cents
-from ...rows import Conn, Row
-from ...told import was_told
+from ...messages.mail import send_direct_email
+from ...values.money import format_cents
+from ...db.rows import Conn, Row
+from ...messages.told import was_told
 from .whose_permit import resolve_applicant_email
 from .links import own_permit_link
 

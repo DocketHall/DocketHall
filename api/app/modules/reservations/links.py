@@ -19,9 +19,9 @@ web/src/core/reservePaths.js builds the same addresses.
 """
 from __future__ import annotations
 
-from ...reserve_links import LINK_NAME_MAX
-from ...rows import Conn
-from ...slugs import slugify
+from ...registry.reserve_links import LINK_NAME_MAX
+from ...db.rows import Conn
+from ...values.slugs import slugify
 
 
 def _item_path(kind: str, item_id: int | None, name: str) -> str:

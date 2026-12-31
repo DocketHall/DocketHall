@@ -21,9 +21,9 @@ from typing import Any
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
-from ..dates import parse_date
-from ..bounded_types import Email, ListedPhone
-from ..rows import Conn
+from ..values.dates import parse_date
+from ..values.bounded_types import Email, ListedPhone
+from ..db.rows import Conn
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_permission
@@ -31,8 +31,8 @@ from ..db import pool
 from ..pdf.access import require_pdf_tools
 from .companions import VALID_POLICIES, get_pdf_settings_row
 from .status import _CONTACT_KEYS, get_accessibility_contact, setup_warnings
-from ..words import counted
-from ..writes import NOW, upsert_row
+from ..text.words import counted
+from ..saving.writes import NOW, upsert_row
 from .answers import PdfPolicyOut
 
 router = APIRouter(prefix="/api/pdf", tags=["pdf"])

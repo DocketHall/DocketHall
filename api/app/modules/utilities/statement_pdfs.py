@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Utility statements as PDFs."""
-from ...dates import dates_in, in_words
+from ...values.dates import dates_in, in_words
 from ...payments.bill_pdfs import paid_rows, pay_online_html, still_due
 from ...payments.mailing_addresses import postal_lines
 from ...pdf.ua import data_table_html, esc, kv_table_html, render_pdf_ua

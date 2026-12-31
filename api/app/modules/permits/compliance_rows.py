@@ -16,7 +16,7 @@
 """A compliance program row as the screens, reports and papers read it."""
 from datetime import date
 
-from ...rows import Row
+from ...db.rows import Row
 
 
 def has_passed(program: dict | Row) -> bool:

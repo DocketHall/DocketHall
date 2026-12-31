@@ -41,7 +41,7 @@ def test_a_permit_keeps_its_document_when_the_parcel_is_deleted(admin_client, sh
 
 def _unused(*keys):
     from app.db import pool
-    from app.file_use import unused_files
+    from app.registry.file_use import unused_files
 
     with pool.connection() as conn:
         return unused_files(conn, list(keys))
@@ -77,7 +77,7 @@ def test_a_picture_named_only_in_the_text_of_the_city_code_is_in_use(admin_clien
 
 
 def test_files_are_kept_when_it_is_not_known_whether_they_are_used(api_client, monkeypatch):
-    from app import file_use
+    from app.registry import file_use
 
     def fail(*_):
         raise psycopg.OperationalError("the database went away")

@@ -149,7 +149,7 @@ def test_modules_and_accounts_need_a_recent_password_check(admin_client, tool, a
 def asking_tool(monkeypatch):
     """A tool that asks one question, and the times it went on."""
     from app.ai_assistant import confirmations
-    from app.ask_first import ask_first
+    from app.saving.ask_first import ask_first
 
     went_on = []
 

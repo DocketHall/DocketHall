@@ -15,7 +15,7 @@
 
 """The tables of the PDF accessibility tools."""
 
-from ..rows import Conn
+from ..db.rows import Conn
 
 TABLES = """
 CREATE TABLE accessible_html_companions (

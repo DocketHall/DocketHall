@@ -19,12 +19,12 @@ from fastapi import HTTPException
 from psycopg import sql
 
 from ...audit import record_audit
-from ...rows import Conn, Row, returned_row
-from ...two_editors import ask_before_overwriting
+from ...db.rows import Conn, Row, returned_row
+from ...saving.two_editors import ask_before_overwriting
 from .activity import log_activity
 from .models import WorkflowStepPatch
 from .reviewers import require_reviewers
-from ...words import in_sentence
+from ...text.words import in_sentence
 
 
 def sync_assigned_to_from_workflow(conn: Conn, permit_id: int) -> None:

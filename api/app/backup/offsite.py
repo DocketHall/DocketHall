@@ -23,23 +23,23 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from psycopg.types.json import Jsonb
 
-from ..stand_ins import SYSTEM
+from ..text.stand_ins import SYSTEM
 from ..env import settings as env_settings
 from ..audit import record_audit, record_event
-from ..integration_queries import save_provider
+from ..integrations.queries import save_provider
 from ..site_settings.queries import record_backup_time
 from ..auth.config import is_demo_mode, require_not_demo_mode
 from ..auth.sessions import require_infra_admin, require_recent_reauth
-from ..crypto import decrypt_secret, encrypt_secret
+from ..credentials.crypto import decrypt_secret, encrypt_secret
 from ..db import pool
-from ..saved_secrets import ask_to_replace_secrets
+from ..credentials.saved_secrets import ask_to_replace_secrets
 from ..storage import BotoS3StorageClient, document_bucket, document_storage, remove_storage_objects, TenantStorage
 from ..tenancy import get_current_tenant_slug, strip_tenant_prefix
 from .s3_endpoint import resolve_s3_endpoint_target
 from .export import build_backup_zip, record_backup_warning, restore_problems
 from . import encrypted
-from ..notification_items import ActionItem
-from ..rows import Conn
+from ..registry.notification_items import ActionItem
+from ..db.rows import Conn
 from .old_records import ask_to_delete_old_records, delete_old_records, deletes_more
 from .answers import BackupPolicyPageOut, OffsiteRunOut, RetentionRunOut, SavedBackupPolicyOut
 

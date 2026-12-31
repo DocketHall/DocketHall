@@ -25,7 +25,7 @@ from app.modules.agendas.schema import extract_pdf_text
 from app.modules.codification import url_discovery
 from app.pdf import ocr
 from app.pdf.check import check_pdf_compliance
-from app.tool_helpers import extract_document_text
+from app.registry.tool_helpers import extract_document_text
 from tests.support.agendas import make_agenda
 from tests.support.payments import sql
 from tests.support.questions import agree

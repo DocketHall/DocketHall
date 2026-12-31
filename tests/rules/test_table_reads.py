@@ -260,7 +260,7 @@ def test_a_read_is_found_however_it_is_written(code):
 
 def test_a_table_named_in_a_call_from_another_file_is_found():
     planted = {
-        APP / "rows.py": ast.parse('def count(conn, table):\n    return conn.execute(f"SELECT COUNT(*) FROM {table}")'),
+        APP / "db/rows.py": ast.parse('def count(conn, table):\n    return conn.execute(f"SELECT COUNT(*) FROM {table}")'),
         APP / "permits" / "planted.py": ast.parse('count(conn, "complaints")'),
     }
     assert _reads_of_others(planted) == {"permits -> complaints": {"permits/planted.py"}}

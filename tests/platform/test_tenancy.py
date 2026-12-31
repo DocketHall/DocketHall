@@ -30,10 +30,10 @@ from unittest.mock import patch
 
 import psycopg
 from app import db as db_mod
-from app import mail
+from app.messages import mail
 from app import main, tenancy
 from app.db import raw_connection
-from app.mail import get_app_base_url
+from app.messages.mail import get_app_base_url
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
 from tests.support.payments import sql
@@ -415,7 +415,7 @@ class TenancyTests(unittest.TestCase):
                 self.assertEqual(mail.email_base_url(), address)
 
     def test_a_made_up_host_gives_no_address(self):
-        from app.mail import get_app_base_url
+        from app.messages.mail import get_app_base_url
 
         with patch.dict(os.environ, {}, clear=True):
             req = SimpleNamespace(

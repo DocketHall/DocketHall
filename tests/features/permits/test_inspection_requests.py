@@ -251,7 +251,7 @@ def test_a_change_to_an_unconfirmed_visit_says_staff_have_not_confirmed_it():
 
 def test_my_account_calls_an_unconfirmed_visit_requested(api_app, admin_client, applicant_client, permit):
     from app.db import pool
-    from app.module_parts import AccountPage
+    from app.registry.module_parts import AccountPage
     from app.modules.permits.pages import account_inspections
 
     for kind, result, awaiting in (("Asked", "scheduled", True), ("Seen", "failed", True), ("Set", "scheduled", False)):
@@ -265,7 +265,7 @@ def test_my_account_calls_an_unconfirmed_visit_requested(api_app, admin_client, 
 
 def test_my_account_lists_only_the_persons_own_permits_and_visits(admin_client, applicant_client, permit):
     from app.db import pool
-    from app.module_parts import AccountPage
+    from app.registry.module_parts import AccountPage
     from app.modules.permits.pages import account_inspections, account_permits
 
     other = make_permit(admin_client, admin_client)

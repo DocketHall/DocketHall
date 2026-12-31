@@ -18,7 +18,7 @@
 The parcel number and address on a permit are what the applicant typed, and stay so. The link is found from them once, so
 that it holds when staff correct the address of the parcel.
 """
-from ...rows import Conn
+from ...db.rows import Conn
 
 _BY_NUMBER = """
 UPDATE permits p SET property_id = pp.id FROM permit_parcels pp

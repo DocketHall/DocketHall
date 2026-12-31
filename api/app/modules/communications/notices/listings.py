@@ -20,10 +20,10 @@ from datetime import date
 from fastapi import HTTPException, Response
 
 from . import queries
-from ....civic_time import city_today
+from ....values.civic_time import city_today
 from ....db import pool
-from ....paging import cut_page
-from ....rows import Conn, Row
+from ....answers.paging import cut_page
+from ....db.rows import Conn, Row
 from .values import NoticeCategory
 
 NOTICE_CATEGORIES = get_args(NoticeCategory)

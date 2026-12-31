@@ -28,12 +28,12 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import Response, StreamingResponse
 
-from ...file_use import remove_unused_files
-from ...ask_first import ask_to_delete
+from ...registry.file_use import remove_unused_files
+from ...saving.ask_first import ask_to_delete
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
-from ...dates import date_text, in_words, passed_date
-from ...words import words_for
+from ...values.dates import date_text, in_words, passed_date
+from ...text.words import words_for
 from ...db import pool
 from ...pdf_accessibility import companions as pdf_companions
 from ...storage import (
@@ -48,8 +48,8 @@ from ...storage import (
     StoredFileResponse,
 )
 from ...tenancy import tenant_object_key
-from ...rows import returned_row
-from ...field_errors import field_error
+from ...db.rows import returned_row
+from ...values.field_errors import field_error
 from ...pdf.ua import is_placeholder_alt
 from . import late_items
 from .agenda_pdf import render_legislative_document_pdf, render_single_document_pdf

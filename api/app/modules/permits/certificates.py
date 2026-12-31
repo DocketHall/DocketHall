@@ -23,13 +23,13 @@ from psycopg import sql
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
-from ...civic_time import city_timezone, city_today
-from ...confirm_pages import email_link_page
+from ...values.civic_time import city_timezone, city_today
+from ...messages.confirm_pages import email_link_page
 from ...db import pool
 from ...pdf.letterhead import letterhead_html
 from ...pdf.ua import blank, data_table_html, esc, kv_table_html, qr_img_html, render_pdf_ua
 from ...pdf_accessibility.status import other_format_html
-from ...rows import Conn, Row
+from ...db.rows import Conn, Row
 from .activity import log_activity
 from .certificate_rule import ask_to_issue_certificate, has_certificate_status, latest_inspections, missing_pass
 from .holds import unfinished_business
@@ -38,8 +38,8 @@ from .visit_rules import APPLICANT_NOTE
 from .loading import check_permit_access, get_permit_or_404
 from .printed import contractor_text, last_inspection_text, overdue_text, pair_text
 from ...pdf.file_names import named_for_title
-from ...words import words_for
-from ...dates import day_in_words, in_words
+from ...text.words import words_for
+from ...values.dates import day_in_words, in_words
 from .staff_answers import PermitDetailOut
 
 router = APIRouter()

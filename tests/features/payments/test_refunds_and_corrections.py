@@ -25,7 +25,7 @@ import uuid
 from datetime import date, timedelta
 
 import pytest
-from app import stripe_api
+from app.payments import stripe_api
 from app.db import pool
 from tests.support.questions import agree, question as asked
 from tests.support.payments import post_bill, sql

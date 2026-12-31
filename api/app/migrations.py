@@ -29,10 +29,10 @@ import logging
 
 from psycopg.errors import UndefinedColumn, UndefinedTable
 
-from .migration import TABLES_VERSION, Folded, Migration, folded_of_module as folded_of_module, of_module as of_module, version_of as version_of
+from .schema_changes.migration import TABLES_VERSION, Folded, Migration, folded_of_module as folded_of_module, of_module as of_module, version_of as version_of
 from .payments.migrations import BillParts
-from .rows import Conn, returned_row
-from .text_to_dates import TextToDates
+from .db.rows import Conn, returned_row
+from .schema_changes.text_to_dates import TextToDates
 
 logger = logging.getLogger(__name__)
 

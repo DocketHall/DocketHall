@@ -25,7 +25,7 @@ from fastapi import APIRouter, Depends, Query, Request, Response
 
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
-from ...paging import cut_page
+from ...answers.paging import cut_page
 from ...registry import require_public_card_enabled
 from . import program_catalog, program_registration, program_roster
 from .answers import ProgramRegistrationOut, PublicProgramOut, RegistrationLookupOut

@@ -28,16 +28,16 @@ import urllib.parse
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
 from fastapi.responses import HTMLResponse, Response
 
-from ...money import format_cents
+from ...values.money import format_cents
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
-from ...confirm_pages import email_link_page
-from ...dates import shown_date
+from ...messages.confirm_pages import email_link_page
+from ...values.dates import shown_date
 from ...db import pool
-from ...field_errors import field_error
-from ...offers import PermitSales
-from ...paging import Limit, Offset, Search, cut_page
+from ...values.field_errors import field_error
+from ...registry.offers import PermitSales
+from ...answers.paging import Limit, Offset, Search, cut_page
 from ...registry import find_offer, get_hidden_home_cards
 from ...storage import SPOT_APPLICATION, read_upload_now, validate_document_upload
 from . import buying, layout, periods, staff_orders

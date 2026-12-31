@@ -16,7 +16,7 @@
 """Email addresses typed in one box, separated by commas."""
 from fastapi import HTTPException
 
-from ..email_addresses import validate_optional_email
+from ..values.email_addresses import validate_optional_email
 
 
 _MAX_NOTIFICATION_RECIPIENTS = 25

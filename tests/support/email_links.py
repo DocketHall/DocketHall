@@ -27,7 +27,7 @@ def request_host_links(text: str) -> list[str]:
 
 
 def watch_email_links() -> None:
-    from app import outbox
+    from app.messages import outbox
 
     save = outbox.enqueue
 

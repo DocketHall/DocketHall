@@ -20,8 +20,8 @@ import re
 
 import security_guard
 
-from app.bounded_types import EMAIL_LENGTH, PHONE_LENGTH
-from app.field_errors import CONTACT_NEEDED
+from app.values.bounded_types import EMAIL_LENGTH, PHONE_LENGTH
+from app.values.field_errors import CONTACT_NEEDED
 from tests.support.paths import REPO
 
 APP = REPO / "api" / "app"
@@ -49,7 +49,7 @@ def _typed_fields():
 
 # Where a password is hashed. The first two are for passwords people choose; the others make random ones.
 _CHOSEN = {"sign_in/registration.py", "sign_in/password_routes.py"}
-_RANDOM = {"auth/schema.py", "sign_in/session_routes.py", "sso.py", "users.py"}
+_RANDOM = {"auth/schema.py", "sign_in/session_routes.py", "sign_in/sso.py", "accounts/users.py"}
 
 
 def test_a_password_somebody_chooses_passes_the_one_rule():
@@ -183,13 +183,13 @@ def test_a_name_that_must_be_unique_is_so_whatever_its_capitals():
 def test_typed_dates_and_times_are_read_in_one_place():
     reads = re.compile(r"\b(?:fromisoformat|strptime)\(")
     assert {name for name, text in _python().items() if reads.search(text)} == {
-        "dates.py",
+        "values/dates.py",
         # The time by the clock of the city, which has no zone, as the notice shows it.
         "modules/complaints/violation_notices.py",
         # Dates found in the text of an ordinance.
         "modules/codification/parser/ocr_and_clean.py",
         # What the software saved, or checked a moment before.
-        "backup/offsite.py", "backup/restore.py", "civic_time.py", "payments/bill_pdfs.py",
+        "backup/offsite.py", "backup/restore.py", "values/civic_time.py", "payments/bill_pdfs.py",
         "modules/agendas/backlog_due.py", "modules/communications/pages/accessibility_results.py",
         "modules/permits/compliance_certificate.py",
         "modules/permits/public_hearing.py", "modules/permits/report_common.py",
@@ -223,7 +223,7 @@ def test_the_browser_searches_by_the_same_rule():
 
 
 def test_every_search_box_stops_at_the_length_the_server_takes():
-    from app.paging import SEARCH_LENGTH
+    from app.answers.paging import SEARCH_LENGTH
 
     # Looking up one bill needs its number, so it has a least length too.
     own = {name for name, text in _python().items() if re.search(r"\b(?:q|search)\b[^\n]*Query\([^\n]*max_length", text)}
@@ -270,7 +270,7 @@ def test_a_name_that_stands_for_nobody_comes_from_the_list_no_account_may_use():
         return any(isinstance(v, ast.Constant) and isinstance(v.value, str) and v.value for v in parts)
 
     found = {f"{s.rel}:{n.lineno}" for s in sources for n in ast.walk(s.tree) for name, value in given(n) if name in who and typed(value)}
-    assert not found, "Take it from app/stand_ins.py"
+    assert not found, "Take it from app/text/stand_ins.py"
 
 
 def test_an_uploader_is_compared_with_an_account_in_one_place():
@@ -281,9 +281,9 @@ def test_an_uploader_is_compared_with_an_account_in_one_place():
 def test_a_web_address_is_checked_in_one_place():
     address = re.compile(r"""%5c|scheme(?:\.lower\(\))? not in \(["']http""", re.I)
     assert {name for name, text in _python().items() if address.search(text)} == {
-        "web_addresses.py",
+        "values/web_addresses.py",
         # Where to send someone after signing in: a page of this site only.
-        "sso.py",
+        "sign_in/sso.py",
         # Addresses that the server itself reads, which must not be inside the city's own network.
-        "external_search.py", "modules/codification/url_discovery.py",
+        "other_sites/external_search.py", "modules/codification/url_discovery.py",
     }, "Use web_address."

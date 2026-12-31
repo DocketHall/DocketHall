@@ -17,7 +17,7 @@
 
 import pytest
 
-from app.stand_ins import STAND_INS
+from app.text.stand_ins import STAND_INS
 from tests.support.accounts import browser, make_user, sign_in
 from tests.support.payments import ok, sql
 
@@ -113,7 +113,7 @@ def test_a_new_link_clears_away_only_expired_ones(api_client):
 
 @pytest.mark.parametrize("mail_on", [True, False])
 def test_my_account_says_whether_a_link_was_emailed(api_client, monkeypatch, mail_on):
-    monkeypatch.setattr("app.mail.is_set_up", lambda _conn: mail_on)
+    monkeypatch.setattr("app.messages.mail.is_set_up", lambda _conn: mail_on)
     holder = make_user(email="pat.link@example.com")
     client = sign_in(holder["username"])
 

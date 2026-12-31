@@ -16,7 +16,7 @@
 """The SQL for what was paid, refunded and voided on each bill."""
 from __future__ import annotations
 
-from ..rows import Conn, Row
+from ..db.rows import Conn, Row
 
 
 def add_transaction(

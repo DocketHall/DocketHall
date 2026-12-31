@@ -20,18 +20,18 @@ from fastapi import HTTPException
 
 from ...auth.roles import has_permission
 from ...auth.sessions import in_person
-from ...stand_ins import STRIPE, SYSTEM
-from ...money import format_cents
-from ...payable import UNDERPAID, Charge, PayableItem, PayableKind
+from ...text.stand_ins import STRIPE, SYSTEM
+from ...values.money import format_cents
+from ...registry.payable import UNDERPAID, Charge, PayableItem, PayableKind
 from ...registry import is_module_enabled
-from ...rows import Conn
+from ...db.rows import Conn
 from .activity import log_activity
 from . import status_changes
 from .fees import compute_permit_ledger_cents, ensure_quoted_fee_entry, sync_permit_fee_totals, with_quoted_fee
 from .loading import check_permit_access
 from .whose_permit import resolve_applicant_email
 from .schema import UNCREDITED_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
-from ...words import in_sentence
+from ...text.words import in_sentence
 
 
 def permit_balance_cents(conn: Conn, permit_id: int, quoted_cents: int | None) -> int:

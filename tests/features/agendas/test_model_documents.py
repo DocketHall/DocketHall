@@ -5,7 +5,7 @@ import io
 import pytest
 from pypdf import PdfReader
 
-from app.dates import passed_date
+from app.values.dates import passed_date
 from app.modules.agendas.agenda_pdf import render_legislative_document_pdf
 from app.modules.agendas.agenda_pdf.legislative import _paragraph, render_model_body_html
 from tests.support.questions import agree

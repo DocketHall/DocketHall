@@ -20,8 +20,8 @@ import re
 from collections.abc import Iterable
 from typing import NamedTuple
 
-from ...dates import dates_in, iso_date
-from ...rows import Conn
+from ...values.dates import dates_in, iso_date
+from ...db.rows import Conn
 
 _SERVICE_PERIOD = re.compile(r"From:(.*?)To:(.*)")
 

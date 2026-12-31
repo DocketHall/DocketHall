@@ -22,10 +22,10 @@ from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from .. import audit
-from ..ask_first import ask_first
-from ..bounded_types import RequiredText
+from ..saving.ask_first import ask_first
+from ..values.bounded_types import RequiredText
 from ..db import pool
-from ..words import counted
+from ..text.words import counted
 from .config import require_not_demo_mode
 from .sessions import require_session_admin, require_session_authenticated, verify_recent_reauth_for_user
 from .tokens import (

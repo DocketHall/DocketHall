@@ -21,7 +21,7 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, Field
 
-from ...bounded_types import Email, Phone, RequiredText
+from ...values.bounded_types import Email, Phone, RequiredText
 from .values import FeeStatus, ProgramStatus
 
 

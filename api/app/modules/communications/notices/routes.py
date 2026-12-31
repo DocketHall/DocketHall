@@ -25,7 +25,7 @@ from fastapi.responses import RedirectResponse, Response
 from . import attachments, listings, responses
 from .editing import add_notice, edit_notice, remove_notice
 from .models import NoticeIn, NoticePatch, NoticeResponseIn
-from ....paging import Search
+from ....answers.paging import Search
 from ....auth.config import require_not_demo_mode
 from ....auth.sessions import require_permission
 from .answers import NoticeResponseReceiptOut, PublicNoticeOut

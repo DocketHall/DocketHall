@@ -29,14 +29,14 @@ from ..audit import record_audit, record_event
 from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_admin, require_infra_admin, require_recent_reauth
 from ..db import pool
-from ..rows import Conn
+from ..db.rows import Conn
 from ..site_settings.queries import load_backup_reminder, record_backup_time, save_preference_columns
 from .export import build_backup_zip, record_backup_warning, restore_problems
 from .restore import open_encrypted, restore_archive
 from .spool import SPOOL_PREFIX, spool_dir
-from ..ask_first import ask_first
+from ..saving.ask_first import ask_first
 from ..storage import BACKUP_ARCHIVE
-from ..words import counted
+from ..text.words import counted
 from .answers import BackupStatusOut, RestoreResultOut
 
 

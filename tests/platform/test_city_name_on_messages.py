@@ -25,8 +25,8 @@ from tests.support.payments import sql
 @pytest.fixture()
 def queued(api_client):
     """Save one message as a feature does, and read back what will be sent."""
-    from app import outbox
-    from app.crypto import decrypt_secret
+    from app.messages import outbox
+    from app.credentials.crypto import decrypt_secret
     from app.db import pool
 
     def save(kind, payload, subject):

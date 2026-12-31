@@ -16,15 +16,15 @@
 """Telling a customer that a bill has been issued to them."""
 
 from datetime import date
-from .. import mail
-from ..civic_time import city_today
-from ..dates import in_words
-from ..money import format_cents
-from ..rows import Conn, Row
+from ..messages import mail
+from ..values.civic_time import city_today
+from ..values.dates import in_words
+from ..values.money import format_cents
+from ..db.rows import Conn, Row
 from ..site_settings.contact import city_hall
-from ..told import was_told
+from ..messages.told import was_told
 from .bill_access import lookup_hint, pay_link
-from ..words import words_for
+from ..text.words import words_for
 from .bill_kinds import bill_name, kind_of
 from .bill_status import unpaid_cents
 

@@ -19,15 +19,15 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 
-from ...dates import in_words
+from ...values.dates import in_words
 from ...env import constant_time_equal
 from ...auth.roles import has_permission
-from ...money import Fee
-from ...payable import UNDERPAID, Charge, PayableItem, PayableKind, is_verified_owner
+from ...values.money import Fee
+from ...registry.payable import UNDERPAID, Charge, PayableItem, PayableKind, is_verified_owner
 from ...registry import is_feature_enabled, is_module_enabled, is_public_card_enabled
-from ...rows import Conn, Row
+from ...db.rows import Conn, Row
 from .links import registration_page, reservation_page
-from ...words import in_sentence
+from ...text.words import in_sentence
 
 
 def _mark_reservation_paid(conn: Conn, item_id: int, _session_id: str, paid_amount_cents: int | None) -> int | None:

@@ -18,9 +18,9 @@ Also which name signs in to an account, once its email address was changed.
 """
 import re
 
-from ..field_errors import field_error
-from ..rows import Conn
-from ..stand_ins import STAND_INS
+from ..values.field_errors import field_error
+from ..db.rows import Conn
+from ..text.stand_ins import STAND_INS
 from .platform_support import is_reserved_platform_username
 
 _PLAIN = re.compile(r"[a-zA-Z0-9._-]{2,64}", re.ASCII)

@@ -20,7 +20,7 @@ LIMIT = 10_000
 
 
 def test_request_counts_are_bounded():
-    from app.rate_limit import SlidingWindowLimiter
+    from app.limits.rate_limit import SlidingWindowLimiter
 
     limiter = SlidingWindowLimiter()
     for i in range(LIMIT + 20):
@@ -29,7 +29,7 @@ def test_request_counts_are_bounded():
 
 
 def test_failed_sign_in_counts_are_bounded():
-    from app.rate_limit import LoginAttemptTracker
+    from app.limits.rate_limit import LoginAttemptTracker
 
     tracker = LoginAttemptTracker()
     for i in range(LIMIT + 20):
@@ -38,7 +38,7 @@ def test_failed_sign_in_counts_are_bounded():
 
 
 def test_no_more_request_counts_than_the_limit_are_ever_kept():
-    from app.rate_limit import SlidingWindowLimiter
+    from app.limits.rate_limit import SlidingWindowLimiter
 
     limiter = SlidingWindowLimiter()
     limiter.MAX_KEYS = 3
@@ -48,7 +48,7 @@ def test_no_more_request_counts_than_the_limit_are_ever_kept():
 
 
 def test_no_more_failed_sign_in_counts_than_the_limit_are_ever_kept():
-    from app.rate_limit import LoginAttemptTracker
+    from app.limits.rate_limit import LoginAttemptTracker
 
     one_name, many_names = (LoginAttemptTracker(max_failures=100, account_max_failures=100) for _ in range(2))
     one_name.MAX_KEYS = many_names.MAX_KEYS = 3

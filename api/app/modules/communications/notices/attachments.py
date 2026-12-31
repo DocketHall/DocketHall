@@ -23,17 +23,17 @@ import uuid
 
 from fastapi import HTTPException
 
-from ....ask_first import ask_to_replace
+from ....saving.ask_first import ask_to_replace
 from . import queries
 from .listings import shown_notice
 from ....audit import record_audit
-from ....file_use import remove_unused_files
+from ....registry.file_use import remove_unused_files
 from ....db import pool
-from ....images import strip_image_metadata
+from ....storage.images import strip_image_metadata
 from ....pdf.ua import is_placeholder_alt
 from ....pdf_accessibility import companions as pdf_companions, exemptions
 from ....pdf_accessibility.file_problems import stored_file_problems
-from ....rows import require_row
+from ....db.rows import require_row
 from ....storage import (
     NOTICE_FILE, StoredFile, document_bucket, document_storage, open_stored_file, safe_inline_media_type,
     staged_object, validate_document_upload,

@@ -20,11 +20,11 @@ from urllib.parse import quote
 
 from fastapi import HTTPException, Request
 
-from ..stand_ins import STRIPE
+from ..text.stand_ins import STRIPE
 from ..env import constant_time_equal
-from ..payable import UNDERPAID, Charge, PayableItem, PayableKind, is_verified_owner
+from ..registry.payable import UNDERPAID, Charge, PayableItem, PayableKind, is_verified_owner
 from ..registry import find_payable_kind, is_module_enabled
-from ..rows import Conn, Row, require_row
+from ..db.rows import Conn, Row, require_row
 from .account_balances import follow_bill, lock_utility_accounts
 from .bill_access import require_bill_number
 from .bill_status import open_status, owed_cents, takes_payment
@@ -32,7 +32,7 @@ from .bill_kinds import find_bill_kind, public_bill_types
 from .bill_queries import BILL_COLS
 from .paid_bills import go_on_if_paid, lock_before_payment
 from .bills import bill_types_allowed_for, load_verified_public_bill
-from ..words import words_for
+from ..text.words import words_for
 
 
 def _mark_bill_paid(conn: Conn, item_id: int, session_id: str, paid_amount_cents: int | None) -> bool:

@@ -22,14 +22,14 @@ from fastapi import APIRouter, Depends, Header, HTTPException
 from psycopg import sql
 from pydantic import BaseModel, Field
 
-from .stand_ins import PLATFORM_ADMIN
-from .rows import Conn
+from .text.stand_ins import PLATFORM_ADMIN
+from .db.rows import Conn
 from .audit import record_audit
 from .db import inside_schema, pool, raw_connection
 from .env import constant_time_equal, is_managed_hosting, read_env_or_file, settings as env_settings
-from .request_memory import once
+from .db.request_memory import once
 # Those from tenant_state are used here and by other modules through this one.
-from .tenant_state import (
+from .db.tenant_state import (
     get_current_tenant_schema as get_current_tenant_schema,
     get_current_tenant_slug,
     has_city as has_city,

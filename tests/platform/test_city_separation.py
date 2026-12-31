@@ -145,7 +145,7 @@ def test_the_same_city_again_needs_no_change_of_the_connection(city, monkeypatch
 def test_work_without_a_city_is_refused_only_where_there_are_several(api_client, monkeypatch):
     from app import tenancy
     from app.db import pool
-    from app.tenant_state import NoCityError
+    from app.db.tenant_state import NoCityError
 
     monkeypatch.setenv("MULTI_TENANT", "true")
     with pytest.raises(NoCityError), pool.connection():
@@ -160,12 +160,13 @@ def test_work_without_a_city_is_refused_only_where_there_are_several(api_client,
 
 
 def test_mail_sent_in_the_background_belongs_to_the_city_that_asked(city, monkeypatch):
-    from app import mail, mail_server, outbox, tenancy
+    from app import tenancy
+    from app.messages import mail, mail_server, outbox
 
     seen = []
     monkeypatch.setattr(mail_server, "send_smtp_mail",
                         lambda *args, **_: seen.append((tenancy.get_current_tenant_slug(), args[5])))
-    monkeypatch.setattr("app.mail_server.get_smtp_config", lambda conn: ("h", 587, "a@b.c", "p", ""))
+    monkeypatch.setattr("app.messages.mail_server.get_smtp_config", lambda conn: ("h", 587, "a@b.c", "p", ""))
     mail.send_direct_email(["pat@example.com"], "From the new city", "Body")
     with tenancy.tenant_context("default", "public"):
         assert outbox.dispatch_due() == 0

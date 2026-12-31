@@ -20,7 +20,7 @@ import typing
 
 from annotated_types import MaxLen
 from fastapi.routing import iter_route_contexts
-from tests.support.call_graph import APP, reaches
+from tests.support.call_graph import APP, name_of, reaches
 from tests.support.two_editors import EDITORS, LINES, OWN_FORMS, saved_by, sent_models
 from tests.support.web_source import WEB_SRC, source_files
 
@@ -68,13 +68,9 @@ def _saving_routes() -> dict[str, dict]:
     from app.main import app
 
     return {
-        _name_of(route.endpoint): {name: field for model in sent_models(route.endpoint) for name, field in model.model_fields.items()}
+        name_of(route.endpoint): {name: field for model in sent_models(route.endpoint) for name, field in model.model_fields.items()}
         for route in iter_route_contexts(app.routes) if (getattr(route, "methods", None) or set()) & {"PATCH", "PUT"}
     }
-
-
-def _name_of(endpoint) -> str:
-    return f"{endpoint.__module__.removeprefix('app.').replace('.', '/')}.py:{endpoint.__name__}"
 
 
 def _long_texts() -> dict[str, set[str]]:
@@ -116,14 +112,14 @@ def _names_sent(call: str) -> set[str] | None:
 def test_the_server_compares_every_long_text_before_it_is_replaced():
     routes = _long_texts()
     assert len(routes) > 40  # the search finds them
-    unasked = {route: texts for route, texts in routes.items() if not reaches(route, "two_editors.py:ask_before_overwriting") and not reaches(route, "two_editors.py:ask_about")}
+    unasked = {route: texts for route, texts in routes.items() if not reaches(route, "saving/two_editors.py:ask_before_overwriting") and not reaches(route, "saving/two_editors.py:ask_about")}
     assert unasked == {}, "save with update_row(), or call ask_before_overwriting() first"
 
 
 def test_the_server_compares_every_amount_and_date_before_it_is_replaced():
     unasked = {
         route for route, fields in _saving_routes().items() if any(map(_AMOUNT_OR_DATE.search, fields))
-        and not reaches(route, "two_editors.py:ask_before_overwriting") and not reaches(route, "two_editors.py:ask_about")
+        and not reaches(route, "saving/two_editors.py:ask_before_overwriting") and not reaches(route, "saving/two_editors.py:ask_about")
     }
     assert unasked == {
         "modules/permits/doli_reports.py:update_doli_report_config",  # shares and columns of a report
@@ -132,9 +128,9 @@ def test_the_server_compares_every_amount_and_date_before_it_is_replaced():
 
 
 def test_every_editor_is_tried_with_two_people_and_with_awkward_values():
-    tried = {_name_of(saved_by(editor)) for editor in [*EDITORS.values(), *OWN_FORMS.values()]}
+    tried = {name_of(saved_by(editor)) for editor in [*EDITORS.values(), *OWN_FORMS.values()]}
     # The settings of a sign-in service are stored as one value, which no form marks.
-    assert _long_texts().keys() - tried == {"sso.py:update_o365_config"}, "add it to EDITORS in tests/support/two_editors.py"
+    assert _long_texts().keys() - tried == {"sign_in/sso.py:update_o365_config"}, "add it to EDITORS in tests/support/two_editors.py"
 
 
 # Boxes that are ticked, or what the converter found: nobody writes these lines.
@@ -146,7 +142,7 @@ def _is_list(annotation) -> bool:
 
 
 def test_every_list_is_compared_line_by_line_or_named_as_one():
-    from app.two_editors import TOGETHER
+    from app.saving.two_editors import TOGETHER
 
     lists = {
         (kind, name) for kind, editor in EDITORS.items() for model in sent_models(saved_by(editor))

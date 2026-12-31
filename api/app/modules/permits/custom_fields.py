@@ -17,8 +17,8 @@
 
 from typing import Any, get_args
 
-from ...contact_answers import check_contact_answer
-from ...field_errors import field_error
+from ...answers.contact_answers import check_contact_answer
+from ...values.field_errors import field_error
 from .values import CustomFieldType
 
 

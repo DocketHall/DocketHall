@@ -23,7 +23,7 @@ from fastapi import HTTPException
 from psycopg import sql
 
 from ...auth.sessions import is_full_admin
-from ...rows import Conn, Row
+from ...db.rows import Conn, Row
 
 # What people who do not manage agendas may see. Both name the agendas table "a".
 AGENDA_IS_FINALIZED = "(a.finalized_at IS NOT NULL OR STARTS_WITH(LOWER(a.status), 'finalized'))"

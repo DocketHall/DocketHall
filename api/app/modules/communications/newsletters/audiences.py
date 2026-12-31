@@ -18,10 +18,11 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 
-from .... import newsletter_digests, subscriptions
+from .... import subscriptions
+from ....subscriptions import newsletter_digests
 from ....auth.roles import has_permission
 from ....registry import get_enabled_module_ids
-from ....rows import Conn
+from ....db.rows import Conn
 
 ROLE_LABELS: dict[str, str] = {
     "admin": "Admins",

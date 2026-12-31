@@ -51,7 +51,7 @@ def inside():
 
 
 def _error_alert(url, admin, monkeypatch):
-    from app import observability
+    from app.monitoring import observability
 
     monkeypatch.setenv("ERROR_ALERT_WEBHOOK_URL", url)
     monkeypatch.setattr(observability, "_LAST_ALERT_AT", {})
@@ -69,7 +69,7 @@ def _text_messages(url, admin, monkeypatch):
 
 
 def _webhook(url, admin, monkeypatch):
-    from app import webhook_delivery
+    from app.messages import webhook_delivery
 
     monkeypatch.setattr(webhook_delivery, "is_allowed_scheme", lambda _: True)
     hook = sql("INSERT INTO outbound_webhooks (name, target_url) VALUES ('Hook', %s) RETURNING id", url)[0]
@@ -104,7 +104,7 @@ def test_a_private_address_is_never_called(inside, admin_client, monkeypatch, ca
 
 @pytest.mark.parametrize("call", CALLS)
 def test_the_same_call_reaches_a_public_address(inside, admin_client, monkeypatch, call):
-    from app import external_search
+    from app.other_sites import external_search
 
     monkeypatch.setattr(external_search, "_is_public_ip", lambda _: True)
     call(inside.url, admin_client, monkeypatch)

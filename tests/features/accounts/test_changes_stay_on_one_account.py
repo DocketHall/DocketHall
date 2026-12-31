@@ -122,7 +122,7 @@ def test_a_sign_in_on_its_way_to_microsoft_is_taken_only_by_its_own_state(api_cl
 
 
 def test_ending_one_persons_reset_links_leaves_those_of_others(api_client):
-    from app import user_queries
+    from app.auth import user_queries
     from app.auth import session_queries
     from app.db import pool
 

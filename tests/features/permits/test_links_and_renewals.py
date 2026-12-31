@@ -80,7 +80,7 @@ class _FakeConnBase:
 
 class LinksAndRenewalsTests(unittest.TestCase):
     def test_permit_link_post_is_rate_limited(self):
-        from app import main, rate_limit  # noqa: F401  (main adds the modules' rules)
+        from app.limits import rate_limit  # noqa: F401  (main adds the modules' rules)
 
         self.assertEqual(rate_limit.match_rate_limit_rule("POST", "/api/permits/42/links"), ("/api/permits/*/links$", 20, 60))
 

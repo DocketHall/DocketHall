@@ -18,18 +18,18 @@ from __future__ import annotations
 
 from fastapi import HTTPException
 
-from ...dates import parse_optional_date
-from ... import mail
-from ...file_use import remove_unused_files
-from ...told import was_told
-from ...ask_first import ask_first, ask_to_delete
+from ...values.dates import parse_optional_date
+from ...messages import mail
+from ...registry.file_use import remove_unused_files
+from ...messages.told import was_told
+from ...saving.ask_first import ask_first, ask_to_delete
 from ...audit import record_audit
 from ...db import pool
-from ...field_errors import field_error
-from ...money import format_cents, read_cents
-from ...offers import FineBilling
+from ...values.field_errors import field_error
+from ...values.money import format_cents, read_cents
+from ...registry.offers import FineBilling
 from ...registry import find_offer
-from ...rows import Conn, Row
+from ...db.rows import Conn, Row
 from . import queries
 from .case_status import CLOSED, Changes, reopening_note, reopens, status_changes
 from .case_view import load_staff_case, may_handle_file
@@ -38,7 +38,7 @@ from .messages import complaint_link
 from .models import ComplaintPatchIn
 from .schema import VALID_ENFORCEMENT_STAGES, VALID_STATUSES
 from .status_emails import complaint_news
-from ...words import in_sentence
+from ...text.words import in_sentence
 
 _MAX_FINE_CENTS = 100_000_000
 _TEXTS = (

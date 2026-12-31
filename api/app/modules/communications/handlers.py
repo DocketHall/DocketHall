@@ -28,13 +28,13 @@ from ...auth.roles import has_permission
 from .blog import queries as blog_queries
 from .blog.helpers import PostIn, PostPatch
 from .blog.posts import add_post, edit_post
-from ...civic_time import city_today
+from ...values.civic_time import city_today
 from ...db import pool
 from .directory import ContactIn, ContactPatch, FaqIn, FaqPatch
 from .directory.entries import add_contact, add_faq, change_contact, change_faq
 from .forms import FormPatch
 from .forms import definitions as form_definitions
-from ...module_parts import PublicSection
+from ...registry.module_parts import PublicSection
 from .notices import NoticeIn, NoticePatch, add_notice, edit_notice
 from .notices import queries as notice_queries
 from .pages import PageIn, PagePatch
@@ -42,8 +42,8 @@ from .pages.content import add_page, change_page
 from ...registry import get_enabled_modules, is_feature_enabled, is_public_card_enabled
 from ...site_settings.general import update_general_preferences
 from ...site_settings.models import GeneralPreferencesIn
-from ...tool_call import ToolCall, ToolResult
-from ...tool_helpers import (
+from ...registry.tool_call import ToolCall, ToolResult
+from ...registry.tool_helpers import (
     extract_search_terms,
     id_by_number,
     require_cms_record,
@@ -53,8 +53,8 @@ from ...tool_helpers import (
     sent_flags,
     text_arg,
 )
-from ...untrusted_text import wrap_untrusted
-from ...words import in_sentence
+from ...text.untrusted_text import wrap_untrusted
+from ...text.words import in_sentence
 
 BLOG = PublicSection("blog", staff=("blog.manage",))
 DIRECTORY = PublicSection("directory", staff=("directory.manage",))

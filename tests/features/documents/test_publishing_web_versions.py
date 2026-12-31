@@ -7,7 +7,7 @@ from datetime import date, timedelta
 import pymupdf
 import pytest
 
-from app.civic_time import is_business_day, is_federal_holiday
+from app.values.civic_time import is_business_day, is_federal_holiday
 from app.pdf.ua import render_pdf_ua
 from app.pdf_accessibility import remediate, web_version_routes
 from tests.support.payments import ok, sql

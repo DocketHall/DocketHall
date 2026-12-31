@@ -23,7 +23,7 @@ from typing import Any
 from fastapi import HTTPException
 
 from ..env import settings as env_settings
-from ..picture_process import picture_opens
+from ..processes.picture_process import picture_opens
 
 _ACTIVE_TEXT_MARKERS = (
     b"<html",
@@ -227,7 +227,7 @@ def _damage(ext: str, raw: bytes) -> str | None:
     if ext != ".pdf":
         return None
     # Imported here: it needs modules that need this one.
-    from ..separate_process import PdfJobError, opens_as_pdf
+    from ..processes.separate_process import PdfJobError, opens_as_pdf
 
     try:
         return None if opens_as_pdf(raw) else _DAMAGED_PDF

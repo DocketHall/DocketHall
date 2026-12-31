@@ -17,11 +17,11 @@
 from fastapi import HTTPException
 from typing import Any
 
-from ...stand_ins import SYSTEM
+from ...text.stand_ins import SYSTEM
 from .activity import log_activity
 from .schema import DEFAULT_WORKFLOW_TEMPLATE
 from ...auth.staff import staff_who_may
-from ...rows import Conn, returned_row
+from ...db.rows import Conn, returned_row
 
 def effective_workflow_template(raw_template: Any) -> list[dict]:
     """The steps a new permit starts with: the ones the city set up for its type, or else the default step."""

@@ -12,7 +12,7 @@ CERTIFIED_LINE = "Past-due balance certified to property taxes"
 
 
 def _today() -> str:
-    from app.civic_time import city_today
+    from app.values.civic_time import city_today
     from app.db import pool
 
     with pool.connection() as conn:
@@ -99,7 +99,7 @@ def test_a_past_due_amount_at_the_city_minimum_is_not_certified(admin_client):
 
 
 def test_certifying_one_account_changes_only_its_bills_and_not_one_due_today(admin_client):
-    from app.civic_time import city_today
+    from app.values.civic_time import city_today
     from app.db import pool
     from app.payments.carried_debt import certify_open_statements
 

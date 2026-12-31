@@ -20,9 +20,9 @@ from typing import Annotated
 
 from pydantic import BaseModel, Field
 
-from ....bounded_types import Email, RequiredText
+from ....values.bounded_types import Email, RequiredText
 from .rules import compute_post_status, effective_comment_policy, post_included_in_rss
-from ....public_names import public_author_name, public_byline
+from ....people.public_names import public_author_name, public_byline
 from .values import CommentPolicy, CommentStatus, PostCommentPolicy, RssPolicy
 
 # Up to 50 tags as a list, or one comma-separated string.

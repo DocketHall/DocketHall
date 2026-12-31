@@ -102,7 +102,8 @@ def staff_client(admin, *permissions):
 
 def outgoing_mail(monkeypatch) -> list[dict]:
     """Subscriber mail switched on and collected, delivered as soon as each request has answered."""
-    from app import mail_server, subscriptions
+    from app import subscriptions
+    from app.messages import mail_server
     from tests.support.outbox import deliver_after_requests
 
     sent = []
@@ -136,7 +137,7 @@ def limit_visitors(monkeypatch) -> None:
     """Turn rate limits on, with nothing counted yet."""
     from collections import defaultdict, deque
 
-    from app import rate_limit
+    from app.limits import rate_limit
 
     monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
     monkeypatch.setattr(rate_limit.rate_limiter, "_hits", defaultdict(deque))
@@ -144,4 +145,4 @@ def limit_visitors(monkeypatch) -> None:
 
 def from_address(monkeypatch, address) -> None:
     """Count what is sent from now on against this internet address."""
-    monkeypatch.setattr("app.public_limits.get_client_ip", lambda request: address)
+    monkeypatch.setattr("app.limits.public_limits.get_client_ip", lambda request: address)

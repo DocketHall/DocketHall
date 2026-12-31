@@ -19,9 +19,9 @@ The module that has the accounts keeps them (``BillKind.accounts``). Without it 
 """
 from collections.abc import Iterable
 
-from ..money import format_cents
+from ..values.money import format_cents
 from ..registry import find_billed_accounts
-from ..rows import Conn, Row
+from ..db.rows import Conn, Row
 from .bill_kinds import kind_of
 from .bill_parts import save_parts
 from .bill_queries import open_utility_cents

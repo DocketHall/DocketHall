@@ -22,7 +22,7 @@ from fastapi import HTTPException
 
 from ..db import pool
 from ..registry import find_stored_pdf_kind
-from ..rows import Conn
+from ..db.rows import Conn
 from ..storage import document_bucket
 from . import stored_files
 from .stored_files import is_key_in_current_tenant, stored_pdf_kind

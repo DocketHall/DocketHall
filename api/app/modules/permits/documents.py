@@ -24,17 +24,17 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
-from ...stand_ins import same_person
-from ...file_use import remove_unused_files
-from ...ask_first import ask_to_delete
+from ...text.stand_ins import same_person
+from ...registry.file_use import remove_unused_files
+from ...saving.ask_first import ask_to_delete
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
 from ...db import pool
 from ...env import settings as env_settings
-from ...mail import own_address, send_direct_email
-from ...rows import Conn
+from ...messages.mail import own_address, send_direct_email
+from ...db.rows import Conn
 from ...storage import (
     PERMIT_DOCUMENT,
     document_bucket,
@@ -54,7 +54,7 @@ from .property_links import find_or_create_parcel_for_permit
 from .schema import FINISHED_PERMIT_STATUSES, PERMIT_DOC_CATEGORIES
 from .reviewers import as_built_approvers, reviewers
 from .links import staff_permit_link
-from ...words import in_sentence
+from ...text.words import in_sentence
 from .staff_answers import NextStepsOut, PermitDetailOut
 
 MAX_DOCS_PER_PERMIT = env_settings.max_docs_per_permit

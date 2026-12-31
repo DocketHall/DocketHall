@@ -20,8 +20,8 @@ from psycopg import sql
 
 from ...payments.bill_queries import BILL_COLS as _BILL_COLS
 from ...payments.bill_queries import TO_BE_EMAILED, find_bills
-from ...rows import Conn, Row, returned_row
-from ...writes import NOW, update_row
+from ...db.rows import Conn, Row, returned_row
+from ...saving.writes import NOW, update_row
 from .balances import find_account
 from .common import _ACCOUNT_COLS, _SETTINGS_COLS
 

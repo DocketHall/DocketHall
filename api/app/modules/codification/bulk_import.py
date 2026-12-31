@@ -27,7 +27,7 @@ from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
 from ...storage import CODE_IMPORT
-from ...words import counted
+from ...text.words import counted
 from ...storage.reading import undo_codes_in_name
 from .import_matching import resolve_target_chapter
 from .import_reading import (
@@ -42,8 +42,8 @@ from .import_reading import (
 )
 from .import_saving import commit_chapters_tree, new_stats, public_stats, source_pdfs
 from .schema import MAX_ZIP_UNCOMPRESSED_BYTES, _SAFE_FILENAME_RE
-from ...ask_first import MIN_REASON
-from ...field_errors import field_error
+from ...saving.ask_first import MIN_REASON
+from ...values.field_errors import field_error
 from .questions import ask_to_import
 from .staff_answers import CodePdfImportOut, CodeTreeImportOut, CodeUrlImportOut
 

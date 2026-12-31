@@ -19,21 +19,21 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 from psycopg import sql
 
-from ...money import format_cents
-from ...file_use import remove_unused_files
-from ...search_words import each_word
-from ...civic_time import CITY_TODAY_SQL, city_timezone, city_today
-from ...ask_first import ask_first, ask_to_delete
+from ...values.money import format_cents
+from ...registry.file_use import remove_unused_files
+from ...text.search_words import each_word
+from ...values.civic_time import CITY_TODAY_SQL, city_timezone, city_today
+from ...saving.ask_first import ask_first, ask_to_delete
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
-from ...csv_utils import MOST_ROWS, Downloaded, csv_download, csv_moment, rows_that_fit
+from ...answers.csv_utils import MOST_ROWS, Downloaded, csv_download, csv_moment, rows_that_fit
 from ...db import pool
-from ...mail import send_direct_email
+from ...messages.mail import send_direct_email
 from ...registry import require_public_card_enabled
 from .activity import log_activity
-from ...told import was_told, who_is_told
+from ...messages.told import was_told, who_is_told
 from . import queries
 from .decision_deadline import HAS_DEADLINE_SQL, decide_by, type_days
 from .documents import document_category
@@ -45,11 +45,11 @@ from .models import AsBuiltReviewIn, PermitPatchIn
 from .reviewers import reviewers
 from .related_records import type_settings_by_id
 from .schema import CITY_ACTION_PERMIT_STATUSES, DECIDED_PERMIT_STATUSES, FINISHED_PERMIT_STATUSES, UNDECIDED_PERMIT_STATUSES
-from ...paging import Limit, Offset, PAGE_SIZE, Search, cut_page
+from ...answers.paging import Limit, Offset, PAGE_SIZE, Search, cut_page
 from .response_models import PermitStatusOut
 from .edits import edit_permit
 from .links import own_permit_link
-from ...words import words_for, counted
+from ...text.words import words_for, counted
 from ...answers import DeletedOut
 from .staff_answers import PermitDetailOut, AssignableStaffOut
 

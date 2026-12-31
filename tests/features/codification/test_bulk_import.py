@@ -58,7 +58,7 @@ class _FakeConn:
 
 
 def test_codification_url_discovery_uses_shared_opener(monkeypatch):
-    from app import external_search
+    from app.other_sites import external_search
     from app.modules.codification import url_discovery
 
     called = {}

@@ -18,12 +18,12 @@
 from __future__ import annotations
 
 
-from ...dates import in_words, parse_optional_date
+from ...values.dates import in_words, parse_optional_date
 from ...auth.roles import has_permission
-from ...civic_time import city_today, clock_in_words
+from ...values.civic_time import city_today, clock_in_words
 from ...db import pool
-from ...tool_call import ToolCall, ToolResult
-from ...tool_helpers import sent_args, sent_flags, text_arg
+from ...registry.tool_call import ToolCall, ToolResult
+from ...registry.tool_helpers import sent_args, sent_flags, text_arg
 from .coming_up import meetings_and_events, next_meeting
 from .editing import create_event, delete_event, update_event
 from .models import CalendarEventIn, CalendarEventPatch

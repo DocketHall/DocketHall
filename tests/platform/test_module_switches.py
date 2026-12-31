@@ -84,7 +84,8 @@ def test_a_preset_states_every_switch_of_the_modules_it_turns_on(api_app, preset
 
 
 def test_a_new_city_starts_with_the_optional_programs_off(api_app):
-    from app import registry, startup
+    from app import registry
+    from app.setup import startup
 
     sql("DELETE FROM core_modules")
     startup.bootstrap_tenant_schema("default", "public")

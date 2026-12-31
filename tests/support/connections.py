@@ -35,7 +35,7 @@ def holds_a_connection() -> bool:
 def _app_line() -> str:
     """The line of the app that asked, or '' when a test did."""
     frame = sys._getframe(2)
-    while frame and (frame.f_code.co_filename.endswith(("/app/db.py", "/contextlib.py"))):
+    while frame and (frame.f_code.co_filename.endswith(("/app/db/__init__.py", "/contextlib.py"))):
         frame = frame.f_back
     name = frame.f_code.co_filename if frame else ""
     return f"{name.removeprefix(APP)}:{frame.f_lineno}" if name.startswith(APP) else ""

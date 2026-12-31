@@ -18,8 +18,8 @@
 from collections.abc import Callable
 from datetime import date, datetime
 
-from ...module_parts import DeadlineRule, OpenCase
-from ...rows import Conn
+from ...registry.module_parts import DeadlineRule, OpenCase
+from ...db.rows import Conn
 from .links import request_link
 
 

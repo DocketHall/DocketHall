@@ -23,14 +23,14 @@ from datetime import timedelta
 
 
 from . import queries
-from .... import mail
+from ....messages import mail
 from ....db import pool
-from ....email_addresses import parse_and_validate_forward_emails
-from ....public_limits import within_limit
-from ....rate_limit import check_form_forward_email_rate_limit
-from ....rows import Conn, Row, require_row
+from ....values.email_addresses import parse_and_validate_forward_emails
+from ....limits.public_limits import within_limit
+from ....limits.rate_limit import check_form_forward_email_rate_limit
+from ....db.rows import Conn, Row, require_row
 from .questions import answer_text, questions_on
-from ....words import counted
+from ....text.words import counted
 
 _COMBINED_EVERY_SECONDS = 600
 _MOST_IN_ONE_MESSAGE = 100

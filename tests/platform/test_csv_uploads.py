@@ -71,7 +71,7 @@ def test_a_file_one_byte_too_long_is_refused_and_not_cut_short(admin_client, kin
 
 
 def read(raw):
-    from app.csv_utils import read_csv_upload
+    from app.answers.csv_utils import read_csv_upload
 
     return read_csv_upload(raw)
 

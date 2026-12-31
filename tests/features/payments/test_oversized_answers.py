@@ -19,7 +19,7 @@ import io
 import pytest
 from fastapi import HTTPException
 
-from app.crypto import encrypt_secret
+from app.credentials.crypto import encrypt_secret
 from tests.support.payments import Endless, http_error, import_batch, ok, sql
 from tests.support.questions import agree
 
@@ -69,7 +69,7 @@ def test_a_stream_that_ends_but_is_too_long(api_client, monkeypatch, size, lines
 
 
 def test_stripe(admin_client, monkeypatch, answer):
-    from app import stripe_api
+    from app.payments import stripe_api
 
     monkeypatch.setattr(stripe_api.urllib.request, "urlopen", answer.urlopen)
     assert admin_client.put("/api/payments/admin/stripe", json={"secret_key": "sk_test_1"}).status_code in (400, 502)
@@ -82,7 +82,7 @@ def test_stripe(admin_client, monkeypatch, answer):
     lambda sso_oidc: sso_oidc._resolve_o365_tenant_guid("oakridge.example"),
 ], ids=["token", "keys", "discovery"])
 def test_microsoft_sign_in(monkeypatch, ask):
-    from app import sso_oidc
+    from app.sign_in import sso_oidc
 
     body = Endless()
     monkeypatch.setattr(sso_oidc.urllib.request, "urlopen", lambda *_a, **_k: body)
@@ -94,7 +94,7 @@ def test_microsoft_sign_in(monkeypatch, ask):
 def test_the_print_service(admin_client, monkeypatch, answer):
     batch = import_batch(admin_client)
     sql("INSERT INTO core_integrations (provider, enabled, api_key, config) VALUES ('print_mail', TRUE, %s, '{}')", encrypt_secret("k"))
-    monkeypatch.setattr("app.external_search.ssrf_safe_urlopen", answer.urlopen)
+    monkeypatch.setattr("app.other_sites.external_search.ssrf_safe_urlopen", answer.urlopen)
     res = ok(agree(admin_client, "POST", f"/api/utilities/batches/{batch['batch_id']}/mail"))
     assert (res["sent_count"], res["failed_count"]) == (0, 1)
     assert res["errors"][0]["error"] == "Print & Mail dispatch failed; check server logs"

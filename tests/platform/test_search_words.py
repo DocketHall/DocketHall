@@ -16,8 +16,8 @@
 """The public search's synonyms, word matching and order."""
 import pytest
 
-from app import search_words
-from app.search_words import ORDINARY, each_word, has_every_word, identity, ranked, relevance, variants
+from app.text import search_words
+from app.text.search_words import ORDINARY, each_word, has_every_word, identity, ranked, relevance, variants
 
 
 def test_a_word_is_also_looked_for_by_its_synonyms():

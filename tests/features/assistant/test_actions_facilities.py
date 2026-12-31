@@ -20,7 +20,7 @@ from datetime import date, timedelta
 
 import pytest
 
-from app.civic_time import city_today
+from app.values.civic_time import city_today
 from app.db import pool
 from app.modules.reservations.handlers import name_facility
 from tests.support.assistant import done, refused, sql

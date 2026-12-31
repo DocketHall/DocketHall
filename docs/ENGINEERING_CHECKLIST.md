@@ -43,7 +43,7 @@ Measured again on 2026-12-30.
   - Done when: `date.today()` is refused by a lint rule and a test runs one deadline at 11 p.m. city time.
 - [x] **Repair the pre-commit hook.** `.githooks/pre-commit` runs six test files that no longer exist, so it fails for anyone who installs it.
   - Done when: it runs only fast checks (lint, types, `pytest -m "not db"`) and leaves the full suites to CI.
-- [x] **Stop dropping email and webhooks.** Email, subscription mail and webhooks wait in memory. When 64 are pending, new ones are dropped with only a log line, and anything waiting is lost if the process is killed (`integrations.py:55`, `subscriptions.py:49`, `webhooks.py:294`).
+- [x] **Stop dropping email and webhooks.** Email, subscription mail and webhooks wait in memory. When 64 are pending, new ones are dropped with only a log line, and anything waiting is lost if the process is killed (`integrations.py:55`, `subscriptions/`, `messages/webhooks.py:294`).
   - Done when: messages are saved to a database table in the same transaction as the change that caused them, then sent with retries, and staff can see failures.
 - [x] **Make slugs consistent.** Seven functions make web addresses from titles. Forms and pages keep accents ("café-hours") while the rest drop them ("caf-hours"), and forms and pages can end in a hyphen.
   - Done when: one function turns "Café" into "cafe" everywhere, and existing addresses still work.
@@ -59,7 +59,7 @@ Do this before the large refactors, so that finished work stays finished.
 - [x] Extend the frontend type check from five files to all of `core/`. `web/scripts/typecheck.mjs` lists the checked folders and ignores errors in other files that `core/` imports.
 - [x] Extend the type check folder by folder. All of `web/src` but its tests is now TypeScript, checked with `strict` on.
 - [x] Measure test coverage in CI for both sides. Report it first, then stop it from falling.
-- [x] Add a Python type checker, starting with `payments/`, `auth.py`, `db.py` and `tenancy.py`. 1,265 of 1,989 functions already state a return type.
+- [x] Add a Python type checker, starting with `payments/`, `auth.py`, `db/` and `tenancy.py`. 1,265 of 1,989 functions already state a return type.
 - [x] Run ShellCheck on `scripts/*.sh` in CI. They install, upgrade and back up live cities, and nothing lints them now.
 - [x] Run the backend tests in parallel in CI, with a separate database for each worker.
 - [x] Let the browser tests start without waiting for the backend tests, or split them, to shorten the 19-minute run.
@@ -104,9 +104,9 @@ Do this before the large refactors, so that finished work stays finished.
 
 - [ ] Money: one parser and one formatter for each side. There are three backend parsers now.
 - [x] Dates: one `parse_optional_date` (five copies), one `parse_optional_timestamp` (two) and one `add_months` (two).
-- [x] Email checks: one shared validator that raises the standard error, in place of the wrappers in `users.py`, `utilities.py`, `directory.py`, `payments/bills.py` and `permits/models.py`.
+- [x] Email checks: one shared validator that raises the standard error, in place of the wrappers in `accounts/users.py`, `utilities.py`, `directory.py`, `payments/bills.py` and `permits/models.py`.
 - [x] Coordinates: `_check_finite_coord` is written three times in `complaints/`.
-- [x] Sign-in check: `my_account.py:35` repeats `auth.require_authenticated`.
+- [x] Sign-in check: `accounts/my_account.py:35` repeats `auth.require_authenticated`.
 - [x] PDF helpers: the restricted URL fetcher and the page-list formatter each have two copies. The fetcher is a security control, so keep exactly one.
 - [x] Frontend: one `LoadError` (three versions), `changedFields` (three, with different comparisons), `fetchAllPages`, `sameSiteImageSrc`, `StatusBadge` and `hasPayableFee` (two each).
 - [x] Public pages: replace raw `fetch(` calls with one public request helper. `api.js`, `publicJson.js` and `publicFetch.js` already overlap.
@@ -122,7 +122,7 @@ Do this before the large refactors, so that finished work stays finished.
 - [x] Break the smaller loops: `payments` with `utilities`, the PDF modules, `permits.compliance` with `permits.reports`, and the two AI packages.
 - [x] Move imports out of functions once the loops are gone. Keep any that delay a slow library, with a comment. A few others stay because at the top they loop through a package's `__init__` (`agendas` with `pdf.companions`, `payments.stripe_routes` with `permits.status_changes`); each says so.
 - [x] Give each feature a small public interface. Private functions are now imported across modules 422 times. Rename the shared ones without the underscore.
-- [ ] Separate three layers in new and refactored code: routes (request and permission), services (rules and transactions), queries (SQL). Start with permits and payments. `modules/spots/` is done and can serve as the example. The SQL is out of the routes in `payments/` and `users.py`; permits is next. `tests/rules/routes_with_sql.txt` lists what is left, and may only get shorter.
+- [ ] Separate three layers in new and refactored code: routes (request and permission), services (rules and transactions), queries (SQL). Start with permits and payments. `modules/spots/` is done and can serve as the example. The SQL is out of the routes in `payments/` and `accounts/users.py`; permits is next. `tests/rules/routes_with_sql.txt` lists what is left, and may only get shorter.
 - [x] Have AI tools call the same services as the screens. No `*_tools.py` file runs its own `INSERT`, `UPDATE` or `DELETE`; each calls the query or service function the screen calls, and refuses what the screen's request model refuses. Where the two still follow different rules (numbering, defaults, notifications), both were kept.
 - [x] Remove the lookups that appear to exist only so tests can replace functions: `_pkg_fn` (`ai_assistant/routes.py:108`) and the Stripe wrappers (`payments/stripe_routes.py:46`). Pass the client in, or patch it where it is used.
 
@@ -134,10 +134,10 @@ Move each feature a city can turn off into `api/app/modules/<name>/`, as `module
 - [x] Utilities. `payments/` stays shared. It changed account balances itself; now it asks the module through `BillKind.accounts`.
 - [x] Give each module its own assistant tools. `AssistantTool` also holds what `ai_assistant/proposals.py` listed for each tool by name.
 - [x] Give each module its own jobs: `jobs.daily`, `jobs.minute` and `jobs.queue`. `background.py` imports no module.
-- [x] Website & Communications: blog, notices, directory, forms and pages, each a package in `modules/communications/`. `subscriptions.py` stays shared, because every module can add alert topics.
+- [x] Website & Communications: blog, notices, directory, forms and pages, each a package in `modules/communications/`. `subscriptions/` stays shared, because every module can add alert topics.
 - [x] Calendar, and Reservations & Rentals, a folder each. The calendar asks for what is booked through the `PublicBookings` offer. The rentals and Pick-a-Spot still use the calendar's permission, `calendar.manage`, and its choice of who is emailed.
-- [x] Let one module offer something another may use, and carry on without it: `offers.py` and `registry.find_offer`. Done for agendas adopting into the City Code and archiving to records, permits adding to the agenda backlog, spots issuing permits, complaints citing the City Code and having Citations bill a fine, permits showing code cases, the calendar showing meetings and bookings, and records using the department names in the directory.
-- [x] Permits, with Licensing. `payments/`, `stripe_api.py` and `sign_in/` ask the module (`billing.fee_lines`, `billing.payment_page`, `account.email_verified`). Licensing was a module of its own for a while. It is part of Permits, with a switch for each of its parts, because a permit is checked against its contractor's license.
+- [x] Let one module offer something another may use, and carry on without it: `registry/offers.py` and `registry.find_offer`. Done for agendas adopting into the City Code and archiving to records, permits adding to the agenda backlog, spots issuing permits, complaints citing the City Code and having Citations bill a fine, permits showing code cases, the calendar showing meetings and bookings, and records using the department names in the directory.
+- [x] Permits, with Licensing. `payments/`, `payments/stripe_api.py` and `sign_in/` ask the module (`billing.fee_lines`, `billing.payment_page`, `account.email_verified`). Licensing was a module of its own for a while. It is part of Permits, with a switch for each of its parts, because a permit is checked against its contractor's license.
 - [x] City Code. Agendas adopt into it, and complaints cite it, through offers.
 - [x] Complaints. They cite the City Code and have Citations bill a fine through offers.
 - [x] Agendas, with the PDFs of packets and minutes (`agenda_pdf/`), and the rest of Public Records. The assistant archives an agenda item through the `RecordsArchive` offer, and saves the usual meeting time and place through `MeetingDefaults`.
@@ -153,18 +153,18 @@ Site settings and the starting schema get much harder to change once there is li
 
 - [x] Move the site settings out of `agenda_preferences` into a table of their own. Time, backups and settings all read a table that the agendas feature creates.
 - [x] Finish the move to migrations. Every city is made from one description of each feature's tables, and then the same migrations as an existing city. The old startup SQL, the first 14 migrations and the repairs at each start are gone. Default rows are added once. A database or backup from before is refused, and left as it is.
-- [x] Store dates as dates. The 15 columns that held a date as text are DATE columns, changed by `TextToDates` migrations (`api/app/text_to_dates.py`). `scripts/deploy.sh` names text that is no date before anything changes, and an older backup still restores.
+- [x] Store dates as dates. The 15 columns that held a date as text are DATE columns, changed by `TextToDates` migrations (`api/app/schema_changes/text_to_dates.py`). `scripts/deploy.sh` names text that is no date before anything changes, and an older backup still restores.
 - [x] Keep rules out of route files. A route file gives away only its router, which `tests/rules/test_import_boundaries.py` checks. What the assistant and a screen both do is in a module that both call.
 - [x] Break up `ai_assistant/routes.py` (about 1,000 lines): settings, the conversation, confirmations and permit reviews, which belong to Permits. The permit reviews table is no longer made while answering a request.
 - [ ] Share the assistant's reads with the screens. In the modules this is done: every `list_*`, `search_*` and `get_*` tool uses a query its feature owns, so one place decides what is hidden or private. Two parts are left. Some tools that change data still look up a record with SQL of their own first, such as `create_code_section`, `push_permit_to_agenda` and `create_facility_reservation`. So do the assistant's shared tools in `ai_assistant/`: `list_users`, `list_audit_log` and the bill lookups.
 - [ ] Keep the assistant's answers its own: short results, few rows, and text from residents marked as untrusted. The tool handlers are this thin layer over the shared queries. Do not give the assistant a separate API.
 - [ ] Let modules describe their own bills. Payments maps bill types to modules, and the assistant holds the permission for each type. A module could supply both, as Utilities does for account balances.
 - [x] Sort `web/src/core/` (about 19,000 lines, and 8,000 of tests). `core/` keeps what several modules use or the app needs to start, whole admin screens go to `web/src/admin/`, and feature code goes to its module. A lint rule keeps `core/` from importing `admin/`.
-- [x] Give `CivicModule` fewer, grouped fields. It had 61; it has 30, six of them groups: `public`, `account`, `alerts`, `billing`, `files` and `jobs`. Pairs that had to agree are one value, such as a list on My Account with its totals. Menus, switches and permissions have types, and the server does not start when modules contradict themselves or each other (`module_checks.py`). A new field needs two users, or must be the only way to keep shared code from naming a module.
+- [x] Give `CivicModule` fewer, grouped fields. It had 61; it has 30, six of them groups: `public`, `account`, `alerts`, `billing`, `files` and `jobs`. Pairs that had to agree are one value, such as a list on My Account with its totals. Menus, switches and permissions have types, and the server does not start when modules contradict themselves or each other (`registry/module_checks.py`). A new field needs two users, or must be the only way to keep shared code from naming a module.
 - [ ] Finish that work:
   - [x] Move branches that began before it to the new fields. A resident's spot reservations are on My Account through `account.items`.
   - [ ] Decide whether to keep `public.page`. Only the made-up module in the tests uses it. Look again when a second module is made for one city.
-  - [x] Check at startup that a module's assistant tools have other names than the shared ones, which `module_checks.py` cannot see. `startup.py` asks `ai_assistant/catalog.py`.
+  - [x] Check at startup that a module's assistant tools have other names than the shared ones, which `registry/module_checks.py` cannot see. `setup/startup.py` asks `ai_assistant/catalog.py`.
 - [ ] Rehearse on a real server before a pilot city: install, upgrade, recover from a failed upgrade, and restore onto a new machine, with each step timed. Then upgrade and restore every release candidate automatically, and run `scripts/load-test` on a schedule with limits.
 - [x] Keep the [two-year upgrade promise](RELEASE_PROCESS.md#how-old-a-version-can-be-upgraded), starting with the first release a real city runs:
   - [x] In CI, upgrade a saved database from every supported release, and restore a backup from it, on every pull request. Both are saved, with sample data in every module, when a release is made. Until the first one, CI saves the present version and upgrades that.
@@ -211,21 +211,21 @@ Site settings and the starting schema get much harder to change once there is li
 
 ### API
 
-- [ ] Add response models. At the start no endpoint had one, so the generated API description cannot say what comes back. Start with public and payment endpoints. Done for the payment endpoints that answer JSON (`app/payments/models.py`, on the base in `app/answers.py`). Public endpoints that answer JSON have them too, checked by `tests/rules/test_answers.py`. Some staff endpoints may still have none.
+- [ ] Add response models. At the start no endpoint had one, so the generated API description cannot say what comes back. Start with public and payment endpoints. Done for the payment endpoints that answer JSON (`app/payments/models.py`, on the base in `app/answers/`). Public endpoints that answer JSON have them too, checked by `tests/rules/test_answers.py`. Some staff endpoints may still have none.
 - [x] Check in CI that every address the web app calls exists in the API. Frontend tests replace the API with a stand-in, so a mismatch passes today.
 - [x] Page the lists that grow for ever. These returned every row: permits (which also loads details for each one), agendas, contractors, utility accounts, users, work orders, the inspection queue, the agenda backlog, an applicant's own permits, the reinspection queue, and the PDF remediation and public archive lists. All are now paged.
-- [x] Use one paging style, and say in the response when a list was cut short. The style is `app/paging.py`: `limit` and `offset`, with `X-Has-More` and `X-Next-Offset` headers. The directory, city pages, outbox, My Account, a person's own complaints, council submissions, a contractor's permits, ordinance history, spot sale periods and help feedback take them too. Still capped on purpose: search boxes and pickers, "recent" lists, the blog feed and the public bill lookup.
+- [x] Use one paging style, and say in the response when a list was cut short. The style is `app/answers/paging.py`: `limit` and `offset`, with `X-Has-More` and `X-Next-Offset` headers. The directory, city pages, outbox, My Account, a person's own complaints, council submissions, a contractor's permits, ordinance history, spot sale periods and help feedback take them too. Still capped on purpose: search boxes and pickers, "recent" lists, the blog feed and the public bill lookup.
 
 ### Errors, settings and background work
 
 - [x] Review the 232 `except Exception` blocks. Catch the specific error or log it. Start with the 37 places that hide the error completely (`ruff --select S110,S112`), then turn those two rules back on. Every broad catch now re-raises or logs, or was narrowed.
 - [x] Read settings in one place. 69 different environment variables are read in 38 files. Use one typed settings object that checks values at startup and fails with a clear message. Done in `app/env.py`.
 - [x] Generate the environment variable list in `docs/SELF_HOSTING.md` from that object, or test that the two match. Tested by `tests/rules/test_settings.py`.
-- [x] Define the module list once. The default list (`registry.py:99`) is written by hand, and the preset text says "All 10 municipal modules" when there are 13.
+- [x] Define the module list once. The default list (`registry/`) is written by hand, and the preset text says "All 10 municipal modules" when there are 13.
 - [ ] Move scheduled jobs and slow work out of the web process into a worker. Done for daily jobs, publishing, email, text messages, webhooks and metrics: `app/worker.py`, off unless `WORKER_REPLICAS=1`. PDF work started by a request still runs in the web process ([why](decisions/0002-one-web-process.md)). The load has been measured ([results](LOAD_TEST.md)).
 - [x] Move the four middleware functions out of `main.py` into their own modules, with tests. Now in `app/middleware/`.
-- [x] Set time limits and a retry policy for outside services in one HTTP client. Several modules call `urlopen` directly. Done in `app/http_client.py`; mail (SMTP) and object storage keep their own clients.
-- [x] Record basic numbers: request time, failed jobs, waiting messages and database pool use. Only logs and error alerts exist now. `app/metrics.py` logs them every five minutes.
+- [x] Set time limits and a retry policy for outside services in one HTTP client. Several modules call `urlopen` directly. Done in `app/other_sites/http_client.py`; mail (SMTP) and object storage keep their own clients.
+- [x] Record basic numbers: request time, failed jobs, waiting messages and database pool use. Only logs and error alerts exist now. `app/monitoring/metrics.py` logs them every five minutes.
 
 ## Phase 5: Frontend structure
 

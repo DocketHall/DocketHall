@@ -16,7 +16,7 @@
 """The SQL for card payments: those credited, those kept for staff, and those that Stripe says were reversed."""
 from __future__ import annotations
 
-from ..rows import Conn, Row
+from ..db.rows import Conn, Row
 
 
 def stripe_settings(conn: Conn) -> Row | None:

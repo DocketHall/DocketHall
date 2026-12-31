@@ -20,7 +20,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 import pytest
-from app.dates import long_date
+from app.values.dates import long_date
 from app.modules.permits.contractors import row_to_contractor
 from tests.support.pdf_files import small_pdf
 from tests.support.questions import agree

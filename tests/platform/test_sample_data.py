@@ -27,7 +27,7 @@ SAMPLE_TABLES = (
 
 
 def restart():
-    from app.startup import bootstrap_tenant_schema
+    from app.setup.startup import bootstrap_tenant_schema
 
     bootstrap_tenant_schema("default", "public")
 

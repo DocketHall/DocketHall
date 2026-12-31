@@ -19,7 +19,7 @@ from __future__ import annotations
 
 import datetime as dt
 
-from app import civic_time
+from app.values import civic_time
 
 
 def test_city_today_uses_the_configured_time_zone(api_client, monkeypatch):

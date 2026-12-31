@@ -17,9 +17,9 @@
 from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import Response
 
-from ...civic_time import city_today
+from ...values.civic_time import city_today
 from ...db import pool
-from ...public_names import public_author_name
+from ...people.public_names import public_author_name
 from ...registry import require_public_card_enabled
 from .finality import is_council_finalized
 from .helpers import load_agenda, load_preferences

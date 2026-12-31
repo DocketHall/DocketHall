@@ -21,8 +21,8 @@ from datetime import date, datetime, timedelta
 
 import pytest
 
-from app.dates import in_words
-from app.field_errors import CONTACT_NEEDED
+from app.values.dates import in_words
+from app.values.field_errors import CONTACT_NEEDED
 from tests.support.assistant import done
 from tests.support.days import day
 from tests.support.outbox import mail_settings, waiting_mail
@@ -153,7 +153,7 @@ def test_plus_addresses_are_one_requester(admin_client, hall):
 
 
 def test_one_internet_address_has_only_so_many_requests_waiting(admin_client, anon_client, hall, mail, monkeypatch):
-    from app import rate_limit
+    from app.limits import rate_limit
 
     monkeypatch.setenv("APP_BASE_URL", "https://city.example")
     monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
@@ -375,7 +375,7 @@ def approved_mail(admin, mail, **made):
 
 
 def take_payments(enabled=True, status="", page=""):
-    from app.crypto import encrypt_secret
+    from app.credentials.crypto import encrypt_secret
 
     sql("INSERT INTO core_integrations (provider, enabled, api_key, last_status, config) VALUES ('stripe', %s, %s, %s, %s::jsonb)",
         enabled, encrypt_secret("sk_test_1"), status, json.dumps({"external_payment_url": page}))
@@ -563,7 +563,7 @@ def test_the_question_does_not_promise_an_email_that_cannot_go(admin_client, ema
 
 
 def _city_day(days):
-    from app.civic_time import city_today
+    from app.values.civic_time import city_today
 
     return city_today() + timedelta(days=days)
 

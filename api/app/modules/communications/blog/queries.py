@@ -20,11 +20,11 @@ from datetime import datetime
 
 from psycopg import sql
 
-from ....search_words import containing, each_word
-from ....civic_time import CITY_TODAY_SQL, on_show
-from ....rows import Conn, Row, returned_row
-from ....slugs import slugify
-from ....writes import NOW, insert_row, update_row
+from ....text.search_words import containing, each_word
+from ....values.civic_time import CITY_TODAY_SQL, on_show
+from ....db.rows import Conn, Row, returned_row
+from ....values.slugs import slugify
+from ....saving.writes import NOW, insert_row, update_row
 
 CATEGORY_COLS = (
     "id, slug, name, description, header_text, image_key, image_filename, "

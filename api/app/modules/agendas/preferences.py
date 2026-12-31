@@ -22,9 +22,9 @@ from fastapi import APIRouter, Depends, HTTPException
 from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
 
-from ...ask_first import ask_first, ask_to_delete
+from ...saving.ask_first import ask_first, ask_to_delete
 from ...audit import record_audit
-from ...offers import MeetingDefaults
+from ...registry.offers import MeetingDefaults
 from ...site_settings.queries import save_preference_columns
 from ...auth.config import require_not_demo_mode
 
@@ -37,9 +37,9 @@ from .models import (
     DocTemplateIn,
     DocTemplatePatch,
 )
-from ...rows import Conn, returned_row
-from ...two_editors import ask_before_overwriting
-from ...words import counted
+from ...db.rows import Conn, returned_row
+from ...saving.two_editors import ask_before_overwriting
+from ...text.words import counted
 from ...answers import DeletedOut
 from .staff_answers import AgendaPreferencesOut, AgendaTemplateOut, DocTemplateOut
 

@@ -20,11 +20,11 @@ from datetime import date
 
 from psycopg import sql
 
-from ...civic_time import CITY_TODAY_SQL
-from ...search_words import containing, each_word
-from ...rows import Conn, Row, require_row, returned_row
-from ...writes import NOW, insert_row, update_row
-from ...unique_names import first_free
+from ...values.civic_time import CITY_TODAY_SQL
+from ...text.search_words import containing, each_word
+from ...db.rows import Conn, Row, require_row, returned_row
+from ...saving.writes import NOW, insert_row, update_row
+from ...schema_changes.unique_names import first_free
 
 _REQUEST_COLS = (
     "id, request_number, requester_name, requester_email, requester_phone, "

@@ -17,9 +17,9 @@
 
 from ...migrations import Migration
 from ...payments.bill_queries import give_bills_their_account, remember_where_carried_from
-from ...text_to_cents import OldAmount, TextToCents, amount_or_credit, one_amount
-from ...text_to_dates import TextToDates
-from ...rows import Conn
+from ...schema_changes.text_to_cents import OldAmount, TextToCents, amount_or_credit, one_amount
+from ...schema_changes.text_to_dates import TextToDates
+from ...db.rows import Conn
 
 TABLES = """
 CREATE TABLE utility_billing_settings (

@@ -17,8 +17,8 @@
 """What the assistant's tools for contractors and compliance programs do. ``licensing_tools.py`` says who may use each."""
 from __future__ import annotations
 
-from ...tool_call import ToolCall, ToolResult
-from ...tool_helpers import (
+from ...registry.tool_call import ToolCall, ToolResult
+from ...registry.tool_helpers import (
     INSPECTION_RESULT_ALIASES,
     date_arg,
     extract_search_terms,
@@ -26,8 +26,8 @@ from ...tool_helpers import (
     sent_args,
     text_arg,
 )
-from ...untrusted_text import wrap_untrusted
-from ...words import in_sentence
+from ...text.untrusted_text import wrap_untrusted
+from ...text.words import in_sentence
 from .compliance import add_compliance_program, save_compliance_inspection
 from .contractor_changes import add_contractor, edit_contractor
 from .models import ComplianceProgramIn, ComplianceRecordInspectionIn, ContractorIn, ContractorPatch

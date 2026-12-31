@@ -21,18 +21,18 @@ import secrets
 
 from fastapi import HTTPException, Request
 
-from ... import webhooks
+from ...messages import webhooks
 from ...auth.roles import has_permission
 from ...auth.sessions import current_user
-from ...civic_time import city_today
+from ...values.civic_time import city_today
 from ...db import pool
-from ...field_errors import REQUIRED, field_error, require_contact
-from ...lookup_guard import NumberGuard
-from ...money import Fee
-from ...payable import is_verified_owner
-from ...public_limits import visitor_key
-from ...rows import Conn, Row
-from ...words import in_sentence
+from ...values.field_errors import REQUIRED, field_error, require_contact
+from ...limits.lookup_guard import NumberGuard
+from ...values.money import Fee
+from ...registry.payable import is_verified_owner
+from ...limits.public_limits import visitor_key
+from ...db.rows import Conn, Row
+from ...text.words import in_sentence
 from . import program_queries as queries
 from .program_mail import email_promotions, email_registrant, tell_staff
 from .program_models import PublicProgramRegisterIn

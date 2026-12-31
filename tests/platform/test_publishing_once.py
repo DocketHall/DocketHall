@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Something public is announced once: the first time (`app/announcements.py`). Publishing it again emails nobody."""
+"""Something public is announced once: the first time (`app/subscriptions/announcements.py`). Publishing it again emails nobody."""
 
 import pytest
 

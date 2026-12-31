@@ -16,8 +16,8 @@
 """The tables that all cities on a server share are changed by numbered migrations."""
 import pytest
 
-from app import server_tables
-from app.migration import Migration
+from app.schema_changes import server_tables
+from app.schema_changes.migration import Migration
 from tests.support.payments import sql
 
 pytestmark = pytest.mark.usefixtures("api_client")

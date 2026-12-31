@@ -23,8 +23,8 @@ from __future__ import annotations
 
 from psycopg import sql
 
-from ...search_words import containing, each_word
-from ...rows import Conn, Row
+from ...text.search_words import containing, each_word
+from ...db.rows import Conn, Row
 from .contractors import _CONTRACTOR_COLS
 from .loading import _PERMIT_COLS, SUBMITTED_AT
 

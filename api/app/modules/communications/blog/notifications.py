@@ -16,7 +16,7 @@
 """Action items about the blog for the notification bell."""
 from __future__ import annotations
 
-from ....notification_items import ActionItem, Bell, snippet
+from ....registry.notification_items import ActionItem, Bell, snippet
 
 
 def blog_comment_items(bell: Bell) -> list[ActionItem]:

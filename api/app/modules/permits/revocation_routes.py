@@ -16,11 +16,11 @@
 """Staff revoke a permit that is in force, and reinstate one that was revoked in error."""
 from fastapi import APIRouter, Depends, HTTPException, Request
 
-from ...ask_first import ask_first
+from ...saving.ask_first import ask_first
 from ...auth.sessions import require_permission
 from ...db import pool
-from ...rows import Conn, Row
-from ...told import who_is_told
+from ...db.rows import Conn, Row
+from ...messages.told import who_is_told
 from .loading import get_permit_or_404
 from .notices import notify_permit_staff
 from .revocation import reopen_license_bills
@@ -32,7 +32,7 @@ from .schema import (
 from .status_changes import move_permit, notify_permit_status_change
 from .visit_rules import visits_cancelled
 from .whose_permit import resolve_applicant_email
-from ...words import words_for
+from ...text.words import words_for
 from .staff_answers import PermitDetailOut
 
 router = APIRouter()

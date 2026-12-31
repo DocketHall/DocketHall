@@ -20,7 +20,7 @@ from collections.abc import Callable
 
 from fastapi import HTTPException
 
-from ...separate_process import WORKER, PdfJobError, run_job
+from ...processes.separate_process import WORKER, PdfJobError, run_job
 from .agenda_pdf.legislative import render_model_body_html
 
 logger = logging.getLogger(__name__)

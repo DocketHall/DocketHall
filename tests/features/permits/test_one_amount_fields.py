@@ -35,7 +35,7 @@ def refused(res, field):
 
 @pytest.mark.parametrize("case", CASES, ids=[repr(c["text"]) for c in CASES])
 def test_only_one_amount_is_read_as_one(case):
-    from app.money import require_one_amount
+    from app.values.money import require_one_amount
 
     if case["one"]:
         assert require_one_amount(case["text"]) == case["text"]

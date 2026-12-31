@@ -19,7 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from app import stripe_api
+from app.payments import stripe_api
 from tests.features.licensing.test_renewal_bills import generate, now_costs
 from tests.support.outbox import mail_settings, waiting_mail
 from tests.support.payments import WEBHOOK_SECRET, deliver, event, make_bill, make_permit, ok, sql, upload_confirmed

@@ -20,7 +20,7 @@ import subprocess
 from fastapi import HTTPException
 import pytest
 
-from app import render_limits
+from app.processes import render_limits
 from app.pdf import typesetting
 from tests.support.agendas import finalize, make_agenda
 

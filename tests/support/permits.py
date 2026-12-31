@@ -88,7 +88,7 @@ def catch_mail(monkeypatch):
 
 def limit_rates(monkeypatch):
     """Turn rate limits on, with nothing counted yet."""
-    from app import rate_limit
+    from app.limits import rate_limit
 
     monkeypatch.setattr(rate_limit, "is_rate_limiting_enabled", lambda: True)
     monkeypatch.setattr(rate_limit, "rate_limiter", rate_limit.SlidingWindowLimiter())

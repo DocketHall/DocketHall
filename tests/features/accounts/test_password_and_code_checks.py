@@ -85,7 +85,7 @@ def test_two_factor_is_turned_on_only_after_setup_and_with_a_right_code(api_clie
 
 
 def test_reauth_and_totp_disable_only_lock_the_signed_in_account(api_client):
-    from app.crypto import encrypt_secret
+    from app.credentials.crypto import encrypt_secret
     from tests.support.payments import sql
 
     other = make_user("admin")
@@ -128,7 +128,7 @@ def test_staff_turn_on_their_own_two_factor_and_residents_are_not_offered_it(api
 
 
 def test_someone_who_left_the_staff_can_still_turn_two_factor_off(api_client):
-    from app.crypto import encrypt_secret
+    from app.credentials.crypto import encrypt_secret
     from tests.support.payments import sql
 
     user = make_user()
@@ -149,7 +149,7 @@ def _turn_on_two_factor(client, _user):
 
 
 def _turn_off_two_factor(client, user):
-    from app.crypto import encrypt_secret
+    from app.credentials.crypto import encrypt_secret
     from tests.support.payments import sql
 
     sql("UPDATE users SET totp_enabled = TRUE, totp_secret = %s WHERE id = %s", encrypt_secret(SECRET), user["id"])

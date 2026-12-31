@@ -20,7 +20,9 @@ from datetime import UTC, datetime
 from fastapi import APIRouter, Depends, HTTPException, Request, Response
 from pydantic import BaseModel, Field
 
-from .. import audit, rate_limit, saved_contact
+from .. import audit
+from ..limits import rate_limit
+from ..people import saved_contact
 from ..auth import session_queries
 from ..auth.config import COOKIE_SECURE, SESSION_COOKIE, is_demo_mode
 from ..auth.passwords import _DUMMY_HASH, hash_password, verify_password
@@ -50,7 +52,7 @@ from ..auth.sessions import (
 from ..auth.tokens import tokens_enabled
 from ..db import pool
 from ..env import is_managed_hosting
-from ..rows import Row
+from ..db.rows import Row
 from . import account_writes
 from .attempts import (
     WrongCode,

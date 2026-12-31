@@ -16,7 +16,7 @@
 """A permit issued on payment sends the same notices as one whose status staff change."""
 import pytest
 
-from app import stripe_api
+from app.payments import stripe_api
 from tests.support.outbox import mail_settings
 from tests.support.payments import WEBHOOK_SECRET, deliver, event, ok, sql, uid
 from tests.support.permits import sign_up

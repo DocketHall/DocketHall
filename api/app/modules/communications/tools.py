@@ -16,8 +16,8 @@
 
 """What the assistant can do with this module. The work is in ``handlers.py``."""
 
-from ...module_parts import AssistantTool, NewTitle, RecordToChange
-from ...tool_helpers import rest_action
+from ...registry.module_parts import AssistantTool, NewTitle, RecordToChange
+from ...registry.tool_helpers import rest_action
 from . import handlers
 
 

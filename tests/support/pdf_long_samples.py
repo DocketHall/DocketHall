@@ -7,7 +7,7 @@ says how to write them to a folder.
 from dataclasses import dataclass, field
 import io
 
-from app.money import format_cents
+from app.values.money import format_cents
 from tests.support.payments import import_batch, ok, sql, uid
 from tests.support.pdf_samples import _pdf, office
 from tests.support.permits import permit_with_status, sign_up

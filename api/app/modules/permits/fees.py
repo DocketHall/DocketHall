@@ -23,11 +23,11 @@ import re
 from fastapi import HTTPException
 from typing import Any
 
-from ...money import exact, format_cents, parse_plain_cents, percent_of, require_plain_amount, to_cents
+from ...values.money import exact, format_cents, parse_plain_cents, percent_of, require_plain_amount, to_cents
 from .activity import log_activity
 from .schema import DEFAULT_VALUATION_BRACKETS, FINISHED_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
-from ...rows import Conn, Row
-from ...words import in_sentence, words_for
+from ...db.rows import Conn, Row
+from ...text.words import in_sentence, words_for
 
 def normalize_valuation_brackets(raw: Any) -> list[dict]:
     """Normalize and sort configurable valuation fee brackets, falling back to defaults when empty."""

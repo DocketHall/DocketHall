@@ -81,17 +81,17 @@ BOUNDED_TYPE_NAMES = {
 
 # The only modules that may call urllib.request.urlopen: the shared client and the SSRF wrapper.
 URLOPEN_ALLOWLIST = {
-    "external_search.py",
-    "http_client.py",
+    "other_sites/external_search.py",
+    "other_sites/http_client.py",
 }
 
 # Modules allowed to open a request without the SSRF checks, because the host is a fixed vendor.
 VENDOR_HOST_ALLOWLIST = {
     "ai_assistant/providers.py",
     "integrations/google_cloud.py",
-    "stripe_api.py",
-    "sso_oidc.py",
-    "updates.py",
+    "payments/stripe_api.py",
+    "sign_in/sso_oidc.py",
+    "setup/updates.py",
 }
 
 # Backup routes requiring infra-admin authorization and/or demo-mode guard.
@@ -314,7 +314,7 @@ def check_raw_urlopen(source: Source) -> list[str]:
 
 # 6a. A request without the SSRF checks outside the fixed-vendor modules
 def check_vendor_urlopen(source: Source) -> list[str]:
-    if source.rel in VENDOR_HOST_ALLOWLIST or source.rel == "http_client.py":
+    if source.rel in VENDOR_HOST_ALLOWLIST or source.rel == "other_sites/http_client.py":
         return []
     return [
         f"{source.rel}:{node.lineno}: vendor_urlopen() outside allowlist; use http_client.public_urlopen()"
@@ -665,7 +665,7 @@ def check_raw_put_object(source: Source) -> list[str]:
 def check_legacy_email_regex(source: Source) -> list[str]:
     if not re.search(r"(?<![A-Z0-9_])_EMAIL_RE\b", source.text):
         return []
-    return [f"{source.rel}: legacy _EMAIL_RE found; use Email from app.bounded_types, or validate_optional_email"]
+    return [f"{source.rel}: legacy _EMAIL_RE found; use Email from app.values.bounded_types, or validate_optional_email"]
 
 
 # 22. Depends(require_not_demo_mode) leaks `action` query param into OpenAPI
@@ -689,15 +689,15 @@ def check_demo_mode_dependency(source: Source) -> list[str]:
 # 26. Admin/infra/staff mutating endpoints & all DELETE endpoints must emit record_audit(...) or # audit-exempt:
 # The function a route returns (`return add_notice(...)`, in the same file) counts as part of the route.
 _AUDIT_REQUIRED_FILES = {
-    "users.py",
+    "accounts/users.py",
     "integrations/google_cloud.py",
     "integrations/notification_routing.py",
     "integrations/print_mail.py",
     "integrations/smtp_settings.py",
-    "webhooks.py",
-    "updates.py",
-    "registry.py",
-    "registry_routes.py",
+    "messages/webhooks.py",
+    "setup/updates.py",
+    "registry/__init__.py",
+    "registry/routes.py",
     "backup/archive.py",
     "backup/offsite.py",
     "backup/demo.py",
@@ -992,8 +992,8 @@ _NGINX_REQUIRED = (
 
 
 def check_app_rate_limit() -> list[str]:
-    if '"/api/change-password"' not in (API_APP / "rate_limit.py").read_text(encoding="utf-8"):
-        return ["api/app/rate_limit.py: missing rate-limit rule for POST /api/change-password"]
+    if '"/api/change-password"' not in (API_APP / "limits/rate_limit.py").read_text(encoding="utf-8"):
+        return ["api/app/limits/rate_limit.py: missing rate-limit rule for POST /api/change-password"]
     return []
 
 
@@ -1091,8 +1091,8 @@ _ROW_LOCK_CHECKS = (
     ("payments/late_fee_queries.py", "lock_overdue_bills"),
     ("payments/bill_queries.py", "lock_bill"),
     ("payments/bill_queries.py", "lock_bill_to_delete"),
-    ("user_queries.py", "lock_user"),
-    ("user_queries.py", "lock_active_admins"),
+    ("auth/user_queries.py", "lock_user"),
+    ("auth/user_queries.py", "lock_active_admins"),
 )
 
 # A lock taken by a helper protects nothing unless the change still calls it.
@@ -1103,11 +1103,11 @@ _ROW_LOCK_CALLERS = (
     ("payments/bills.py", "apply_bill_payment", "bill_queries.lock_bill("),
     ("payments/refunds.py", "record_bill_refund", "bill_queries.lock_bill("),
     ("payments/refunds.py", "reopen_bill", "bill_queries.lock_bill("),
-    ("users.py", "change_account", "_lock_account_to_change("),
-    ("users.py", "_lock_account_to_change", "user_queries.lock_active_admins("),
-    ("users.py", "_lock_account_to_change", "user_queries.lock_user("),
-    ("users.py", "reset_password", "user_queries.lock_user("),
-    ("users.py", "delete_user", "user_queries.lock_user("),
+    ("accounts/users.py", "change_account", "_lock_account_to_change("),
+    ("accounts/users.py", "_lock_account_to_change", "user_queries.lock_active_admins("),
+    ("accounts/users.py", "_lock_account_to_change", "user_queries.lock_user("),
+    ("accounts/users.py", "reset_password", "user_queries.lock_user("),
+    ("accounts/users.py", "delete_user", "user_queries.lock_user("),
 )
 
 
@@ -1160,7 +1160,7 @@ def _checked_files() -> set[str]:
         | {rel for rel, _ in _PUT_OBJECT_ALLOWLIST | _AUDIT_ALLOWLIST | set(SQL_TEXT_ALLOWLIST)}
         | {rel for rel, *_ in _JOB_CHECKS}
         | {rel for rel, _ in _ROW_LOCK_CHECKS}
-        | {"main.py", "rate_limit.py", "ai_assistant/providers.py", "ai_assistant/conversation.py",
+        | {"main.py", "limits/rate_limit.py", "ai_assistant/providers.py", "ai_assistant/conversation.py",
            "middleware/demo_mode.py", "middleware/request_log.py"}
     )
     nginx_files = set(NGINX_CONFIGS) | set(_NGINX_INCLUDES.values())

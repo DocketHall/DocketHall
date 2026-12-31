@@ -58,7 +58,7 @@ A box is ticked only when the change is in the code and its checks have passed. 
 - [ ] Permits: packages for its parts instead of 91 files in one folder.
 - [x] Fold Licensing into Permits.
 - [x] Remove module fields that nothing uses. *None are left on this base: every field is set or read.*
-- [ ] Group the 120 files at the top of `api/app/` into packages.
+- [x] Group the 120 files at the top of `api/app/` into packages.
 - [x] Shared code reads module rules from the modules: rate limits, body limits and types of bill.
 
 ## 7. Rule tests, tooling and libraries

@@ -18,19 +18,19 @@ from datetime import date
 import json
 import secrets
 
-from ...stand_ins import SYSTEM
+from ...text.stand_ins import SYSTEM
 from ...audit import record_audit
-from ...field_errors import field_error
-from ...money import format_cents, read_cents
-from ...offers import FineBilling
+from ...values.field_errors import field_error
+from ...values.money import format_cents, read_cents
+from ...registry.offers import FineBilling
 from ...payments.bill_emails import email_waived, told_when_waived
 from ...payments.bill_queries import change_charge, insert_bill, waive_fine
 from ...payments.bill_status import unpaid_cents
 from ...payments.bill_kinds import bill_name
-from ...told import who_is_told
-from ...rows import Conn
+from ...messages.told import who_is_told
+from ...db.rows import Conn
 from .queries import locked_citation_of_complaint
-from ...words import in_sentence
+from ...text.words import in_sentence
 
 
 def bill_fine(

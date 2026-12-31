@@ -15,7 +15,7 @@
 
 """AI Admin Assistant module definition."""
 from ..ai_assistant import schema
-from ..module_parts import BackupTable
+from ..registry.module_parts import BackupTable
 from ..registry import CivicModule
 from . import ai_assistant_tools
 

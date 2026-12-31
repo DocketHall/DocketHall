@@ -20,19 +20,19 @@ from fastapi import APIRouter, Depends, HTTPException
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
-from ..bounded_types import Email
-from .. import email_layout, mail_server
+from ..values.bounded_types import Email
+from ..messages import email_layout, mail_server
 from ..site_settings.queries import load_site_settings
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_admin, require_infra_admin, require_recent_reauth
-from ..crypto import decrypt_secret, encrypt_secret
+from ..credentials.crypto import decrypt_secret, encrypt_secret
 from ..db import pool
 from ..env import is_managed_hosting, read_env_or_file, settings as env_settings
-from ..rows import Conn
+from ..db.rows import Conn
 from .email_lists import parse_and_validate_email_list
-from ..integration_queries import saved_key
-from ..saved_secrets import ask_to_replace_secrets, require_new_secret
+from .queries import saved_key
+from ..credentials.saved_secrets import ask_to_replace_secrets, require_new_secret
 from .answers import EmailConfigOut, TestEmailSentOut
 
 

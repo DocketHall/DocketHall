@@ -21,12 +21,12 @@ import uuid
 
 from fastapi import APIRouter, Depends, HTTPException
 
-from ...file_use import remove_unused_files
-from ...ask_first import ask_to_delete
+from ...registry.file_use import remove_unused_files
+from ...saving.ask_first import ask_to_delete
 from ...auth.config import require_not_demo_mode
 from ...audit import record_audit
 from ...db import pool
-from ...rows import Conn, Row, returned_row
+from ...db.rows import Conn, Row, returned_row
 from ...tenancy import tenant_object_key
 from ...storage import document_bucket, document_storage, remove_storage_objects
 from . import queries
@@ -50,7 +50,7 @@ from .models import (
 )
 from .schema import CopySource
 from .scheduled import require_ready_if_scheduled
-from ...words import counted
+from ...text.words import counted
 from .staff_answers import AgendaDetailOut
 
 router = APIRouter()

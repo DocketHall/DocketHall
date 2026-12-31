@@ -24,22 +24,22 @@ from typing import Any
 
 from fastapi import HTTPException
 
-from ..rows import Conn
+from ..db.rows import Conn
 from ..audit import record_audit
 from ..auth.roles import has_permission
 from ..auth.sessions import is_full_admin
-from ..notification_items import ActionItem, Bell, snippet
+from ..registry.notification_items import ActionItem, Bell, snippet
 from ..pdf import check as pdf_check
 from ..pdf.check import OFFICE_EXTENSIONS, check_office_compliance, problem_in_words
 from ..pdf.check_report import named_pages
 from ..pdf.ocr import scans_with_unread_words
 from ..registry import find_stored_pdf_kind, stored_pdf_kinds
-from ..separate_process import UnreadablePdfError
+from ..processes.separate_process import UnreadablePdfError
 from . import exemptions
 from .status import DEFAULT_COMPLIANCE_DATE, source_types_for
 # Other modules call this one through here.
 from .status import mark_companion_stale_if_changed as mark_companion_stale_if_changed
-from ..ask_first import MIN_REASON, ask_first
+from ..saving.ask_first import MIN_REASON, ask_first
 from .values import PublishPolicy
 
 logger = logging.getLogger(__name__)

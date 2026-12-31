@@ -25,7 +25,8 @@ from pathlib import Path
 import pytest
 
 import supported_releases as releases
-from app import migrations, new_city, registry, startup, tenancy
+from app import migrations, registry, tenancy
+from app.setup import new_city, startup
 from app.db import pool
 from app.migrations import Migration
 from tests.support import releases as saved

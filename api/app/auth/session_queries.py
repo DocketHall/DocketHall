@@ -19,7 +19,7 @@ from __future__ import annotations
 import secrets
 from datetime import timedelta
 
-from ..rows import Conn, Row
+from ..db.rows import Conn, Row
 from .config import SESSION_MAX_LIFETIME, SESSION_TTL, session_token_hash
 
 

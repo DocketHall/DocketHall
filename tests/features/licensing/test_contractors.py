@@ -287,7 +287,7 @@ class ContractorsTests(unittest.TestCase):
 
 
 def test_staff_can_revoke_a_contractor_and_restore_it(admin_client, monkeypatch):
-    from app import rate_limit
+    from app.limits import rate_limit
     from app.modules.permits import reminder_routes
 
     monkeypatch.setattr(rate_limit, "is_rate_limiting_enabled", lambda: False)

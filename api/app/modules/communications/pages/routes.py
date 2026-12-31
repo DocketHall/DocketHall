@@ -26,7 +26,7 @@ from ....auth.config import require_not_demo_mode
 from ....auth.sessions import require_permission
 from ....db import pool
 from .answers import AccessibilityResultsOut, PublicPagesOut
-from ....paging import Limit, Offset, Search
+from ....answers.paging import Limit, Offset, Search
 from ....registry import require_public_card_enabled
 from ....answers import DeletedOut
 from .answers import QuickLinkOut

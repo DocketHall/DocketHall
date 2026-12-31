@@ -17,7 +17,7 @@
 
 The module that issues a type supplies it (``Billing.bill_kinds``). The type here belongs to none of them alone.
 """
-from ..payable import BillKind
+from ..registry.payable import BillKind
 from ..registry import is_module_enabled, is_public_card_enabled, module_bill_kinds
 
 GENERAL_KINDS = (

@@ -21,8 +21,8 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from ...bounded_types import Email, Phone, RequiredText
-from ...rental_modes import RentalMode
+from ...values.bounded_types import Email, Phone, RequiredText
+from ...answers.rental_modes import RentalMode
 from .values import FeeStatus
 from .values import ReservationStatus
 

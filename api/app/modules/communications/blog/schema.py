@@ -19,7 +19,7 @@ from __future__ import annotations
 from psycopg.types.json import Jsonb
 
 
-from ....rows import Conn, returned_row
+from ....db.rows import Conn, returned_row
 
 TABLES = """
 CREATE TABLE blog_categories (

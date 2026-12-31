@@ -25,8 +25,8 @@ import unittest
 import uuid
 from types import SimpleNamespace
 
-from app import rate_limit
-from app.rate_limit import LoginAttemptTracker, match_rate_limit_rule
+from app.limits import rate_limit
+from app.limits.rate_limit import LoginAttemptTracker, match_rate_limit_rule
 from app.tenancy import tenant_context
 
 from tests.support.paths import REPO
@@ -75,7 +75,7 @@ REPO = REPO
 
 def test_rate_limiting_and_login_brute_force_protection(anon_client, monkeypatch):
     """Rate limiter and login brute-force tracker return 429 with Retry-After when enabled."""
-    from app import rate_limit
+    from app.limits import rate_limit
 
     monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
     rate_limit.rate_limiter.reset()
@@ -120,7 +120,7 @@ def test_public_confirm_email_rate_limit_is_tenant_scoped(monkeypatch):
 
 
 def test_one_ipv6_network_is_one_visitor(monkeypatch):
-    from app.public_limits import within_limit
+    from app.limits.public_limits import within_limit
 
     monkeypatch.setenv("RATE_LIMIT_ENABLED", "1")
     rate_limit.rate_limiter.reset()
@@ -157,7 +157,7 @@ def test_public_heavy_endpoints_rate_limited_and_search_q_bounded(anon_client):
 
 @pytest.mark.usefixtures("api_client")
 def test_shared_postgres_rate_limiter_and_lockout(monkeypatch):
-    from app import rate_limit
+    from app.limits import rate_limit
 
     monkeypatch.setenv("SHARED_RATE_LIMIT", "true")
 
@@ -269,7 +269,7 @@ class RateLimitsTests(unittest.TestCase):
         if str(API_ROOT) not in sys.path:
             pass
         from app.main import app
-        from app.rate_limit import match_rate_limit_rule
+        from app.limits.rate_limit import match_rate_limit_rule
         from fastapi.routing import APIRoute
 
         nginx_patterns = _load_nginx_rate_limit_patterns()
@@ -319,7 +319,7 @@ class RateLimitsTests(unittest.TestCase):
             for method in mut_methods:
                 self.assertIsNotNone(
                     match_rate_limit_rule(method, sample_path),
-                    f"Unauthenticated mutating route {method} {route_path} missing from api/app/rate_limit.py",
+                    f"Unauthenticated mutating route {method} {route_path} missing from api/app/limits/rate_limit.py",
                 )
                 self.assertTrue(
                     _nginx_matches(nginx_patterns, sample_path),
@@ -347,7 +347,7 @@ class RateLimitsTests(unittest.TestCase):
         self.assertEqual(tracker.is_locked("alice", "1.2.3.4"), 0)
 
     def test_login_tracker_per_account_lockout(self):
-        from app.rate_limit import LoginAttemptTracker
+        from app.limits.rate_limit import LoginAttemptTracker
 
         tracker = LoginAttemptTracker(max_failures=5, account_max_failures=3, lockout_sec=60)
         for i in range(3):
@@ -356,7 +356,7 @@ class RateLimitsTests(unittest.TestCase):
 
     def test_no_limit_is_hidden_behind_an_earlier_one(self):
         """The first rule that fits an address counts, so a wider rule must come after the ones it covers."""
-        from app import rate_limit
+        from app.limits import rate_limit
 
         def example(address):
             return "/".join(part.split("|")[-1].replace("*", "1") for part in address.removesuffix("$").split("/"))
@@ -368,7 +368,7 @@ class RateLimitsTests(unittest.TestCase):
         assert applied["GET", "/api/calendar/public/ics"] == (30, 60)
 
     def test_a_limit_can_cover_two_addresses_or_leave_out_what_is_below(self):
-        from app.rate_limit import match_rate_limit_rule
+        from app.limits.rate_limit import match_rate_limit_rule
 
         printed = {match_rate_limit_rule("GET", f"/api/agendas/public/7/{name}.pdf") for name in ("packet", "packet-print", "minutes")}
         assert len(printed) == 1 and None not in printed, "They are counted together"
@@ -376,7 +376,7 @@ class RateLimitsTests(unittest.TestCase):
         assert match_rate_limit_rule("POST", "/api/permits/7/issue") is None
 
     def test_rate_limit_rules_cover_public_and_payment_endpoints(self):
-        from app.rate_limit import _RULES, match_rate_limit_rule
+        from app.limits.rate_limit import _RULES, match_rate_limit_rule
 
         paths = {p for _, p, _, _ in _RULES}
         for expected in (
@@ -394,7 +394,7 @@ class RateLimitsTests(unittest.TestCase):
         self.assertIsNotNone(match_rate_limit_rule("POST", "/api/gallery/public/photos/9/like"))
 
     def test_rate_limit_covers_public_write_and_lookup_endpoints(self):
-        from app.rate_limit import match_rate_limit_rule
+        from app.limits.rate_limit import match_rate_limit_rule
 
         for method, path in (
             ("POST", "/api/complaints/work-orders/public"),
@@ -411,7 +411,7 @@ class RateLimitsTests(unittest.TestCase):
             )
 
     def test_public_pdfs_and_lookups_are_rate_limited(self):
-        from app.rate_limit import match_rate_limit_rule
+        from app.limits.rate_limit import match_rate_limit_rule
 
         cases = [
             ("GET", "/api/codification/public"),
@@ -429,7 +429,7 @@ class RateLimitsTests(unittest.TestCase):
             )
 
     def test_login_attempt_tracker_isolates_tenants(self):
-        from app.rate_limit import LoginAttemptTracker
+        from app.limits.rate_limit import LoginAttemptTracker
         from app.tenancy import tenant_context
 
         tracker = LoginAttemptTracker(max_failures=3, account_max_failures=5, lockout_sec=120)
@@ -449,7 +449,7 @@ class RateLimitsTests(unittest.TestCase):
             self.assertGreater(tracker.is_locked("admin", "203.0.113.9"), 0)
 
     def test_rate_limit_matches_new_rules(self):
-        from app.rate_limit import match_rate_limit_rule
+        from app.limits.rate_limit import match_rate_limit_rule
 
         self.assertIsNotNone(match_rate_limit_rule("GET", "/api/calendar/reservations/public-lookup"))
         self.assertIsNotNone(match_rate_limit_rule("POST", "/api/pdf/check"))
@@ -457,14 +457,14 @@ class RateLimitsTests(unittest.TestCase):
         self.assertIsNotNone(match_rate_limit_rule("POST", "/api/pdf/accessible-html"))
 
     def test_rate_limit_rules_match_new_public_endpoints(self):
-        from app.rate_limit import match_rate_limit_rule
+        from app.limits.rate_limit import match_rate_limit_rule
 
         self.assertIsNotNone(match_rate_limit_rule("GET", "/api/permits/public/lookup"))
         self.assertIsNotNone(match_rate_limit_rule("GET", "/api/public/search"))
         self.assertIsNotNone(match_rate_limit_rule("POST", "/api/utilities/accounts/apply"))
 
     def test_complaint_files_and_insurance_uploads_are_rate_limited(self):
-        from app.rate_limit import match_rate_limit_rule
+        from app.limits.rate_limit import match_rate_limit_rule
 
         self.assertEqual(
             match_rate_limit_rule("POST", "/api/complaints/42/documents"),
@@ -480,7 +480,7 @@ class RateLimitsTests(unittest.TestCase):
         )
 
     def test_complaint_log_public_records_and_payment_webhook_are_rate_limited(self):
-        from app.rate_limit import match_rate_limit_rule
+        from app.limits.rate_limit import match_rate_limit_rule
 
         self.assertEqual(
             match_rate_limit_rule("GET", "/api/complaints/public-log"),
@@ -496,7 +496,7 @@ class RateLimitsTests(unittest.TestCase):
         )
 
     def test_mail_webhook_meeting_pdfs_and_public_reports_are_rate_limited(self):
-        from app.rate_limit import match_rate_limit_rule
+        from app.limits.rate_limit import match_rate_limit_rule
 
         for method, path in (
             ("POST", "/api/utilities/mail-webhook"),
@@ -510,7 +510,7 @@ class RateLimitsTests(unittest.TestCase):
             self.assertIsNotNone(match_rate_limit_rule(method, path), f"Missing rule for {method} {path}")
 
     def test_section_pdfs_and_the_news_feed_are_rate_limited(self):
-        from app.rate_limit import match_rate_limit_rule
+        from app.limits.rate_limit import match_rate_limit_rule
 
         for method, path in (
             ("GET", "/api/codification/sections/42/pdf"),
@@ -519,19 +519,19 @@ class RateLimitsTests(unittest.TestCase):
             self.assertIsNotNone(match_rate_limit_rule(method, path), f"Missing rule for {method} {path}")
 
     def test_share_card_rate_limit_rule(self):
-        from app.rate_limit import match_rate_limit_rule
+        from app.limits.rate_limit import match_rate_limit_rule
 
         self.assertIsNotNone(match_rate_limit_rule("GET", "/api/public/share-card"))
 
     def test_subscriptions_unsubscribe_rate_limit_rule(self):
-        from app.rate_limit import match_rate_limit_rule
+        from app.limits.rate_limit import match_rate_limit_rule
 
         rule = match_rate_limit_rule("GET", "/api/subscriptions/unsubscribe")
         self.assertIsNotNone(rule)
         self.assertLessEqual(rule[1], 30)
 
     def test_rate_limit_covers_foia_public_download(self):
-        from app.rate_limit import match_rate_limit_rule
+        from app.limits.rate_limit import match_rate_limit_rule
 
         rule = match_rate_limit_rule("GET", "/api/records/requests/public-download/PRR-2026-0001-ABCDEF123456")
         self.assertIsNotNone(rule)
@@ -543,14 +543,14 @@ class RateLimitsTests(unittest.TestCase):
         api_dir = str(REPO / "api")
         if api_dir not in sys.path:
             pass
-        from app.rate_limit import match_rate_limit_rule
+        from app.limits.rate_limit import match_rate_limit_rule
 
         rule = match_rate_limit_rule("GET", "/api/subscriptions/confirm")
         self.assertIsNotNone(rule)
         self.assertEqual(rule[0], "/api/subscriptions/confirm")
 
     def test_rate_limit_rules_cover_pdf_audit_and_tighter_form_submit(self):
-        from app import rate_limit
+        from app.limits import rate_limit
 
         audit_rule = rate_limit.match_rate_limit_rule("GET", "/api/pdf/audit")
         self.assertEqual(audit_rule, ("/api/pdf/audit", 30, 60))
@@ -559,7 +559,7 @@ class RateLimitsTests(unittest.TestCase):
         self.assertEqual(form_rule, ("/api/forms/public/*/submit$", 10, 60))
 
     def test_rate_limit_covers_my_account_profile(self):
-        from app import rate_limit
+        from app.limits import rate_limit
 
         self.assertEqual(
             rate_limit.match_rate_limit_rule("PUT", "/api/my-account/profile"),

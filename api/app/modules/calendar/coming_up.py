@@ -19,8 +19,8 @@ from __future__ import annotations
 
 from datetime import date
 
-from ...civic_time import city_today, parse_clock
-from ...rows import Conn, Row
+from ...values.civic_time import city_today, parse_clock
+from ...db.rows import Conn, Row
 from .meetings import published_meetings
 from .queries import public_events, search_events
 

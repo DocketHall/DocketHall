@@ -24,7 +24,7 @@ from fastapi.responses import Response
 
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
-from ...paging import PAGE_SIZE, Limit, Offset, cut_page
+from ...answers.paging import PAGE_SIZE, Limit, Offset, cut_page
 from . import reinspections, violation_notices
 from .casework import edit_complaint
 from .models import ComplaintPatchIn, ReinspectionIn

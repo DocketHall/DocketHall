@@ -19,7 +19,7 @@
 import pytest
 
 from app.ai_assistant import conversation
-from app.crypto import encrypt_secret
+from app.credentials.crypto import encrypt_secret
 from tests.support.payments import set_on_bill, sql
 from tests.support.platform import nothing_leaves_this_computer, outside_calls_blocked  # noqa: F401
 from tests.support.questions import agree

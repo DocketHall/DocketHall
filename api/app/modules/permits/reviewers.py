@@ -18,9 +18,9 @@
 from typing import NamedTuple
 
 from ...auth.staff import staff_who_may
-from ...field_errors import field_error
-from ...mail import own_address, send_direct_email
-from ...rows import Conn, Row
+from ...values.field_errors import field_error
+from ...messages.mail import own_address, send_direct_email
+from ...db.rows import Conn, Row
 from .links import staff_permit_link
 
 _STAFF_ROLE_LABELS = {

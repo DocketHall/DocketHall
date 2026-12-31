@@ -25,9 +25,9 @@ import json
 from fastapi import HTTPException
 
 from ...audit import record_audit
-from ...offers import PermitSales, SoldPermit
+from ...registry.offers import PermitSales, SoldPermit
 from ...registry import permit_types_sold_by_modules
-from ...rows import Conn, Row, returned_row
+from ...db.rows import Conn, Row, returned_row
 from .activity import log_activity
 from .application_queries import give_number, number_until_saved
 from .loading import get_permit_or_404

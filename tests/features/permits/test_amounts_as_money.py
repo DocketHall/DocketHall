@@ -17,7 +17,7 @@
 
 import pytest
 
-from app.money import money_text
+from app.values.money import money_text
 from tests.support.mail import collect, to
 from tests.support.payments import make_permit, ok, sql
 from tests.support.permits import pdf_text, sign_up

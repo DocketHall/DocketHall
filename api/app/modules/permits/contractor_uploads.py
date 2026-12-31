@@ -25,9 +25,9 @@ from psycopg import sql
 
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
-from ...civic_time import city_today
+from ...values.civic_time import city_today
 from ...db import pool
-from ...rows import Conn, Row, returned_row
+from ...db.rows import Conn, Row, returned_row
 from ...storage import CONTRACTOR_INSURANCE, document_bucket, document_storage, read_upload, staged_object, validate_document_upload
 from ...tenancy import tenant_object_key
 from .contractor_changes import refuse_barred_contractor, save_contractor, sync_contractor_active_coi

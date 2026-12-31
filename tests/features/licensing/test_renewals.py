@@ -47,7 +47,7 @@ def test_bulk_mail_cannot_be_sent_twice_in_a_row(admin_client, monkeypatch, path
         "VALUES ('L-1', 'Fence Co', 'fence@example.com', CURRENT_DATE - 1)")
     sql("INSERT INTO recurring_compliance_programs (program_type, property_address, local_agent_email, next_inspection_date, status) "
         "VALUES ('Fire Safety', '12 Elm St', 'agent@example.com', '2020-01-01', 'active')")
-    monkeypatch.setattr("app.mail.resolve_event_recipients", lambda *_: ["clerk@example.com"])
+    monkeypatch.setattr("app.messages.mail.resolve_event_recipients", lambda *_: ["clerk@example.com"])
     # Being asked does not count as sending.
     assert admin_client.post(f"/api/permits/{path}").json()["question"]
     assert sql("SELECT count(*) FROM core_outbox") == (0,)

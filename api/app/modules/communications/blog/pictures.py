@@ -27,14 +27,14 @@ import uuid
 from fastapi import HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 
-from ....ask_first import ask_to_delete, ask_to_replace
+from ....saving.ask_first import ask_to_delete, ask_to_replace
 from . import queries
 from .helpers import row_to_category, row_to_post
 from ....audit import record_audit
-from ....file_use import remove_unused_files
+from ....registry.file_use import remove_unused_files
 from ....db import pool
-from ....images import clean_picture
-from ....rows import Conn, require_row
+from ....storage.images import clean_picture
+from ....db.rows import Conn, require_row
 from ....storage import WEB_PICTURE, document_bucket, document_storage, read_upload, staged_object
 from ....tenancy import tenant_object_key
 

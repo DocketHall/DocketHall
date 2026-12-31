@@ -30,7 +30,7 @@ def mail(api_client, monkeypatch):
     """Working mail settings. Returns what reached the mail server."""
     sent = []
     mail_settings()
-    monkeypatch.setattr("app.mail_server.send_smtp_mail", lambda *args, **_: sent.append(args))
+    monkeypatch.setattr("app.messages.mail_server.send_smtp_mail", lambda *args, **_: sent.append(args))
     return sent
 
 
@@ -53,7 +53,7 @@ def test_imported_bills(admin_client, mail):
 
 
 def test_no_bill_is_imported_if_its_mail_cannot_be_saved(admin_client, mail, monkeypatch):
-    monkeypatch.setattr("app.outbox.enqueue", cannot_save)
+    monkeypatch.setattr("app.messages.outbox.enqueue", cannot_save)
     with pytest.raises(RuntimeError):
         import_bills(admin_client)
     assert sql("SELECT count(*) FROM municipal_bills")[0] == 0
@@ -73,7 +73,7 @@ def test_late_fees_staff_apply(admin_client, mail):
 
 def test_no_fee_is_charged_if_its_mail_cannot_be_saved(admin_client, mail, monkeypatch):
     bill = make_bill(admin_client, payer_email="pat@example.com", due_date="2020-01-01")
-    monkeypatch.setattr("app.outbox.enqueue", cannot_save)
+    monkeypatch.setattr("app.messages.outbox.enqueue", cannot_save)
     with pytest.raises(RuntimeError):
         apply_fees(admin_client)
     assert sql("SELECT late_fee_applied FROM municipal_bills WHERE id = %s", bill["id"])[0] is False

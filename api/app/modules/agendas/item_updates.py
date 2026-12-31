@@ -21,7 +21,7 @@ from psycopg import sql
 
 from ...audit import record_audit
 from ...db import pool
-from ...rows import Conn, Row
+from ...db.rows import Conn, Row
 from . import queries
 from .finality import is_final, require_minutes_unlocked
 from .helpers import get_staff_user, load_agenda, log_agenda_event, touch_agenda

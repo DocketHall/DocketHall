@@ -16,9 +16,9 @@
 
 """What the assistant can do with contractors and compliance programs. The work is in ``licensing_handlers.py``."""
 
-from ...dates import in_words
-from ...module_parts import AssistantTool
-from ...tool_helpers import rest_action
+from ...values.dates import in_words
+from ...registry.module_parts import AssistantTool
+from ...registry.tool_helpers import rest_action
 from . import licensing_handlers as handlers
 
 TOOLS: list[AssistantTool] = [

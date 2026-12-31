@@ -15,7 +15,7 @@
 
 """Changes to the tables of the website and communications since they were first made."""
 from ...migrations import Migration
-from ...text_to_dates import TextToDates
+from ...schema_changes.text_to_dates import TextToDates
 
 MIGRATIONS: tuple[Migration, ...] = (
     TextToDates(

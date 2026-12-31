@@ -19,7 +19,7 @@ from decimal import Decimal
 
 from fastapi import Depends
 
-from ...dates import day_text
+from ...values.dates import day_text
 from ...auth.sessions import require_permission
 
 

@@ -20,20 +20,20 @@ from __future__ import annotations
 from datetime import date
 from fastapi import HTTPException
 
-from ...ask_first import ask_to_delete
+from ...saving.ask_first import ask_to_delete
 from ...audit import record_audit
-from ...civic_time import city_today
-from ...dates import day_text, in_words, parse_date, parse_optional_date
+from ...values.civic_time import city_today
+from ...values.dates import day_text, in_words, parse_date, parse_optional_date
 from ...db import pool
-from ...field_errors import field_error
-from ...rows import Conn, require_row
+from ...values.field_errors import field_error
+from ...db.rows import Conn, require_row
 from . import queries
 from .case_status import CLOSED, status_changes
 from .case_view import load_staff_case
 from .casework import tell_of_status
 from .models import ReinspectionIn
 from .schema import VALID_REINSPECTION_OUTCOMES
-from ...words import in_sentence
+from ...text.words import in_sentence
 
 
 def waiting_cases(limit: int, offset: int) -> list[dict]:

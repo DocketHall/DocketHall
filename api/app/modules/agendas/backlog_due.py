@@ -17,8 +17,8 @@
 from dataclasses import dataclass
 from datetime import date
 
-from ...dates import add_months
-from ...rows import Conn
+from ...values.dates import add_months
+from ...db.rows import Conn
 
 
 @dataclass(frozen=True)

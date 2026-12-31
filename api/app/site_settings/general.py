@@ -19,14 +19,14 @@ import re
 from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 
-from ..web_addresses import web_address
+from ..values.web_addresses import web_address
 from ..audit import record_audit
 from ..auth.config import is_demo_mode, require_not_demo_mode
-from ..civic_time import city_timezone, is_valid_timezone
+from ..values.civic_time import city_timezone, is_valid_timezone
 from ..db import pool
 from ..env import is_managed_hosting
-from ..rows import Conn
-from ..two_editors import ask_before_overwriting
+from ..db.rows import Conn
+from ..saving.two_editors import ask_before_overwriting
 from .models import GeneralPreferencesIn
 from .queries import DEFAULT_THEME_COLORS, load_site_settings, save_preference_columns
 

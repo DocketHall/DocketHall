@@ -22,7 +22,7 @@ from __future__ import annotations
 
 from datetime import date
 
-from ...words import in_sentence
+from ...text.words import in_sentence
 from .schema import WITHDRAWABLE_PERMIT_STATUSES
 from .visit_rules import STATES_TO_COME
 

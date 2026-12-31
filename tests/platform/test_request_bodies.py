@@ -24,7 +24,8 @@ from fastapi import Body, FastAPI, File, HTTPException, UploadFile
 from fastapi.routing import iter_route_contexts
 from fastapi.testclient import TestClient
 
-from app import body_guard, registry
+from app import registry
+from app.middleware import body_guard
 
 MIB = 1024 * 1024
 RESIDENT = {"id": 1, "role": "applicant", "permissions": ["permits.submit"]}

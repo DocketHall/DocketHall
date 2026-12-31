@@ -20,9 +20,9 @@ from ...env import settings as env_settings
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
 from ...db import pool
-from ...mail import own_address, send_direct_email
-from ...public_names import staff_name
-from ...told import was_told
+from ...messages.mail import own_address, send_direct_email
+from ...people.public_names import staff_name
+from ...messages.told import was_told
 from .activity import log_activity
 from .notices import (
     notify_permit_staff,
@@ -31,7 +31,7 @@ from .whose_permit import resolve_applicant_email
 from .loading import check_permit_access, get_permit_or_404
 from .schema import FINISHED_PERMIT_STATUSES
 from .links import own_permit_link
-from ...words import in_sentence
+from ...text.words import in_sentence
 from .models import (
     PermitMessageIn,
 )

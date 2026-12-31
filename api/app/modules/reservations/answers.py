@@ -21,8 +21,8 @@ Only the fields listed here are sent; see ``app.answers``.
 from __future__ import annotations
 
 from ...answers import LEFT_OUT, PublicAnswer
-from ...facility_answers import BookedSlotOut, FacilityOut
-from ...rental_modes import RentalMode
+from ...answers.facility_answers import BookedSlotOut, FacilityOut
+from ...answers.rental_modes import RentalMode
 from .values import FeeStatus, ProgramStatus, RegistrationStatus, ReservationStatus
 
 

@@ -22,7 +22,7 @@ from datetime import date
 
 from psycopg import sql
 
-from ..rows import Conn, Row, returned_row
+from ..db.rows import Conn, Row, returned_row
 from .bill_queries import BILL_COLS, NOT_SENT_YET
 
 

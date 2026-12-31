@@ -19,7 +19,7 @@ import re
 from collections.abc import Callable
 
 
-from ....dates import in_words
+from ....values.dates import in_words
 from ....env import settings as env_settings
 from ....pdf.lists import has_typed_list, typed_html
 from ....pdf.ua import blank, divider, qr_img_html

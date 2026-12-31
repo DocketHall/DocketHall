@@ -22,19 +22,19 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 from psycopg import sql
 
-from ....paging import Search
-from ....search_words import each_word
+from ....answers.paging import Search
+from ....text.search_words import each_word
 from ....storage import WEB_PICTURE, open_stored_file, StoredFileResponse
 from ....auth.sessions import current_user, in_person
 from ....auth.roles import has_permission
-from ....images import detect_safe_image_type
+from ....storage.images import detect_safe_image_type
 from .rules import build_rss_xml, effective_comment_policy, validate_comment_input
 from ....db import pool
 from ....site_settings.queries import load_city_title
-from ....public_limits import enforce_visitor_limit, may_add_when_full, may_email_staff
-from ....public_names import comment_display_name, public_author_name, public_byline
+from ....limits.public_limits import enforce_visitor_limit, may_add_when_full, may_email_staff
+from ....people.public_names import comment_display_name, public_author_name, public_byline
 from ....registry import require_public_card_enabled
-from ....mail import get_app_base_url, send_notification_email
+from ....messages.mail import get_app_base_url, send_notification_email
 from .answers import PublicBlogOut, PublicBlogPostPageOut, SubmittedBlogCommentOut
 
 _SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -48,7 +48,7 @@ from .helpers import (
     row_to_public_comment,
 )
 from .queries import CATEGORY_COLS, COMMENT_COUNTS_JOIN, POST_COLS, PUBLIC_POSTS
-from ....rows import returned_row
+from ....db.rows import returned_row
 
 router = APIRouter()
 

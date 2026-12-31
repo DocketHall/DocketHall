@@ -19,7 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from pydantic import ValidationError
 
-from app.money import format_cents
+from app.values.money import format_cents
 from tests.support.days import day
 from tests.support.outbox import mail_settings
 from tests.support.payments import account, make_account, make_bill, ok, sql, turn_off
@@ -51,7 +51,7 @@ def sent(admin_client, monkeypatch):
 
     mail_settings()
 
-    monkeypatch.setattr("app.mail.send_direct_email", send)
+    monkeypatch.setattr("app.messages.mail.send_direct_email", send)
     return mails
 
 
@@ -368,7 +368,7 @@ def test_the_notices_name_what_is_owed(admin_client, monkeypatch, bill_type, nou
     from app.payments import late_fees
 
     bodies = []
-    monkeypatch.setattr("app.mail.send_direct_email", lambda _to, _subject, body, **_k: bodies.append(body) or True)
+    monkeypatch.setattr("app.messages.mail.send_direct_email", lambda _to, _subject, body, **_k: bodies.append(body) or True)
     bill = overdue(admin_client, bill_type)
     charged = overdue(admin_client, bill_type)
     bodies.clear()  # the notices of the new bills

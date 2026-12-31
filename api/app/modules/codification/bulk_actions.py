@@ -21,12 +21,12 @@ from fastapi import APIRouter, Depends, HTTPException
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 
-from ...file_use import remove_unused_files
+from ...registry.file_use import remove_unused_files
 from ...audit import record_audit, record_event
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
-from ...rows import Conn, Row
+from ...db.rows import Conn, Row
 from .queries import insert_publishing_revisions
 from .bulk_workers import _reextract_single_section, _split_or_reformat_row
 from .pictures import collect_section_image_keys
@@ -34,7 +34,7 @@ from .published import note_visible, publicly_visible_ids, with_all_below
 from .queries import sections_without_text
 from .services import announce_published_sections
 from .questions import ask_to_change_many
-from ...words import counted
+from ...text.words import counted
 from .staff_answers import BulkSectionResultOut
 
 router = APIRouter()

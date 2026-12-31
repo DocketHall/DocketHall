@@ -5,11 +5,11 @@ A renewal is charged once: on this bill, or on the renewal application when the 
 
 import re
 
-from ...money import format_cents
+from ...values.money import format_cents
 from ...payments.bill_queries import open_bill_numbers, standing_bills
 from ...payments.bill_status import owed_cents
-from ...rows import Conn, Row
-from ...words import in_sentence
+from ...db.rows import Conn, Row
+from ...text.words import in_sentence
 
 
 def contractor_bill_start(contractor_id: int) -> str:

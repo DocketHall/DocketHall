@@ -158,7 +158,7 @@ def _store(editor, record_id, filled: str) -> None:
 @pytest.mark.parametrize("filled", ["nothing", "awkward values"])
 @pytest.mark.parametrize("kind", [*EDITORS, *OWN_FORMS])
 def test_what_the_form_was_opened_with_is_what_the_server_compares(kind, filled, admin_client, made, monkeypatch):
-    from app import two_editors
+    from app.saving import two_editors
 
     form = Form((EDITORS | OWN_FORMS)[kind], made)
     sql("UPDATE contractor_licenses SET user_id = %s WHERE id = %s", ok(admin_client.get("/api/me"))["id"], made["contractor_licenses"])
@@ -349,8 +349,8 @@ def test_a_header_that_says_nothing_asks_nothing(header, admin_client, made):
 
 
 def test_a_secret_is_never_shown(monkeypatch):
-    from app import two_editors
-    from app.two_editors import _NOT_TYPED
+    from app.saving import two_editors
+    from app.saving.two_editors import _NOT_TYPED
 
     monkeypatch.setattr(two_editors, "sent_header", lambda name: "%70assword_hash:00000000,b%6Fdy:00000000")
     assert two_editors.opened_marks() == {"body": "00000000"}

@@ -2,7 +2,7 @@
 backup/offsite.py 1
 backup/readiness.py 2
 backup/storage_admin.py 3
-docs.py 9
+docs/__init__.py 9
 integrations/google_cloud.py 7
 integrations/notification_routing.py 4
 integrations/print_mail.py 4
@@ -63,10 +63,10 @@ modules/utilities/imports.py 5
 modules/utilities/mailing.py 2
 modules/utilities/rates.py 5
 modules/utilities/tax_certification.py 7
-my_account.py 5
-newsletter_digests.py 12
-notifications.py 5
-outbox.py 14
+accounts/my_account.py 5
+subscriptions/newsletter_digests.py 12
+accounts/notifications.py 5
+messages/outbox.py 14
 pdf_accessibility/archive.py 1
 pdf_accessibility/public_routes.py 5
 pdf_accessibility/remediate.py 2
@@ -78,7 +78,7 @@ sign_in/registration.py 2
 sign_in/session_routes.py 4
 sign_in/two_factor_routes.py 3
 sla.py 5
-sso.py 10
-subscriptions.py 22
+sign_in/sso.py 10
+subscriptions/__init__.py 22
 tenancy.py 15
-webhooks.py 10
+messages/webhooks.py 10

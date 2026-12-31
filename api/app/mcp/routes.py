@@ -22,7 +22,7 @@ from fastapi.responses import JSONResponse
 
 from ..ai_assistant.access import require_ai_module_enabled
 from ..ai_assistant.streaming import Places
-from ..ask_first import without_confirmations
+from ..saving.ask_first import without_confirmations
 from ..audit import mark_request_auth_note
 from ..auth.config import require_not_demo_mode
 from ..auth.tokens import authenticate_token, extract_bearer_token, tokens_enabled

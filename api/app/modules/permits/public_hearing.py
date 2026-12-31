@@ -25,11 +25,11 @@ from fastapi.responses import Response
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
-from ...civic_time import city_today, clock_in_words
+from ...values.civic_time import city_today, clock_in_words
 from ...db import pool
-from ...offers import AgendaBacklog, BacklogItem
+from ...registry.offers import AgendaBacklog, BacklogItem
 from ...registry import find_offer, needs_permission
-from ...rows import Conn
+from ...db.rows import Conn
 from .activity import log_activity
 from .loading import get_permit_or_404
 from ...pdf.letterhead import letterhead_html
@@ -37,7 +37,7 @@ from ...pdf.ua import data_table_html, esc, esc_lines, render_pdf_ua
 from ...pdf_accessibility.status import other_format_html
 from ...site_settings.queries import load_site_settings
 from ...pdf.file_names import named_for_title
-from ...dates import in_words
+from ...values.dates import in_words
 from .staff_answers import PermitDetailOut
 
 logger = logging.getLogger(__name__)

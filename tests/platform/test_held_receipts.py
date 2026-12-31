@@ -20,7 +20,7 @@ from datetime import timedelta
 
 import pytest
 
-from app.civic_time import city_today
+from app.values.civic_time import city_today
 from tests.support.agendas import COMING, finalize, make_agenda
 from tests.support.mail import collect, to
 from tests.support.payments import make_bill, ok, sql, uid

@@ -26,7 +26,7 @@ from tests.support.website import from_address, limit_visitors
 @pytest.fixture()
 def sent(monkeypatch):
     """Working mail. Returns a reader of the (subject, body) of what waits to be sent to an address."""
-    from app.crypto import decrypt_secret
+    from app.credentials.crypto import decrypt_secret
     from app.db import pool
 
     monkeypatch.setenv("APP_BASE_URL", "https://city.example")

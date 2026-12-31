@@ -26,20 +26,20 @@ from typing import NamedTuple
 
 from fastapi import HTTPException, Request
 
-from ...stand_ins import ANONYMOUS, PUBLIC, RESIDENT
-from ...file_use import remove_unused_files
+from ...text.stand_ins import ANONYMOUS, PUBLIC, RESIDENT
+from ...registry.file_use import remove_unused_files
 from ...env import constant_time_equal
-from ...ask_first import ask_first
-from ...ask_first import ask_to_delete
+from ...saving.ask_first import ask_first
+from ...saving.ask_first import ask_to_delete
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...auth.sessions import in_person
 from ...db import pool
-from ...document_privacy import PICTURES, without_private_details
+from ...storage.document_privacy import PICTURES, without_private_details
 from ...pdf_accessibility.file_problems import file_problems, stored_file_problems
 from ...registry import is_public_card_enabled
-from ...rows import Conn, Row, require_row
-from ...field_errors import field_error
+from ...db.rows import Conn, Row, require_row
+from ...values.field_errors import field_error
 from ...storage import (
     COMPLAINT_EVIDENCE,
     COMPLAINT_FILE,
@@ -61,7 +61,7 @@ from .case_view import (
 from .filing import hash_upload_token
 from .numbers import CASE_NUMBERS
 from .schema import _SAFE_FILENAME_RE, VALID_DOC_CATEGORIES
-from ...words import in_sentence
+from ...text.words import in_sentence
 
 MAX_PUBLIC_COMPLAINT_DOCS = 10
 _NEEDS_PRIVATE = "Confidential document requires complaints.view_private"

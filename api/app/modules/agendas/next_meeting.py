@@ -23,12 +23,12 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
 from ...audit import record_audit
-from ...bounded_types import RequiredText, TypedDay
-from ...civic_time import city_today
-from ...dates import add_months, long_date
+from ...values.bounded_types import RequiredText, TypedDay
+from ...values.civic_time import city_today
+from ...values.dates import add_months, long_date
 from ...db import pool
-from ...rows import Row
-from ...words import counted
+from ...db.rows import Row
+from ...text.words import counted
 from . import queries
 from .helpers import get_staff_user, load_preferences, log_agenda_event
 from .services import ask_about_meeting_day, require_clock_time, require_configured_body

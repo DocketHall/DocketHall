@@ -62,7 +62,7 @@ def test_an_account_stored_in_small_letters_is_updated_not_doubled(admin_client)
 
 
 def test_an_import_over_the_row_limit_saves_nothing(admin_client, monkeypatch):
-    monkeypatch.setattr("app.csv_utils.MAX_UPLOAD_ROWS", 1)
+    monkeypatch.setattr("app.answers.csv_utils.MAX_UPLOAD_ROWS", 1)
     res = upload_confirmed(admin_client, URL, "account_number,customer_name\nROW-1,Pat\nROW-2,Pat\n")
     assert res.status_code == 400
     assert sql("SELECT count(*) FROM utility_accounts WHERE account_number LIKE 'ROW-%%'")[0] == 0

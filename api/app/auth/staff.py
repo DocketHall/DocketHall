@@ -15,7 +15,7 @@
 
 """Which staff may be told about a piece of work, or be given it."""
 
-from ..rows import Conn, Row
+from ..db.rows import Conn, Row
 from .roles import effective_permissions, has_permission
 
 

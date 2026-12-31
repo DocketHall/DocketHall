@@ -20,7 +20,7 @@ import time
 
 import pytest
 
-from app.child_process import TooMuchOutput, run_limited
+from app.processes.child_process import TooMuchOutput, run_limited
 
 
 def run(code, data=b"", *, seconds=30, most_bytes=100, args=()):

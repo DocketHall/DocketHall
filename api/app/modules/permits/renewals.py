@@ -20,16 +20,16 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 from datetime import timedelta
 
-from ...stand_ins import SYSTEM
-from ...civic_time import city_today
-from ...ask_first import ask_first
+from ...text.stand_ins import SYSTEM
+from ...values.civic_time import city_today
+from ...saving.ask_first import ask_first
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...auth.config import require_not_demo_mode, is_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
 from ...payments.bill_queries import insert_bill_if_new
-from ...mail import send_direct_email, send_notification_email
+from ...messages.mail import send_direct_email, send_notification_email
 from ...registry import is_feature_enabled, is_module_enabled, permit_types_sold_by_modules, permits_sold_by_modules
 from .activity import log_activity
 from .application_queries import give_number, number_until_saved
@@ -53,12 +53,12 @@ from .renewal_bills import bill_for_renewal, contractor_bill_start, license_bill
 from .schema import FAILED_RENEWAL_STATUSES, FINISHED_PERMIT_STATUSES, RENEWABLE_PERMIT_STATUSES
 from .value_fees import catalog_price
 from .reviewers import send_review_request_email
-from ...bounded_types import TypedCents
-from ...money import format_cents, read_cents
-from ...rows import Conn, Row, returned_row
-from ...dates import in_words
+from ...values.bounded_types import TypedCents
+from ...values.money import format_cents, read_cents
+from ...db.rows import Conn, Row, returned_row
+from ...values.dates import in_words
 from .links import own_permit_link, staff_permit_link
-from ...words import counted
+from ...text.words import counted
 from .staff_answers import PermitDetailOut, RenewalsGeneratedOut, UpcomingRenewalsOut
 
 permit_router = APIRouter()

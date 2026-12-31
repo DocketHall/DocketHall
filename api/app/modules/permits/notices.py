@@ -17,17 +17,17 @@
 import logging
 from fastapi import HTTPException, Request
 
-from ...money import format_cents
+from ...values.money import format_cents
 from ... import tenancy
-from ...payment_links import build_external_payment_url
+from ...payments.payment_links import build_external_payment_url
 from ...db import pool
-from ...mail import send_direct_email, send_notification_email
-from ...stripe_api import get_external_payment_url, key_rejected, load_stripe_row
+from ...messages.mail import send_direct_email, send_notification_email
+from ...payments.stripe_api import get_external_payment_url, key_rejected, load_stripe_row
 from .loading import load_settings
-from ... import mail
-from ... import rate_limit
+from ...messages import mail
+from ...limits import rate_limit
 from ...auth.staff import staff_who_may
-from ...rows import Conn
+from ...db.rows import Conn
 from .links import own_permit_link, staff_permit_link
 
 

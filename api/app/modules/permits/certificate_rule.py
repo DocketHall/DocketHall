@@ -15,7 +15,7 @@
 
 """Whether a permit has a certificate of occupancy. The certificate routes and every permit sent to a screen ask here."""
 
-from ...ask_first import ask_first
+from ...saving.ask_first import ask_first
 
 
 def latest_inspections(inspections: list[dict]) -> list[dict]:
