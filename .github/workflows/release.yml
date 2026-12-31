@@ -89,6 +89,15 @@ jobs:
           # No fixed release yet and our code does not call ImageMath. Remove once Pillow ships a fix.
           pip-audit -r api/requirements.txt --require-hashes --disable-pip --ignore-vuln CVE-2026-137940
 
+      # As in ci.yml: several test cities at once need more locks than the default.
+      - name: Give PostgreSQL room for the locks of several test cities at once
+        env:
+          SERVER: ${{ job.services.postgres.id }}
+        run: |
+          docker exec "$SERVER" psql -U dockethall -d dockethall_test -c "ALTER SYSTEM SET max_locks_per_transaction = 256"
+          docker restart "$SERVER"
+          timeout 60 sh -c 'until docker exec "$SERVER" pg_isready -h 127.0.0.1 -U dockethall -d dockethall_test; do sleep 1; done'
+
       - name: Run backend tests
         env:
           DOCKETHALL_TEST_PG: "1"
@@ -97,7 +106,7 @@ jobs:
           POSTGRES_DB: dockethall_test
           POSTGRES_USER: dockethall
           POSTGRES_PASSWORD: testpassword
-        run: pytest
+        run: pytest -n 4  # one database per process
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
