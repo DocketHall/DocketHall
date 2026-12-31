@@ -5,7 +5,7 @@ const routesOf = (api) => Object.entries(api.paths).map(([path, methods]) => ({
   methods,
   // A fixed address comes before one with a part that varies, as in the API.
   varies: (path.match(/\{/g) || []).length,
-  matches: new RegExp(`^${path.replace(/[.$]/g, '\\$&').replace(/\{[^}]+:path\}/g, '.+').replace(/\{[^}]+\}/g, '[^/]+')}$`),
+  matches: new RegExp(`^${path.replace(/[\\.*+?^$()|[\]]/g, '\\$&').replace(/\{[^}]+:path\}/g, '.+').replace(/\{[^}]+\}/g, '[^/]+')}$`),
 })).sort((a, b) => a.varies - b.varies);
 
 const known = new WeakMap();

@@ -46,9 +46,9 @@ export default function InspectorFeeReport() {
   const showToast = useToast();
   const currentYear = Number(todayIso().slice(0, 4));
   const [year, setYear] = useState(currentYear);
-  const [quarter, setQuarter] = useState('0');
+  const [quarter, setQuarter] = useState(0);
   const [showSettings, setShowSettings] = useState(false);
-  const period = `year=${year}${quarter === '0' ? '' : `&quarter=${quarter}`}`;
+  const period = `year=${year}${quarter === 0 ? '' : `&quarter=${quarter}`}`;
   const { data, loading, error, reload } = useApi<LedgerReportOut>(`${DOLI}?${period}`);
   const report = error ? undefined : data;
   const config = useLastConfig(report?.config);
@@ -86,7 +86,7 @@ export default function InspectorFeeReport() {
           <select
             id="permit-report-period"
             value={quarter}
-            onChange={(e) => setQuarter(e.target.value)}
+            onChange={(e) => setQuarter(Number(e.target.value))}
           >
             <option value="0">Annual (Full Year)</option>
             <option value="1">Q1 (Jan–Mar)</option>
