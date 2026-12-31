@@ -18,10 +18,18 @@
 import DataTable from '../../../core/DataTable.jsx';
 import EditItemRow from './EditItemRow.jsx';
 import ItemRow from './ItemRow.jsx';
-import type { PermitCategory } from './usePermitCategory.js';
+import type { PermitType, PermitUse, ShowToast } from '../detailTypes.js';
 
-export default function PermitItemsTable({ vm }: { vm: PermitCategory }) {
-  const { permitType, uses, editingUseId, useDraft } = vm;
+interface PermitItemsTableProps {
+  permitType: PermitType;
+  uses: PermitUse[];
+  showToast: ShowToast;
+  editingId: number | null;
+  onEdit: (use: PermitUse) => void;
+  onClose: () => void;
+}
+
+export default function PermitItemsTable({ permitType, uses, showToast, editingId, onEdit, onClose }: PermitItemsTableProps) {
   return (
     <div role="region" aria-label={`Permit items in ${permitType.name}`} tabIndex={0} className="table-scroll">
     <DataTable aria-label={`Permit items in ${permitType.name}`}>
@@ -31,9 +39,9 @@ export default function PermitItemsTable({ vm }: { vm: PermitCategory }) {
   <tbody>
     {uses.length === 0 ? (
       <tr><td colSpan={5} className="muted">No permit items in this category yet. Add one below.</td></tr>
-          ) : uses.map((u) => (editingUseId === u.id && useDraft
-            ? <EditItemRow key={`u-${u.id}`} u={u} vm={vm} />
-            : <ItemRow key={`u-${u.id}`} u={u} vm={vm} />))}
+    ) : uses.map((u) => (editingId === u.id
+      ? <EditItemRow key={u.id} use={u} showToast={showToast} onClose={onClose} />
+      : <ItemRow key={u.id} u={u} permitType={permitType} onEdit={onEdit} />))}
   </tbody>
 </DataTable>
 </div>

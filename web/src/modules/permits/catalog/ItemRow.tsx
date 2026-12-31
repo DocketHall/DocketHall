@@ -20,15 +20,13 @@ import { refresh } from '../../../core/loaded.js';
 import { upfrontFeeCents } from '../permitFees.js';
 import RowActions from '../../../core/RowActions.jsx';
 import { openInstead } from '../../../core/useEditAddress.js';
-import type { PermitUse } from '../detailTypes.js';
-import type { PermitCategory } from './usePermitCategory.js';
+import type { PermitType, PermitUse } from '../detailTypes.js';
 
-export default function ItemRow({ u, vm }: { u: PermitUse; vm: PermitCategory }) {
-  const { permitType, startEditUse } = vm;
+export default function ItemRow({ u, permitType, onEdit }: { u: PermitUse; permitType: PermitType; onEdit: (use: PermitUse) => void }) {
   // Only the escrow amount is asked for and collected: one written in the fee text alone is not.
   const escrowOnlyInText = !u.escrow_cents && /\$[\d,.]+[^$;()]*\bescrow\b/i.test(u.fee_note || '');
   return (
-    <tr key={`u-${u.id}`}>
+    <tr>
       <td>{u.name}</td>
       <td>
         {u.fee_text || '—'}
@@ -52,7 +50,7 @@ export default function ItemRow({ u, vm }: { u: PermitUse; vm: PermitCategory })
             type="button"
             className="btn sm"
             aria-label={`Edit permit type ${u.name}`}
-            onClick={() => openInstead(() => startEditUse(u))}
+            onClick={() => openInstead(() => onEdit(u))}
           >
             Edit
           </button>

@@ -15,94 +15,76 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { useState } from 'react';
 import { api } from '../../../core/api.js';
 import { refresh } from '../../../core/loaded.js';
-import { useSubmit } from '../../../core/useSubmit.js';
+import { useAppForm } from '../../../core/form.js';
 import BusyButton from '../../../core/BusyButton.jsx';
-import FormError from '../../../core/FormError.jsx';
-import type { PermitCategory } from './usePermitCategory.js';
+import Form from '../../../core/Form.jsx';
+import type { StaffPermitUseOut } from '../../../core/apiTypes/index.js';
 
-export default function NewPermitItemForm({ vm }: { vm: PermitCategory }) {
-  const { newItemName, setItemError, permitType, newItemFee, newItemNote, setNewItemNote, newItemGl, newItemCoi, newItemPlans, newItemSurvey, uses, setNewItemName, setNewItemFee, setNewItemGl, itemError, setNewItemCoi, setNewItemPlans, setNewItemSurvey } = vm;
-  const [adding, addItem] = useSubmit(async () => {
-    setItemError(null);
-    try {
-      await api('/api/permits/admin/uses', {
-        method: 'POST',
-        body: JSON.stringify({
-          permit_type_id: permitType.id,
-          name: newItemName.trim(),
-          fee_amount: newItemFee.trim(),
-          fee_note: newItemNote.trim(),
-          gl_account_code: newItemGl.trim(),
-          requires_coi: newItemCoi,
-          requires_plans: newItemPlans,
-          requires_survey: newItemSurvey,
-          sort_order: uses.length + 1,
-        }),
-      });
-      setNewItemName('');
-      setNewItemFee('');
-      setNewItemNote('');
-      setNewItemGl('');
-      await refresh('/api/permits');
-    } catch (err) {
-      setItemError(err);
-    }
+const BLANK = { name: '', fee_amount: '', fee_note: '', gl_account_code: '', requires_coi: true, requires_plans: false, requires_survey: false };
+
+export default function NewPermitItemForm({ permitTypeId, sortOrder }: { permitTypeId: number; sortOrder: number }) {
+  // The next item usually asks for the same documents as the one before it.
+  const [blank, setBlank] = useState(BLANK);
+  const form = useAppForm({
+    values: blank,
+    blankAfter: true,
+    send: ({ name, fee_amount, fee_note, gl_account_code, ...requires }) => api<StaffPermitUseOut>('/api/permits/admin/uses', {
+      method: 'POST',
+      body: JSON.stringify({
+        permit_type_id: permitTypeId, name: name.trim(), fee_amount: fee_amount.trim(), fee_note: fee_note.trim(),
+        gl_account_code: gl_account_code.trim(), ...requires, sort_order: sortOrder,
+      }),
+    }),
+    done: (_, { requires_coi, requires_plans, requires_survey }) => {
+      setBlank({ ...BLANK, requires_coi, requires_plans, requires_survey });
+      return refresh('/api/permits');
+    },
   });
   return (
-    <form
-      className="row divided"
-      onSubmit={addItem}
-    >
-      <FormError error={itemError} />
+    <Form of={form} className="row divided">
       <label className="labelled-field">
         <span>New Item Name</span>
         <input
           placeholder="e.g. Deck or porch"
-          name="name" value={newItemName}
-          onChange={(e) => setNewItemName(e.target.value)}
+          {...form.register('name')}
         />
       </label>
       <label className="labelled-field">
         <span>Fee</span>
         <input
-          name="fee_amount"
           placeholder="e.g. $75"
-          value={newItemFee}
-          onChange={(e) => setNewItemFee(e.target.value)}
+          {...form.register('fee_amount')}
         />
       </label>
       <label className="labelled-field">
         <span>Fee note (optional)</span>
         <input
-          name="fee_note"
           placeholder="e.g. Varies by size"
-          value={newItemNote}
-          onChange={(e) => setNewItemNote(e.target.value)}
+          {...form.register('fee_note')}
         />
       </label>
       <label className="labelled-field">
         <span>GL Code (optional)</span>
         <input
-          name="gl_account_code"
-          value={newItemGl}
-          onChange={(e) => setNewItemGl(e.target.value)}
+          {...form.register('gl_account_code')}
         />
       </label>
       <label className="check-label">
-        <input type="checkbox" checked={newItemCoi} onChange={(e) => setNewItemCoi(e.target.checked)} />
+        <input type="checkbox" {...form.register('requires_coi')} />
         COI
       </label>
       <label className="check-label">
-        <input type="checkbox" checked={newItemPlans} onChange={(e) => setNewItemPlans(e.target.checked)} />
+        <input type="checkbox" {...form.register('requires_plans')} />
         Plans
       </label>
       <label className="check-label">
-        <input type="checkbox" checked={newItemSurvey} onChange={(e) => setNewItemSurvey(e.target.checked)} />
+        <input type="checkbox" {...form.register('requires_survey')} />
         Survey
       </label>
-      <BusyButton type="submit" className="btn sm primary" busy={adding}>{adding ? 'Adding…' : 'Add Item'}</BusyButton>
-    </form>
+      <BusyButton type="submit" className="btn sm primary" busy={form.busy}>{form.busy ? 'Adding…' : 'Add Item'}</BusyButton>
+    </Form>
   );
 }

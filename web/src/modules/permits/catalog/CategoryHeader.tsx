@@ -19,18 +19,28 @@ import { api } from '../../../core/api.js';
 import { refresh } from '../../../core/loaded.js';
 import CategoryBadges from './CategoryBadges.jsx';
 import { openInstead } from '../../../core/useEditAddress.js';
-import type { PermitCategory } from './usePermitCategory.js';
+import type { PermitType, PermitUse, ShowToast } from '../detailTypes.js';
 
-export default function CategoryHeader({ vm }: { vm: PermitCategory }) {
-  const { expanded, setExpanded, permitType, uses, editingCat, setEditingCat, startEditCat, showToast } = vm;
+interface CategoryHeaderProps {
+  permitType: PermitType;
+  uses: PermitUse[];
+  showToast: ShowToast;
+  expanded: boolean;
+  onToggle: () => void;
+  editing: boolean;
+  onEdit: () => void;
+  onClose: () => void;
+}
+
+export default function CategoryHeader({ permitType, uses, showToast, expanded, onToggle, editing, onEdit, onClose }: CategoryHeaderProps) {
   return (
     <div className={`between${expanded ? ' gap-below' : ''}`}>
       <div
         role="button"
         tabIndex={0}
         aria-expanded={expanded}
-        onClick={() => setExpanded(v => !v)}
-        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setExpanded(v => !v); } }}
+        onClick={onToggle}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onToggle(); } }}
         className="field-main clickable"
       >
         <span aria-hidden="true" className="strong gap-right">
@@ -48,18 +58,18 @@ export default function CategoryHeader({ vm }: { vm: PermitCategory }) {
           className="btn sm"
           aria-expanded={expanded}
           aria-label={`${expanded ? 'Collapse' : 'Expand'} ${permitType.name}`}
-          onClick={() => setExpanded(v => !v)}
+          onClick={onToggle}
         >
           {expanded ? 'Collapse' : 'Expand'}
         </button>
         <button
           type="button"
           className="btn sm"
-          aria-expanded={editingCat}
-          aria-label={`${editingCat ? 'Close Editor' : 'Edit Category & Form'} for ${permitType.name}`}
-          onClick={() => (editingCat ? setEditingCat(false) : openInstead(startEditCat))}
+          aria-expanded={editing}
+          aria-label={`${editing ? 'Close Editor' : 'Edit Category & Form'} for ${permitType.name}`}
+          onClick={() => (editing ? onClose() : openInstead(onEdit))}
         >
-          {editingCat ? 'Close Editor' : 'Edit Category & Form'}
+          {editing ? 'Close Editor' : 'Edit Category & Form'}
         </button>
         <button
           type="button"

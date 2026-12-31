@@ -175,6 +175,32 @@ await refresh('/api/blog');   // everything on screen whose address begins so is
 - Several loads that a page shows as one: `together(a, b)`.
 - `api()` and `publicFetch()` are for saving, and for asking once when somebody presses a button.
 
+## Forms in the web app
+
+A form keeps its values with [React Hook Form](https://react-hook-form.com), through `useAppForm` in `web/src/core/form.ts` and `<Form of={form}>` in `core/Form.tsx`.
+
+```tsx
+const form = useAppForm({
+  values: { title: post.title, pinned: post.pinned },   // what is saved now, or the blank form
+  record: post.id,                                      // another record starts afresh
+  send: (values, { changes, opened }) => api<BlogPostOut>(`/api/blog/posts/${post.id}`, { method: 'PATCH', body: JSON.stringify(changes), opened }),
+  done: () => refresh('/api/blog'),                     // close, refresh, say that it is saved
+});
+
+<Form of={form} className="form-stack">
+  <Field label="Title" required><input {...form.register('title')} /></Field>
+  <BusyButton type="submit" className="btn primary" busy={form.busy}>Save</BusyButton>
+</Form>
+```
+
+- The form belongs to the component that draws it. A hook does not hand its fields to a page one by one.
+- Call the fields what the API calls them, so that an error from the server marks the right one.
+- `send` throws what is wrong (`validationError`, `amountError`) before it asks the server. It returns `NOT_SENT` when a question was answered with No.
+- `blankAfter` is for a form that adds things. `guarded: false` is for one whose typing is never worth a question.
+- Leaving with something typed asks first, by itself, also when a dialog around the form closes.
+- Never call `reset` of React Hook Form: with the React Compiler the fields would keep their old text. `form.startOver()` puts back what is saved.
+- Draw from a value with `useWatch({ control: form.control, name })`, never with `watch`.
+
 ## Addresses in the web app
 
 React Router moves both the public site and the workspace. The address is the only copy of where the person is: a page reads its tab and its open record from it, with the hooks in `web/src/core/address.ts`, and holds neither in state. So Back, a reload and a link in an email all show the same thing.

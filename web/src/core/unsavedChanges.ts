@@ -33,6 +33,7 @@
  *   under /app/x, so moving between those addresses does not ask about them.
  */
 import { useEffect, useRef } from 'react';
+import type { RefObject } from 'react';
 import { confirmAction } from './ConfirmDialog.jsx';
 
 /** A field somebody can type in: a form control, or an element with `contenteditable`. */
@@ -42,6 +43,7 @@ interface Declared {
   isDirty: () => boolean;
   within: string;
   discard?: () => void;
+  form?: RefObject<Element | null>;
   discarded: boolean;
 }
 
@@ -63,6 +65,9 @@ function fieldOf(target: EventTarget | null) {
 function isTracked(el: Field | null): el is Field {
   if (!el || !el.closest(`main, ${DIALOG}`) || el.closest('[data-no-unsaved], [role="search"]')) return false;
   if (el.type === 'search' || el.type === 'hidden') return false;
+  // A form with useAppForm says itself what was typed.
+  const form = el.closest('form');
+  if (form && [...declared].some((entry) => entry.form?.current === form)) return false;
   const names = [el.getAttribute('aria-label'), el.getAttribute('placeholder'), el.labels?.[0]?.textContent];
   if (names.some((name) => FILTER_NAME.test(name || ''))) return false;
   if (el.closest(`form, ${DIALOG}`)) return true;
@@ -128,14 +133,15 @@ function survives(within: string | null | undefined, to: string) {
  *   `/app/users`. Moving to another address under it loses nothing, so it does not ask.
  * @param options.discard Puts the saved values back. Needed when the draft
  *   outlives the move that discards it, as the state of a page does when its tab changes.
+ * @param options.form The form these changes are in, so that closing a dialog around it asks too.
  */
 export function useUnsavedChanges(
-  dirty: boolean | (() => boolean), { within = '', discard }: { within?: string; discard?: () => void } = {},
+  dirty: boolean | (() => boolean), { within = '', discard, form }: { within?: string; discard?: () => void; form?: RefObject<Element | null> } = {},
 ) {
   const entry = useRef<Declared>({ isDirty: () => false, within: '', discard: undefined, discarded: false });
   useEffect(() => {
     const isDirty = () => Boolean(typeof dirty === 'function' ? dirty() : dirty);
-    Object.assign(entry.current, { isDirty, within, discard });
+    Object.assign(entry.current, { isDirty, within, discard, form });
     if (!isDirty()) entry.current.discarded = false;
   });
   useEffect(() => {
@@ -229,7 +235,8 @@ export async function askToDiscard(to = ''): Promise<boolean> {
 
 /** Run `go`, which closes this dialog or replaces what is in it, once nothing the person entered is lost by it. */
 export async function guardDialog(dialog: Element | null, unsaved: boolean, go: () => void) {
-  if ((unsaved || hasEditedFields(dialog)) && !(await confirmAction({
+  const declaredIn = [...declared].filter(({ form }) => form?.current && dialog?.contains(form.current));
+  if ((unsaved || hasEditedFields(dialog) || declaredIn.some((entry) => entry.isDirty())) && !(await confirmAction({
     title: 'Discard your changes?',
     message: 'What you entered here has not been saved. If you go on, it will be lost.',
     confirmLabel: 'Discard changes',
@@ -237,6 +244,7 @@ export async function guardDialog(dialog: Element | null, unsaved: boolean, go: 
     danger: true,
   }))) return;
   for (const el of fieldsIn(dialog)) baselines.delete(el);
+  for (const entry of declaredIn) entry.discard?.();
   go();
 }
 

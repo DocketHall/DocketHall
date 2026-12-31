@@ -27,15 +27,18 @@ import NewPermitItemForm from './NewPermitItemForm.jsx';
 import type { PermitCategoryProps } from './usePermitCategory.js';
 
 export default function PermitCategoryCard(props: PermitCategoryProps) {
-  const vm = usePermitCategory(props);
-  const { permitType, expanded, editingCat } = vm;
+  const { permitType, uses, showToast } = props;
+  const { expanded, toggle, editingCategory, editCategory, closeCategory, editingUseId, editUse, closeUse } = usePermitCategory(props);
   return (
     <div className="panel box-pad gap-below">
-      <CategoryHeader vm={vm} />
+      <CategoryHeader
+        permitType={permitType} uses={uses} showToast={showToast}
+        expanded={expanded} onToggle={toggle} editing={editingCategory} onEdit={editCategory} onClose={closeCategory}
+      />
 
-      {expanded && editingCat && (
+      {expanded && editingCategory && (
         <div className="subpanel">
-        <CategoryEditForm vm={vm} />
+          <CategoryEditForm permitType={permitType} showToast={showToast} onClose={closeCategory} />
 
           {/* These save on their own, so they stay outside the category form. */}
           <CustomFieldsEditor
@@ -65,9 +68,8 @@ export default function PermitCategoryCard(props: PermitCategoryProps) {
 
       {expanded && (
         <>
-          <PermitItemsTable vm={vm} />
-
-      <NewPermitItemForm vm={vm} />
+          <PermitItemsTable permitType={permitType} uses={uses} showToast={showToast} editingId={editingUseId} onEdit={editUse} onClose={closeUse} />
+          <NewPermitItemForm permitTypeId={permitType.id} sortOrder={uses.length + 1} />
         </>
       )}
     </div>
