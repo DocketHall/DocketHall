@@ -36,7 +36,7 @@ LAYERS = {
     "core": """
         answers ask_first audit audit_names bounded_types child_process civic_time contact_answers crypto csv_utils dates db document_privacy document_privacy_worker
         email_addresses env
-        external_search facility_answers field_errors http_client images key_masks locks metrics migration migrations money observability page_reader paging performance_groups phone_numbers picture_process picture_worker read_deadline render_limits
+        external_search facility_answers fee_formulas field_errors http_client images key_masks locks metrics migration migrations money observability page_reader paging performance_groups phone_numbers picture_process picture_worker read_deadline render_limits
         rows saved_secrets search_words separate_process slugs stand_ins storage tenancy tenant_state text_to_dates tool_call two_editors unique_names untrusted_text web_addresses words writes
     """,
     "services": """
