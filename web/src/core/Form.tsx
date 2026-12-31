@@ -25,14 +25,16 @@ type FormProps<T extends FieldValues> = Omit<ComponentPropsWithoutRef<'form'>, '
   of: AppForm<T>;
   /** Ids of the controls that are not called what the API calls the field; see FormError. */
   fields?: Record<string, string>;
+  /** False for a form that saves by itself, where an error must not take the person out of their typing. */
+  takeFocus?: boolean;
 };
 
 /** The <form> of a `useAppForm`: sends it, and says at its top what went wrong. */
-export default function Form<T extends FieldValues>({ of, fields, children, ...rest }: FormProps<T>) {
+export default function Form<T extends FieldValues>({ of, fields, takeFocus, children, ...rest }: FormProps<T>) {
   const { attach, submit, error } = of;
   return (
     <form {...rest} ref={attach} onSubmit={submit}>
-      <FormError error={error} fields={fields} />
+      <FormError error={error} fields={fields} takeFocus={takeFocus} />
       {children}
     </form>
   );

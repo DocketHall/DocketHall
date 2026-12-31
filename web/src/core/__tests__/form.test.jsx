@@ -3,7 +3,7 @@
  * Licensed under the GNU Affero General Public License v3.0+
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import { useWatch } from 'react-hook-form';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
@@ -175,4 +175,23 @@ it('is asked about by the dialog around it', async () => {
   fireEvent.keyDown(box('Name'), { key: 'Escape' });
   fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
   await waitFor(() => expect(onClose).toHaveBeenCalled());
+});
+
+let refreshNotes;
+function Notes() {
+  const [saved, setSaved] = useState({ notes: 'one two', other: 'a' });
+  refreshNotes = setSaved;
+  const form = useAppForm({ values: saved, send: async () => {} });
+  return <Form of={form}><textarea aria-label="Notes" {...form.register('notes')} /></Form>;
+}
+
+it('leaves the caret where the person types when newer values arrive', async () => {
+  render(<Notes />);
+  const box = screen.getByLabelText('Notes');
+  box.focus();
+  fireEvent.change(box, { target: { value: 'one X two' } });
+  box.setSelectionRange(5, 5);
+  await act(async () => refreshNotes({ notes: 'one two', other: 'b' }));
+  expect(box).toHaveValue('one X two');
+  expect(box.selectionStart).toBe(5);
 });

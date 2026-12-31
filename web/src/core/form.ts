@@ -98,10 +98,12 @@ export function useAppForm<T extends FieldValues, Answer>({
    * the React Compiler, which does not call `register` again, would leave the old text in the fields.
    */
   const startFrom = (next: T, typed: Partial<T> = {}) => {
+    const putCaretBack = caretIn(element.current);
     reset(next, { keepFieldsRef: true });
     for (const [name, value] of Object.entries(typed)) {
       setValue(name as Path<T>, value as PathValue<T, Path<T>>, { shouldDirty: true });
     }
+    putCaretBack();
   };
 
   const withKnown = (next: T): T => ({ ...next, ...blanksOf(next, known.current) });
@@ -197,6 +199,18 @@ export function useAppForm<T extends FieldValues, Answer>({
     dirty,
     changes,
     startOver,
+  };
+}
+
+/** Writing a field's text again moves the caret to its end. This puts it back, where the text is still the same. */
+function caretIn(form: HTMLFormElement | null) {
+  const box = document.activeElement;
+  if (!(box instanceof HTMLInputElement || box instanceof HTMLTextAreaElement) || !form?.contains(box)) return () => {};
+  const { value, selectionStart, selectionEnd, selectionDirection } = box;
+  return () => {
+    // Types without a caret, such as email and date, have no selectionStart.
+    if (selectionStart === null || box.value !== value) return;
+    box.setSelectionRange(selectionStart, selectionEnd, selectionDirection ?? undefined);
   };
 }
 
