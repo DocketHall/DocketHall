@@ -31,7 +31,6 @@ from ...auth.sessions import require_permission
 from ...civic_time import city_date_text, city_timezone, city_today
 from ...db import pool
 from ...mail import send_notification_email
-from ...money import parse_estimate_dollars
 from ...offers import CodeCases
 from ...registry import find_offer, is_feature_enabled, is_module_enabled
 from ...rows import Conn, Row
@@ -53,7 +52,7 @@ def _permit_summary(rows: list[Row], today: date, tz: ZoneInfo) -> dict:
     by_type: dict[str, int] = {}
     by_month: dict[str, dict[str, Any]] = {}
     turnaround_days: list[float] = []
-    total_est_value = 0.0
+    total_value_cents = 0
     stat_overdue = 0
     stat_warning = 0
 
@@ -62,13 +61,13 @@ def _permit_summary(rows: list[Row], today: date, tz: ZoneInfo) -> dict:
         by_status[st] = by_status.get(st, 0) + 1
         pt = pr["permit_type_name"] or "Other"
         by_type[pt] = by_type.get(pt, 0) + 1
-        val = parse_estimate_dollars(pr["estimated_value"])
-        total_est_value += val
+        value_cents = pr["estimated_value_cents"] or 0
+        total_value_cents += value_cents
         if pr["created_at"]:
             ym = pr["created_at"].astimezone(tz).strftime("%Y-%m")
-            bucket = by_month.setdefault(ym, {"month": ym, "count": 0, "estimated_value": 0.0})
+            bucket = by_month.setdefault(ym, {"count": 0, "value_cents": 0})
             bucket["count"] += 1
-            bucket["estimated_value"] += val
+            bucket["value_cents"] += value_cents
         if pr["created_at"] and pr["issued_at"]:
             turnaround_days.append(max(0.0, (pr["issued_at"] - pr["created_at"]).total_seconds() / 86400.0))
         sc = compute_statutory_clock(
@@ -85,10 +84,12 @@ def _permit_summary(rows: list[Row], today: date, tz: ZoneInfo) -> dict:
         "open": sum(v for k, v in by_status.items() if k != "issued" and k not in FINISHED_PERMIT_STATUSES),
         "issued": by_status.get("issued", 0) + by_status.get("closed", 0),
         "avg_turnaround_days": round(sum(turnaround_days) / len(turnaround_days), 1) if turnaround_days else None,
-        "total_estimated_value": round(total_est_value, 2),
+        "total_estimated_value": total_value_cents / 100,
         "by_status": [{"status": k, "count": v} for k, v in sorted(by_status.items())],
         "by_type": [{"type": k, "count": v} for k, v in sorted(by_type.items(), key=lambda x: -x[1])],
-        "by_month": [by_month[k] for k in sorted(by_month.keys())[-12:]],
+        "by_month": [
+            {"month": k, "count": by_month[k]["count"], "estimated_value": by_month[k]["value_cents"] / 100} for k in sorted(by_month)[-12:]
+        ],
         "statutory_overdue": stat_overdue,
         "statutory_warning": stat_warning,
     }
@@ -96,8 +97,8 @@ def _permit_summary(rows: list[Row], today: date, tz: ZoneInfo) -> dict:
 
 def _revenue(conn: Conn) -> dict[str, int]:
     """The same money as the permit queue shows: of every permit the city has received, added up permit by permit."""
-    revenue = Counter(permit_fee_totals({"status": "", "fee_amount": "", "payment_status": ""}, []))
-    received = conn.execute("SELECT id, status, fee_amount, payment_status FROM permits WHERE status <> 'draft'").fetchall()
+    revenue = Counter(permit_fee_totals({"status": "", "fee_amount_cents": None, "payment_status": ""}, []))
+    received = conn.execute("SELECT id, status, fee_amount_cents, payment_status FROM permits WHERE status <> 'draft'").fetchall()
     for totals in fee_totals_by_permit(conn, received).values():
         revenue.update(totals)
     return dict(revenue)
@@ -156,7 +157,7 @@ def _code_enforcement_totals(conn: Conn, today: date, include: bool) -> dict:
 
 def build_operational_report(conn: Conn, *, include_code_enforcement: bool = True) -> dict:
     p_rows = conn.execute(
-        "SELECT permits.id, permits.status, permits.permit_type_name, permits.estimated_value, permits.created_at, permits.issued_at, "
+        "SELECT permits.id, permits.status, permits.permit_type_name, permits.estimated_value_cents, permits.created_at, permits.issued_at, "
         f"permits.planning_data, t.decision_days, t.decision_days_extended, {SUBMITTED_AT} "
         "FROM permits LEFT JOIN permit_types t ON t.id = permits.permit_type_id ORDER BY permits.id ASC"
     ).fetchall()

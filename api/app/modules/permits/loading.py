@@ -26,12 +26,12 @@ from ...field_errors import field_error
 from ...auth.roles import has_permission
 from ...rows import Conn, Row
 from ...civic_time import city_date_text, city_timezone, city_today
-from ...money import parse_fee_cents
+from ...money import format_cents, parse_fee_cents
 from . import related_records as related
 from .certificate_rule import certificate_state
 from .decision_deadline import compute_statutory_clock, read_days, type_days
 from .contractors import contractors_with_insurance
-from .fees import listed_fee_words, normalize_valuation_brackets, owed_on_fee_line, permit_fee_totals, quoted_fee_cents, payment_text
+from .fees import ListedFee, normalize_valuation_brackets, owed_on_fee_line, permit_fee_totals, payment_text
 from .holder_rules import why_not_cancel, why_not_withdraw
 from .renewal_bills import fees_on_bills
 from .schema import _DEFAULT_PORTAL_SETTINGS, FINISHED_PERMIT_STATUSES, GRANTED_PERMIT_STATUSES, RENEWABLE_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
@@ -93,7 +93,7 @@ def permit_type_dict(r: Row) -> dict:
 
 
 ITEM_COLUMNS = sql.SQL(
-    "id, permit_type_id, name, description, fee_amount, fee_note, requires_plans, requires_coi, requires_survey, "
+    "id, permit_type_id, name, description, fee_amount_cents, fee_is_yearly, fee_note, requires_plans, requires_coi, requires_survey, "
     "gives_occupancy, sort_order, is_active, gl_account_code, upfront_fee_cents, escrow_cents, extra_documents"
 )
 
@@ -102,10 +102,11 @@ def catalog_item(row: Row) -> dict:
     """A permit item as every screen gets it."""
     return {
         **{name: row[name] for name in (
-            "id", "permit_type_id", "name", "description", "fee_amount", "fee_note", "sort_order", "gl_account_code",
+            "id", "permit_type_id", "name", "description", "fee_note", "sort_order", "gl_account_code",
             "upfront_fee_cents", "extra_documents", "requires_plans", "requires_coi", "requires_survey", "gives_occupancy", "is_active",
         )},
-        "fee_text": listed_fee_words(row["fee_amount"], row["fee_note"]),
+        "fee_amount": ListedFee.of(row).text,
+        "fee_text": ListedFee.of(row).in_words(row["fee_note"]),
         "escrow_cents": int(row["escrow_cents"] or 0),
     }
 
@@ -169,7 +170,7 @@ def _unassessed_fee(r: Row, f_entries: list[dict], listed_fees: dict[int, str], 
     """The fee the item lists, when it has been charged nowhere: staff may still have to assess it."""
     if fee_on_bill or r["status"] in ("draft", *FINISHED_PERMIT_STATUSES) or r["payment_status"] == "waived":
         return ""
-    if any(e["entry_type"] == "fee" for e in f_entries) or quoted_fee_cents(r["fee_amount"]):
+    if any(e["entry_type"] == "fee" for e in f_entries) or r["fee_amount_cents"]:
         return ""
     listed = listed_fees.get(r["permit_use_id"]) or ""
     return listed if parse_fee_cents(listed) else ""
@@ -198,10 +199,12 @@ def _permit_fields(r: Row, include_internal: bool, type_info: dict, today: date,
         "contractor_name": r["contractor_name"],
         "contractor_license": r["contractor_license"],
         "project_description": r["project_description"],
-        "estimated_value": r["estimated_value"],
+        "estimated_value": format_cents(r["estimated_value_cents"]),
+        "estimated_value_cents": r["estimated_value_cents"],
         "accepted_terms": bool(r["accepted_terms"]),
         "status": r["status"],
-        "fee_amount": r["fee_amount"],
+        "fee_amount": format_cents(r["fee_amount_cents"]),
+        "fee_amount_cents": r["fee_amount_cents"],
         "payment_status": r["payment_status"],
         "review_notes": r["review_notes"],
         "reviewed_by": r["reviewed_by"] if include_internal else "",
@@ -397,8 +400,8 @@ _PERMIT_COLS = (
     "permit_type_id, permit_use_id, permit_type_name, permit_use_name, "
     "applicant_name, applicant_email, applicant_phone, "
     "property_address, building_name, suite_name, parcel_id, owner_name, "
-    "contractor_name, contractor_license, project_description, estimated_value, "
-    "accepted_terms, status, fee_amount, payment_status, review_notes, reviewed_by, "
+    "contractor_name, contractor_license, project_description, estimated_value_cents, "
+    "accepted_terms, status, fee_amount_cents, payment_status, review_notes, reviewed_by, "
     "assigned_to, created_at, updated_at, issued_at, closed_at, expires_at, "
     "permit_kind, renewed_from_id, project_name, custom_data, planning_data, contractor_id, "
     "as_built_status, as_built_approved_by, as_built_approved_at, parcel_verified_by, "

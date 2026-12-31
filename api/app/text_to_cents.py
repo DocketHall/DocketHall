@@ -53,6 +53,10 @@ class OldAmount:
     into: tuple[tuple[str, str], ...]
     # The new values for a text that is not empty. Raises ValueError when it cannot be read.
     read: Callable[[str], Mapping[str, object]]
+    # A text column of the same table that takes a text which is no amount, before what it says already.
+    words_to: str = ""
+    # Whether staff are asked, before the upgrade, to correct a text that cannot be read.
+    ask: bool = True
 
     def is_there(self, conn: Conn) -> bool:
         return conn.execute(
@@ -83,6 +87,14 @@ def _change(conn: Conn, old: OldAmount) -> None:
         )
     for row in old.filled_in(conn):
         values = old.values(row["typed"])
+        if values is None and old.words_to:
+            conn.execute(
+                sql.SQL("UPDATE {0} SET {1} = concat_ws(' · ', %s, NULLIF(BTRIM({1}), '')) WHERE id = %s").format(
+                    table, sql.Identifier(old.words_to)
+                ),
+                (row["typed"], row["id"]),
+            )
+            continue
         if values is None:
             record_audit(
                 SYSTEM, "system.removed_unreadable_amount", old.table, row["id"],
@@ -114,7 +126,7 @@ class TextToCents(Migration):
     def _unreadable(self, conn: Conn) -> list[str]:
         return [
             f"{old.table} {row['id']}: {old.column} is '{row['typed']}', which is not an amount"
-            for old in self.amounts if old.is_there(conn)
+            for old in self.amounts if old.ask and not old.words_to and old.is_there(conn)
             for row in old.filled_in(conn) if old.values(row["typed"]) is None
         ]
 

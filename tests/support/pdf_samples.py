@@ -71,7 +71,7 @@ def permit_papers(admin, applicant) -> dict[str, bytes]:
 
 def permit_reports(admin, applicant) -> dict[str, bytes]:
     permit = permit_with_status(admin, applicant, "issued")
-    sql("UPDATE permits SET issued_at = now(), estimated_value = '$12,000' WHERE id = %s", permit["id"])
+    sql("UPDATE permits SET issued_at = now(), estimated_value_cents = 1200000 WHERE id = %s", permit["id"])
     _inspect(admin, permit, "passed")
     return {f"report_{name}.pdf": _pdf(admin, f"/api/permits/reports/{name}.pdf") for name in ("doli", "assessor", "inspector")}
 

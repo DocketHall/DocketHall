@@ -22,9 +22,9 @@ from zoneinfo import ZoneInfo
 from pydantic import BaseModel, Field
 
 from ...civic_time import city_timezone
-from ...money import exact, parse_estimate_dollars, round_dollars
+from ...money import exact, percent_of, to_cents
 from ...rows import Conn, Row
-from .fees import permit_fee_totals, quoted_fee_cents
+from .fees import permit_fee_totals
 from .report_common import get_city_title
 
 logger = logging.getLogger(__name__)
@@ -124,7 +124,7 @@ def _issued_permits(conn: Conn, start_date: datetime, end_date: datetime) -> lis
         SELECT p.id, p.permit_number, p.permit_type_name, p.applicant_name,
                p.contractor_name, p.contractor_license, p.property_address,
                COALESCE(p.issued_at, p.created_at) AS eff_date,
-               p.estimated_value, p.fee_amount, p.payment_status,
+               p.estimated_value_cents, p.fee_amount_cents, p.payment_status,
                p.closed_at, p.status
         FROM permits p
         WHERE (p.status IN ('issued', 'closed') OR p.issued_at IS NOT NULL)
@@ -177,32 +177,34 @@ def _sort_entries(entries: list[_Fee]) -> _Sorted:
     return total
 
 
-def _surcharge(cfg: dict, sums: _Sorted, valuation: float, city_fee: float, plan_ck: float) -> float:
+def _share(cents: int, part: float) -> int:
+    """This part of an amount, such as 0.75 of it."""
+    return percent_of(cents, exact(part) * 100)
+
+
+def _surcharge(cfg: dict, sums: _Sorted, value_cents: int, charged_cents: int) -> int:
+    """The state surcharge in cents: the one charged, or else what the city's rate comes to."""
     if sums.has_surcharge_entry:
-        return round(sums.surcharge_cents / 100.0, 2)
-    if cfg["surcharge_rate"] > 0 and valuation > 0:
-        return max(cfg["min_surcharge"], round_dollars(exact(valuation) * exact(cfg["surcharge_rate"])))
-    if cfg["surcharge_rate"] > 0 and (city_fee > 0 or plan_ck > 0):
-        return round(cfg["min_surcharge"], 2)
-    return 0.0
+        return sums.surcharge_cents
+    if cfg["surcharge_rate"] > 0 and value_cents > 0:
+        return max(to_cents(cfg["min_surcharge"]), _share(value_cents, cfg["surcharge_rate"]))
+    if cfg["surcharge_rate"] > 0 and charged_cents > 0:
+        return to_cents(cfg["min_surcharge"])
+    return 0
 
 
 def _ledger_row(r: Row, entries: list[_Fee], cfg: dict, tz: ZoneInfo) -> dict:
+    """One permit of the report, with its amounts in cents."""
     cont_name = r["contractor_name"]
     eff_dt = r["eff_date"]
     closed_dt = r["closed_at"]
-    valuation = round(parse_estimate_dollars(r["estimated_value"]), 2)
+    value_cents = r["estimated_value_cents"] or 0
 
     sums = _sort_entries(entries)
-    city_fee = round(sums.city_cents / 100.0, 2) if sums.has_fee_entries else quoted_fee_cents(r["fee_amount"]) / 100
-    plan_ck = round(sums.plan_cents / 100.0, 2)
-    surcharge = _surcharge(cfg, sums, valuation, city_fee, plan_ck)
-    city_75 = round_dollars(exact(city_fee) * exact(cfg["city_fee_split"]))
-    plan_75 = round_dollars(exact(plan_ck) * exact(cfg["plan_check_split"]))
+    city_cents = sums.city_cents if sums.has_fee_entries else r["fee_amount_cents"] or 0
     ledger = permit_fee_totals(r, [{"entry_type": e[0], "amount_cents": e[2], "status": e[4]} for e in entries])
     left = ledger["balance_due_cents"] + ledger["not_collected_cents"]  # harmless: one of the two is always 0
     is_paid = ledger["payments_cents"] > 0 and left == 0
-    paid = round(max(0, sums.paid_cents) / 100.0, 2)
 
     return {
         "permit_number": r["permit_number"],
@@ -213,26 +215,26 @@ def _ledger_row(r: Row, entries: list[_Fee], cfg: dict, tz: ZoneInfo) -> dict:
         "project_address": r["property_address"].strip(),
         "date_issued": eff_dt.astimezone(tz).strftime("%Y-%m-%d") if eff_dt else "",
         "date_finaled": closed_dt.astimezone(tz).strftime("%Y-%m-%d") if closed_dt else "",
-        "valuation": valuation,
-        "city_fee": city_fee,
-        "city_fee_75": city_75,
-        "plan_check_fee": plan_ck,
-        "plan_check_fee_75": plan_75,
-        "surcharge": surcharge,
-        "paid": paid,
+        "valuation": value_cents,
+        "city_fee": city_cents,
+        "city_fee_75": _share(city_cents, cfg["city_fee_split"]),
+        "plan_check_fee": sums.plan_cents,
+        "plan_check_fee_75": _share(sums.plan_cents, cfg["plan_check_split"]),
+        "surcharge": _surcharge(cfg, sums, value_cents, max(city_cents, sums.plan_cents)),
+        "paid": max(0, sums.paid_cents),
         "is_paid": is_paid,
         "paid_mark": "x" if is_paid else "",
     }
 
 
 def _ledger_totals(rows: list[dict]) -> dict:
-    sums = dict.fromkeys(_SUMMED, 0.0)
-    for row in rows:
-        for key in _SUMMED:
-            sums[key] += row[key]
-    totals = {key: round(value, 2) for key, value in sums.items()}
-    totals["total_inspector_fees"] = round(sums["city_fee_75"] + sums["plan_check_fee_75"], 2)
-    return totals
+    totals = {key: sum(row[key] for row in rows) for key in _SUMMED}
+    return {**totals, "total_inspector_fees": totals["city_fee_75"] + totals["plan_check_fee_75"]}
+
+
+def _in_dollars(amounts: dict) -> dict:
+    """The same with its amounts in dollars, as the report shows them."""
+    return {key: value / 100 if key in (*_SUMMED, "total_inspector_fees") else value for key, value in amounts.items()}
 
 
 def build_doli_report(conn: Conn, year: int, quarter: int | None = None) -> dict:
@@ -250,6 +252,6 @@ def build_doli_report(conn: Conn, year: int, quarter: int | None = None) -> dict
         "quarter": q,
         "period_label": period_label,
         "config": cfg,
-        "rows": out_rows,
-        "totals": _ledger_totals(out_rows),
+        "rows": [_in_dollars(row) for row in out_rows],
+        "totals": _in_dollars(_ledger_totals(out_rows)),
     }

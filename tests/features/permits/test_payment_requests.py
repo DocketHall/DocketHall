@@ -172,10 +172,10 @@ def test_staff_are_told_of_a_listed_fee_that_was_not_charged(admin_client, appli
 def test_a_charged_permit_has_no_unassessed_fee(admin_client, applicant_client):
     permit = make_permit(admin_client, applicant_client, fee="$100.00")
     url = f"/api/permits/{permit['id']}"
-    sql("UPDATE permits SET fee_amount = '' WHERE id = %s", permit["id"])
+    sql("UPDATE permits SET fee_amount_cents = NULL WHERE id = %s", permit["id"])
     assert ok(admin_client.get(url))["unassessed_listed_fee"] == "$100.00"
     ok(admin_client.post(f"{url}/fees", json={"description": "Fee", "amount_dollars": 5}), 201)
-    sql("UPDATE permits SET fee_amount = '' WHERE id = %s", permit["id"])
+    sql("UPDATE permits SET fee_amount_cents = NULL WHERE id = %s", permit["id"])
     assert ok(admin_client.get(url))["unassessed_listed_fee"] == ""
 
 

@@ -114,7 +114,7 @@ def test_recalculating_keeps_what_the_calculator_did_not_charge(admin_client, ap
 def test_a_resubmitted_application_still_needs_its_value(admin_client, applicant_client):
     choice(admin_client, pricing_mode="quote_required")  # another type, which asks for no value
     permit = apply(applicant_client, choice(admin_client))
-    sql("UPDATE permits SET status = 'needs_info', estimated_value = '' WHERE id = %s", permit["id"])
+    sql("UPDATE permits SET status = 'needs_info', estimated_value_cents = NULL WHERE id = %s", permit["id"])
     res = applicant_client.post(f"{URL}/{permit['id']}/resubmit")
     assert res.status_code == 400 and res.json()["detail"][0]["loc"] == ["body", "estimated_value"], res.text
 
@@ -146,10 +146,10 @@ def test_the_value_is_required(admin_client, applicant_client):
     assert res.status_code == 400 and res.json()["detail"][0]["loc"] == ["body", "estimated_value"], res.text
 
 
-@pytest.mark.parametrize("value", ["0", "about 8 thousand"])
+@pytest.mark.parametrize("value", [0, None])
 def test_a_draft_saved_with_no_usable_value_is_left_for_staff_to_quote(admin_client, applicant_client, value):
     draft = apply(applicant_client, choice(admin_client), save_as_draft=True)
-    sql("UPDATE permits SET estimated_value = %s WHERE id = %s", value, draft["id"])
+    sql("UPDATE permits SET estimated_value_cents = %s WHERE id = %s", value, draft["id"])
     permit = ok(applicant_client.post(f"{URL}/{draft['id']}/submit"))
     assert (permit["fee_entries"], permit["fee_amount"]) == ([], "")
 

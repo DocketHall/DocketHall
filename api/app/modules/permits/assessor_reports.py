@@ -26,7 +26,7 @@ from ...civic_time import city_timezone
 from ...csv_utils import MOST_ROWS, Downloaded, csv_download, log_download, rows_that_fit
 from ...dates import in_words, parse_optional_date, shown_date
 from ...db import pool
-from ...money import format_dollars, parse_estimate_dollars
+from ...money import format_cents, format_dollars
 from ...pdf.file_names import named_for_title
 from ...rows import Conn
 from .report_common import BAD_DATE, fmt_mdy, get_city_title
@@ -73,7 +73,7 @@ def _build_assessor_rows(
         sql.SQL(
             "SELECT p.permit_number, p.parcel_id, p.property_address, p.owner_name, "
             "       p.permit_type_name, p.permit_use_name, p.project_description, "
-            "       p.estimated_value, p.created_at, p.issued_at, p.closed_at, "
+            "       p.estimated_value_cents, p.created_at, p.issued_at, p.closed_at, "
             "       p.assessment_final_date, p.status "
             "FROM permits p WHERE {} "
             "ORDER BY COALESCE(p.issued_at, p.created_at) DESC, p.id DESC "
@@ -92,14 +92,14 @@ def _build_assessor_rows(
             "permit_date": r["issued_at"].astimezone(tz).date().isoformat() if r["issued_at"] else "",
             "owner_name": r["owner_name"] or "",
             "owner_address": r["property_address"] or "",
-            "project_value": round(parse_estimate_dollars(r["estimated_value"]), 2),
+            "project_value": (r["estimated_value_cents"] or 0) / 100,
             "project_description": r["project_description"] or "",
             "assessment_final_date": r["assessment_final_date"].isoformat() if r["assessment_final_date"] else "",
             # Compatibility fields
             "parcel_id": r["parcel_id"] or "",
             "property_address": r["property_address"] or "",
             "work_type": " — ".join(x for x in (r["permit_type_name"], r["permit_use_name"]) if x),
-            "estimated_value": r["estimated_value"] or "",
+            "estimated_value": format_cents(r["estimated_value_cents"]),
             "issued_date": r["issued_at"].astimezone(tz).date().isoformat() if r["issued_at"] else "",
         }
         for r in rows

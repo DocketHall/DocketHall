@@ -120,8 +120,8 @@ def add_demo_data(conn: Conn) -> None:
     ))["id"]
     conn.execute(
         "INSERT INTO permit_uses "
-        "(permit_type_id, name, fee_amount, requires_plans, requires_coi, requires_survey, sort_order) "
-        "VALUES (%s, 'Beach Rack (Annual)', '$50.00', FALSE, FALSE, FALSE, 1) "
+        "(permit_type_id, name, fee_amount_cents, requires_plans, requires_coi, requires_survey, sort_order) "
+        "VALUES (%s, 'Beach Rack (Annual)', 5000, FALSE, FALSE, FALSE, 1) "
         "ON CONFLICT DO NOTHING",
         (sc_id,),
     )
@@ -135,21 +135,21 @@ def add_demo_data(conn: Conn) -> None:
                 "MN-GC-40821", "Northshore Builders LLC", "General Contractor",
                 "Alex Jensen", "permits@northshorebuilders.example", "(555) 234-5501",
                 "1200 County Road 12", next_year,
-                "Northland Mutual", "GL-884920", next_year, "$50,000", next_year, "active",
+                "Northland Mutual", "GL-884920", next_year, 5_000_000, next_year, "active",
                 "Preferred residential & shoreline general contractor.",
             ),
             (
                 "MN-EL-21904", "Oakridge Electric Co.", "Electrical",
                 "Samira Patel", "dispatch@oakridgeelectric.example", "(555) 234-5502",
                 "445 Commerce Blvd", six_mos,
-                "Civic Shield Insurance", "EL-441022", six_mos, "$25,000", six_mos, "active",
+                "Civic Shield Insurance", "EL-441022", six_mos, 2_500_000, six_mos, "active",
                 "Master electrical license on file.",
             ),
             (
                 "MN-PL-10482", "Lakeside Plumbing & Heating", "Plumbing",
                 "Greg Miller", "office@lakesideplumbing.example", "(555) 234-5503",
                 "78 Riverview Dr", past_exp,
-                "Harbor Casualty", "PL-100931", past_exp, "$25,000", next_year, "expired",
+                "Harbor Casualty", "PL-100931", past_exp, 2_500_000, next_year, "expired",
                 "License & liability COI expired — requires renewal before permit issuance.",
             ),
         ):
@@ -157,7 +157,7 @@ def add_demo_data(conn: Conn) -> None:
                 "INSERT INTO contractor_licenses "
                 "(license_number, business_name, license_type, contact_name, email, phone, address, "
                 " license_expires_at, insurance_carrier, insurance_policy_no, insurance_expires_at, "
-                " bond_amount, bond_expires_at, status, notes) "
+                " bond_amount_cents, bond_expires_at, status, notes) "
                 "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
                 "ON CONFLICT (license_number) DO NOTHING",
                 row,

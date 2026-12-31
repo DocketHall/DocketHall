@@ -16,7 +16,7 @@
 """Late fees, delinquency notices and their daily job."""
 
 from datetime import date, timedelta
-from decimal import Decimal, ROUND_HALF_UP
+from decimal import Decimal
 from typing import NamedTuple
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -31,7 +31,7 @@ from ..auth.sessions import require_permission
 from ..civic_time import city_today
 from ..db import pool
 from ..field_errors import field_error
-from ..money import format_cents, optional_amount
+from ..money import format_cents, optional_amount, percent_of
 from ..payable import BillKind, LateFeeRule
 from ..registry import is_feature_enabled, is_module_enabled, module_bill_kinds
 from . import late_fee_queries as queries
@@ -74,7 +74,7 @@ def _late_fee_cents(row, flat_cents: int, pct: float, combine: bool) -> int:
     remaining_cents = owed_cents(row)
     if remaining_cents <= 0:
         return 0
-    pct_cents = int((Decimal(remaining_cents) * Decimal(str(pct)) / 100).quantize(Decimal("1"), rounding=ROUND_HALF_UP))
+    pct_cents = percent_of(remaining_cents, pct)
     return flat_cents + pct_cents if combine else (flat_cents if flat_cents > 0 else pct_cents)
 
 

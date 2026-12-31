@@ -14,8 +14,33 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Changes to the permit tables since they were first released."""
+import re
+from collections.abc import Mapping
+
 from ...migrations import Migration
+from ...money import read_cents
+from ...text_to_cents import OldAmount, TextToCents, one_amount
 from ...text_to_dates import TextToDates
+from .fees import read_listed_fee
+
+_FIRST_NUMBER_RE = re.compile(r"\d+(?:\.\d{1,2})?|\.\d{1,2}")
+
+
+def _listed_fee(text: str) -> Mapping[str, object]:
+    fee = read_listed_fee(text)
+    return {"fee_amount_cents": fee.cents, "fee_is_yearly": fee.yearly}
+
+
+def _quoted_fee(text: str) -> Mapping[str, object]:
+    """What an applicant was quoted. Words that name no amount never charged anything: staff worked the fee out."""
+    return {"fee_amount_cents": read_listed_fee(text).cents}
+
+
+def _estimated_value(text: str) -> Mapping[str, object]:
+    """The first number in it, as the reports have always counted a value such as "about $15,000"."""
+    number = _FIRST_NUMBER_RE.search(text.replace(",", ""))
+    return {"estimated_value_cents": read_cents(number[0] if number else text)}
+
 
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(
@@ -44,4 +69,23 @@ MIGRATIONS: tuple[Migration, ...] = (
             ("permit_inspections", "scheduled_date"),
         ),
     ),
+    TextToCents(version="0003", name="permit_amounts_in_cents", amounts=(
+        OldAmount(
+            "permit_uses", "fee_amount",
+            (
+                ("fee_amount_cents", "BIGINT CHECK (fee_amount_cents >= 0)"),  # empty when the city works it out
+                ("fee_is_yearly", "BOOLEAN NOT NULL DEFAULT FALSE"),
+            ),
+            _listed_fee, words_to="fee_note",
+        ),
+        OldAmount("permits", "fee_amount", (("fee_amount_cents", "BIGINT CHECK (fee_amount_cents >= 0)"),), _quoted_fee, ask=False),
+        OldAmount(
+            "permits", "estimated_value", (("estimated_value_cents", "BIGINT CHECK (estimated_value_cents >= 0)"),),
+            _estimated_value, ask=False,
+        ),
+        OldAmount(
+            "contractor_licenses", "bond_amount", (("bond_amount_cents", "BIGINT CHECK (bond_amount_cents >= 0)"),),
+            one_amount("bond_amount_cents"),
+        ),
+    )),
 )

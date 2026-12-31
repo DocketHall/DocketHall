@@ -20,6 +20,7 @@
 import json
 from fastapi import APIRouter, Depends, HTTPException, Request
 
+from ...money import read_cents
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
@@ -85,7 +86,7 @@ def _chosen_type_and_use(conn: Conn, body: PermitDraftPatchIn, cur: dict, correc
     if not t_row:
         raise HTTPException(status_code=400, detail="Selected permit type not found")
     u_row = conn.execute(
-        "SELECT id, name, fee_amount FROM permit_uses WHERE id = %s AND permit_type_id = %s AND (is_active = TRUE OR %s)",
+        "SELECT id, name, fee_amount_cents FROM permit_uses WHERE id = %s AND permit_type_id = %s AND (is_active = TRUE OR %s)",
         (next_use_id, next_type_id, correcting),
     ).fetchone()
     if not u_row:
@@ -93,9 +94,9 @@ def _chosen_type_and_use(conn: Conn, body: PermitDraftPatchIn, cur: dict, correc
     return t_row, u_row
 
 
-def _fee_after_edit(conn: Conn, cur: dict, t_row: Row, u_row: Row, correcting: bool) -> str:
+def _fee_after_edit(conn: Conn, cur: dict, t_row: Row, u_row: Row, correcting: bool) -> int | None:
     """The fee the edited application carries. A recorded payment fixes its type, use and fee."""
-    next_fee = u_row["fee_amount"] or ""
+    next_fee = u_row["fee_amount_cents"]
     if permit_payment_received(conn, cur["id"]):
         if t_row["id"] != cur.get("permit_type_id") or u_row["id"] != cur.get("permit_use_id"):
             raise HTTPException(
@@ -105,9 +106,9 @@ def _fee_after_edit(conn: Conn, cur: dict, t_row: Row, u_row: Row, correcting: b
                     "Contact the city to correct it."
                 ),
             )
-        next_fee = cur.get("fee_amount") or ""
+        next_fee = cur["fee_amount_cents"]
     if correcting:
-        next_fee = cur.get("fee_amount") or ""  # already assessed; staff change it during review
+        next_fee = cur["fee_amount_cents"]  # already assessed; staff change it during review
     return next_fee
 
 
@@ -116,7 +117,7 @@ def _stripped(value: str | None) -> str | None:
 
 
 def _write_draft(
-    conn: Conn, permit_id: int, body: PermitDraftPatchIn, cur: dict, user: dict, t_row: Row, u_row: Row, next_fee: str
+    conn: Conn, permit_id: int, body: PermitDraftPatchIn, cur: dict, user: dict, t_row: Row, u_row: Row, next_fee: int | None
 ) -> None:
     next_email = _stripped(body.applicant_email)
     email_changed = next_email is not None and next_email != (cur.get("applicant_email") or "")
@@ -126,7 +127,7 @@ def _write_draft(
     conn.execute(
         "UPDATE permits SET "
         "permit_type_id = %s, permit_use_id = %s, permit_type_name = %s, permit_use_name = %s, "
-        "permit_kind = %s, fee_amount = %s, "
+        "permit_kind = %s, fee_amount_cents = %s, "
         "applicant_name = COALESCE(%s, applicant_name), "
         "applicant_email = COALESCE(%s, applicant_email), "
         "applicant_email_set_by = CASE WHEN %s THEN %s ELSE applicant_email_set_by END, "
@@ -138,7 +139,7 @@ def _write_draft(
         "owner_name = COALESCE(%s, owner_name), "
         "contractor_id = %s, contractor_name = %s, contractor_license = %s, "
         "project_description = COALESCE(%s, project_description), "
-        "estimated_value = COALESCE(%s, estimated_value), "
+        "estimated_value_cents = CASE WHEN %s THEN %s ELSE estimated_value_cents END, "
         "project_name = COALESCE(%s, project_name), "
         "accepted_terms = COALESCE(%s, accepted_terms), "
         "custom_data = %s::jsonb, updated_at = now() "
@@ -156,7 +157,7 @@ def _write_draft(
             _stripped(body.owner_name),
             next_cid, next_cname, next_clicense,
             _stripped(body.project_description),
-            _stripped(body.estimated_value),
+            body.estimated_value is not None, read_cents(body.estimated_value),
             _stripped(body.project_name),
             body.accepted_terms,
             json.dumps(next_custom),
@@ -224,7 +225,7 @@ def update_draft_permit(
             # One already on the application stays: only naming another is checked here.
             if not is_mgr and changed_to != cur.get("contractor_id"):
                 refuse_expired_insurance(conn, changed_to)
-            if body.estimated_value is not None and body.estimated_value.strip() != cur["estimated_value"]:
+            if body.estimated_value is not None and read_cents(body.estimated_value) != cur["estimated_value_cents"]:
                 recharge_after_value_change(conn, permit_id, user["username"], by_staff=is_mgr)
             record_application_corrections(conn, cur, get_permit_or_404(conn, permit_id), user["username"])
         if is_mgr:
@@ -329,7 +330,7 @@ def submit_draft_permit(
         )
         initial_reviewer_emails = finalize_permit_submission(
             conn, permit_id, t_row, u_row, user,
-            estimated_value=cur["estimated_value"], contractor_id=cid, contractor_license=clicense,
+            value_cents=cur["estimated_value_cents"], contractor_id=cid, contractor_license=clicense,
         )
         result = get_permit_or_404(conn, permit_id, include_internal=is_mgr)
         applicant_email = resolve_applicant_email(conn, result)

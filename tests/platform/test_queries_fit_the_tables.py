@@ -43,6 +43,9 @@ EXEMPT = {
     ("new_city.py", "bring_up_to_date"): "makes the tables, which every new city does",
     ("rate_limit.py", "ensure_shared_schema"): "makes tables, at every start",
     ("tenancy.py", "bootstrap"): "makes tables, at every start",
+    ("text_to_cents.py", "filled_in"): "part of a migration: the columns are text until it has run",
+    ("text_to_cents.py", "_change"): "part of a migration: the columns are text until it has run",
+    ("text_to_cents.py", "make_way"): "part of a migration: the columns are text until it has run",
     ("text_to_dates.py", "_filled_in"): "part of a migration: the columns are text until it has run",
     ("text_to_dates.py", "_change"): "part of a migration: the columns are text until it has run",
     ("text_to_dates.py", "make_way"): "part of a migration: the columns are text until it has run",
@@ -60,6 +63,7 @@ def _examples() -> dict[tuple[str, str], list[dict]]:
     stored = [{"self": kind.stored_in} for _, kind in registry.stored_pdf_kinds()]
     return {
         ("backup/export.py", "_default_fetch_table"): [{"table": table[0], "cols": table[1]} for table in get_export_tables()],
+        ("backup/restore.py", "_restore_table"): [{"tname": table[0], "cols": table[1]} for table in get_export_tables()],
         ("modules/agendas/services.py", "add_backlog_item"): [{"values": dict.fromkeys(BacklogItem._fields, "")}],
         **{("module_parts.py", name): stored for name in ("files", "find", "stored_at", "filename", "replace")},
         ("module_parts.py", "key"): [{**kind, "lock": lock} for kind in stored for lock in ("", "FOR SHARE", "FOR UPDATE")],

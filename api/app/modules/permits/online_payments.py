@@ -34,20 +34,20 @@ from .schema import UNCREDITED_PERMIT_STATUSES, UNPAYABLE_PERMIT_STATUSES
 from ...words import in_sentence
 
 
-def permit_balance_cents(conn: Conn, permit_id: int, fallback_fee_amount: str) -> int:
-    """Compute remaining payable balance in cents from permit_fee_entries (or fallback fee_amount)."""
+def permit_balance_cents(conn: Conn, permit_id: int, quoted_cents: int | None) -> int:
+    """Compute remaining payable balance in cents from permit_fee_entries (or the quoted fee)."""
     rows = conn.execute(
         "SELECT entry_type, amount_cents, status FROM permit_fee_entries WHERE permit_id = %s",
         (permit_id,),
     ).fetchall()
 
-    return compute_permit_ledger_cents(with_quoted_fee(rows, fallback_fee_amount, "unpaid"))["balance_due_cents"]
+    return compute_permit_ledger_cents(with_quoted_fee(rows, quoted_cents, "unpaid"))["balance_due_cents"]
 
 
 def _mark_permit_paid(conn: Conn, item_id: int, session_id: str, paid_amount_cents: int | None) -> int | None:
     """Credit a permit's fees, in full or in part. None if it can no longer be paid."""
     prev = conn.execute(
-        "SELECT fee_amount FROM permits "
+        "SELECT fee_amount_cents FROM permits "
         "WHERE id = %s AND payment_status = 'unpaid' "
         "AND status <> ALL(%s) "
         "FOR UPDATE",
@@ -55,7 +55,7 @@ def _mark_permit_paid(conn: Conn, item_id: int, session_id: str, paid_amount_cen
     ).fetchone()
     if not prev:
         return None
-    balance = permit_balance_cents(conn, item_id, prev["fee_amount"])
+    balance = permit_balance_cents(conn, item_id, prev["fee_amount_cents"])
     received = paid_amount_cents if paid_amount_cents is not None else balance
     if received <= 0:  # never mark a permit paid with no money to record
         raise HTTPException(status_code=400, detail=UNDERPAID)
@@ -98,7 +98,7 @@ def _permit_charge(conn: Conn, item_id: int, _reference_number: str, user: dict 
     if not user or not (in_person(user) or has_permission(user, "permits.manage")):
         raise HTTPException(status_code=401, detail="Sign in required to pay permit fee")
     row = conn.execute(
-        "SELECT id, permit_number, permit_type_name, permit_use_name, fee_amount, payment_status, applicant_user_id, status "
+        "SELECT id, permit_number, permit_type_name, permit_use_name, fee_amount_cents, payment_status, applicant_user_id, status "
         "FROM permits WHERE id = %s",
         (item_id,),
     ).fetchone()
@@ -106,7 +106,7 @@ def _permit_charge(conn: Conn, item_id: int, _reference_number: str, user: dict 
         raise HTTPException(status_code=404, detail="Permit not found")
     check_permit_access(row, user)
     _refuse_unpayable_permit(row["payment_status"], row["status"])
-    cents = permit_balance_cents(conn, item_id, row["fee_amount"])
+    cents = permit_balance_cents(conn, item_id, row["fee_amount_cents"])
     if cents <= 0:
         raise HTTPException(status_code=400, detail="No payable dollar fee amount is set on this permit")
     desc = f"Permit {row['permit_number']} — {row['permit_type_name']}: {row['permit_use_name']}"

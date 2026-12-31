@@ -103,10 +103,10 @@ def create_program(body: ProgramIn) -> dict:
         **texts,
         **body.model_dump(include=_SETTINGS),
         "category": texts["category"] or "Recreation",
-        **require_fee(body.fee_amount, "fee_amount").columns,
         "start_date": start,
         "end_date": parse_optional_date(body.end_date, field="end_date"),
         "registration_deadline": parse_optional_date(body.registration_deadline, field="registration_deadline"),
+        **require_fee(body.fee_amount, "fee_amount").columns,
     }
     _check_dates(start, values["end_date"], values["registration_deadline"])
     with pool.connection() as conn:

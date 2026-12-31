@@ -45,7 +45,7 @@ from .notifications import (
     unassigned_review_items,
 )
 from .schema import FINISHED_PERMIT_STATUSES, UNDECIDED_PERMIT_STATUSES
-from .fees import listed_fee_words
+from .fees import ListedFee
 from .value_fees import catalog_price
 from .whose_permit import OWN_ADDRESS_SQL, link_counter_applications
 from .links import staff_permit_link
@@ -55,7 +55,7 @@ def search(conn: Conn, words: str) -> list[dict]:
     """Permit types and uses open for application."""
     results: list[dict] = []
     for r in conn.execute(
-        "SELECT u.id, t.name AS type_name, u.name AS use_name, u.fee_amount, u.fee_note, u.upfront_fee_cents, u.requires_plans, "
+        "SELECT u.id, t.name AS type_name, u.name AS use_name, u.fee_amount_cents, u.fee_is_yearly, u.fee_note, u.upfront_fee_cents, u.requires_plans, "
         "t.pricing_mode, t.base_fee_cents, t.state_surcharge_cents FROM permit_uses u "
         "JOIN permit_types t ON t.id = u.permit_type_id "
         "WHERE t.is_active = TRUE AND u.is_active = TRUE AND concat_ws(' ', t.name, u.name) ILIKE ALL(%s) "
@@ -64,7 +64,7 @@ def search(conn: Conn, words: str) -> list[dict]:
     ).fetchall():
         price = catalog_price(conn, r, r, None)
         # What applying costs, or else what the city says about the fee.
-        fee = format_cents(price.total_cents) if price.base_cents else listed_fee_words(r["fee_amount"], r["fee_note"])
+        fee = format_cents(price.total_cents) if price.base_cents else ListedFee.of(r).in_words(r["fee_note"])
         results.append({
             "module_id": "permits",
             "module_label": "Permit",
@@ -250,7 +250,7 @@ def account_permits(page: AccountPage) -> list[dict]:
     """The person's own permit applications."""
     p_rows = page.conn.execute(
         "SELECT p.id, p.permit_number, p.permit_type_name, p.permit_use_name, p.property_address, "
-        "p.status, p.fee_amount, p.payment_status, p.created_at, p.updated_at "
+        "p.status, p.fee_amount_cents, p.payment_status, p.created_at, p.updated_at "
         + _OWN_PERMITS.format("") +
         "ORDER BY p.created_at DESC, p.id DESC LIMIT %s OFFSET %s",
         (page.user["id"], has_permission(page.user, "permits.manage"), page.limit, page.offset),
@@ -264,7 +264,7 @@ def account_permits(page: AccountPage) -> list[dict]:
             "permit_use_name": r["permit_use_name"],
             "property_address": r["property_address"],
             "status": r["status"],
-            "fee_amount": r["fee_amount"] or "",
+            "fee_amount": format_cents(r["fee_amount_cents"]),
             "payment_status": r["payment_status"] or "unpaid",
             "fee_summary": {key: totals[r["id"]][key] for key in ("fees_assessed_cents", "balance_due_cents")},
             "created_at": r["created_at"].isoformat() if r["created_at"] else None,

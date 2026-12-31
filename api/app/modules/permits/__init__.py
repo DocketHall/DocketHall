@@ -58,7 +58,7 @@ BACKUP_TABLES: list[BackupTable] = [
     (
         "permit_uses",
         [
-            "id", "permit_type_id", "name", "description", "fee_amount", "fee_note",
+            "id", "permit_type_id", "name", "description", "fee_amount_cents", "fee_is_yearly", "fee_note",
             "requires_plans", "requires_coi", "requires_survey", "gives_occupancy", "extra_documents", "sort_order", "is_active", "gl_account_code",
             "upfront_fee_cents", "escrow_cents",
         ],
@@ -73,8 +73,8 @@ BACKUP_TABLES: list[BackupTable] = [
             "applicant_name", "applicant_email", "applicant_phone",
             "property_address", "building_name", "suite_name", "parcel_id", "owner_name",
             "contractor_id", "contractor_name", "contractor_license",
-            "project_description", "estimated_value", "accepted_terms",
-            "status", "fee_amount", "payment_status", "review_notes", "reviewed_by",
+            "project_description", "estimated_value_cents", "accepted_terms",
+            "status", "fee_amount_cents", "payment_status", "review_notes", "reviewed_by",
             "assigned_to", "permit_kind", "expires_at", "renewed_from_id",
             "project_name", "custom_data", "planning_data",
             "as_built_status", "as_built_approved_by", "as_built_approved_at",
@@ -182,7 +182,7 @@ BACKUP_TABLES: list[BackupTable] = [
             "id", "license_number", "business_name", "license_type", "contact_name",
             "email", "phone", "address", "license_expires_at",
             "insurance_carrier", "insurance_policy_no", "insurance_expires_at",
-            "bond_amount", "bond_expires_at", "status", "license_checked", "notes",
+            "bond_amount_cents", "bond_expires_at", "status", "license_checked", "notes",
             "coi_filename", "coi_content_type", "coi_size_bytes", "coi_object_key",
             "user_id", "created_at", "updated_at",
         ],

@@ -24,7 +24,6 @@ import json
 
 from fastapi import HTTPException
 
-from ...money import format_cents
 from ...audit import record_audit
 from ...offers import PermitSales, SoldPermit
 from ...registry import permit_types_sold_by_modules
@@ -51,14 +50,14 @@ def issue_sold_permit(conn: Conn, sold: SoldPermit, *, actor: str) -> int | None
     permit_id = returned_row(conn.execute(
         "INSERT INTO permits "
         "(permit_number, permit_type_id, permit_type_name, permit_use_name, applicant_name, applicant_email, "
-        " applicant_phone, property_address, project_description, accepted_terms, status, fee_amount, "
+        " applicant_phone, property_address, project_description, accepted_terms, status, fee_amount_cents, "
         " payment_status, permit_kind, custom_data, issued_at, expires_at) "
         "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'issued', %s, 'paid', %s, %s::jsonb, now(), %s) "
         "RETURNING id",
         (
             number_until_saved(), ptype["id"], ptype["name"], sold.use_name,
             sold.holder_name, sold.holder_email, sold.holder_phone, sold.address, sold.description, sold.accepted_terms,
-            format_cents(sold.price_cents), ptype["kind"], json.dumps(sold.answers), sold.expires_on,
+            sold.price_cents, ptype["kind"], json.dumps(sold.answers), sold.expires_on,
         ),
     ))[0]
     number = give_number(conn, permit_id)

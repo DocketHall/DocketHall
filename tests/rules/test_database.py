@@ -139,7 +139,24 @@ def _extract_schema_columns() -> dict[str, set[str]]:
     for path in (Path(API_APP) / "migrations.py", *sorted((Path(API_APP) / "modules").glob("*/*.py"))):
         for m in _ALTER_DROP_COL_RE.finditer(path.read_text(encoding="utf-8")):
             tables[m.group(1).lower()].discard(m.group(2).lower())
+    for old in _old_amounts():
+        tables[old.table].discard(old.column)
+        tables[old.table] |= {name for name, _ in old.into}
     return tables
+
+
+def _old_amounts() -> list:
+    """The columns for amounts as text that a migration takes away, with those that take their place."""
+    from app import registry
+    from app.modules import register_builtin_modules
+    from app.text_to_cents import TextToCents
+
+    register_builtin_modules()
+    return [
+        old for module in registry.get_all_registered_modules() for change in module.migrations if isinstance(change, TextToCents)
+        for old in change.amounts
+    ]
+
 
 class _FakeResult:
     def __init__(self, rows=None):

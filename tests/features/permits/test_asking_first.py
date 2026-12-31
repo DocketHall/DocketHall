@@ -318,7 +318,7 @@ def test_a_contractor_is_warned_before_their_approval_is_lost(admin_client, appl
 
 def test_renewing_asks_with_the_price_of_today(admin_client, applicant_client):
     license_ = permit_with_status(admin_client, applicant_client, "issued")
-    sql("UPDATE permit_uses SET fee_amount = '$75.00' WHERE id = %s", license_["permit_use_id"])
+    sql("UPDATE permit_uses SET fee_amount_cents = 7500 WHERE id = %s", license_["permit_use_id"])
     title, because = asked(applicant_client.post(f"/api/permits/{license_['id']}/renew"))
     assert title == f"Renew permit {license_['permit_number']}?" and "Its listed fee is $75.00." in because
     assert sql("SELECT count(*) FROM permits") == (1,)

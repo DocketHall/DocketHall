@@ -19,6 +19,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from fastapi.responses import Response
 from psycopg import sql
 
+from ...money import format_cents
 from ...file_use import remove_unused_files
 from ...search_words import each_word
 from ...civic_time import CITY_TODAY_SQL, city_timezone, city_today
@@ -161,7 +162,7 @@ def export_permits_csv(
             sql.SQL(
                 "SELECT permit_number, status, permit_type_name, permit_use_name, "
                 "       applicant_name, applicant_email, property_address, parcel_id, "
-                "       fee_amount, payment_status, assigned_to, issued_at, expires_at, planning_data, permit_type_id, {} "
+                "       fee_amount_cents, payment_status, assigned_to, issued_at, expires_at, planning_data, permit_type_id, {} "
                 "FROM permits WHERE {} ORDER BY created_at DESC, id DESC LIMIT %s"
             ).format(sql.SQL(SUBMITTED_AT), where_sql),
             [*params, MOST_ROWS + 1],
@@ -178,7 +179,7 @@ def export_permits_csv(
         lines.append([
             r["permit_number"], words_for("permit_status", r["status"]), r["permit_type_name"], r["permit_use_name"],
             r["applicant_name"], r["applicant_email"], r["property_address"], r["parcel_id"],
-            r["fee_amount"], words_for("payment_status", r["payment_status"]), r["assigned_to"],
+            format_cents(r["fee_amount_cents"]), words_for("payment_status", r["payment_status"]), r["assigned_to"],
             csv_moment(r["issued_at"], zone),
             r["expires_at"].isoformat() if r["expires_at"] else "",
             csv_moment(r["submitted_at"], zone),

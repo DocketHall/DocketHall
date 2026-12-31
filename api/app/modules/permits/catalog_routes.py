@@ -276,18 +276,19 @@ def delete_permit_type(type_id: int, user: dict = Depends(require_permission("pe
 @router.post("/admin/uses", status_code=201)
 def create_permit_use(body: PermitUseIn, user: dict = Depends(require_permission("permits.manage"))):
     name = body.name
-    require_listed_fee(body.fee_amount, "fee_amount")
+    fee = require_listed_fee(body.fee_amount, "fee_amount")
     with _saving_catalog_entry("use"), pool.connection() as conn:
         row = returned_row(conn.execute(
             sql.SQL("INSERT INTO permit_uses "
-            "(permit_type_id, name, description, fee_amount, fee_note, requires_plans, requires_coi, requires_survey, gives_occupancy, sort_order, is_active, gl_account_code, upfront_fee_cents, escrow_cents, extra_documents) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb) "
+            "(permit_type_id, name, description, fee_amount_cents, fee_is_yearly, fee_note, requires_plans, requires_coi, requires_survey, gives_occupancy, sort_order, is_active, gl_account_code, upfront_fee_cents, escrow_cents, extra_documents) "
+            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb) "
             "RETURNING {}").format(ITEM_COLUMNS),
             (
                 body.permit_type_id,
                 name,
                 body.description.strip(),
-                body.fee_amount.strip(),
+                fee.cents,
+                fee.yearly,
                 body.fee_note.strip(),
                 body.requires_plans,
                 body.requires_coi,
@@ -307,7 +308,7 @@ def create_permit_use(body: PermitUseIn, user: dict = Depends(require_permission
 
 @router.patch("/admin/uses/{use_id}")
 def update_permit_use(use_id: int, body: PermitUsePatch, user: dict = Depends(require_permission("permits.manage"))):
-    require_listed_fee(body.fee_amount or "", "fee_amount")
+    fee = require_listed_fee(body.fee_amount, "fee_amount") if body.fee_amount is not None else None
     with _saving_catalog_entry("use"), pool.connection() as conn:
         sent = {name: value for name, value in body.model_dump(exclude_unset=True).items() if value is not None or name == "upfront_fee_cents"}
         save = ask_before_overwriting(conn, "permit_uses", sent, {"id": use_id}, shown=catalog_item)
@@ -316,7 +317,8 @@ def update_permit_use(use_id: int, body: PermitUsePatch, user: dict = Depends(re
             "permit_type_id = COALESCE(%s, permit_type_id), "
             "name = COALESCE(%s, name), "
             "description = COALESCE(%s, description), "
-            "fee_amount = COALESCE(%s, fee_amount), "
+            "fee_amount_cents = CASE WHEN %s THEN %s ELSE fee_amount_cents END, "
+            "fee_is_yearly = COALESCE(%s, fee_is_yearly), "
             "fee_note = COALESCE(%s, fee_note), "
             "requires_plans = COALESCE(%s, requires_plans), "
             "requires_coi = COALESCE(%s, requires_coi), "
@@ -334,7 +336,9 @@ def update_permit_use(use_id: int, body: PermitUsePatch, user: dict = Depends(re
                 body.permit_type_id,
                 body.name,
                 body.description.strip() if body.description is not None else None,
-                body.fee_amount.strip() if body.fee_amount is not None else None,
+                fee is not None,
+                fee.cents if fee else None,
+                fee.yearly if fee else None,
                 body.fee_note.strip() if body.fee_note is not None else None,
                 body.requires_plans,
                 body.requires_coi,

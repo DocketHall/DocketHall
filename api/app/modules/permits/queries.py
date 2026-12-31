@@ -35,8 +35,8 @@ def permit_by_number(conn: Conn, number: str) -> Row | None:
     """The permit with this number, in upper or lower case. A draft is found too."""
     return conn.execute(
         "SELECT id, permit_number, permit_type_name, permit_use_name, applicant_name, applicant_email, "
-        "applicant_phone, owner_name, property_address, parcel_id, project_description, estimated_value, "
-        f"status, fee_amount, payment_status, review_notes, custom_data, planning_data, {SUBMITTED_AT} "
+        "applicant_phone, owner_name, property_address, parcel_id, project_description, estimated_value_cents, "
+        f"status, fee_amount_cents, payment_status, review_notes, custom_data, planning_data, {SUBMITTED_AT} "
         "FROM permits WHERE UPPER(permit_number) = UPPER(%s)",
         (number,),
     ).fetchone()
@@ -56,7 +56,7 @@ def search_permits(conn: Conn, text: str, status: str, *, limit: int, oldest_fir
     """Permits by address, number or type, newest first, for staff. Drafts are left out unless that is the status."""
     return conn.execute(
         sql.SQL(
-            "SELECT permit_number, permit_type_name, permit_use_name, property_address, status, fee_amount, {} "
+            "SELECT permit_number, permit_type_name, permit_use_name, property_address, status, fee_amount_cents, {} "
             "FROM permits WHERE concat_ws(' ', property_address, permit_number, permit_type_name) ILIKE ALL(%s) "
             "AND ((%s = '' AND status <> 'draft') OR status = %s) ORDER BY {} LIMIT %s"
         ).format(sql.SQL(SUBMITTED_AT), sql.SQL("submitted_at, id" if oldest_first else "id DESC")),

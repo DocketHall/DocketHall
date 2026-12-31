@@ -38,9 +38,8 @@ from .contractor_changes import save_contractor
 from .contractors import contractor_update_summary, refuse_approving_expired_license
 from .models import (
     CONTRACTOR_STATUSES,
-    PERMIT_FEE_LENGTH,
 )
-from .fees import quoted_fee_cents, quoted_fee_for_submission
+from .fees import read_listed_fee
 from .licensing_staff import require_licensing_staff
 from .revocation import follow_contractor_status
 from .schema import PERMIT_KINDS, STORED_PAYMENT_STATUSES, STORED_PERMIT_STATUSES, REVOCATION_REASON_LIMIT, UNDECIDED_PERMIT_STATUSES
@@ -322,19 +321,24 @@ def _record_past_revocation(conn: Conn, number: str, reason: str, username: str)
     )
 
 
-def _paid_fee_cents(r: dict[str, str], payment_status: str) -> int:
+def _past_fee_cents(r: dict[str, str]) -> int | None:
+    """The fee of a past permit's row. None when the cell is empty."""
+    try:
+        return read_listed_fee(r.get("fee_amount", "")).cents
+    except ValueError:
+        raise ValueError("fee_amount must be one plain figure, such as $150.00, or empty") from None
+
+
+def _paid_fee_cents(r: dict[str, str], payment_status: str, fee_cents: int | None) -> int:
     """What a past permit's row says was paid: its fee, when the row is paid. 0 when nothing was.
 
     A blank payment status means paid only where there is a fee. A row that says "paid" must give the amount.
     """
-    if len(r.get("fee_amount", "")) > PERMIT_FEE_LENGTH:
-        raise ValueError(f"fee_amount can have at most {PERMIT_FEE_LENGTH} characters")
     if payment_status != "paid":
         return 0
-    fee = quoted_fee_for_submission(r.get("fee_amount", ""))
-    if not fee and (r.get("payment_status") or r.get("fee_amount")):
+    if fee_cents is None and r.get("payment_status"):
         raise ValueError("a paid permit needs the amount paid as one plain figure in fee_amount, such as $150.00")
-    return quoted_fee_cents(fee)
+    return fee_cents or 0
 
 
 def _record_past_payment(conn: Conn, number: str, cents: int, username: str) -> None:
@@ -384,7 +388,8 @@ def import_historical_permits_csv(
             try:
                 st, pay_st, pkind = _permit_choices(r)
                 reason = _revocation_reason(r, st)
-                paid_cents = _paid_fee_cents(r, pay_st)
+                fee_cents = _past_fee_cents(r)
+                paid_cents = _paid_fee_cents(r, pay_st, fee_cents)
                 if pay_st == "paid" and not paid_cents:
                     pay_st = "unpaid"
                 clean_app_email = validate_optional_email(r.get("applicant_email", ""))
@@ -398,7 +403,7 @@ def import_historical_permits_csv(
                 sql.SQL(
                     "INSERT INTO permits "
                     "(permit_number, permit_type_name, permit_use_name, applicant_name, applicant_email, applicant_phone, "
-                    " property_address, parcel_id, project_description, fee_amount, payment_status, status, permit_kind, "
+                    " property_address, parcel_id, project_description, fee_amount_cents, payment_status, status, permit_kind, "
                     " accepted_terms, issued_at, revocation_reason) "
                     "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, TRUE, {}, %s)"
                 ).format(issued_clause),
@@ -412,7 +417,7 @@ def import_historical_permits_csv(
                     prop_addr,
                     r.get("parcel_id", ""),
                     r.get("project_description", ""),
-                    r.get("fee_amount", ""),
+                    fee_cents,
                     pay_st,
                     st,
                     pkind,

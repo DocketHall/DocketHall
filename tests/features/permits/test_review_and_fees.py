@@ -421,7 +421,7 @@ def test_fee_quoted_after_an_escrow_deposit_survives_a_payment(admin_client, db)
     permit = _permit(admin_client)
     url = f"/api/permits/{permit['id']}/fees"
     _ok(admin_client.post(url, json={"entry_type": "escrow_deposit", "description": "Bond", "amount_dollars": 500}), 201)
-    db("UPDATE permits SET fee_amount = '$100.00' WHERE id = %s", (permit["id"],))
+    db("UPDATE permits SET fee_amount_cents = 10000 WHERE id = %s", (permit["id"],))
     updated = _ok(admin_client.post(url, json={"entry_type": "payment", "description": "Check", "amount_dollars": 40}), 201)
     assert updated["fee_amount"] == "$100.00"
     assert updated["fee_summary"]["balance_due_cents"] == 6000

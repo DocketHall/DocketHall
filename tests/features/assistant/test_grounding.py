@@ -79,12 +79,12 @@ def oakridge_eval_seed(api_client):
             ).fetchone()
             if not pu:
                 conn.execute(
-                    "INSERT INTO permit_uses (permit_type_id, name, fee_amount, is_active, sort_order) "
+                    "INSERT INTO permit_uses (permit_type_id, name, fee_note, is_active, sort_order) "
                     "VALUES (%s, %s, %s, TRUE, 99) RETURNING id",
                     (pt_id, pf["use"], pf["fee"]),
                 )
             else:
-                conn.execute("UPDATE permit_uses SET fee_amount = %s WHERE id = %s", (pf["fee"], pu[0]))
+                conn.execute("UPDATE permit_uses SET fee_note = %s WHERE id = %s", (pf["fee"], pu[0]))
 
     return data
 
@@ -134,7 +134,7 @@ def test_oakridge_golden_grounding_and_antihallucination_evals(oakridge_eval_see
             if "fee_type" in case:
                 with pool.connection() as conn:
                     row = conn.execute(
-                        "SELECT u.fee_amount FROM permit_uses u "
+                        "SELECT u.fee_note FROM permit_uses u "
                         "JOIN permit_types t ON t.id = u.permit_type_id "
                         "WHERE t.name = %s AND u.name = %s",
                         (case["fee_type"], case["fee_use"]),
@@ -145,7 +145,7 @@ def test_oakridge_golden_grounding_and_antihallucination_evals(oakridge_eval_see
                         assert term.lower() in fee_text, f"{case['id']} missing fee term '{term}' in '{fee_text}'"
                     if "also_check_use" in case:
                         row2 = conn.execute(
-                            "SELECT fee_amount FROM permit_uses WHERE name = %s",
+                            "SELECT fee_note FROM permit_uses WHERE name = %s",
                             (case["also_check_use"],),
                         ).fetchone()
                         assert row2 is not None and row2[0], f"{case['id']} missing cross-use {case['also_check_use']}"

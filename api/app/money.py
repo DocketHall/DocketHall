@@ -21,7 +21,7 @@
   a text such as "$50.00 + $100.00 deposit", and `Fee.text` writes it.
 - `parse_plain_cents` reads a rate or deposit, which may also say "Free", and `require_plain_amount` one that somebody typed.
 - `parse_fee_cents` reads what a fee text of a permit or bill asks for.
-- `parse_estimate_dollars` reads valuations for report totals.
+- `to_cents` and `percent_of` round what is worked out from a rate or a percentage.
 - `format_cents` and `format_dollars` write every amount.
 
 web/src/core/money.ts repeats `read_cents`, `parse_fee_cents` and `shown_fee` for the browser. Both sides are tested
@@ -43,7 +43,6 @@ _DOLLAR_RE = re.compile(rf"\$\s*({_NUM}){_END}")
 _LEADING_RE = re.compile(rf"({_NUM}){_END}")
 _LATER_RE = re.compile(rf"({_NUM})(?:\s*deposit)?$", re.IGNORECASE)
 _NEGATIVE_RE = re.compile(r"(?:^\s*-\s*\$?\s*\.?[0-9]|-\s*\$\s*\.?[0-9])")
-_ESTIMATE_RE = re.compile(r"-?(?:\d+(?:\.\d+)?|\.\d+)")
 
 # A number with no "$" is only clear when nothing but a unit follows it.
 _BARE_RE = re.compile(rf"{_NUM}\s*(?:deposit|each|/\s*[a-z]+|per [a-z]+)?", re.IGNORECASE)
@@ -70,9 +69,14 @@ def exact(value: float | Decimal) -> Decimal:
     return Decimal(str(value))
 
 
-def round_dollars(value: float | Decimal) -> float:
+def to_cents(dollars: float | Decimal) -> int:
     """Whole cents, rounding half a cent up. `round()` takes $14.625 down to $14.62."""
-    return float(exact(value).quantize(Decimal("0.01"), rounding=ROUND_HALF_UP))
+    return int((exact(dollars) * 100).quantize(Decimal(1), rounding=ROUND_HALF_UP))
+
+
+def percent_of(cents: int, percent: float | Decimal) -> int:
+    """This percentage of an amount, in whole cents, rounding half a cent up."""
+    return to_cents(exact(cents) * exact(percent) / 10_000)
 
 
 _STORED_RE = re.compile(r"\$?\s*((?:[0-9]{1,3}(?:,[0-9]{3})+|[0-9]+)(?:\.[0-9]{1,2}0*)?|\.[0-9]{1,2}0*)")
@@ -165,15 +169,6 @@ def money_text(text: str | None) -> str:
         return format_cents(read_cents(text))
     except ValueError:
         return str(text).strip()
-
-
-def parse_estimate_dollars(text: str | None) -> float:
-    """The first number in a valuation or estimate typed as free text; 0 when it has none.
-
-    For report totals only. What is charged is read by `parse_fee_cents`.
-    """
-    match = _ESTIMATE_RE.search(str(text or "").replace("$", "").replace(",", ""))
-    return float(match.group(0)) if match else 0.0
 
 
 def _segments(text: str | None) -> list[str]:

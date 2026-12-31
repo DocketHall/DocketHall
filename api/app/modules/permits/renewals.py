@@ -107,7 +107,7 @@ def renew_permit(
 
         custom_data = validate_submission_fields(t_row, src)
         billed_on = bill_for_renewal(conn, permit_id, src["expires_at"])
-        fee_cents = catalog_price(conn, t_row, u_row, src["estimated_value"]).total_cents
+        fee_cents = catalog_price(conn, t_row, u_row, src["estimated_value_cents"]).total_cents
         listed_fee = f"Its listed fee is {format_cents(fee_cents)}." if fee_cents is not None else ""
         ask_first(
             "permits.renew", f"Renew permit {src['permit_number']}?",
@@ -124,8 +124,8 @@ def renew_permit(
             " permit_type_id, permit_use_id, permit_type_name, permit_use_name, "
             " applicant_name, applicant_email, applicant_phone, "
             " property_address, building_name, suite_name, parcel_id, owner_name, "
-            " contractor_id, contractor_name, contractor_license, project_description, estimated_value, "
-            " accepted_terms, status, fee_amount, permit_kind, project_name, custom_data, renewed_from_id) "
+            " contractor_id, contractor_name, contractor_license, project_description, estimated_value_cents, "
+            " accepted_terms, status, fee_amount_cents, permit_kind, project_name, custom_data, renewed_from_id) "
             "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'submitted', %s, %s, %s, %s::jsonb, %s) "
             "RETURNING id",
             (
@@ -148,9 +148,9 @@ def renew_permit(
                 src["contractor_name"],
                 src["contractor_license"],
                 src["project_description"],
-                src["estimated_value"],
+                src["estimated_value_cents"],
                 bool(src.get("accepted_terms")),
-                u_row["fee_amount"] or "",
+                u_row["fee_amount_cents"],
                 t_row["kind"] or "construction",
                 src.get("project_name") or "",
                 json.dumps(custom_data),
@@ -170,7 +170,7 @@ def renew_permit(
             t_row,
             u_row,
             user,
-            estimated_value=src["estimated_value"],
+            value_cents=src["estimated_value_cents"],
             billed_on=billed_on,
             contractor_id=src.get("contractor_id"),
             contractor_license=src.get("contractor_license") or "",
@@ -235,7 +235,7 @@ def _license_price(conn: Conn, license_row: Row) -> int | None:
     """What renewing this license costs today. None when the catalog names no amount or no longer lists it."""
     t_row = active_type(conn, license_row["permit_type_id"])
     u_row = active_use(conn, license_row["permit_use_id"], license_row["permit_type_id"])
-    return catalog_price(conn, t_row, u_row, license_row["estimated_value"]).total_cents if t_row and u_row else None
+    return catalog_price(conn, t_row, u_row, license_row["estimated_value_cents"]).total_cents if t_row and u_row else None
 
 
 def _collect_upcoming_renewals(conn: Conn, days_ahead: int = 60) -> list[dict]:
@@ -248,7 +248,7 @@ def _collect_upcoming_renewals(conn: Conn, days_ahead: int = 60) -> list[dict]:
     # Nor are those that came with a purchase: the holder buys again when sales reopen.
     p_rows = conn.execute(
         "SELECT id, permit_number, permit_type_name, permit_kind, applicant_name, applicant_email, "
-        "       property_address, permit_type_id, permit_use_id, estimated_value, expires_at "
+        "       property_address, permit_type_id, permit_use_id, estimated_value_cents, expires_at "
         "FROM permits "
         "WHERE permit_kind = 'annual_license' AND expires_at BETWEEN %s AND %s AND status IN ('approved', 'issued') "
         "AND NOT EXISTS (SELECT 1 FROM permits n WHERE n.renewed_from_id = permits.id AND n.status <> ALL(%s)) "

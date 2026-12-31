@@ -33,7 +33,7 @@ def test_only_a_plain_amount_is_rewritten(typed, shown):
 
 def test_the_application_paper_shows_money(admin_client, applicant_client):
     permit = make_permit(admin_client, applicant_client, estimated_value="12000")
-    sql("UPDATE permits SET fee_amount = '75' WHERE id = %s", permit["id"])
+    sql("UPDATE permits SET fee_amount_cents = 7500 WHERE id = %s", permit["id"])
     text = pdf_text(admin_client.get(f"/api/permits/{permit['id']}/pdf").content)
     assert "$12,000.00" in text and "$75.00" in text
 

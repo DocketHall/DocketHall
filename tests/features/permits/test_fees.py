@@ -250,7 +250,7 @@ def _entries(permit):
 
 
 def _totals(permit):
-    return tuple(sql("SELECT fee_amount, payment_status FROM permits WHERE id = %s", permit["id"]))
+    return tuple(sql("SELECT fee_amount_cents, payment_status FROM permits WHERE id = %s", permit["id"]))
 
 
 def _on_ledger(function, *args, **kwargs):
@@ -326,7 +326,7 @@ def test_a_fee_may_be_lowered_to_exactly_the_surcharge(admin_client, applicant_c
 
     permit = _ledger_permit(admin_client, applicant_client, ("fee", 10000), ("fee", 500, "unpaid", "Surcharge", "state_surcharge"))
     assert _on_ledger(override_assessed_fee, permit["id"], "submitted", "$5.00", "clerk")
-    assert _totals(permit)[0] == "$5.00"
+    assert _totals(permit)[0] == 500
 
 
 @pytest.mark.parametrize(("entries", "status"), [
@@ -350,8 +350,8 @@ def test_paying_off_one_permit_marks_only_its_unpaid_fees(admin_client, applican
     _on_ledger(sync_permit_fee_totals, mine["id"])
     assert [status for *_, status in _entries(mine)] == ["paid", "waived", "paid"]
     assert _entries(other)[0][3] == "unpaid"
-    assert _totals(mine) == ("$120.00", "paid")
-    assert _totals(other) == ("$100.00", "unpaid")
+    assert _totals(mine) == (12000, "paid")
+    assert _totals(other) == (10000, "unpaid")
 
 
 def test_reopening_paid_fees_only_affects_unpaid_fee_lines_on_that_permit(admin_client, applicant_client):

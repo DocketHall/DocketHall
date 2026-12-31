@@ -23,6 +23,7 @@ from dataclasses import dataclass
 
 from fastapi import HTTPException
 
+from ...money import read_cents
 from ...env import settings as env_settings
 from ...auth.roles import has_permission
 from ...db import pool
@@ -103,12 +104,12 @@ def validate_submission_fields(t_row: Row, payload: dict) -> dict:
 # ------------------------------------------------------------------ what happens when it is sent in
 
 
-def _charge_submission_fees(conn: Conn, permit_id: int, t_row: Row, u_row: Row, username: str, estimated_value: str, billed_on: str) -> None:
+def _charge_submission_fees(conn: Conn, permit_id: int, t_row: Row, u_row: Row, username: str, value_cents: int | None, billed_on: str) -> None:
     """Put the fees due on applying in the ledger, or show the listed fee when staff must quote one.
 
     The fee of a renewal that is on a bill already is not charged again.
     """
-    price = CatalogPrice(quoted="$0.00") if billed_on else catalog_price(conn, t_row, u_row, estimated_value)
+    price = CatalogPrice(quoted_cents=0) if billed_on else catalog_price(conn, t_row, u_row, value_cents)
     if price.base_cents or price.by_value:
         if price.by_value:
             add_value_fee(conn, permit_id, price.by_value, username)
@@ -119,7 +120,7 @@ def _charge_submission_fees(conn: Conn, permit_id: int, t_row: Row, u_row: Row, 
             queries.insert_unpaid_fee(conn, permit_id, "state_surcharge", SURCHARGE_DESCRIPTION, price.surcharge_cents, username)
         sync_permit_fee_totals(conn, permit_id)
     else:
-        queries.set_quoted_fee(conn, permit_id, price.quoted)
+        queries.set_quoted_fee(conn, permit_id, price.quoted_cents)
     queries.set_escrow_required(conn, permit_id, int(u_row["escrow_cents"] or 0))
 
 
@@ -144,7 +145,7 @@ def finalize_permit_submission(
     u_row: Row,
     user: dict,
     *,
-    estimated_value: str,
+    value_cents: int | None,
     billed_on: str = "",
     contractor_id: int | None = None,
     contractor_license: str = "",
@@ -152,7 +153,7 @@ def finalize_permit_submission(
     """Seed workflow steps, create upfront fee entries, log submission, and return reviewer emails."""
     seed_permit_workflow_steps(conn, permit_id, t_row["workflow_template"])
     link_counter_applications(conn, permit_id=permit_id)
-    _charge_submission_fees(conn, permit_id, t_row, u_row, user["username"], estimated_value, billed_on)
+    _charge_submission_fees(conn, permit_id, t_row, u_row, user["username"], value_cents, billed_on)
     log_activity(conn, permit_id, "Submitted", user["username"], f"{t_row['name']} — {u_row['name']}")
     _note_contractor_problems(conn, permit_id, contractor_id, contractor_license, user["username"])
     return _first_reviewers(conn, permit_id)
@@ -301,10 +302,10 @@ def _save_application(conn: Conn, body: PermitCreateIn, checked: _Checked, user:
         "contractor_name": contractor_name,
         "contractor_license": contractor_license,
         "project_description": body.project_description.strip(),
-        "estimated_value": body.estimated_value.strip(),
+        "estimated_value_cents": read_cents(body.estimated_value),
         "accepted_terms": body.accepted_terms,
         "status": "draft" if body.save_as_draft else "submitted",
-        "fee_amount": checked.use["fee_amount"] or "",
+        "fee_amount_cents": checked.use["fee_amount_cents"],
         "permit_kind": checked.ptype["kind"] or "construction",
         "project_name": checked.project_name,
         "custom_data": json.dumps(checked.custom_data),
@@ -338,7 +339,7 @@ def apply_for_permit(
         contractor_id, _, contractor_license = checked.contractor
         reviewers = finalize_permit_submission(
             conn, permit_id, checked.ptype, checked.use, user,
-            estimated_value=body.estimated_value, contractor_id=contractor_id, contractor_license=contractor_license,
+            value_cents=read_cents(body.estimated_value), contractor_id=contractor_id, contractor_license=contractor_license,
         )
         result = get_permit_or_404(conn, permit_id, include_internal=is_mgr)
         send_submission_emails(

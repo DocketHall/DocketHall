@@ -135,7 +135,7 @@ def list_permits_tool(call: ToolCall) -> ToolResult:
     st_f = str(args.get("status") or "").strip().lower()
     rows = queries.search_permits(conn, q, st_f, limit=12, oldest_first=bool(args.get("oldest_first")))
     return (
-        {"ok": True, "permits": [{"permit_number": r["permit_number"], "type": r["permit_type_name"], "use": r["permit_use_name"], "address": wrap_untrusted(r["property_address"]), "status": r["status"], "fee": r["fee_amount"], "submitted_on": _day(conn, r["submitted_at"])} for r in rows]},
+        {"ok": True, "permits": [{"permit_number": r["permit_number"], "type": r["permit_type_name"], "use": r["permit_use_name"], "address": wrap_untrusted(r["property_address"]), "status": r["status"], "fee": format_cents(r["fee_amount_cents"]), "submitted_on": _day(conn, r["submitted_at"])} for r in rows]},
         None,
     )
 
@@ -161,10 +161,10 @@ def get_permit_details_tool(call: ToolCall) -> ToolResult:
                 "property_address": wrap_untrusted(row["property_address"]),
                 "parcel_id": wrap_untrusted(row["parcel_id"]),
                 "project_description": wrap_untrusted(row["project_description"]),
-                "estimated_value": wrap_untrusted(row["estimated_value"]),
+                "estimated_value": format_cents(row["estimated_value_cents"]),
                 "status": row["status"],
                 "submitted_on": _day(conn, row["submitted_at"]),
-                "fee_amount": row["fee_amount"],
+                "fee_amount": format_cents(row["fee_amount_cents"]),
                 "payment_status": row["payment_status"],
                 "review_notes": row["review_notes"],
                 "custom_data": wrap_untrusted(json.dumps(row["custom_data"] or {})),

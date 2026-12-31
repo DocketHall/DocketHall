@@ -18,6 +18,7 @@ from datetime import date, timedelta
 from fastapi import HTTPException
 from psycopg import sql
 
+from ...money import format_cents
 from ...ask_first import ask_first
 from ...auth.roles import has_permission
 from ...civic_time import city_today
@@ -98,7 +99,7 @@ def contractors_with_insurance(conn: Conn, contractor_ids: list[int]) -> set[int
 _CONTRACTOR_COLS = (
     "id, license_number, business_name, license_type, contact_name, email, phone, address, "
     "license_expires_at, insurance_carrier, insurance_policy_no, insurance_expires_at, "
-    "bond_amount, bond_expires_at, status, notes, created_at, updated_at, "
+    "bond_amount_cents, bond_expires_at, status, notes, created_at, updated_at, "
     "coi_filename, coi_content_type, coi_size_bytes, coi_object_key"
 )
 
@@ -186,7 +187,7 @@ def row_to_contractor(r, today: date) -> dict:
         "insurance_carrier": r["insurance_carrier"],
         "insurance_policy_no": r["insurance_policy_no"],
         "insurance_expires_at": ins_exp.isoformat() if ins_exp else "",
-        "bond_amount": r["bond_amount"],
+        "bond_amount": format_cents(r["bond_amount_cents"]),
         "bond_expires_at": bond_exp.isoformat() if bond_exp else "",
         "status": status,
         "notes": r["notes"],

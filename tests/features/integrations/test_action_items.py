@@ -113,8 +113,8 @@ def test_notifications_role_based_pending_and_resolve(admin_client, anon_client)
             )
             cur.execute(
                 """
-                INSERT INTO permits (permit_number, applicant_user_id, applicant_username, applicant_name, property_address, status, payment_status, fee_amount)
-                VALUES ('P-NOTIF-1', %s, 'res_notif', 'Resident One', '100 Main St', 'approved', 'unpaid', '$50')
+                INSERT INTO permits (permit_number, applicant_user_id, applicant_username, applicant_name, property_address, status, payment_status, fee_amount_cents)
+                VALUES ('P-NOTIF-1', %s, 'res_notif', 'Resident One', '100 Main St', 'approved', 'unpaid', 5000)
                 RETURNING id
                 """,
                 (res_id,),

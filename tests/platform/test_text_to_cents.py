@@ -1,4 +1,6 @@
 """Amounts of money that were once kept as text: what an upgrade makes of them, and what a restore does with older ones."""
+from dataclasses import replace
+
 import pytest
 
 from app.db import pool
@@ -54,6 +56,21 @@ def test_what_cannot_be_read_is_named_before_and_logged_after(conn):
     assert [tuple(row) for row in conn.execute(
         "SELECT target_type, target_id, summary FROM core_audit_log WHERE action = 'system.removed_unreadable_amount'"
     ).fetchall()] == [("rents", "1", "Removed 'ask the clerk' from fee: it is not an amount")]
+
+
+def test_words_can_go_to_a_note_and_a_text_that_nobody_is_asked_about(conn):
+    conn.execute("ALTER TABLE rents ADD COLUMN note TEXT NOT NULL DEFAULT ''")
+    _add(conn, ("by size", "none"), ("$5", "$5"))
+    conn.execute("UPDATE rents SET note = 'Ask' WHERE id = 1")
+    fee, bond = CHANGE.amounts
+    change = TextToCents(version="9002", name="rents_with_notes", amounts=(replace(fee, words_to="note"), replace(bond, ask=False)))
+    assert change.check(conn) == []
+    change.apply(conn)
+    assert _found(conn) == [(None, 0, None), (500, 0, 500)]
+    assert [row[0] for row in conn.execute("SELECT note FROM rents ORDER BY id").fetchall()] == ["by size · Ask", ""]
+    assert [row[0] for row in conn.execute(
+        "SELECT summary FROM core_audit_log WHERE action = 'system.removed_unreadable_amount'"
+    ).fetchall()] == ["Removed 'none' from bond: it is not an amount"]
 
 
 def test_a_restore_brings_the_old_columns_back(conn):

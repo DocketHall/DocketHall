@@ -22,7 +22,7 @@ from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...db import pool
 from ...field_errors import field_error
-from ...money import exact, format_cents, format_dollars, round_dollars
+from ...money import exact, format_cents, format_dollars, to_cents
 from .activity import log_activity
 from .models import FEE_CATEGORIES, FEE_ITEM_STATUSES, FeeEntryPatch
 from .fees import (
@@ -229,20 +229,20 @@ def calculate_fees(permit_id: int, body: FeeCalculateIn, user: dict, *, request:
     if val > 0:
         with pool.connection() as conn:
             brackets = load_settings(conn)["valuation_brackets"]
-        base_fee = compute_valuation_fee(val, brackets)
+        base_cents = compute_valuation_fee(to_cents(val), brackets)
         basis_label = f"Valuation ${val:,.0f}"
     else:
-        base_fee = round_dollars(exact(sqft) * exact(max(0.01, body.rate_per_sqft)))
+        base_cents = to_cents(exact(sqft) * exact(max(0.01, body.rate_per_sqft)))
         basis_label = f"{sqft:,.0f} sq ft @ {format_dollars(body.rate_per_sqft)}/sq ft"
 
-    plan_review_fee = plan_review_share(base_fee, body.plan_review_pct)
-    total_fee = round_dollars(base_fee + plan_review_fee)
+    plan_review_cents = plan_review_share(base_cents, body.plan_review_pct)
+    total_cents = base_cents + plan_review_cents
 
     if not body.add_to_ledger:
         return {
-            "base_fee_dollars": base_fee,
-            "plan_review_fee_dollars": plan_review_fee,
-            "total_fee_dollars": total_fee,
+            "base_fee_dollars": base_cents / 100,
+            "plan_review_fee_dollars": plan_review_cents / 100,
+            "total_fee_dollars": total_cents / 100,
             "basis": basis_label,
         }
 
@@ -250,16 +250,16 @@ def calculate_fees(permit_id: int, body: FeeCalculateIn, user: dict, *, request:
         lock_mutable_permit(conn, permit_id)
         ensure_quoted_fee_entry(conn, permit_id, user["username"])  # so that the question names it too
         ask_before_replacing(remove_superseded_fees(conn, permit_id, user["username"]))
-        add_calculated_fees(conn, permit_id, base_fee, plan_review_fee, basis_label, body.plan_review_pct, user["username"])
+        add_calculated_fees(conn, permit_id, base_cents, plan_review_cents, basis_label, body.plan_review_pct, user["username"])
         sync_permit_fee_totals(conn, permit_id)
-        log_activity(conn, permit_id, "Calculated Fees Added", user["username"], f"Total {format_dollars(total_fee)} ({basis_label})")
-        record_audit(user["username"], "permits.fee_calculated", "permits", permit_id, f"Total {format_dollars(total_fee)} ({basis_label})", conn=conn)
+        log_activity(conn, permit_id, "Calculated Fees Added", user["username"], f"Total {format_cents(total_cents)} ({basis_label})")
+        record_audit(user["username"], "permits.fee_calculated", "permits", permit_id, f"Total {format_cents(total_cents)} ({basis_label})", conn=conn)
         updated = get_permit_or_404(conn, permit_id, include_internal=True)
         notify_permit_staff(
             "permits_activity",
             updated,
             "Calculated Fees Added",
-            f"Total {format_dollars(total_fee)} ({basis_label})",
+            f"Total {format_cents(total_cents)} ({basis_label})",
             user["username"],
             request=request,
             conn=conn,

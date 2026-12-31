@@ -37,7 +37,7 @@ def active_type(conn: Conn, type_id: int) -> Row | None:
 
 def active_use(conn: Conn, use_id: int, type_id: int) -> Row | None:
     return conn.execute(
-        "SELECT id, name, fee_amount, upfront_fee_cents, escrow_cents, requires_plans FROM permit_uses "
+        "SELECT id, name, fee_amount_cents, fee_is_yearly, upfront_fee_cents, escrow_cents, requires_plans FROM permit_uses "
         "WHERE id = %s AND permit_type_id = %s AND is_active = TRUE",
         (use_id, type_id),
     ).fetchone()
@@ -80,12 +80,12 @@ def give_number(conn: Conn, permit_id: int) -> str:
     return number
 
 
-def set_quoted_fee(conn: Conn, permit_id: int, fee: str) -> None:
+def set_quoted_fee(conn: Conn, permit_id: int, cents: int | None) -> None:
     """Set the fee shown on an unpaid permit whose ledger is empty."""
     conn.execute(
-        "UPDATE permits SET fee_amount = %s WHERE id = %s AND payment_status = 'unpaid' "
+        "UPDATE permits SET fee_amount_cents = %s WHERE id = %s AND payment_status = 'unpaid' "
         "AND NOT EXISTS (SELECT 1 FROM permit_fee_entries e WHERE e.permit_id = permits.id)",
-        (fee, permit_id),
+        (cents, permit_id),
     )
 
 

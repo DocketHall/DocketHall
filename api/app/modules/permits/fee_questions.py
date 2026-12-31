@@ -21,7 +21,6 @@ from ...money import format_cents
 from ...payment_receipts import ask_about_overpayment, ask_to_waive
 from ...rows import Conn, Row
 from ...told import who_is_told
-from .fees import quoted_fee_cents
 from .loading import get_permit_or_404
 from .whose_permit import resolve_applicant_email
 from ...words import counted
@@ -60,7 +59,7 @@ def ask_before_waiving_all(conn: Conn, permit: dict) -> int:
 def ask_before_replacing_quote(conn: Conn, permit_id: int, description: str, cents: int) -> None:
     """The first fee line of a permit takes the place of its quoted fee. Staff may be typing that fee in, or adding to it."""
     permit = get_permit_or_404(conn, permit_id)
-    quoted = quoted_fee_cents(permit["fee_amount"])
+    quoted = permit["fee_amount_cents"]
     if not quoted or any(entry["entry_type"] == "fee" for entry in permit["fee_entries"]):
         return
     ask_first(

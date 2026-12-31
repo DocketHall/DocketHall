@@ -50,34 +50,45 @@ def test_a_new_application_refuses_what_cannot_be_dialed_or_counted(admin_client
         assert blamed(applicant_client.post("/api/permits", json={**body, field: text, "save_as_draft": draft})) == [field]
 
 
-@pytest.mark.parametrize("text", ["", "15000", "$15,000", "7875.00", " $1,234.50 "])
-def test_one_amount_is_kept_as_it_was_typed(admin_client, applicant_client, text):
-    assert make_permit(admin_client, applicant_client, estimated_value=text)["estimated_value"] == text.strip()
+@pytest.mark.parametrize(("typed", "shown"), [
+    ("", ""), ("0", "$0.00"), ("15000", "$15,000.00"), ("$15,000", "$15,000.00"), ("7875.00", "$7,875.00"), (" $1,234.50 ", "$1,234.50"),
+])
+def test_one_amount_is_read_however_it_was_typed(admin_client, applicant_client, typed, shown):
+    assert make_permit(admin_client, applicant_client, estimated_value=typed)["estimated_value"] == shown
 
 
-@pytest.mark.parametrize(("field", "text"), BAD)
-def test_text_stored_earlier_stays_until_it_is_changed(admin_client, applicant_client, field, text):
+def test_a_phone_stored_earlier_stays_until_it_is_changed(admin_client, applicant_client):
     permit = make_permit(admin_client, applicant_client)
-    sql(f"UPDATE permits SET {field} = %s WHERE id = %s", text, permit["id"])
-    good = {"applicant_phone": "555-0100", "estimated_value": "$900"}[field]
+    text = "call me"
+    sql("UPDATE permits SET applicant_phone = %s WHERE id = %s", text, permit["id"])
     for status, client, url in (("draft", applicant_client, f"/api/permits/{permit['id']}/draft"),
                                 ("under_review", admin_client, f"/api/permits/{permit['id']}")):
         set_status(permit, status)
-        assert ok(client.patch(url, json={field: text, "project_name": "Yard"}))[field] == text
-        assert blamed(client.patch(url, json={field: text + "!", "project_name": "Lost"})) == [field]
-        assert (stored(permit, field), stored(permit, "project_name")) == (text, "Yard")
-    assert ok(admin_client.patch(f"/api/permits/{permit['id']}", json={field: good}))[field] == good
+        assert ok(client.patch(url, json={"applicant_phone": text, "project_name": "Yard"}))["applicant_phone"] == text
+        assert blamed(client.patch(url, json={"applicant_phone": text + "!", "project_name": "Lost"})) == ["applicant_phone"]
+        assert (stored(permit, "applicant_phone"), stored(permit, "project_name")) == (text, "Yard")
+    assert ok(admin_client.patch(f"/api/permits/{permit['id']}", json={"applicant_phone": "555-0100"}))["applicant_phone"] == "555-0100"
+
+
+def test_a_changed_value_must_be_one_amount_and_can_be_cleared(admin_client, applicant_client):
+    permit = make_permit(admin_client, applicant_client, estimated_value="$700")
+    for status, client, url in (("draft", applicant_client, f"/api/permits/{permit['id']}/draft"),
+                                ("under_review", admin_client, f"/api/permits/{permit['id']}")):
+        set_status(permit, status)
+        assert blamed(client.patch(url, json={"estimated_value": "about $900", "project_name": "Lost"})) == ["estimated_value"]
+        assert ok(client.patch(url, json={"estimated_value": "$900"}))["estimated_value"] == "$900.00"
+        assert ok(client.patch(url, json={"project_name": "Yard"}))["estimated_value"] == "$900.00"
+        assert ok(client.patch(url, json={"estimated_value": ""}))["estimated_value"] == ""
 
 
 def test_a_new_quoted_fee_must_say_what_is_charged(admin_client, applicant_client):
     permit = make_permit(admin_client, applicant_client)
-    sql("UPDATE permits SET fee_amount = 'Call us' WHERE id = %s", permit["id"])
     url = f"/api/permits/{permit['id']}"
-    assert ok(admin_client.patch(url, json={"fee_amount": "Call us", "review_notes": "Seen"}))["fee_amount"] == "Call us"
     for fee in ("To be decided", "$120 + $3,500 refundable escrow", "$150 + $100/hr after 1 hr"):
         assert blamed(admin_client.patch(url, json={"fee_amount": fee})) == ["fee_amount"]
-    for fee in ("$1,120", "Free", ""):
-        assert ok(admin_client.patch(url, json={"fee_amount": fee}))["fee_amount"] == fee
+    for fee, saved in (("$1,120", "$1,120.00"), ("Free", "$0.00"), ("", "")):
+        assert ok(admin_client.patch(url, json={"fee_amount": fee}))["fee_amount"] == saved
+        assert ok(admin_client.patch(url, json={"review_notes": f"Seen {fee}"}))["fee_amount"] == saved
 
 
 def test_contractors_and_property_agents_need_a_phone_that_can_be_dialed(admin_client, applicant_client):

@@ -18,6 +18,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from psycopg import sql
 
+from ...money import read_cents
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
@@ -44,7 +45,7 @@ router = APIRouter()
 # What staff looked at when they approved the registration. A change to any of these waits for them again.
 _REVIEWED_AGAIN = {
     "license_number", "business_name", "license_type", "license_expires_at",
-    "insurance_carrier", "insurance_policy_no", "insurance_expires_at", "bond_amount", "bond_expires_at",
+    "insurance_carrier", "insurance_policy_no", "insurance_expires_at", "bond_amount_cents", "bond_expires_at",
 }
 
 
@@ -126,7 +127,7 @@ def self_register_contractor(
                     "INSERT INTO contractor_licenses "
                     "(license_number, business_name, license_type, contact_name, email, phone, address, "
                     " license_expires_at, insurance_carrier, insurance_policy_no, insurance_expires_at, "
-                    " bond_amount, bond_expires_at, status, license_checked, user_id) "
+                    " bond_amount_cents, bond_expires_at, status, license_checked, user_id) "
                     "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'pending', FALSE, %s) "
                     "RETURNING {}"
                 ).format(sql.SQL(_CONTRACTOR_COLS)),
@@ -135,7 +136,7 @@ def self_register_contractor(
                     body.contact_name.strip(), _own_contact_email(user, None, ""),
                     body.phone, body.address.strip(),
                     lic_exp, body.insurance_carrier.strip(), body.insurance_policy_no.strip(), ins_exp,
-                    body.bond_amount.strip(), bond_exp, user["id"],
+                    read_cents(body.bond_amount), bond_exp, user["id"],
                 ),
             ).fetchone()
         c = row_to_contractor(row, city_today(conn))

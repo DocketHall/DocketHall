@@ -21,6 +21,7 @@ from fastapi import HTTPException
 from psycopg import sql
 from psycopg.errors import UniqueViolation
 
+from ...money import read_cents
 from ...audit import record_audit
 from ...civic_time import city_today
 from ...dates import parse_optional_date
@@ -51,10 +52,12 @@ def typed_changes(body: ContractorPatch | ContractorSelfPatchIn) -> dict:
 
     A contractor's own form has no status and no staff notes, so it can never change them.
     """
-    changes = {}
+    changes: dict[str, object] = {}
     for field, typed in body.model_dump(exclude_none=True, exclude={"status"}).items():
         if field in _DATES:
             changes[field] = parse_optional_date(typed, f"{_DATES[field]} expiration date must be YYYY-MM-DD")
+        elif field == "bond_amount":
+            changes["bond_amount_cents"] = read_cents(typed)
         else:
             changes[field] = typed.strip()
     return changes
@@ -124,7 +127,7 @@ def add_contractor(body: ContractorIn, user: dict) -> dict:
                 "INSERT INTO contractor_licenses "
                 "(license_number, business_name, license_type, contact_name, email, phone, address, "
                 " license_expires_at, insurance_carrier, insurance_policy_no, insurance_expires_at, "
-                " bond_amount, bond_expires_at, status, notes) "
+                " bond_amount_cents, bond_expires_at, status, notes) "
                 "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) "
                 f"RETURNING {_CONTRACTOR_COLS}",
                 (
@@ -139,7 +142,7 @@ def add_contractor(body: ContractorIn, user: dict) -> dict:
                     body.insurance_carrier.strip(),
                     body.insurance_policy_no.strip(),
                     ins_exp,
-                    body.bond_amount.strip(),
+                    read_cents(body.bond_amount),
                     bond_exp,
                     status,
                     body.notes.strip(),

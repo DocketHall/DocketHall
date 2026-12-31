@@ -46,7 +46,7 @@ def bills():
 def test_each_kind_is_billed_its_own_fee_once(admin_client, applicant_client, monkeypatch):
     license_id, year = make_expiring_license(admin_client, applicant_client)
     set_clock(monkeypatch, f"{year}-06-10T18:00:00+00:00")
-    sql("UPDATE permits SET expires_at = %s, fee_amount = '$150.00' WHERE id = %s", f"{year}-06-20", license_id)
+    sql("UPDATE permits SET expires_at = %s, fee_amount_cents = 15000 WHERE id = %s", f"{year}-06-20", license_id)
     now_costs(license_id, fee_amount="$80.25")
     contractor = make_contractor(admin_client, license_expires_at=f"{year}-06-21")["id"]
     program = ok(admin_client.post("/api/permits/compliance-programs", json={
@@ -115,17 +115,17 @@ def balance(permit):
 
 
 @pytest.mark.parametrize(("use", "cents"), [
-    ({"fee_amount": "$80/yr"}, 8000),
+    ({"fee_amount_cents": 8000, "fee_is_yearly": True}, 8000),
     ({"upfront_fee_cents": 12050}, 12050),
-    ({"fee_amount": "$80", "upfront_fee_cents": 0}, 0),
-    ({"fee_amount": "$150 + $100/hr"}, None),
+    ({"fee_amount_cents": 8000, "upfront_fee_cents": 0}, 0),
+    ({"fee_amount_cents": None, "fee_note": "$150 + $100/hr"}, None),
     ({"is_active": False}, None),
 ])
 def test_the_bill_and_the_renewal_ask_for_the_same_catalog_price(admin_client, applicant_client, use, cents):
     """The old permit cost $150, with an extra fee that is not part of renewing it."""
     billed, year = make_expiring_license(admin_client, applicant_client)
     renewed, _ = make_expiring_license(admin_client, applicant_client)
-    sql("UPDATE permits SET fee_amount = '$150.00'")
+    sql("UPDATE permits SET fee_amount_cents = 15000")
     now_costs(billed, **use)
     now_costs(renewed, **use)
     asked = applicant_client.post(f"/api/permits/{renewed}/renew").json()
@@ -143,10 +143,10 @@ def test_the_bill_and_the_renewal_ask_for_the_same_catalog_price(admin_client, a
 def test_a_license_priced_by_the_value_of_the_work_is_renewed_at_that_price(admin_client, applicant_client):
     billed, year = make_expiring_license(admin_client, applicant_client)
     renewed, _ = make_expiring_license(admin_client, applicant_client)
-    sql("UPDATE permits SET estimated_value = '$8,000'")
+    sql("UPDATE permits SET estimated_value_cents = 800000")
     sql("UPDATE permit_types SET pricing_mode = 'valuation', state_surcharge_cents = 100")
     for license_id in (billed, renewed):
-        now_costs(license_id, fee_amount="", upfront_fee_cents=None, requires_plans=True)
+        now_costs(license_id, fee_amount_cents=None, upfront_fee_cents=None, requires_plans=True)
     cents = 14700 + 9555 + 400  # by the brackets a city starts with, 65% for plan review, and the state surcharge
     assert balance(ok(agree(applicant_client, "POST", f"/api/permits/{renewed}/renew"), 201)) == cents
     generate(admin_client)

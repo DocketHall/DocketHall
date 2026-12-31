@@ -80,7 +80,7 @@ def _permits_at(conn: Conn, pid: str, address_re: str) -> list[Row]:
     return conn.execute(
         "SELECT id, permit_number, permit_type_name, permit_use_name, status, "
         "       applicant_name, contractor_name, contractor_license, property_address, "
-        f"       parcel_id, estimated_value, fee_amount, payment_status, {SUBMITTED_AT}, issued_at "
+        f"       parcel_id, estimated_value_cents, fee_amount_cents, payment_status, {SUBMITTED_AT}, issued_at "
         f"FROM permits WHERE ({' OR '.join(clauses)}) ORDER BY id DESC",
         params,
     ).fetchall() if clauses else []
@@ -216,8 +216,8 @@ def _permit_payload(r: Row) -> dict:
         "contractor_license": r["contractor_license"],
         "property_address": r["property_address"],
         "parcel_id": r["parcel_id"],
-        "estimated_value": r["estimated_value"],
-        "fee_amount": r["fee_amount"],
+        "estimated_value": format_cents(r["estimated_value_cents"]),
+        "fee_amount": format_cents(r["fee_amount_cents"]),
         "payment_status": r["payment_status"],
         "submitted_at": r["submitted_at"].isoformat() if r["submitted_at"] else None,
         "issued_at": r["issued_at"].isoformat() if r["issued_at"] else None,

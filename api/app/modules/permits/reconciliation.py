@@ -39,7 +39,7 @@ def _fee_lines(conn: Conn, date_from: str, date_to: str, payment_status: str) ->
         params.append(date_to)
     permits = conn.execute(
         sql.SQL(
-            "SELECT p.id, p.permit_number, p.status, p.fee_amount, p.payment_status, p.parcel_id, p.applicant_name, "
+            "SELECT p.id, p.permit_number, p.status, p.fee_amount_cents, p.payment_status, p.parcel_id, p.applicant_name, "
             "p.property_address, p.permit_type_name || ' - ' || p.permit_use_name AS description, "
             "u.gl_account_code, e.paid_at, last.payment_method, last.reference_number "
             "FROM permits p LEFT JOIN permit_uses u ON u.id = p.permit_use_id "

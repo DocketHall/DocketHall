@@ -541,10 +541,10 @@ class StripeTests(unittest.TestCase):
                 elif "SELECT id, permit_number, permit_type_name" in s:
                     res.fetchone.return_value = row(
                         id=1, permit_number="PRM-2026-0001", permit_type_name="Building", permit_use_name="Deck",
-                        fee_amount="$200.00", payment_status="unpaid", applicant_user_id=7, status="approved",
+                        fee_amount_cents=20000, payment_status="unpaid", applicant_user_id=7, status="approved",
                     )
-                elif "SELECT fee_amount FROM permits" in s and "FOR UPDATE" in s:
-                    res.fetchone.return_value = row(fee_amount="$200.00")
+                elif "SELECT fee_amount_cents FROM permits" in s and "FOR UPDATE" in s:
+                    res.fetchone.return_value = row(fee_amount_cents=20000)
                 elif "AS has_fee_entry" in s:
                     res.fetchone.return_value = row(has_fee_entry=any(e["entry_type"] == "fee" for e in self.entries))
                 elif "UPDATE permits SET payment_status = 'paid'" in s:
@@ -554,11 +554,11 @@ class StripeTests(unittest.TestCase):
                 return res
 
         conn = _LedgerConn(ledger_rows)
-        self.assertEqual(permit_payments.permit_balance_cents(conn, 1, "$200.00"), 12500)
+        self.assertEqual(permit_payments.permit_balance_cents(conn, 1, 20000), 12500)
 
-        # Fallback to fee_amount when no fee entries exist
+        # The quoted fee counts when no fee entries exist
         empty_conn = _LedgerConn([])
-        self.assertEqual(permit_payments.permit_balance_cents(empty_conn, 1, "$150.00"), 15000)
+        self.assertEqual(permit_payments.permit_balance_cents(empty_conn, 1, 15000), 15000)
 
         # create_checkout_session sends unit_amount = "12500"
         fake_pool = MagicMock()
@@ -596,7 +596,7 @@ class StripeTests(unittest.TestCase):
 
         for item_type in ("reservation", "program_registration"):
             conn = MagicMock()
-            conn.execute.return_value.fetchone.return_value = ("$50.00",)
+            conn.execute.return_value.fetchone.return_value = row(fee_amount_cents=5000, deposit_amount_cents=0)
             with self.assertRaises(HTTPException) as ctx:
                 stripe_routes._mark_item_paid(
                     conn,
