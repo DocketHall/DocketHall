@@ -58,12 +58,9 @@ describe('the fees on an open permit', () => {
   });
 });
 
-it.each([
-  [{ fee_text: '$75.00' }, {}, '$75.00'],
-  [{ fee_text: '' }, {}, 'Assessed upon review'],
+it('the card of a permit item says what applying costs, as the server words it', () => {
   // The card once named the listed fee while the application charged the category's.
-  [{ fee_text: '$75.00' }, { pricing_mode: 'fixed_instant', base_fee_cents: 12000 }, '$120.00'],
-])('the card of a permit item with %j in a category with %j says %s', (item, type, shown) => {
-  render(<PermitUseCard u={{ id: 1, name: 'Deck', ...item }} type={type} />);
-  expect(screen.getByText(shown)).toBeInTheDocument();
+  render(<PermitUseCard u={{ id: 1, name: 'Deck', fee_text: '$75.00', apply_fee_text: '$120.00' }} type={{ pricing_mode: 'fixed_instant', base_fee_cents: 12000 }} />);
+  expect(screen.getByText('$120.00')).toBeInTheDocument();
+  expect(screen.queryByText('$75.00')).toBeNull();
 });

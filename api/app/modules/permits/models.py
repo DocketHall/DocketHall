@@ -21,6 +21,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, Field, field_validator
 
 from ...bounded_types import PHONE_LENGTH, Email, Phone, RequiredText, TypedCents, validate_jsonb_payload
+from ...fee_formulas import FORMULA_LENGTH
 from ...money import read_cents, require_one_amount
 from ...payments.bill_fields import PaymentMethodIfAny
 from .decision_deadline import MOST_DAYS
@@ -131,6 +132,8 @@ class PermitUseIn(BaseModel):
     # One amount, which is charged. Anything else about the price, such as "Varies by size", is the note.
     fee_amount: str = Field(default="", max_length=32)
     fee_note: str = Field(default="", max_length=500)
+    # Charged when the application is submitted, such as "$50 + $8 per $1,000 of value".
+    fee_formula: str = Field(default="", max_length=FORMULA_LENGTH)
     requires_plans: bool = False
     requires_coi: bool = False
     requires_survey: bool = False
@@ -155,6 +158,7 @@ class PermitUsePatch(BaseModel):
     description: str | None = Field(default=None, max_length=20000)
     fee_amount: str | None = Field(default=None, max_length=32)
     fee_note: str | None = Field(default=None, max_length=500)
+    fee_formula: str | None = Field(default=None, max_length=FORMULA_LENGTH)
     requires_plans: bool | None = None
     requires_coi: bool | None = None
     requires_survey: bool | None = None

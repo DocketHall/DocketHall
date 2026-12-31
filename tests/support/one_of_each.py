@@ -347,7 +347,7 @@ def publish() -> None:
     for change in (
         "agendas SET status = 'Finalized Agendas', minutes_status = 'approved'", "blog_categories SET is_public = TRUE",
         "blog_posts SET is_published = TRUE", "city_forms SET is_public = TRUE", "city_notices SET is_published = TRUE",
-        "permit_uses SET is_active = TRUE",
+        "permit_uses SET is_active = TRUE", "reservable_facilities SET is_active = TRUE",
         "photo_albums SET is_public = TRUE", "recreation_programs SET is_public = TRUE", "spot_maps SET is_active = TRUE",
         "spot_periods SET is_active = TRUE", "code_chapters SET is_published = TRUE", "code_sections SET is_published = TRUE",
         "repository_documents SET is_public = TRUE", "accessible_html_companions SET status = 'approved'",

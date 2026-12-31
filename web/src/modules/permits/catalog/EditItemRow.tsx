@@ -33,13 +33,13 @@ type Editing = Omit<PermitCategory, 'useDraft' | 'setUseDraft'> & {
 export default function EditItemRow({ u, vm }: { u: PermitUse; vm: PermitCategory }) {
   // As it was when the row was opened for editing: the list may be loaded again while somebody types.
   const [opened] = useState(() => ({
-    name: u.name, fee_amount: u.fee_amount || '', fee_note: u.fee_note || '', gl_account_code: u.gl_account_code || '', extra_documents: u.extra_documents || [],
+    name: u.name, fee_amount: u.fee_amount || '', fee_note: u.fee_note || '', fee_formula: u.fee_formula || '', gl_account_code: u.gl_account_code || '', extra_documents: u.extra_documents || [],
   }));
   // PermitItemsTable shows this row only while there is a draft.
   const { useDraft, setUseDraft, showToast, closeUse, onReload } = vm as Editing;
   const [saveError, setSaveError] = useState<unknown>(null);
   const fieldId = (field: string) => `permit-item-${u.id}-${field}`;
-  const fields = Object.fromEntries(['name', 'fee_amount', 'fee_note', 'gl_account_code', 'upfront_fee_cents', 'escrow_cents'].map((f) => [f, fieldId(f)]));
+  const fields = Object.fromEntries(['name', 'fee_amount', 'fee_note', 'fee_formula', 'gl_account_code', 'upfront_fee_cents', 'escrow_cents'].map((f) => [f, fieldId(f)]));
   return (
     <tr key={`u-${u.id}`}>
       <td>
@@ -78,6 +78,16 @@ export default function EditItemRow({ u, vm }: { u: PermitUse; vm: PermitCategor
             value={useDraft.upfront_fee}
             onChange={(e) => { const { value } = e.target; setUseDraft(d => ({ ...d, upfront_fee: value })); }}
             className="input-xs"
+          />
+        </label>
+        <label className="stack-sm gap-above-sm">
+          Fee formula (used instead of that amount)
+          <input
+            id={fieldId('fee_formula')}
+            placeholder="$50 + $8 per $1,000 of value"
+            maxLength={200}
+            value={useDraft.fee_formula}
+            onChange={(e) => { const { value } = e.target; setUseDraft(d => ({ ...d, fee_formula: value })); }}
           />
         </label>
         <label className="stack-sm gap-above-sm">
@@ -154,6 +164,7 @@ export default function EditItemRow({ u, vm }: { u: PermitUse; vm: PermitCategor
                     name: useDraft.name.trim(),
                     fee_amount: useDraft.fee_amount.trim(),
                     fee_note: useDraft.fee_note.trim(),
+                    fee_formula: useDraft.fee_formula.trim(),
                     upfront_fee_cents: upfront,
                     escrow_cents: escrow ?? 0,
                     gl_account_code: (useDraft.gl_account_code || '').trim(),

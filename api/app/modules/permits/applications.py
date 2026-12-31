@@ -37,7 +37,8 @@ from .notices import applicant_notice_allowed, build_payment_context, received_t
 from .reviewers import send_review_request_email
 from .whose_permit import link_counter_applications, resolve_applicant_email
 from .fees import remove_quoted_fee_entry, sync_permit_fee_totals
-from .value_fees import SURCHARGE_DESCRIPTION, VALUATION_MODE, CatalogPrice, add_value_fee, catalog_price
+from .catalog_fees import VALUATION_MODE, asks_value
+from .value_fees import SURCHARGE_DESCRIPTION, CatalogPrice, add_value_fee, catalog_price
 from .contractors import check_contractor_compliance, refuse_expired_insurance, resolve_contractor_link
 from .reviewers import Reviewer, reviewer_of_step
 from .workflow import seed_permit_workflow_steps
@@ -83,11 +84,12 @@ def require_reply_contact(payload: dict, user: dict) -> None:
     require_contact("", phone if _is_usable(phone, validate_optional_phone) else "", "applicant_email", "applicant_phone")
 
 
-def validate_submission_fields(t_row: Row, payload: dict) -> dict:
-    """Validate required fields and custom_data for submitting a permit."""
+def validate_submission_fields(t_row: Row, u_row: Row | None, payload: dict) -> dict:
+    """Validate required fields and custom_data for submitting a permit. The item may be gone from the catalog since."""
+    by_value = t_row["pricing_mode"] == VALUATION_MODE or (u_row is not None and asks_value(t_row, u_row))
     _require_terms_and_name(bool(payload.get("accepted_terms")), str(payload.get("applicant_name") or ""))
     req_fields = list(t_row["required_fields"]) if isinstance(t_row["required_fields"], list) else ["property_address"]
-    if t_row["pricing_mode"] == VALUATION_MODE and "estimated_value" not in req_fields:
+    if by_value and "estimated_value" not in req_fields:
         req_fields.append("estimated_value")  # the fee is worked out from it
     for fld in req_fields:
         val = str(payload.get(fld, "") or "").strip()
@@ -260,13 +262,13 @@ def _check_application(conn: Conn, body: PermitCreateIn, user: dict, is_mgr: boo
     ptype = queries.active_type(conn, body.permit_type_id)
     if not ptype:
         raise HTTPException(status_code=400, detail="Selected permit type not found")
+    use = queries.active_use(conn, body.permit_use_id, body.permit_type_id)
     if body.save_as_draft:
         custom_data = clean_custom_data(body.custom_data)
     else:
-        custom_data = validate_submission_fields(ptype, body.model_dump())
+        custom_data = validate_submission_fields(ptype, use, body.model_dump())
         require_reply_contact(body.model_dump(), user)
     refuse_if_sold_by_module(conn, ptype["id"])
-    use = queries.active_use(conn, body.permit_use_id, body.permit_type_id)
     if not use:
         raise HTTPException(status_code=400, detail="Selected permit use not found")
     contractor = resolve_contractor_link(

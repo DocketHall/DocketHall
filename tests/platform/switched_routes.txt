@@ -176,6 +176,7 @@ POST /api/calendar/reservations/public
 GET /api/calendar/reservations/public/confirm
 POST /api/calendar/reservations/public/confirm
 GET /api/calendar/facilities/public
+GET /api/calendar/facilities/public/{fac_id}/price
 GET /api/calendar/facilities
 POST /api/calendar/facilities
 PATCH /api/calendar/facilities/{fac_id}

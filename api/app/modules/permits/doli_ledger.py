@@ -177,11 +177,16 @@ def _sort_entries(entries: list[_Fee]) -> _Sorted:
     return total
 
 
+def surcharge_at_rate(valuation: float, cfg: dict) -> float:
+    """The state surcharge in dollars for a project of this value, before any least amount."""
+    return round_dollars(exact(valuation) * exact(cfg["surcharge_rate"]))
+
+
 def _surcharge(cfg: dict, sums: _Sorted, valuation: float, city_fee: float, plan_ck: float) -> float:
     if sums.has_surcharge_entry:
         return round(sums.surcharge_cents / 100.0, 2)
     if cfg["surcharge_rate"] > 0 and valuation > 0:
-        return max(cfg["min_surcharge"], round_dollars(exact(valuation) * exact(cfg["surcharge_rate"])))
+        return max(cfg["min_surcharge"], surcharge_at_rate(valuation, cfg))
     if cfg["surcharge_rate"] > 0 and (city_fee > 0 or plan_ck > 0):
         return round(cfg["min_surcharge"], 2)
     return 0.0

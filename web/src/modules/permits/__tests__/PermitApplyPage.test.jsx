@@ -35,7 +35,7 @@ describe('choosing and submitting', () => {
   const catalog = {
     settings: {},
     types: [{ id: 1, name: 'Building', pricing_mode: 'fixed_instant', base_fee_cents: 15000, state_surcharge_cents: 100 }],
-    uses: [{ id: 11, permit_type_id: 1, name: 'Deck', fee_amount: '$75.00' }],
+    uses: [{ id: 11, permit_type_id: 1, name: 'Deck', fee_text: '$75.00', charged_cents: 15000, asks_value: false, apply_fee_text: '$150.00 + $1.00 surcharge' }],
   };
 
   it('continues the same record when a document upload fails', async () => {
@@ -129,7 +129,10 @@ describe('choosing and submitting', () => {
 
   it('shows what the project value costs, as the server works it out', async () => {
     serve({
-      'GET /api/permits/catalog': { ...catalog, types: [{ id: 1, name: 'Building', pricing_mode: 'valuation' }] },
+      'GET /api/permits/catalog': {
+        ...catalog, types: [{ id: 1, name: 'Building', pricing_mode: 'valuation' }],
+        uses: [{ ...catalog.uses[0], charged_cents: null, asks_value: true, apply_fee_text: 'Worked out from your project value' }],
+      },
       'GET /api/permits/uses/11/price?estimated_value=%241%2C500': { fee_text: '$54.00' },
     });
     render(<PermitApplyPage initialTypeId={1} initialUseId={11} onNavigate={vi.fn()} />);

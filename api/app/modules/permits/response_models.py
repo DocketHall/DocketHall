@@ -91,6 +91,11 @@ class PermitUseOut(PublicAnswer):
     fee_amount: str | None
     fee_note: str
     fee_text: str
+    fee_formula: str
+    # What an application is charged at once, or None; whether that depends on the project value; and what applicants read.
+    charged_cents: int | None
+    asks_value: bool
+    apply_fee_text: str
     requires_plans: bool
     requires_coi: bool
     requires_survey: bool

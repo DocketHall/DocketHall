@@ -29,6 +29,7 @@ export interface ItemDraft {
   name: string;
   fee_amount: string;
   fee_note: string;
+  fee_formula: string;
   upfront_fee: string;
   escrow: string;
   gl_account_code: string;
@@ -146,6 +147,7 @@ export function usePermitCategory({ permitType, uses, onReload, showToast, expan
       name: u.name || '',
       fee_amount: u.fee_amount || '',
       fee_note: u.fee_note || '',
+      fee_formula: u.fee_formula || '',
       upfront_fee: u.upfront_fee_cents != null ? centsToAmount(u.upfront_fee_cents) : '',
       escrow: u.escrow_cents ? centsToAmount(u.escrow_cents) : '',
       gl_account_code: u.gl_account_code || '',

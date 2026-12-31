@@ -44,4 +44,9 @@ MIGRATIONS: tuple[Migration, ...] = (
             ("permit_inspections", "scheduled_date"),
         ),
     ),
+    Migration(
+        version="0003",
+        name="item_fee_formulas",
+        up="ALTER TABLE permit_uses ADD COLUMN IF NOT EXISTS fee_formula TEXT NOT NULL DEFAULT '';",
+    ),
 )

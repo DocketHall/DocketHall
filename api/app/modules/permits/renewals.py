@@ -105,7 +105,7 @@ def renew_permit(
         if not u_row:
             raise HTTPException(status_code=400, detail="Selected permit use is no longer active")
 
-        custom_data = validate_submission_fields(t_row, src)
+        custom_data = validate_submission_fields(t_row, u_row, src)
         billed_on = bill_for_renewal(conn, permit_id, src["expires_at"])
         fee_cents = catalog_price(conn, t_row, u_row, src["estimated_value"]).total_cents
         listed_fee = f"Its listed fee is {format_cents(fee_cents)}." if fee_cents is not None else ""

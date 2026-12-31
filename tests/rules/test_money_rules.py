@@ -71,12 +71,12 @@ def test_a_payment_page_is_opened_only_with_an_amount_in_cents():
 
 
 def test_only_catalog_price_reads_what_an_application_costs():
-    """An application, a renewal and a renewal bill are all priced by value_fees.catalog_price."""
+    """An application, a renewal and a renewal bill are all priced by value_fees.catalog_price, from the rules of catalog_fees."""
     readers = [
         path.name for path in sorted((REPO / "api" / "app" / "modules" / "permits").glob("*.py"))
-        if re.search(r"""_row\["(base_fee_cents|upfront_fee_cents|pricing_mode)"\]""", path.read_text(encoding="utf-8"))
+        if re.search(r"""(_row|kind|item)\["(base_fee_cents|upfront_fee_cents|pricing_mode)"\]""", path.read_text(encoding="utf-8"))
     ]
-    assert readers == ["applications.py", "value_fees.py"]  # applications.py asks for a value when the type is priced by it
+    assert readers == ["applications.py", "catalog_fees.py"]  # applications.py asks for a value when the type is priced by it
 
 
 def test_a_permit_reads_its_quoted_fee_in_one_way():
@@ -98,3 +98,19 @@ def test_dollars_are_written_in_one_place():
 def test_whether_a_permit_is_paid_is_said_in_one_place():
     page = (WEB / "modules" / "permits" / "workspace" / "ApplicantStatus.tsx").read_text(encoding="utf-8")
     assert "permit.payment_text" in page and "payment_status" not in page
+
+
+@pytest.mark.parametrize(("rule", "pattern", "owner"), [
+    ("LateFeeRule.fee_on()", r"\(self\.percent|late_penalty_pct.* / ", "payable.py"),
+    ("surcharge_at_rate()", r"\*.*surcharge_rate", "modules/permits/doli_ledger.py"),
+    ("IS_OPEN", r"payment_status IN \('unpaid', ?'partial'\)", "payments/bill_status.py"),
+])
+def test_a_fee_rule_has_no_second_copy(rule, pattern, owner):
+    """Each of these once had one, which could charge or count something else."""
+    assert {place.split(":")[0] for place in _places(API, (".py",), pattern, set())} == {owner}, f"Use {rule} from {owner}"
+
+
+def test_the_browser_works_out_no_price():
+    """The server is asked, so that what is shown is what is charged."""
+    pattern = r"(hourly_fee|daily_fee|deposit_amount|upfront_fee_cents|base_fee_cents)\)* [*+] |parseFormula|feeCents\("
+    assert _places(WEB, (".ts", ".tsx"), pattern, set()) == [], "Ask the server, as useRentalPrice and usePriceForValue do"
