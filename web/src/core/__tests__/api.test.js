@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse } from '../../test/fetch.js';
 import { api, formatApiError, formatDate, formatDateOnly, formatLocalDate, formatMoney, formatTime, todayIso } from '../api.js';
-import { fieldFromLoc } from '../http.js';
+import { fieldFromLoc, missingError, plainValidationMessage, setQuestionHandler, setReauthHandler } from '../http.js';
 
 describe('core/api helpers', () => {
   beforeEach(() => {
@@ -87,6 +87,97 @@ describe('refusals', () => {
     const detail = [{ loc: ['body', 'title'], msg: 'Field required' }];
     refused(422, detail);
     await expect(api('/api/test')).rejects.toMatchObject({ message: 'Title: this is required', detail });
+  });
+});
+
+describe('the words of the library that checks what is sent', () => {
+  it.each([
+    ['Field required', 'This is required'],
+    ['String should have at most 1 character', 'Use 1 characters or fewer'],
+    ['String should have at most 64 characters', 'Use 64 characters or fewer'],
+    ['String should have at least 1 character', 'This is required'],
+    ['String should have at least 12 characters', 'Enter at least 12 characters'],
+    ['Input should be less than or equal to 180', 'Must be 180 or less'],
+    ['Input should be greater than or equal to 10', 'Must be 10 or more'],
+    ['Input should be less than 180', 'Must be less than 180'],
+    ['Input should be greater than 10', 'Must be more than 10'],
+    ['Input should be a valid integer, unable to parse string as an integer', 'Enter a whole number'],
+    ['Input should be a valid number, unable to parse string as a number', 'Enter a number'],
+    ['Input should be a valid decimal', 'Enter a number'],
+    ['Input should be a valid date or datetime, input is too short', 'Enter a valid date'],
+    ['Input should be a valid datetime', 'Enter a valid date'],
+    ['Input should be a valid time', 'Enter a valid time'],
+    ['Input should be a valid string', 'This value is not valid'],
+  ])('are put plainly: %s', (stock, plain) => {
+    expect(plainValidationMessage(stock)).toEqual({ text: plain, stock: true });
+  });
+
+  it.each([
+    'The note says: Field required', 'Field required for a permit', 'A title String should have at most 5 characters',
+    'String should have at most 5 characters here', 'Note: String should have at least 5 characters', 'String should have at least 5 characters here',
+    'Note: Input should be less than 5', 'Note: Input should be greater than 5', 'Note: Input should be a valid integer',
+    'Note: Input should be less than or equal to 5', 'Note: Input should be greater than or equal to 5', 'Note: Input should be a valid number',
+    'Note: Input should be a valid date', 'Note: Input should be a valid time', 'Note: Input should be a valid string',
+  ])('do not replace our own: %s', (own) => {
+    expect(plainValidationMessage(`Value error, ${own}`)).toEqual({ text: own, stock: false });
+  });
+
+  it('name the field of a check that a form makes itself', () => {
+    expect(missingError('payer_name')).toMatchObject({ message: 'This is required', status: 0, detail: [{ loc: ['body', 'payer_name'], msg: 'This is required' }] });
+  });
+});
+
+describe('a dialog that is gone', () => {
+  const answering = (status, body) => vi.spyOn(globalThis, 'fetch').mockImplementation(async () => new Response(JSON.stringify(body), { status }));
+  afterEach(() => vi.restoreAllMocks());
+
+  it.each([
+    ['the password', setReauthHandler, 403, { detail: 'Recent password confirmation required' }],
+    ['an answer', setQuestionHandler, 409, { detail: 'Sure?', question: { key: 'a', seen: '1' } }],
+  ])('is not asked for %s, while the one that took its place is', async (_, register, status, body) => {
+    answering(status, body);
+    const [first, second] = [vi.fn(async () => null), vi.fn(async () => null)];
+    const removeFirst = register(first);
+    const removeSecond = register(second);
+    removeFirst();
+    await expect(api('/api/test')).rejects.toThrow();
+    expect([first, second].map((asked) => asked.mock.calls.length)).toEqual([0, 1]);
+    removeSecond();
+    await expect(api('/api/test')).rejects.toMatchObject({ status, message: body.detail });
+    expect(second).toHaveBeenCalledTimes(1);
+  });
+
+  it('is shown once for two requests that need the password together', async () => {
+    answering(403, { detail: 'Recent password confirmation required' });
+    const ask = vi.fn(async () => false);
+    const remove = setReauthHandler(ask);
+    await Promise.allSettled([api('/api/a'), api('/api/b')]);
+    expect(ask).toHaveBeenCalledTimes(1);
+    remove();
+  });
+
+  it('asks nothing when another refusal has the same status', async () => {
+    const ask = vi.fn(async () => null);
+    const removals = [setReauthHandler(ask), setQuestionHandler(ask)];
+    for (const status of [403, 409]) {
+      answering(status, { detail: 'No' });
+      await expect(api('/api/test')).rejects.toMatchObject({ status, message: 'No' });
+      answering(status === 403 ? 409 : 403, { detail: [{ msg: 'Recent password confirmation required' }] });
+      await expect(api('/api/test')).rejects.toThrow('Recent password confirmation required');
+    }
+    answering(400, { detail: 'Recent password confirmation required', question: { key: 'a' } });
+    await expect(api('/api/test')).rejects.toMatchObject({ status: 400 });
+    expect(ask).not.toHaveBeenCalled();
+    removals.forEach((remove) => remove());
+  });
+
+  it('stops asking a server that never has enough answers', async () => {
+    answering(409, { detail: 'Again?', question: { key: 'a', seen: '1' } });
+    const ask = vi.fn(async () => '');
+    const remove = setQuestionHandler(ask);
+    await expect(api('/api/test')).rejects.toMatchObject({ status: 409 });
+    expect(ask).toHaveBeenCalledTimes(5);
+    remove();
   });
 });
 
