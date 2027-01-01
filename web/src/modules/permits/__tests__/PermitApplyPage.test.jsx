@@ -694,6 +694,38 @@ describe('filling in an application', () => {
       await message('saved');
     });
 
+    const insuredDeck = (kind = 'construction') => ({
+      'GET /api/permits/catalog': { ...catalog, types: [{ ...catalog.types[0], kind }], uses: [{ ...catalog.uses[0], requires_coi: true }] },
+    });
+    const asked = () => within(screen.getByRole('complementary', { name: 'Application Summary' })).queryByText('Certificate of Insurance') !== null;
+
+    it('asks for insurance only when a contractor does it', async () => {
+      await show(insuredDeck());
+      await waitFor(() => expect(asked()).toBe(true));
+      click('Owner / Self-Performed');
+      expect(asked()).toBe(false);
+      expect(screen.getByText(/Checklist for this permit/).parentElement).toHaveTextContent(/: Design Plans$/);
+      click('Performed by Contractor');
+      expect(asked()).toBe(true);
+    });
+
+    it('wants the contractor named where insurance is needed', async () => {
+      await show(insuredDeck());
+      await waitFor(() => expect(asked()).toBe(true));
+      fireEvent.submit(document.querySelector('form'));
+      expect(screen.getByRole('alert')).toHaveTextContent('Name the contractor, or choose Owner / Self-Performed');
+      type(/^Contractor Name/, 'Elm Co');
+      fireEvent.submit(document.querySelector('form'));
+      expect(screen.getByRole('heading', { name: 'Check Your Answers' })).toBeInTheDocument();
+    });
+
+    it('asks every applicant for an annual license for insurance', async () => {
+      await show(insuredDeck('annual_license'));
+      await waitFor(() => expect(asked()).toBe(true));
+      fireEvent.submit(document.querySelector('form'));
+      expect(screen.getByRole('heading', { name: 'Check Your Answers' })).toBeInTheDocument();
+    });
+
     it('warns about a contractor who is not compliant', async () => {
       await show({ ...registered, 'GET /api/permits/contractors/check?contractor_id=7': { matched: true, compliant: false, issues: ['License expired on 2020-01-31'], contractor: { id: 7 } } });
       type(/^Select Registered Contractor/, '7');

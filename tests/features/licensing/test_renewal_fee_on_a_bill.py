@@ -122,7 +122,7 @@ def test_a_part_payment_issues_nothing(admin_client, renewal):
 
 def test_a_paid_bill_waits_for_what_holds_the_renewal(admin_client, renewal):
     pid, _, bill_id = renewal
-    sql("UPDATE permit_uses SET requires_coi = TRUE")
+    sql("UPDATE permit_uses SET requires_plans = TRUE")
     pay(admin_client, bill_id)
     permit = seen(admin_client, pid)
     assert permit["status"] == "submitted"

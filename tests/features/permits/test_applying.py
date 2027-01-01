@@ -432,7 +432,7 @@ def test_the_catalog_marks_only_the_types_that_come_with_a_purchase(admin_client
 def test_a_permit_lists_what_it_is_asked_for_and_still_misses(admin_client, applicant_client):
     extras = [{"name": "Site Sketch", "required": False}, {"name": "Owner Letter", "required": True}]
     chosen = choice(admin_client, use={"requires_coi": True, "extra_documents": extras})
-    plain = ok(applicant_client.post(URL, json=application(chosen)), 201)
+    plain = ok(applicant_client.post(URL, json=application(chosen, contractor_name="Elm Builders")), 201)
     assert plain["missing_documents"] == ["Certificate of Insurance", "Owner Letter"]
     assert [item["done"] for item in plain["document_checklist"]] == [False, False, False]
 
@@ -446,6 +446,22 @@ def test_a_permit_lists_what_it_is_asked_for_and_still_misses(admin_client, appl
     sql("UPDATE contractor_licenses SET coi_object_key = 'insurance/certificate.pdf' WHERE id = %s", contractor["id"])
     insured = ok(applicant_client.post(URL, json=application(chosen, contractor_id=contractor["id"])), 201)
     assert insured["missing_documents"] == ["Owner Letter"]
+
+
+@pytest.mark.parametrize(("kind", "contractor", "asked"), [
+    ("construction", {}, []),
+    ("construction", {"contractor_name": " "}, []),
+    ("construction", {"contractor_name": "Elm Builders"}, ["Certificate of Insurance"]),
+    ("construction", {"contractor_license": "BC-1"}, ["Certificate of Insurance"]),
+    ("annual_license", {}, ["Certificate of Insurance"]),
+])
+def test_an_owner_who_does_the_work_is_not_asked_for_insurance(admin_client, applicant_client, kind, contractor, asked):
+    chosen = choice(admin_client, use={"requires_coi": True}, kind=kind)
+    permit = ok(applicant_client.post(URL, json=application(chosen, **contractor)), 201)
+    assert [item["name"] for item in permit["document_checklist"]] == asked
+    assert permit["missing_documents"] == asked
+    mine = ok(applicant_client.get(f"{URL}/mine"))
+    assert [row["missing_documents"] for row in mine if row["id"] == permit["id"]] == [asked]
 
 
 def test_a_permit_takes_its_settings_from_its_type(admin_client, applicant_client):
