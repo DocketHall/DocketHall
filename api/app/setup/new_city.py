@@ -58,8 +58,8 @@ def bring_up_to_date(conn: Conn, modules: Iterable[CivicModule]) -> None:
     recorded = migrations.recorded_versions(conn)
     is_new = TABLES_VERSION not in recorded
     added = [module for module in modules if version_of(module.id, TABLES_VERSION) not in recorded]
-    if release := migrations.release_to_install_first(recorded, registry.folded_migrations(modules)):
-        raise RuntimeError(migrations.TOO_OLD.format(what="database", first="Install", release=release))
+    if refused := migrations.why_too_old("database", recorded, registry.folded_migrations(modules)):
+        raise RuntimeError(refused)
     if is_new:
         conn.execute(SHARED_TABLES)
         migrations.record(conn, TABLES_VERSION, "tables")

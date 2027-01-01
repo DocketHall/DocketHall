@@ -19,6 +19,7 @@ from ...registry.module_parts import (
     StoredFiles, StoredPdfKind, StoredPdfTable,
 )
 from ...registry import CivicModule
+from ...schema_changes.migration import Folded
 from .queries import delete_old_requests
 from .documents import is_file_public
 from . import archive, deadlines, document_routes, pages, performance, request_routes, schema, tools
@@ -67,6 +68,7 @@ MODULE = CivicModule(
     },
     routers=[request_routes.router, document_routes.router],
     tables=schema.TABLES,
+    folded=(Folded(("0001", "0002"), None),),
     backup_tables=BACKUP_TABLES,
     retention=[RetentionRule("retention_foia_years", "foia_pruned", "finished records requests", delete_old_requests)],
     permissions=[

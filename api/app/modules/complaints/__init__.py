@@ -19,6 +19,7 @@ from ...registry.module_parts import (
     StoredPdfKind, StoredPdfTable, TableLink,
 )
 from ...registry import CivicModule
+from ...schema_changes.migration import Folded
 from . import parts, routes, schema, tools
 from .queries import CODE_CASES
 from .retention import delete_old_complaints
@@ -118,6 +119,7 @@ MODULE = CivicModule(
     tables=schema.TABLES,
     table_links=(TableLink("complaints", "code_section_id", "code_sections"),),
     add_demo_data=schema.add_demo_data,
+    folded=(Folded(("0001", "0002"), None),),
     backup_tables=BACKUP_TABLES,
     retention=[RetentionRule("retention_complaints_years", "complaints_pruned", "closed complaints", delete_old_complaints)],
     permissions=[

@@ -67,7 +67,7 @@ The pilot city keeps its records when it moves to `1.0.0`. Its branch has no rul
 
 ## How old a version can be upgraded
 
-A city can upgrade directly to a new release from any release of the **two years** before it. The same limit applies to restoring a backup. The two years count from the first release that a real city runs; nothing older is supported. Version 1.0 starts from tables without migrations: a database or backup from before it must already have every migration of that time, which nothing checks.
+A city can upgrade directly to a new release from any release of the **two years** before it. The same limit applies to restoring a backup. The two years count from the first release that a real city runs; nothing older is supported. The migrations from before that release are folded with no last release (`None`), so a database or backup that lacks one is refused.
 
 - **Older than that:** upgrade first to a release that still accepts the old version, then to the new one. The server's updater does this by itself: it installs the newest signed release that accepts the installed one, waits until every stack runs it, and goes on from there. The refusal names the release for those who upgrade by hand. Restore an old backup the same way: into a release that accepts it, then upgrade. Keep every signed `v*` tag and its images, because a city may need one for this.
 - **Refused, not damaged:** a release that is too new for a database or a backup says so and changes nothing.
