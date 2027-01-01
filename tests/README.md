@@ -90,8 +90,8 @@ under `api/app` that the pull request changes, compared with its base branch. Th
 one gets past in the code for money, sign-in or who sees what**: no test noticed it, or no test runs the line. It also
 fails when time ran out before every mistake there was tried: split the pull request. Add a test that
 fails with that change. That code is what `BLOCKING_AREAS` in `scripts/plant_bugs.py` names. Elsewhere a mistake that gets past is
-a warning on the pull request and does not stop the merge. The check starts once the other required checks of `ci.yml` have
-passed. While one of them fails, it fails too, without planting anything.
+a warning on the pull request and does not stop the merge. The check starts once the other required checks of `ci.yml`, except
+`wcag-on-changes`, have passed. While one of them fails, it fails too, without planting anything.
 
 A pull request that touches none of that code passes the check within a minute, and `planted-bugs-report` then plants its
 mistakes. You need not wait for it.

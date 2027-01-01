@@ -36,8 +36,9 @@ the results list them under `items`. `e2e/a11y/tools/wcag-run.sh web` puts them 
 `exam.js`, and adds its answers to `answers.json`. Use the sample data only (`POST /api/backup/seed-demo` on an empty
 database, then `sample.sql`), so that no city's data gets into this repository.
 
-CI runs these after each merge into `main` or a `release/*` branch, not on pull requests. A failure on `main` opens an
-issue. To check a branch before merging it, run `gh workflow run ci.yml --ref <branch>`.
+CI runs these on each pull request that changes `api/`, `web/`, `e2e/` or how CI starts the site, as the check
+`wcag-on-changes`, and after each merge into `main` or a `release/*` branch. When they fail on a pull request, the artifact
+`wcag-failure` names the pages and criteria. A failure on `main` opens an issue.
 
 A criterion passes only when every page is clean and every fault planted for it was caught. With no evidence it is "Not tested".
 

@@ -20,8 +20,9 @@ results name the commit they came from.
   things in a PDF. Without it, a PDF whose words, tags and colors are the same keeps its answers.
 
 **What CI covers already.** Every pull request: a sample of each kind of PDF is made and checked by the scripts and
-veraPDF. Each merge into `main` or a `release/*` branch: every page is checked in a browser, with the saved answers of the
-AI judge. CI has no AI judge and no VoiceOver. New words do not fail it, and it does not say when a recording is old.
+veraPDF. Each one that changes `api/`, `web/` or `e2e/`, and each merge: every page is checked in a browser, with the
+saved answers of the AI judge. CI has no AI judge and no VoiceOver. New words do not fail it, and it does not say when a
+recording is old.
 
 ## May this commit be released?
 

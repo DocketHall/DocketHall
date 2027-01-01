@@ -64,7 +64,7 @@ A city can upgrade directly to a new release from any release of the **two years
 ### Making a release
 
 The release workflow publishes nothing for a `v*` tag that is not listed, or whose commit has no passing CI run other
-than a pull request's (pull requests skip the WCAG check). It also repeats `pip-audit` and `npm audit`, since a hole in
+than a pull request's (a pull request that changes no page skips the WCAG check). It also repeats `pip-audit` and `npm audit`, since a hole in
 a dependency may have become known after that run. A newer push cancels a branch's run; if the commit to be
 tagged has none, run `gh workflow run ci.yml --ref <branch or tag>` while it is the tip. Before tagging:
 
@@ -151,7 +151,7 @@ GitHub enforces the rules on this page only while these rulesets exist and their
 
 | Ruleset | Target | Rules | Bypass list |
 | --- | --- | --- | --- |
-| Protect main and release branches | Branches: default branch, `release/*` | Restrict deletions; Block force pushes; Require a pull request before merging; Require status checks to pass: `backend-and-static-tests`, `frontend-tests-and-build`, `playwright-e2e`, with branches up to date | Empty |
+| Protect main and release branches | Branches: default branch, `release/*` | Restrict deletions; Block force pushes; Require a pull request before merging; Require status checks to pass: `backend-and-static-tests`, `frontend-tests-and-build`, `playwright-e2e`, `planted-bugs-in-changes`, `wcag-on-changes`, with branches up to date | Empty |
 | Release tags: who may create | Tags: `v*` | Restrict creations | Only the people who hold the release key |
 | Release tags: never change | Tags: `v*` | Restrict updates; Restrict deletions; Block force pushes | Empty |
 
