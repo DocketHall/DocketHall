@@ -31,6 +31,26 @@ describe('ActionMenu', () => {
     expect(opener()).toHaveFocus();
   });
 
+  it('opens when the press ends, so that whoever slides off the button has changed nothing', () => {
+    render(<ActionMenu items={[{ label: 'Edit' }]} />);
+    const mouse = { button: 0, pointerType: 'mouse', pointerId: 1 };
+    fireEvent.pointerDown(opener(), mouse);
+    fireEvent.mouseDown(opener(), mouse);
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(opener()).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.pointerUp(opener(), mouse);
+    fireEvent.mouseUp(opener(), mouse);
+    fireEvent.click(opener(), { ...mouse, detail: 1 });
+    expect(screen.getByRole('menu', { name: 'More actions' })).toBeInTheDocument();
+  });
+
+  it.each([['ArrowDown', 'Edit'], ['ArrowUp', 'Delete']])('opens with %s, at the item on that side', async (key, name) => {
+    render(<ActionMenu items={[{ label: 'Edit' }, { label: 'Delete' }]} />);
+    act(() => opener().focus());
+    fireEvent.keyDown(opener(), { key });
+    await waitFor(() => expect(screen.getByRole('menuitem', { name })).toHaveFocus());
+  });
+
   it('moves between the items that can be used with the arrow keys', async () => {
     open([{ label: 'Edit' }, { label: 'Publish', disabled: true }, { label: 'Delete' }]);
     const edit = screen.getByRole('menuitem', { name: 'Edit' });
