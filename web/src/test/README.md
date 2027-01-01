@@ -35,6 +35,35 @@ npx vitest run --sequence.shuffle     # random order, to find tests that depend 
 - Where an answer fills in a form that is already on screen, wait until a field has the new value before pressing Save. The text around the form can be there a moment earlier.
 - Do not depend on today's date, or on another test having run first.
 
+## Planted bugs
+
+Coverage shows that a line ran, not that a test would notice if it were wrong. So once a week
+[`planted-bugs-in-web.yml`](../../../.github/workflows/planted-bugs-in-web.yml) makes small mistakes in a copy of the web app, one at a
+time: `<` becomes `<=`, a condition is always true, a call or a whole block is removed. It runs the tests that use that code and lists the mistakes that
+got past them. It covers money, sign-in and permits; the files and tests of each are in `AREAS` in
+[`plantBugs.mjs`](../../scripts/plantBugs.mjs). [Stryker](https://stryker-mutator.io) makes the mistakes.
+
+Each week takes a quarter of each area's files and stops after 30 minutes. What it did not reach is counted, and comes earlier in
+another round. It only reports: a run on `main` opens an issue named for its week, such as “Planted bugs in the web app: week 105712”, and no
+pull request fails because of it. One that changes the tool gets a short run, and no issue.
+
+To try one file while you work on it:
+
+```bash
+node scripts/plantBugs.mjs --file src/core/billing/useCreateBill.ts
+node scripts/plantBugs.mjs --file src/core/money.ts --tests src/core/__tests__/money.test.js   # only these tests: much quicker
+node scripts/plantBugs.mjs --area money --list                                                 # this week's files
+```
+
+For each mistake that got past, ask what a person would see. Add a test when the answer is a wrong amount, a button shown to the
+wrong person, a missing question before something that cannot be undone, or an error that is not shown. Leave it when nobody could tell.
+Words on the screen, class names, log lines and what a hook depends on are left out from the start, and so is what the type check would
+notice. For a mistake that can make no difference, say so above the line, and it is not tried again:
+
+```ts
+// Stryker disable next-line all: an empty list gives the same answer
+```
+
 ## Shared helpers
 
 | File | Use it to |
