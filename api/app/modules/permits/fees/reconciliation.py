@@ -64,7 +64,7 @@ def _line(permit: Row, totals: dict[str, int]) -> LedgerLine:
         payer_name=permit["applicant_name"],
         service_address=permit["property_address"],
         description=permit["description"],
-        billed_cents=totals["fees_assessed_cents"],
+        billed_cents=totals["fees_assessed_cents"] + totals["escrow_shortfall_cents"],  # what the payments and the balance are for
         collected_cents=totals["payments_cents"],
         outstanding_cents=totals["balance_due_cents"],
         payment_status=permit["payment_status"],

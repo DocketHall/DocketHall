@@ -52,6 +52,8 @@ def export_operational_report_csv(user: dict = Depends(require_permission("permi
     lines.append(["Revenue", "Waivers ($)", f"{rv['waivers_cents'] / 100:.2f}"])
     lines.append(["Revenue", "Balance Due ($)", f"{rv['balance_due_cents'] / 100:.2f}"])
     lines.append(["Revenue", "Not Collected ($)", f"{rv['not_collected_cents'] / 100:.2f}"])
+    lines.append(["Revenue", "Consultant Costs Charged to Escrow ($)", f"{rv['escrow_charged_cents'] / 100:.2f}"])
+    lines.append(["Revenue", "Consultant Costs Above Escrow ($)", f"{rv['escrow_shortfall_cents'] / 100:.2f}"])
     lines.append(["Revenue", "Escrow Held ($)", f"{rv['escrow_held_cents'] / 100:.2f}"])
     ins = rep["inspections"]
     lines.append(["Inspections", "Scheduled", ins["scheduled"]])

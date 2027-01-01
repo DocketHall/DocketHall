@@ -111,6 +111,7 @@ export default function FeeStrip({ permit, ...pay }: Payment) {
         <span className="muted">Total Paid: </span>
         <strong>{formatCents(paid)}</strong>
       </div>
+      <OtherAmount label="Consultant Costs Above Escrow" cents={fs.escrow_shortfall_cents} />
       <OtherAmount label="Waived" cents={fs.waivers_cents} />
       <OtherAmount label="Not Collected" cents={fs.not_collected_cents} />
       {Number(fs.escrow_due_cents || 0) > 0 && (

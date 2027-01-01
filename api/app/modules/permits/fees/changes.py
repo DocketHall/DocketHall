@@ -148,7 +148,7 @@ def change_fee_entry(permit_id: int, entry_id: int, body: FeeEntryPatch, user: d
             ).fetchone())
         if existing["entry_type"] in ("waiver", "adjustment") and new_cents not in (None, existing["amount_cents"]):
             reopen_paid_fees(conn, permit_id)
-        if existing["entry_type"] in ("escrow_deposit", "escrow_refund") and new_cents not in (None, existing["amount_cents"]):
+        if existing["entry_type"] in ("escrow_deposit", "escrow_refund", "escrow_charge") and new_cents not in (None, existing["amount_cents"]):
             require_escrow_covers_releases(conn, permit_id)
         sync_permit_fee_totals(conn, permit_id)
         told = send_receipt(conn, permit_id, paid_cents, body.payment_method)
@@ -176,7 +176,9 @@ def remove_fee_entry(permit_id: int, entry_id: int, user: dict, *, request: Requ
     """Take an entry off the ledger."""
     require_not_demo_mode("Deleting permit fee entries")
     with pool.connection() as conn, conn.transaction():
-        lock_mutable_permit(conn, permit_id)
+        # A cost is recorded on a finished permit too, so a mistake in one can be taken back there.
+        is_cost = conn.execute("SELECT 1 FROM permit_fee_entries WHERE id = %s AND entry_type = 'escrow_charge'", (entry_id,)).fetchone()
+        lock_mutable_permit(conn, permit_id, settles=bool(is_cost))
         existing = conn.execute(
             "SELECT entry_type, status, payment_method, description, amount_cents "
             "FROM permit_fee_entries WHERE id = %s AND permit_id = %s FOR UPDATE",

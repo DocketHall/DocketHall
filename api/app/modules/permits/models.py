@@ -468,7 +468,7 @@ class PermitMessageIn(BaseModel):
     is_internal: bool = False
 
 
-FEE_ENTRY_TYPES = ("fee", "payment", "refund", "waiver", "escrow_deposit", "escrow_refund")
+FEE_ENTRY_TYPES = ("fee", "payment", "refund", "waiver", "escrow_deposit", "escrow_refund", "escrow_charge")
 FEE_CATEGORIES = ("base_permit", "state_surcharge", "admin", "planner", "engineer", "consultant", "other")
 FEE_ITEM_STATUSES = get_args(FeeItemStatus)
 
@@ -480,6 +480,7 @@ class FeeEntryIn(BaseModel):
     amount_cents: TypedCents = Field(..., alias="amount_dollars")
     status: str = Field(default="", max_length=120)
     invoice_ref: str = Field(default="", max_length=1000)
+    invoice_date: str = Field(default="", max_length=64)
     payment_method: PaymentMethodIfAny = Field(default="", max_length=64)
     reference_number: str = Field(default="", max_length=500)
     notes: str = Field(default="", max_length=20000)

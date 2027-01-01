@@ -281,7 +281,7 @@ def fees_by_permit(conn: Conn, ids: list[int], include_internal: bool) -> dict[i
     """Fee ledger entries, by permit."""
     fee_rows = conn.execute(
         "SELECT id, permit_id, entry_type, description, amount_cents, payment_method, "
-        "       reference_number, recorded_by, notes, category, status, invoice_ref, paid_at, created_at, paid_fee_id "
+        "       reference_number, recorded_by, notes, category, status, invoice_ref, invoice_date, paid_at, created_at, paid_fee_id "
         "FROM permit_fee_entries WHERE permit_id = ANY(%s) ORDER BY id ASC",  # harmless: rows are grouped by permit and only the asked permits are read out, so more rows change nothing
         (ids,),
     ).fetchall()
@@ -300,6 +300,7 @@ def fees_by_permit(conn: Conn, ids: list[int], include_internal: bool) -> dict[i
             "category": fe["category"] or "other",
             "status": fe["status"] or "unpaid",
             "invoice_ref": fe["invoice_ref"] or "",
+            "invoice_date": fe["invoice_date"].isoformat() if fe["invoice_date"] else None,
             "paid_fee_id": fe["paid_fee_id"],
             "paid_at": fe["paid_at"].isoformat() if fe["paid_at"] else None,
             "created_at": fe["created_at"].isoformat() if fe["created_at"] else None,

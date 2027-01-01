@@ -781,7 +781,7 @@ describe('staff actions', () => {
     });
 
     it.each([
-      ['passed', true], ['override', true], ['needs_reason', false], ['', false],
+      ['passed', true], ['override', true], ['needs_reason', false], ['costs_unpaid', false], ['', false],
     ])('when the server says "%s", offers an applicant the certificate: %s', async (state, offered) => {
       await show({ ...issued, certificate_of_occupancy: state }, {}, false);
       click('More permit actions');
@@ -816,6 +816,14 @@ describe('staff actions', () => {
       choose(CERTIFICATE);
       await waitFor(() => expect(open).toHaveBeenCalledTimes(1));
       expect(screen.queryByRole('dialog')).toBeNull();
+    });
+
+    it('says that the certificate waits for unpaid consultant costs, and does not offer it', async () => {
+      await show({ ...issued, fee_summary: { balance_due_cents: 9000, escrow_shortfall_due_cents: 7500 }, certificate_of_occupancy: 'costs_unpaid' });
+      expect(screen.getByText('All Inspections Passed:').parentElement).toHaveTextContent('waits until the unpaid consultant costs of $75.00 are paid.');
+      expect(screen.getByRole('button', { name: 'Mark Permit Closed' })).toBeInTheDocument();
+      click('More permit actions');
+      expect(screen.queryByRole('menuitem', { name: CERTIFICATE })).toBeNull();
     });
 
     it('has no certificate before the permit is issued', async () => {

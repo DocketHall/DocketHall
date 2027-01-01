@@ -37,7 +37,7 @@ from ....text.words import in_sentence
 def permit_balance_cents(conn: Conn, permit_id: int, quoted_cents: int | None) -> int:
     """Compute remaining payable balance in cents from permit_fee_entries (or the quoted fee)."""
     rows = conn.execute(
-        "SELECT entry_type, amount_cents, status FROM permit_fee_entries WHERE permit_id = %s",
+        "SELECT entry_type, amount_cents, status FROM permit_fee_entries WHERE permit_id = %s ORDER BY id",
         (permit_id,),
     ).fetchall()
 

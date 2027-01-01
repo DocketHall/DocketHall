@@ -62,7 +62,7 @@ function afterIssue(permit: NextStepPermit, inspectionsEnabled: boolean): NextSt
   if (past) return { kind: 'results', visits: past };
   if (permit.as_built_status === 'under_review') return { kind: 'as_built' };
   // CloseoutNotice offers to close it then.
-  if (inspectionsEnabled && permit.certificate_of_occupancy === 'passed' && !permit.closing_inspection_issues?.length) return null;
+  if (inspectionsEnabled && ['passed', 'costs_unpaid'].includes(permit.certificate_of_occupancy) && !permit.closing_inspection_issues?.length) return null;
   return { kind: 'close' };
 }
 

@@ -78,6 +78,20 @@ describe('the fee ledger', () => {
     expect(screen.getByText('$200.00 was unpaid and is not collected')).toBeInTheDocument();
   });
 
+  it('shows the invoice of a cost, and what of the costs the escrow does not cover', async () => {
+    const cost = { ...plan, id: 4, entry_type: 'escrow_charge', description: 'Drainage review', invoice_ref: '118', invoice_date: '2026-12-04' };
+    await show({}, {
+      ...permit, fee_entries: [cost],
+      fee_summary: { ...permit.fee_summary, escrow_held_cents: 0, escrow_charged_cents: 12550, escrow_shortfall_due_cents: 2550 },
+    });
+    expect(within(screen.getAllByRole('row')[1]).getAllByRole('cell').map((c) => c.textContent).slice(1, 6)).toEqual([
+      'Consultant Cost Charged to EscrowEngineer', 'Drainage review', '—', expect.stringMatching(/^Invoice 118 · .*2026/), '$125.50',
+    ]);
+    expect(screen.getByText('Includes $25.50 of consultant costs above escrow')).toBeInTheDocument();
+    expect(screen.getByText('$125.50 of consultant costs recorded')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Remove ledger entry Drainage review' })).toBeInTheDocument();
+  });
+
   it('can only be read by applicants', async () => {
     await show({}, permit, false);
     expect(screen.getByText('Plan review')).toBeInTheDocument();
@@ -133,6 +147,25 @@ describe('recording an entry', () => {
     await message('Payment recorded');
     expect(sentBodies(mockApi, 'POST', FEES)).toEqual([{
       entry_type: 'payment', category: 'other', description: 'Permit fee', amount_dollars: '200', payment_method: 'cash', reference_number: '77',
+    }]);
+  });
+
+  it("sends a consultant's cost with its invoice, and no check number", async () => {
+    await show({ [`POST ${FEES}`]: permit });
+    type('Ref / Check #', '77');
+    type('Entry Type', 'escrow_charge');
+    expect(screen.queryByLabelText('Ref / Check #')).toBeNull();
+    expect(screen.queryByLabelText('Payment Method')).toBeNull();
+    type('Category', 'engineer');
+    type('Description (required)', 'Drainage review');
+    type('Amount ($) (required)', '310.50');
+    type('Invoice #', ' 2026-118 ');
+    type('Invoice Date', '2026-12-04');
+    click('+ Add Fee / Entry');
+    await message('Ledger entry recorded');
+    expect(sentBodies(mockApi, 'POST', FEES)).toEqual([{
+      entry_type: 'escrow_charge', category: 'engineer', description: 'Drainage review', amount_dollars: '310.50', payment_method: '',
+      reference_number: '', invoice_ref: '2026-118', invoice_date: '2026-12-04',
     }]);
   });
 

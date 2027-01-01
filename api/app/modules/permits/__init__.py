@@ -20,7 +20,7 @@ from ...registry.module_parts import (
 )
 from ...registry import CivicModule
 from ...schema_changes.migration import Folded
-from . import all_routes, licensing_tools, pages, schema, tools
+from . import all_routes, licensing_tools, migrations, pages, schema, tools
 from .review import ai_review_routes
 from .parcels.address_records import ADDRESS_RECORDS
 from .reports.operational import run_daily_compliance_digest
@@ -166,7 +166,7 @@ BACKUP_TABLES: list[BackupTable] = [
         [
             "id", "permit_id", "entry_type", "description", "amount_cents",
             "payment_method", "reference_number", "recorded_by", "notes",
-            "category", "status", "invoice_ref", "paid_at", "created_at", "paid_fee_id",
+            "category", "status", "invoice_ref", "invoice_date", "paid_at", "created_at", "paid_fee_id",
         ],
         set(),
         True,
@@ -230,6 +230,7 @@ MODULE = CivicModule(
     tables=schema.TABLES,
     add_defaults=schema.add_defaults,
     add_demo_data=schema.add_demo_data,
+    migrations=migrations.MIGRATIONS,
     folded=(Folded(("0001", "0002", "0003", "0004", "0005", "0006", "0007"), None),),
     backup_tables=BACKUP_TABLES,
     permissions=[

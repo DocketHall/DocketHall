@@ -39,12 +39,14 @@ export default function FeeSummaryCards({ fs }: { fs: FeeSummary }) {
       <div className={`${(fs.balance_due_cents || 0) > 0 ? 'box-warn' : 'box-success'} box-pad-sm grow min-xs`}>
         <div className="muted">Balance Due</div>
         <strong>{formatCents(fs.balance_due_cents)}</strong>
+        {(fs.escrow_shortfall_due_cents || 0) > 0 && <div className="help-text">Includes {formatCents(fs.escrow_shortfall_due_cents)} of consultant costs above escrow</div>}
         {(fs.overpaid_cents || 0) > 0 && <div className="help-text text-warn">Overpaid by {formatCents(fs.overpaid_cents)}</div>}
         {(fs.not_collected_cents || 0) > 0 && <div className="help-text">{formatCents(fs.not_collected_cents)} was unpaid and is not collected</div>}
       </div>
       <div className="box-info box-pad-sm grow min-xs">
         <div className="muted"><TermTip term="Escrow" /> Held</div>
         <strong>{formatCents(fs.escrow_held_cents)}</strong>
+        {(fs.escrow_charged_cents || 0) > 0 && <div className="help-text">{formatCents(fs.escrow_charged_cents)} of consultant costs recorded</div>}
         {(fs.escrow_due_cents || 0) > 0 && (
           <div className="help-text text-warn">{formatCents(fs.escrow_due_cents)} still due before issuance</div>
         )}

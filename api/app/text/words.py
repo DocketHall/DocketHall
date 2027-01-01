@@ -113,7 +113,8 @@ WORDS: dict[str, dict[str, str]] = {
     "checklist_result": {"pending": "Pending", "pass": "Pass", "fail": "Fail", "na": "N/A"},
     "fee_entry": {
         "fee": "Fee Assessed", "payment": "Payment Received", "refund": "Refund / Correction", "escrow_deposit": "Escrow Deposit",
-        "escrow_refund": "Escrow Refund / Release", "waiver": "Fee Waiver / Credit", "adjustment": "Adjustment",
+        "escrow_refund": "Escrow Refund / Release", "escrow_charge": "Consultant Cost Charged to Escrow",
+        "waiver": "Fee Waiver / Credit", "adjustment": "Adjustment",
     },
     "fee_category": {
         "base_permit": "Base Permit", "state_surcharge": "State Surcharge", "admin": "Admin", "planner": "Planner", "engineer": "Engineer",

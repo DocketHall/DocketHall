@@ -216,6 +216,7 @@
     "refund": "Refund / Correction",
     "escrow_deposit": "Escrow Deposit",
     "escrow_refund": "Escrow Refund / Release",
+    "escrow_charge": "Consultant Cost Charged to Escrow",
     "waiver": "Fee Waiver / Credit",
     "adjustment": "Adjustment"
   },
