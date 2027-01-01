@@ -66,6 +66,7 @@ DEPOSIT, COST, RELEASE, FEE, PAID, REFUND, WAIVER = (
     ([(FEE, 100), (COST, 300), (WAIVER, 400)], 0, 300, 0, 0, 0),
     ([(FEE, 100), (COST, 300), (WAIVER, 350)], 0, 300, 50, 50, 0),
     ([(COST, 300), (WAIVER, 300), (DEPOSIT, 1000)], 1000, 300, 0, 0, 0),
+    ([(FEE, 100), (COST, 300), (WAIVER, 50), (PAID, 400)], 0, 300, 0, 0, 50),
     # A release from before costs could be charged, of more than was deposited, is not billed to anybody.
     ([(DEPOSIT, 100), (RELEASE, 150)], 0, 0, 0, 0, 0),
     ([(DEPOSIT, 100), (RELEASE, 150), (COST, 30)], 0, 30, 30, 30, 0),
