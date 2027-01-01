@@ -16,6 +16,7 @@ Code that is the same in every web application comes from a library. Code that s
 | Calling Stripe, and checking its webhooks | `stripe` | `api/app/payments/stripe_api.py` |
 | Which package may import which | import-linter | `[tool.importlinter]` in `pyproject.toml` |
 | TypeScript types of the API | `@hey-api/openapi-ts` | `web/src/core/apiTypes/`, made from `web/openapi.json` |
+| Making small mistakes in the web app, to test its tests | Stryker | `web/scripts/plantBugs.mjs` |
 
 Screens use the wrapper, not the library. The wrapper holds what every screen should do alike, and a change of library
 stays in one file.

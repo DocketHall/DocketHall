@@ -21,7 +21,7 @@ Have these ready:
 - The address of the property.
 - A short description of the work and what you think it will cost, as one amount in dollars.
 - Your contractor's name and license number, if you use one.
-- Plans, a survey or proof of insurance, if your permit needs them. The summary beside the form lists what is needed.
+- Plans, a survey or proof of insurance, if your permit needs them. The summary beside the form lists what is needed. Proof of insurance is for work by a contractor: if you do the work yourself, choose **Owner / Self-Performed** and it is not asked for.
 
 ## Steps
 

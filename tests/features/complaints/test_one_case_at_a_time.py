@@ -24,6 +24,7 @@ from app.values.civic_time import city_today
 from tests.support.complaints import attach, audits, file_complaint, say, staff
 from tests.support.payments import ok, sql
 from tests.support.questions import agree
+from tests.support.rows import add_row, column
 
 ORDERS = "/api/complaints/work-orders"
 ASSETS = "/api/complaints/assets"
@@ -167,3 +168,92 @@ def test_no_maintenance_is_ordered_for_a_retired_asset(admin_client):
     sql("UPDATE municipal_assets SET next_maintenance_due = '2020-01-01', status = 'retired'")
     ok(admin_client.post("/api/complaints/assets/generate-pm-orders"))
     assert sql("SELECT count(*) FROM public_works_orders")[0] == 0
+
+
+def test_deleting_an_order_or_an_asset_leaves_the_others(admin_client):
+    for url, table in ((ORDERS, "public_works_orders"), (ASSETS, "municipal_assets")):
+        kept, gone = (ok(admin_client.post(url, json={"description": "Leak", "name": "Pump"}), 201)["id"] for _ in range(2))
+        ok(agree(admin_client, "DELETE", f"{url}/{gone}"))
+        assert column(table, "id") == [kept]
+
+
+def test_each_order_shows_its_own_photo(api_client):
+    from app.db import pool
+    from app.modules.complaints.work_order_queries import order_photo
+
+    orders = [add_row("public_works_orders", work_order_number=f"WO-{n}", description="Leak", photo_object_key=f"key-{n}") for n in range(2)]
+    with pool.connection() as conn:
+        assert [order_photo(conn, order)["photo_object_key"] for order in orders] == ["key-0", "key-1"]
+        assert order_photo(conn, add_row("public_works_orders", work_order_number="WO-2", description="No photo")) is None
+
+
+def test_an_asset_waits_for_its_open_order_and_not_for_one_that_is_done(admin_client):
+    waiting, done = (make_asset(admin_client, name, maintenance_interval_days=30)["id"] for name in ("Hydrant", "Pump"))
+    sql("UPDATE municipal_assets SET next_maintenance_due = '2020-01-01'")
+    for asset, status in ((waiting, "in_progress"), (done, "completed")):
+        add_row("public_works_orders", work_order_number=f"WO-{asset}", description="Leak", asset_record_id=asset, status=status)
+    made = ok(admin_client.post(f"{ASSETS}/generate-pm-orders"))["work_orders"]
+    assert [order["asset_record_id"] for order in made] == [done]
+
+
+def test_only_the_asset_that_was_worked_on_counts_as_maintained(api_client):
+    from app.db import pool
+    from app.modules.complaints.work_order_queries import mark_maintained
+
+    _, pump = (add_row("municipal_assets", asset_tag=tag, name=tag) for tag in ("Hydrant", "Pump"))
+    with pool.connection() as conn:
+        mark_maintained(conn, pump)
+    assert column("municipal_assets", "last_maintained_at") == [None, city_today()]
+
+
+def test_a_change_marks_and_counts_only_its_own_case(api_client):
+    from app.db import pool
+    from app.modules.complaints.queries import case_counts, count_documents, touch_case
+
+    day = date(2026, 6, 15)
+    fields = {"updated_at": "2020-01-02", "nov_compliance_deadline": "2026-06-14"}
+    mine, other = (add_row("complaints", complaint_number=f"C-{status}", status=status, **fields) for status in ("notice_of_violation", "resolved"))
+    add_row("complaint_documents", complaint_id=other, filename="a.txt", object_key="k")
+    sql("UPDATE complaints SET created_at = '2020-01-02', resolved_at = '2020-01-04' WHERE id = %s", other)
+    with pool.connection() as conn:
+        touch_case(conn, mine)
+        assert [count_documents(conn, case) for case in (mine, other)] == [0, 1]
+        counts = case_counts(conn, day)
+    assert (counts["overdue_nov_count"], counts["avg_resolution_days"]) == (1, 2)
+    assert [changed.year == 2020 for changed in column("complaints", "updated_at")] == [False, True]
+
+
+def test_what_belongs_to_a_case_is_read_for_the_cases_asked_for(api_client):
+    from app.db import pool
+    from app.modules.complaints import queries
+
+    cases = [add_row("complaints", complaint_number=f"C-{n}") for n in range(2)]
+    for case in cases:
+        add_row("complaint_messages", complaint_id=case, body="Hello")
+        add_row("complaint_activity_log", complaint_id=case, action="Filed")
+        add_row("complaint_documents", complaint_id=case, filename="a.txt", object_key="k")
+        add_row("complaint_reinspections", complaint_id=case)
+    with pool.connection() as conn:
+        for rows in (queries.message_rows(conn, cases[1:], True), queries.activity_rows(conn, cases[1:], True),
+                     queries.document_rows(conn, cases[1:], True, True, ""), queries.reinspection_rows(conn, cases[1:])):
+            assert [row["complaint_id"] for row in rows] == cases[1:]
+
+
+def test_only_the_case_that_failed_its_visit_goes_back_to_reinspection(api_client):
+    from app.db import pool
+    from app.modules.complaints.queries import return_to_reinspection
+
+    _, failed = (add_row("complaints", complaint_number=f"C-{n}") for n in range(2))
+    with pool.connection() as conn:
+        return_to_reinspection(conn, failed)
+    assert [stage == "reinspection" for stage in column("complaints", "enforcement_stage")] == [False, True]
+
+
+def test_only_open_cases_are_counted_at_an_address(api_client):
+    from app.db import pool
+    from app.modules.complaints.queries import open_cases_by_address
+
+    for number, status in enumerate(("investigating", "resolved", "dismissed")):
+        add_row("complaints", complaint_number=f"C-{number}", status=status, subject_property_address="1 Main St")
+    with pool.connection() as conn:
+        assert open_cases_by_address(conn) == {"1 main st": 1}

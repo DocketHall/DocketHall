@@ -158,6 +158,12 @@ esac
         for right in ("packages: write", "id-token: write", "docker push"):
             self.assertNotIn(right, build)
 
+    def test_the_list_of_releases_is_checked_with_the_packages_of_the_app(self) -> None:
+        # v0.9.0 published nothing: the check imports the app, whose packages were installed only after it.
+        runs = [step.get("run", "") for step in yaml.safe_load(read(WORKFLOWS / "release.yml"))["jobs"]["verify"]["steps"]]
+        install = next(n for n, run in enumerate(runs) if "-r api/requirements-dev.txt" in run)
+        self.assertLess(install, next(n for n, run in enumerate(runs) if "supported_releases.py check" in run))
+
     def test_release_images_are_built_without_the_shared_cache(self) -> None:
         for name in ("api", "web"):
             settings = workflow_step("release.yml", "build", f"Build {name} image (local for Trivy scan)")["with"]
@@ -397,7 +403,7 @@ class ReleaseLagIssueTests(unittest.TestCase):
 
 
 class Release3Tests(unittest.TestCase):
-    def deploy(self, good_signature: bool = True, **env: str) -> tuple[subprocess.CompletedProcess, str]:
+    def deploy(self, good_signature: bool = True, running: bool = True, **env: str) -> tuple[subprocess.CompletedProcess, str]:
         deploy = read(SCRIPTS / "deploy.sh")
         images = deploy[deploy.index("# 3. Images"):deploy.index("# 4. Stop here")]
         rollout = deploy[deploy.index('echo "==> Deploying stack'):]
@@ -408,6 +414,7 @@ case "$*" in
   "pull "*api*) echo "Digest: {DIGESTS['api']}" ;;
   "pull "*web*) echo "Digest: {DIGESTS['web']}" ;;
   "stack deploy --help") echo "--detach" ;;
+  "service inspect "*) echo "{'the running version' if running else ''}" ;;
   "stack deploy "*) f=(${{@:1}}); for x in "${{f[@]}}"; do case "$x" in /*) cat "$x" >> "{tmp}/calls" ;; esac; done ;;
 esac
 """)
@@ -428,6 +435,11 @@ esac
             self.assertIn(f'image: "{image}"', calls)
             self.assertIn(f"--image {image} dockethall_{name}", calls)
         self.assertIn(f"--certificate-github-workflow-sha {COMMIT}", calls)
+        # The services of a new city are created from the checked images, and not updated at once.
+        _, calls = self.deploy(running=False)
+        for name, digest in DIGESTS.items():
+            self.assertIn(f'image: "ghcr.io/dockethall/dockethall-{name}:sha-{COMMIT}@{digest}"', calls)
+        self.assertNotIn("service update", calls)
         # upgrade.sh recognises the new containers by this part of the image name.
         self.assertIn('*":sha-${FULL_COMMIT}"*', read(SCRIPTS / "upgrade.sh"))
 

@@ -78,15 +78,15 @@ jobs:
         with:
           python-version: "3.15"
 
+      - name: Install the app's Python packages, which the next step imports, and the audit tool
+        run: pip install --require-hashes -r api/requirements-dev.txt
+
       - name: Refuse a release that is not listed, or whose database and backup were not saved
         if: startsWith(github.ref, 'refs/tags/')
         run: python scripts/supported_releases.py check "$GITHUB_REF_NAME"
 
       # Again, although CI did it: a tag can come weeks later, and a hole in a dependency may have become known since.
       # The two commands are those of ci.yml (tests/rules/test_release.py).
-      - name: Install the Python audit tool
-        run: pip install --require-hashes -r api/requirements-dev.txt
-
       - name: Audit Python dependencies
         # Temporary: CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9), a crash in Pillow's ImageMath divide/modulo.
         # No fixed release yet and our code does not call ImageMath. Remove once Pillow ships a fix.

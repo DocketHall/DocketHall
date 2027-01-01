@@ -17,15 +17,27 @@ API_IMAGE=dockethall-api-test:latest
 PG_IMAGE=postgres:16-alpine
 CLOCK=()
 # TEST_DAYS_AHEAD=400 runs the tests as they will run in 400 days, to find dates that stop working.
-if [ -n "${TEST_DAYS_AHEAD:-}" ]; then
+# TEST_SECONDS_AHEAD=5400 does the same for a time of day, such as the evening, when UTC is already on tomorrow.
+if [ -n "${TEST_DAYS_AHEAD:-}" ] && [ -n "${TEST_SECONDS_AHEAD:-}" ]; then
+  echo "Set TEST_DAYS_AHEAD or TEST_SECONDS_AHEAD, not both" >&2
+  exit 2
+fi
+if [ -n "${TEST_DAYS_AHEAD:-}${TEST_SECONDS_AHEAD:-}" ]; then
+  # Debian's libfaketime has a fault that ends each thread's wait for its turn at once, so the tests take five times as long.
+  # This builds 0.9.14, named by its commit, in which that is fixed. Git is also for the tests of the scripts that use it.
   docker build -q -t dockethall-test-later-api - >/dev/null <<< "FROM $API_IMAGE
 USER root
-RUN apt-get update -qq && apt-get install -qq -y libfaketime && ln -s /usr/lib/*/faketime/libfaketimeMT.so.1 /libfaketime.so"
+RUN apt-get update -qq && apt-get install -qq -y --no-install-recommends ca-certificates gcc git libc6-dev make \\
+ && git init -q /faketime && cd /faketime \\
+ && git fetch -q --depth 1 https://github.com/wolfcw/libfaketime c88b79b4e9cc1c94294037b4677b69185861c2a1 \\
+ && git checkout -q FETCH_HEAD && make -s -C src libfaketimeMT.so.1 && cp src/libfaketimeMT.so.1 /libfaketime.so"
   docker build -q -t dockethall-test-later-db - >/dev/null <<< "FROM $PG_IMAGE
 RUN apk add -q libfaketime && ln -s /usr/lib/faketime/libfaketimeMT.so.1 /libfaketime.so"
   API_IMAGE=dockethall-test-later-api PG_IMAGE=dockethall-test-later-db
-  CLOCK=(-e LD_PRELOAD=/libfaketime.so -e "FAKETIME=+${TEST_DAYS_AHEAD}d" -e FAKETIME_DONT_FAKE_MONOTONIC=1
+  AHEAD="${TEST_SECONDS_AHEAD:-${TEST_DAYS_AHEAD:-}d}"
+  CLOCK=(-e LD_PRELOAD=/libfaketime.so -e "FAKETIME=+$AHEAD" -e FAKETIME_DONT_FAKE_MONOTONIC=1
     -e NO_FAKE_STAT=1 -e FAKETIME_DISABLE_SHM=1)  # PostgreSQL ends when its processes share the lock for these
+  echo "For the tests it is $(docker run --rm "${CLOCK[@]}" "$API_IMAGE" date)."
 fi
 docker rm -f "$PG_NAME" >/dev/null 2>&1 || true
 docker network create "$NET_NAME" >/dev/null 2>&1 || true
@@ -67,6 +79,7 @@ docker run --rm --user root --network "$NET_NAME" \
   -e POSTGRES_DB=dockethall_test \
   -e POSTGRES_USER=dockethall \
   -e POSTGRES_PASSWORD=testpassword \
+  -e TEST_SHARD \
   ${CLOCK[@]+"${CLOCK[@]}"} \
   "$API_IMAGE" \
   "${COMMAND[@]}" "$@"

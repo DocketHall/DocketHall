@@ -18,6 +18,8 @@
 from __future__ import annotations
 
 import io
+import os
+import time
 
 from app.storage import document_bucket, document_storage
 from PIL import Image
@@ -31,7 +33,7 @@ def _make_png_bytes() -> bytes:
     return buf.getvalue()
 
 
-def test_admin_storage_list_delete_and_purge(admin_client, applicant_client, anon_client):
+def test_admin_storage_list_delete_and_purge(admin_client, applicant_client, anon_client, test_storage_dir):
     # Non-admin users without settings.manage should be denied
     assert anon_client.get("/api/backup/storage").status_code == 401
     assert applicant_client.get("/api/backup/storage").status_code == 403
@@ -75,6 +77,9 @@ def test_admin_storage_list_delete_and_purge(admin_client, applicant_client, ano
     # Seed an unreferenced orphan object directly in storage
     orphan_key = "agendas/9999/orphan_test_file.txt"
     document_storage().put_object(document_bucket(), orphan_key, io.BytesIO(b"orphan"), length=6, content_type="text/plain")
+    # On another date the clock of the files stays as it is, so say that this one was made now.
+    path, = test_storage_dir.rglob("orphan_test_file.txt")
+    os.utime(path, (time.time(),) * 2)
 
     # With grace_hours=24, newly created orphan shows as "recent"
     res_recent = admin_client.get("/api/backup/storage?grace_hours=24")

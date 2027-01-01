@@ -8,6 +8,7 @@ from dataclasses import dataclass, field
 import io
 
 from app.values.money import format_cents
+from tests.support.days import day
 from tests.support.payments import import_batch, ok, sql, uid
 from tests.support.pdf_samples import _pdf, office
 from tests.support.permits import permit_with_status, sign_up
@@ -196,7 +197,7 @@ def hearing_letters(admin, applicant) -> dict[str, Sample]:
         for n in range(1, 61)
     ]
     ok(admin.patch(url, json={"planning_data": {
-        "public_hearing_date": "2027-01-12", "hearing_time": "18:30", "hearing_place": "Council Chambers\n1 Town Sq",
+        "public_hearing_date": day(), "hearing_time": "18:30", "hearing_place": "Council Chambers\n1 Town Sq",
         "hearing_comments_to": "planning@oakridge.example", "abutting_owners": owners}}))
     rows = [(o["name"], o["address"], o["parcel_id"]) for o in owners]
     return {"hearing_letters_60_owners.pdf": Sample(_pdf(admin, f"{url}/neighbor-notices-pdf"), rows)}

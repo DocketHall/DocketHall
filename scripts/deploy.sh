@@ -343,17 +343,26 @@ UPDATE_SVCS="api worker web"
 for svc in $UPDATE_SVCS; do printf -v "BEFORE_${svc}" '%s' "$(service_spec "$svc")"; done
 docker stack deploy "${DEPLOY_FLAGS[@]}" "${STACK_FILES[@]}" "$STACK_NAME"
 
+# Docker refuses an update, and changes nothing, while it is still working on the service itself. Only that is tried again.
+update_service() {
+  local out try
+  for try in 1 2 3 4 5; do
+    if out="$(docker service update --detach=true --force --quiet --image "$1" "$2" 2>&1)"; then return 0; fi
+    case "$out" in *"update out of sequence"*) sleep "$try" ;; *) break ;; esac
+  done
+  printf '%s\n' "$out" >&2
+  return 1
+}
 # A freshly built image can have the name of the running one, so "stack deploy" sees no change: force those services.
+# One that was not there before has just been created from that image, and needs nothing more.
 # Never update a service twice: Docker remembers one earlier version, and could then only roll back to this new one.
 # shellcheck disable=SC2034  # read below through ${!IMAGE_VAR}
 IMAGE_worker="$IMAGE_api"
 for svc in $UPDATE_SVCS; do
   BEFORE_VAR="BEFORE_${svc}"
-  if [ -n "${!BEFORE_VAR}" ] && [ "${!BEFORE_VAR}" != "$(service_spec "$svc")" ]; then continue; fi
+  if [ -z "${!BEFORE_VAR}" ] || [ "${!BEFORE_VAR}" != "$(service_spec "$svc")" ]; then continue; fi
   IMAGE_VAR="IMAGE_${svc}"
-  docker service update --detach=true --force --quiet \
-    --image "${!IMAGE_VAR}" \
-    "${STACK_NAME}_${svc}" >/dev/null
+  update_service "${!IMAGE_VAR}" "${STACK_NAME}_${svc}"
 done
 
 echo

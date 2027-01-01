@@ -39,20 +39,23 @@ import SubmitSection from './apply/SubmitSection.jsx';
 import SupportingDocuments from './apply/SupportingDocuments.jsx';
 import { applicationAnswers } from './apply/applicationAnswers.js';
 import { applicationLabels, certification } from './apply/applicationLabels.js';
-import { missingDocuments } from './apply/missingDocuments.js';
+import { askedOfApplicant, missingDocuments } from './apply/missingDocuments.js';
 import { useAnswerCheck } from './apply/useAnswerCheck.js';
 import { useAnswers } from './apply/application.js';
 import { useApplicationForm } from './apply/useApplicationForm.js';
 import { useContractorCheck } from './apply/useContractorCheck.js';
 import { useApplicationLists, useOwnDetails, useStartingAnswers } from './apply/useLoadApplication.js';
 import { useSurveyNotice } from './apply/useSurveyNotice.js';
-import type { Draft, QueuedDoc } from './apply/application.js';
+import type { Application, Draft, QueuedDoc } from './apply/application.js';
 import type { ContractorCheck } from './detailTypes.js';
 import type { UserPayload } from '../../core/types.js';
 import type { CatalogType, CatalogUse } from './types.js';
 
 /** The chosen type and use, and what the type requires. */
-function useSelection(catalog: { types?: CatalogType[]; uses?: CatalogUse[] }, typeId: number | string, useId: number | string) {
+function useSelection(
+  catalog: { types?: CatalogType[]; uses?: CatalogUse[] },
+  { permit_type_id: typeId, permit_use_id: useId, performed_by: performedBy }: Application,
+) {
   const selectedType = useMemo(
     () => (catalog.types || []).find(t => String(t.id) === String(typeId)) || null,
     [catalog.types, typeId],
@@ -72,10 +75,11 @@ function useSelection(catalog: { types?: CatalogType[]; uses?: CatalogUse[] }, t
   );
 
   const selectedUse = useMemo(
-    () => availableUses.find(u => String(u.id) === String(useId)) || null,
-    [availableUses, useId],
+    () => askedOfApplicant(availableUses.find(u => String(u.id) === String(useId)) || null, isAnnualLicense, performedBy),
+    [availableUses, useId, isAnnualLicense, performedBy],
   );
-  return { selectedType, selectedUse, availableUses, isAnnualLicense, isReq };
+  const contractorInsures = !isAnnualLicense && Boolean(selectedUse?.requires_coi);
+  return { selectedType, selectedUse, availableUses, isAnnualLicense, isReq, contractorInsures };
 }
 
 const namedBy = (link: URLSearchParams) => ({ typeId: Number(link.get('type')) || null, useId: Number(link.get('use')) || null });
@@ -126,12 +130,12 @@ export default function PermitApplyPage({ fromQueue, onNavigate, me = null }: Pe
   const { form, save } = useApplicationForm({ start, setStart, draft, setDraft, forSomeoneElse, fromQueue, setChecking, onNavigate });
   const { attach, register, busy, error } = form;
   useOwnDetails({ form, me, wanted: !forSomeoneElse, contractorsOn, setStart });
-  const { headingRef, check, change } = useAnswerCheck(form, checking, setChecking);
 
   const answers = useAnswers(form);
   const surveyNotice = useSurveyNotice(answers.property_address, answers.parcel_id);
   const { contractorCheck, checkLicense } = useContractorCheck(answers, contractorsOn);
-  const { selectedType, selectedUse, availableUses, isAnnualLicense, isReq } = useSelection(catalog, answers.permit_type_id, answers.permit_use_id);
+  const { selectedType, selectedUse, availableUses, isAnnualLicense, isReq, contractorInsures } = useSelection(catalog, answers);
+  const { headingRef, check, change } = useAnswerCheck(form, checking, setChecking, contractorInsures);
   // The email of the applicant's own account is a way to reply.
   const needsContact = Boolean(me) && !forSomeoneElse && !me?.email;
   const showProperty = !isAnnualLicense || PROPERTY_FIELDS.some(isReq);

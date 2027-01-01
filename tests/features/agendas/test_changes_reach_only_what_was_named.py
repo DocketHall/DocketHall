@@ -9,6 +9,7 @@ from tests.support.accounts import make_user, sign_in
 from tests.support.agendas import COMING, finalize, get_agenda, make_agenda
 from tests.support.mailbox import working_mail
 from tests.support.payments import ok, sql
+from tests.support.rows import add_row, column
 
 URL = "/api/agendas"
 
@@ -197,6 +198,15 @@ def test_what_is_known_of_a_proposal_and_its_sender_is_their_own(api_client):
         assert [queries.count_submission_documents(conn, proposal) for proposal in (waiting, mine)] == [0, 2]
 
 
+def test_deleting_a_proposal_deletes_the_contents_of_its_own_files(api_client):
+    from app.modules.agendas.submission_queries import submission_file_keys
+
+    mine, theirs = proposals_with_files()
+    sql("UPDATE council_submission_documents SET object_key = filename")
+    with pool.connection() as conn:
+        assert [sorted(submission_file_keys(conn, n)) for n in (mine, theirs)] == [["mine-declined.pdf", "mine-pending.pdf"], ["theirs-declined.pdf", "theirs-pending.pdf"]]
+
+
 def test_the_text_of_a_meeting_is_its_own(api_client):
     from app.modules.agendas.submission_queries import body_of_agenda, title_body_and_day
 
@@ -216,3 +226,89 @@ def test_one_of_two_files_of_a_proposal_is_decided_on(api_client):
     with pool.connection() as conn:
         for look in (submission_queries.document_to_approve, submission_queries.lock_document_to_decline):
             assert [look(conn, mine, file)["filename"] for file in files] == list(names)
+
+
+def three_files(client):
+    """(agenda, item, file) for two items of one agenda, and for the item of another."""
+    from app.modules.agendas.item_document_queries import insert_document
+
+    one, other = make_agenda(client, "Paving", "Parks"), make_agenda(client, "Salt")
+    places = [(one["id"], one["items"][0]["id"]), (one["id"], one["items"][1]["id"]), (other["id"], other["items"][0]["id"])]
+    with pool.connection() as conn:
+        return [(*place, insert_document(conn, {
+            "agenda_item_id": place[1], "position": 1, "title": f"File {n}", "filename": f"{n}.pdf", "content_type": "application/pdf",
+            "size_bytes": 1, "sha256": "", "object_key": f"key-{n}"})) for n, place in enumerate(places)]
+
+
+def test_a_file_is_found_only_on_its_own_item_and_agenda(admin_client):
+    from app.modules.agendas.item_document_queries import document_of_item, lock_document
+
+    files = three_files(admin_client)
+    agenda, item, file = files[0]
+    with pool.connection() as conn:
+        for find in (document_of_item, lock_document):
+            assert [find(conn, *asked)["id"] for asked in files] == [asked[2] for asked in files]
+            for wrong in ((agenda, item, files[1][2]), (agenda, files[1][1], file), (files[2][0], item, file)):
+                assert find(conn, *wrong) is None
+
+
+def test_copying_or_archiving_an_item_takes_only_its_own_files(admin_client):
+    from app.modules.agendas.item_document_queries import documents_to_archive, documents_to_copy
+
+    files = three_files(admin_client)
+    with pool.connection() as conn:
+        for taken in (documents_to_copy, documents_to_archive):
+            assert [[row["title"] for row in taken(conn, item)] for _, item, _ in files] == [["File 0"], ["File 1"], ["File 2"]]
+
+
+def test_a_new_version_replaces_only_its_own_file(admin_client):
+    from app.modules.agendas.item_document_queries import replace_document_file
+
+    with pool.connection() as conn:
+        replace_document_file(conn, three_files(admin_client)[1][2], object_key="new", size_bytes=2, sha256="")
+    assert column("agenda_documents", "object_key") == ["key-0", "new", "key-2"]
+
+
+def test_a_title_and_the_sizes_of_pdfs_are_those_of_the_one_asked_for(admin_client):
+    from app.modules.agendas.queries import finalized_agenda_list, item_title
+
+    meetings = [make_agenda(admin_client, title) for title in ("Paving", "Salt")]
+    for size, meeting in enumerate(meetings, 1):
+        finalize(admin_client, meeting["id"])
+        sql("DELETE FROM agenda_pdf_sizes WHERE agenda_id = %s", meeting["id"])
+        sql("INSERT INTO agenda_pdf_sizes (agenda_id, kind, size_bytes) VALUES (%s, 'agenda', %s)", meeting["id"], size)
+    with pool.connection() as conn:
+        assert [item_title(conn, meeting["items"][0]["id"]) for meeting in meetings] == ["Paving", "Salt"]
+        sizes = {row["id"]: row["pdf_sizes"] for row in finalized_agenda_list(conn, 10, 0)}
+    assert sizes == {meeting["id"]: {"agenda": size} for size, meeting in enumerate(meetings, 1)}
+
+
+def test_only_council_members_are_offered_for_the_roll_call(api_client):
+    from app.modules.agendas.queries import council_usernames, member_accounts
+
+    member, former, clerk = make_user("council_member"), make_user("council_member"), make_user("non_admin_staff")
+    sql("UPDATE users SET is_active = FALSE WHERE id = %s", former["id"])
+    add_row("council_submissions", title="From before names were kept")
+    with pool.connection() as conn:
+        assert council_usernames(conn) == [member["username"]]
+        known = {row["sign_in_name"] for row in member_accounts(conn)}
+    assert known == {member["username"], former["username"]} and clerk["username"] not in known
+
+
+def test_the_days_of_a_board_leave_out_a_meeting_without_a_date(api_client):
+    from app.modules.agendas.queries import meeting_days
+
+    add_row("agendas", title="Undated", body="City Council")
+    with pool.connection() as conn:
+        assert meeting_days(conn, "City Council") == set()
+
+
+def test_a_decided_proposal_waits_for_staff_only_while_a_file_of_it_does(api_client):
+    from app.modules.agendas.queries import submissions_to_review
+
+    pending, _decided, with_file = (add_row("council_submissions", title=title, status=status) for title, status in (
+        ("Crosswalk", "pending"), ("Bench", "declined"), ("Lamp", "accepted")))
+    add_row("council_submission_documents", submission_id=with_file, title="Plan", filename="plan.pdf", content_type="application/pdf",
+            size_bytes=1, sha256="", object_key="k", approval_status="pending")
+    with pool.connection() as conn:
+        assert {row["id"] for row in submissions_to_review(conn, 10, 0)} == {pending, with_file}

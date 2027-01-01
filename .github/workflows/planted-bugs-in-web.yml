@@ -1,0 +1,107 @@
+name: Planted bugs in the web app
+
+# Not a check that a pull request must pass: it changes a copy of the web app and reports which changes no test noticed,
+# and on main opens an issue that lists them. See "Planted bugs" in web/src/test/README.md. Budget: three jobs of at most
+# 45 minutes each and a short one for the issue, once a week.
+on:
+  schedule:
+    - cron: "47 8 * * 0"
+  workflow_dispatch:
+    inputs:
+      week:
+        description: "Which week's files to take, as a number (blank: this week's)"
+        default: ""
+      minutes:
+        description: "Stop after this many minutes, 35 at most"
+        default: "30"
+  pull_request:  # a short run, to show that a change to the tool itself works
+    paths: ["web/scripts/plantBugs*.mjs", .github/workflows/planted-bugs-in-web.yml]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plant:
+    name: plant (${{ matrix.area }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        area: [money, sign-in, permits]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+        working-directory: web
+      - name: Plant this week's bugs, and list in the job summary those that no test noticed
+        working-directory: web
+        env:
+          AREA: ${{ matrix.area }}
+          WEEK: ${{ inputs.week }}
+          MINUTES: ${{ inputs.minutes || (github.event_name == 'pull_request' && '8' || '30') }}
+        run: >-
+          node scripts/plantBugs.mjs --area "$AREA" ${WEEK:+--week "$WEEK"} --minutes "$MINUTES" --workers 4
+          --save "planted/$AREA.json"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: planted-in-web-${{ matrix.area }}
+          path: web/planted/${{ matrix.area }}.json
+          if-no-files-found: error
+          overwrite: true # a job that is run again replaces its own
+          retention-days: 14
+
+  # A run with bugs that got past is still green, so without an issue nobody reads them. It runs when an area failed too.
+  report:
+    needs: plant
+    if: >-
+      ${{ !cancelled() && github.ref == 'refs/heads/main'
+      && (github.event_name == 'schedule' || github.event_name == 'workflow_dispatch') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "26"
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: planted-in-web-*
+          path: planted
+          merge-multiple: true
+      - name: Put the areas' results together
+        id: issue
+        env:
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          WEEK: ${{ inputs.week }}
+        run: node web/scripts/plantBugs.mjs --issue planted --body issue.md ${WEEK:+--week "$WEEK"} >> "$GITHUB_OUTPUT"
+      - name: Open or update this week's issue
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          TITLE: ${{ steps.issue.outputs.title }}
+          OPEN: ${{ steps.issue.outputs.open }}
+        run: |
+          # Only an issue this workflow opened counts, whatever other people name theirs.
+          issue="$(gh issue list --state open --app github-actions --limit 100 --json number,title \
+            --jq '[.[] | select(.title == env.TITLE)][0].number // empty')"
+          if [ -n "$issue" ]; then
+            gh issue edit "$issue" --body-file issue.md
+          elif [ "$OPEN" = "true" ]; then
+            gh issue create --title "$TITLE" --body-file issue.md
+          fi

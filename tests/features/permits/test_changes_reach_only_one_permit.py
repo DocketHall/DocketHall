@@ -22,6 +22,7 @@ from app.refusals import Conflict
 from tests.support.payments import make_bill, make_permit, ok, sql, uid
 from tests.support.permits import make_contractor, set_status
 from tests.support.questions import agree
+from tests.support.rows import add_row, column
 
 
 @pytest.fixture()
@@ -62,6 +63,41 @@ def test_a_hearing_marks_only_its_own_permit_as_changed(two):
     with pool.connection() as conn:
         mark_updated(conn, two[1]["id"])
     assert (stored(two[0], "updated_at").year, stored(two[1], "updated_at").year > 2020) == (2020, True)
+
+
+def test_a_permit_that_does_not_exist_is_not_locked(two):
+    from app.modules.permits.queries import lock_permit
+
+    with pool.connection() as conn:
+        assert lock_permit(conn, two[1]["id"])
+        assert not lock_permit(conn, max(permit["id"] for permit in two) + 1)
+
+
+def test_links_are_looked_up_by_permit(admin_client, applicant_client, two):
+    from app.modules.permits.queries import count_links, insert_link, permit_to_link
+
+    source, target = two
+    apart = make_permit(admin_client, applicant_client)
+    with pool.connection() as conn:
+        insert_link(conn, source["id"], target["id"], "related", "")
+        assert [count_links(conn, permit["id"]) for permit in (source, target, apart)] == [1, 1, 0]
+        assert [permit_to_link(conn, permit["id"])["permit_number"] for permit in two] == [permit["permit_number"] for permit in two]
+
+
+def test_the_staff_list_leaves_out_drafts(two):
+    from app.modules.permits.queries import received_permits
+
+    set_status(two[1], "draft")
+    with pool.connection() as conn:
+        assert [row["id"] for row in received_permits(conn, limit=10, offset=0)] == [two[0]["id"]]
+
+
+def test_a_search_for_permits_to_link_finds_only_those_that_match(two):
+    from app.modules.permits.queries import permits_to_link
+
+    with pool.connection() as conn:
+        found = permits_to_link(conn, two[0]["permit_number"], 0, of_everyone=True)
+    assert [row["id"] for row in found] == [two[0]["id"]]
 
 
 def inspection(permit, result="scheduled"):
@@ -156,6 +192,19 @@ def test_a_permit_was_sent_in_when_its_own_log_says(api_client):
         assert [permit_row(conn, permit)["submitted_at"].month for permit in ids] == [2, 3]
 
 
+def test_a_new_calculation_replaces_only_the_fees_of_its_own_permit(two):
+    from app.modules.permits.fees.totals import remove_superseded_fees
+
+    other, permit = two
+    for charged in (other, permit):
+        add_row("permit_fee_entries", permit_id=charged["id"], entry_type="fee", description="Plan Review Fee (65%)", amount_cents=charged["id"])
+    with pool.connection() as conn:
+        removed = [row["amount_cents"] for row in remove_superseded_fees(conn, permit["id"], "clerk") if row["description"].startswith("Plan")]
+    assert removed == [permit["id"]]
+    left = sql("SELECT array_agg(permit_id) FROM permit_fee_entries WHERE description LIKE 'Plan Review%%'")[0]
+    assert left == [other["id"]]
+
+
 def test_only_what_is_required_and_not_done_is_missing():
     from app.modules.permits.loading import _missing
 
@@ -244,3 +293,57 @@ def test_the_least_surcharge_is_due_only_for_work_with_a_value_or_a_fee():
 
     cfg = {"surcharge_rate": 0.0005, "min_surcharge": 1.0}
     assert [_surcharge(cfg, _Sorted(), value, charged) for value, charged in ((0, 0), (1, 0), (0, 1))] == [0, 100, 100]
+
+
+# ------------------------------------------------------------------ contractors
+
+
+def test_each_contractor_and_document_is_found_by_its_own_number(admin_client):
+    from app.modules.permits.contractors import queries
+
+    contractors = [make_contractor(admin_client, business_name=f"Builder {n}") for n in range(2)]
+    ids, numbers = [c["id"] for c in contractors], [c["license_number"] for c in contractors]
+    files = [add_row("contractor_documents", contractor_id=contractor, filename=f"{n}.pdf", object_key=f"key-{n}", doc_category="License")
+             for n, contractor in enumerate((*ids, ids[1]))]
+    with pool.connection() as conn:
+        for find in (queries.contractor, queries.license_of_contractor, queries.lock_contractor_to_delete):
+            assert [find(conn, n)["license_number"] for n in ids] == numbers
+        assert not queries.lock_contractor(conn, max(ids) + 1)
+        assert [queries.lock_contractor_insurance(conn, n)["business_name"] for n in ids] == ["Builder 0", "Builder 1"]
+        assert [queries.count_documents(conn, n) for n in ids] == [1, 2]
+        assert [queries.lock_document_keys(conn, n) for n in ids] == [["key-0"], ["key-1", "key-2"]]
+        for find in (queries.document_to_download, queries.document_to_check):
+            assert [find(conn, ids[1], n)["filename"] for n in files[1:]] == ["1.pdf", "2.pdf"]
+            assert find(conn, ids[0], files[1]) is None
+        assert queries.toggle_superseded(conn, ids[0], files[1]) is None
+        assert queries.toggle_superseded(conn, ids[1], files[1])["filename"] == "1.pdf"
+    assert column("contractor_documents", "is_superseded") == [False, True, False]
+    with pool.connection() as conn:
+        assert queries.delete_document(conn, ids[0], files[1]) is None
+        assert queries.delete_document(conn, ids[1], files[1])["filename"] == "1.pdf"
+        queries.delete_documents_of_file(conn, ids[1], "key-0")
+        assert queries.delete_contractor(conn, ids[1])["license_number"] == numbers[1]
+    assert (column("contractor_licenses", "id"), column("contractor_documents", "id")) == (ids[:1], files[:1])
+
+
+def test_an_account_is_offered_only_a_registration_that_no_account_has(admin_client):
+    from app.modules.permits.contractors import queries
+    from tests.support.accounts import make_user
+
+    _, free = (make_contractor(admin_client, email="Pat@example.com", business_name=name) for name in ("Oakwood", "Elmwood"))
+    with pool.connection() as conn:
+        conn.execute("UPDATE contractor_licenses SET user_id = %s WHERE id <> %s", (make_user("applicant")["id"], free["id"]))
+        for look in (queries.unclaimed_contractor, queries.lock_unclaimed_contractor):
+            assert look(conn, "pat@example.com")["id"] == free["id"]
+        found = queries.active_contractors(conn, "elmwood", limit=10, offset=0)
+    assert [row["id"] for row in found] == [free["id"]]
+
+
+def test_a_contractors_document_without_a_file_has_nothing_to_delete(admin_client):
+    from app.modules.permits.contractors.queries import lock_document_keys
+
+    contractor = make_contractor(admin_client)["id"]
+    for key in ("", "key"):
+        add_row("contractor_documents", contractor_id=contractor, filename="a.pdf", object_key=key, doc_category="License")
+    with pool.connection() as conn:
+        assert lock_document_keys(conn, contractor) == ["key"]

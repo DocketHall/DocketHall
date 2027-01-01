@@ -20,7 +20,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, serveApi } from '../../../test/api.js';
 import SpotOrdersPanel from '../SpotOrdersPanel.jsx';
-import { rowAction } from '../../../test/rowMenu.js';
+import { findRowAction, rowAction } from '../../../test/rowMenu.js';
 
 const mockApi = vi.fn();
 const mockConfirm = vi.fn();
@@ -349,7 +349,7 @@ describe('changing a reservation', () => {
     fireEvent.change(screen.getByLabelText(/^Refund check number/), { target: { value: '9001' } });
     fireEvent.click(screen.getByRole('button', { name: 'Keep reservation' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
-    press('Cancel & refund Marina A3');
+    fireEvent.click(await findRowAction('Cancel & refund Marina A3')); // the page stays hidden for a moment after the dialog is gone
     expect(screen.getByLabelText(/^Refund receipt number/)).toHaveValue('');
   });
 

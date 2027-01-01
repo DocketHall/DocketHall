@@ -144,7 +144,7 @@ def test_a_new_agenda_starts_at_the_citys_time_and_its_log_says_who_made_it(admi
     from app.ai_assistant.proposals import resolve_action
 
     assert admin_client.put("/api/agendas/preferences", json={"meeting_time": "7:15 PM"}).status_code == 200
-    asked = {"title": "Regular", "meeting_date": "2027-01-12"}
+    asked = {"title": "Regular", "meeting_date": day()}
     assert resolve_action("create_agenda", asked, [])[0]["meeting_time"] == "7:15 PM"
     assert resolve_action("create_agenda", {**asked, "meeting_time": "5:00 PM"}, [])[0]["meeting_time"] == "5:00 PM"
     made = done("create_agenda", **asked)

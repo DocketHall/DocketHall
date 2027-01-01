@@ -93,8 +93,8 @@ def delete_agenda(conn: Conn, agenda_id: int) -> None:
 def lock_agendas_to_publish(conn: Conn) -> list[int]:
     """Agendas whose scheduled time has come, without those another process is publishing."""
     rows = conn.execute(
-        "SELECT id FROM agendas WHERE scheduled_publish_at IS NOT NULL AND scheduled_publish_at <= now() "
-        "AND finalized_at IS NULL ORDER BY id FOR UPDATE SKIP LOCKED"
+        "SELECT id FROM agendas WHERE scheduled_publish_at IS NOT NULL "  # harmless: a missing time is not <= now() either
+        "AND scheduled_publish_at <= now() AND finalized_at IS NULL ORDER BY id FOR UPDATE SKIP LOCKED"
     ).fetchall()
     return [r["id"] for r in rows]
 
