@@ -43,7 +43,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { FormEvent } from 'react';
 import { useForm } from 'react-hook-form';
-import type { DefaultValues, FieldValues, Path, PathValue } from 'react-hook-form';
+import type { DefaultValues, FieldValues, Path, PathValue, UseFormRegister } from 'react-hook-form';
 import { changedRecordFields, openedAfterRefresh } from './recordForm.js';
 import { useUnsavedChanges } from './unsavedChanges.js';
 
@@ -77,13 +77,39 @@ interface AppFormOptions<T, Answer> {
   done?: (answer: Answer, values: T) => unknown;
 }
 
+/**
+ * Connect a field without writing what it holds already. The library writes the value of every field as it is drawn,
+ * blank ones too. When a dialog opens on such a field, VoiceOver then starts again at the field, and one time in five
+ * it never says the name of the dialog.
+ */
+function connectQuietly(el: unknown, connect: () => void) {
+  if (!(el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement)) return connect();
+  const own = Object.getOwnPropertyDescriptor(el, 'value'); // React keeps one on each field
+  const { get, set } = own ?? Object.getOwnPropertyDescriptor(Object.getPrototypeOf(el), 'value')!;
+  Object.defineProperty(el, 'value', {
+    configurable: true,
+    get,
+    set(value: unknown) { if (String(value ?? '') !== get!.call(el)) set!.call(el, value); },
+  });
+  try {
+    connect();
+  } finally {
+    if (own) Object.defineProperty(el, 'value', own);
+    else delete (el as { value?: string }).value;
+  }
+}
+
 export type AppForm<T extends FieldValues> = ReturnType<typeof useAppForm<T, unknown>>;
 
 export function useAppForm<T extends FieldValues, Answer>({
   values, record = null, blankAfter = false, within = '', guarded = true, send, done,
 }: AppFormOptions<T, Answer>) {
-  const { register, control, getValues, setValue, reset, formState } = useForm<T>({ defaultValues: values as DefaultValues<T> });
+  const { register: connect, control, getValues, setValue, reset, formState } = useForm<T>({ defaultValues: values as DefaultValues<T> });
   const { isDirty: dirty } = formState;
+  const [register] = useState((): UseFormRegister<T> => (name, options) => {
+    const field = connect(name, options);
+    return { ...field, ref: (el: unknown) => connectQuietly(el, () => field.ref(el)) };
+  });
   const element = useRef<HTMLFormElement>(null);
   const [attach] = useState(() => (el: HTMLFormElement | null) => { element.current = el; });
   const [error, setError] = useState<unknown>(null);

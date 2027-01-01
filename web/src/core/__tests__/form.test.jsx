@@ -62,6 +62,23 @@ it('sends what was changed, with what it was before, and then counts as saved', 
   expect(box('Name')).toHaveValue('Elm');
 });
 
+// VoiceOver starts again at a field that is written to as a dialog opens on it, and leaves out the dialog's name.
+it('writes to a field as it is drawn only where the field does not hold the value yet', () => {
+  const proto = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+  const written = [];
+  Object.defineProperty(HTMLInputElement.prototype, 'value', { ...proto, set(value) { written.push([this.name, value]); proto.set.call(this, value); } });
+  try {
+    render(<Editor values={{ ...SAVED, name: '', kind: 'b', extra: 'y' }} />);
+  } finally {
+    Object.defineProperty(HTMLInputElement.prototype, 'value', proto);
+  }
+  expect(written.filter(([name]) => name === 'name')).toEqual([]);
+  expect(written).toContainEqual(['extra', 'y']);
+  expect(box('Extra')).toHaveValue('y');
+  type('Name', 'Elm');
+  expect(form.getValues('name')).toBe('Elm');
+});
+
 it('takes newer values, but not over what was typed', async () => {
   const { rerender } = render(<Editor />);
   type('Name', 'Elm');
