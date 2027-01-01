@@ -66,7 +66,16 @@ export default function AttendanceCard({
           <label htmlFor="minutes-attendance">Attendance / Roll Call</label>
           {members.length > 0 && !attendance.trim() && (
             <div className="gap-below-sm">
-              <button type="button" className="btn sm" onClick={() => form.set('minutes_attendance', everyonePresent(members))}>Everyone Present</button>
+              <button
+                type="button"
+                className="btn sm"
+                onClick={() => {
+                  form.set('minutes_attendance', everyonePresent(members));
+                  document.getElementById('minutes-attendance')?.focus(); // this button goes, and the next thing is to move names
+                }}
+              >
+                Everyone Present
+              </button>
               <span className="muted small-text gap-left">Then move anyone who was away to &ldquo;Absent&rdquo;.</span>
             </div>
           )}
