@@ -131,6 +131,22 @@ describe('public entry page', () => {
     expect(document.activeElement).not.toContainElement(screen.getByRole('contentinfo'));
   });
 
+  it('confirms nothing for somebody who answers "Not now", and lets the answer be put away', async () => {
+    me = () => jsonResponse({ id: 5, username: 'pat', email: 'pat@example.com', role: 'applicant', permissions: [] });
+    await openHome('/#verify_email=abcdefghijklmnop1234');
+    fireEvent.click(within(await screen.findByRole('region', { name: 'Confirm your email address' })).getByRole('button', { name: 'Not now' }));
+    expect(screen.queryByRole('region', { name: 'Confirm your email address' })).toBeNull();
+    expect(calls.some(([p]) => p === '/api/email-verification/confirm')).toBe(false);
+    act(() => roots.splice(0).forEach((root) => root.unmount()));
+
+    await openHome('/#verify_email=abcdefghijklmnop1234');
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm email address' }));
+    await screen.findByText(/verified successfully/);
+    expect(screen.queryByRole('region', { name: 'Confirm your email address' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }));
+    expect(screen.queryByText(/verified successfully/)).toBeNull();
+  });
+
   it('keeps the email confirmation for after sign-in without putting its code in an address', async () => {
     await openHome('/#verify_email=abcdefghijklmnop1234');
     const banner = await screen.findByRole('region', { name: 'Confirm your email address' });
