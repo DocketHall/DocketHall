@@ -15,6 +15,7 @@
 
 """Which bills and accounts a change to the ledger reaches, and which it leaves alone."""
 
+from datetime import UTC, datetime
 
 import pytest
 
@@ -436,6 +437,20 @@ def test_a_new_account_number_moves_a_bill_as_the_type_it_has_itself(admin_clien
         for bill in (water, water, fine, fine):
             change_bill(conn, bill["id"], {"account_number": "W-1", "payment_status": "unpaid"})
     assert (column(fine, "utility_account_id"), column(water, "utility_account_id")) == (None, made)
+
+
+def test_a_statement_counts_as_sent_only_once_its_own_letter_went_out(admin_client):
+    from app.payments.bill_queries import NOT_SENT_YET
+
+    printed, going, cancelled, no_address = (
+        make_bill(admin_client, bill_type="utility", payer_email=email) for email in ("a@example.com", "b@example.com", "c@example.com", "")
+    )
+    sql("UPDATE municipal_bills SET notice_held = TRUE")
+    set_on_bill(printed["id"], mailed_at=datetime.now(UTC), mail_job_id="ltr_1", mail_status="delivered")
+    set_on_bill(going["id"], mailed_at=None, mail_job_id="ltr_2", mail_status="submitting")
+    set_on_bill(cancelled["id"], mailed_at=datetime.now(UTC), mail_job_id="ltr_3", mail_status="canceled")
+    waiting = sql(f"SELECT array_agg(id ORDER BY id) FROM municipal_bills WHERE {NOT_SENT_YET}")[0]
+    assert waiting == [going["id"], cancelled["id"]] and no_address["id"] not in waiting
 
 
 def test_an_account_has_its_own_number_and_balance(admin_client):

@@ -420,3 +420,33 @@ def test_of_the_changed_tests_those_named_for_the_same_part_come_first():
     rank = plant_bugs.closeness({"tests/features/payments/test_a.py", "tests/platform/test_b.py"})
     files = ["features/payments/test_a.py", "platform/test_b.py", "features/payments/test_c.py", "platform/test_d.py"]
     assert [rank(a_bug(), f"tests/{file}::test_x") for file in files] == [0, 1, 2, 3]
+
+
+def with_constants(root):
+    """An app in which one function uses a constant directly and another through a constant made from it. Gives a bug in the first."""
+    files = {
+        "parts.py": "IS_OPEN = 1 < 2\n_OWN = 1 < 3\n\ndef own():\n    return _OWN\n",
+        "lists.py": "from .parts import IS_OPEN\nOVERDUE = (IS_OPEN,\n           2)\n\ndef direct():\n    if True:\n        return IS_OPEN\n",
+        "fees.py": "from . import lists\n\ndef indirect():\n    return lists.OVERDUE\n\ndef other():\n    _OWN = 3\n    return _OWN\n",
+    }
+    (root / "api/app").mkdir(parents=True)
+    for name, source in files.items():
+        (root / "api/app" / name).write_text(source, encoding="utf-8")
+    return plant_bugs.bugs_in("api/app/parts.py", files["parts.py"].encode())
+
+
+def test_a_constant_is_followed_to_the_lines_that_use_it(tmp_path):
+    is_open, own = with_constants(tmp_path)
+    assert plant_bugs.uses_of(is_open, tmp_path) == {"api/app/lists.py": {7}, "api/app/fees.py": {4}}
+    assert plant_bugs.uses_of(own, tmp_path) == {"api/app/parts.py": {5}}  # a private name means something only in its own file
+
+
+def test_a_bug_in_a_constant_is_tried_with_the_tests_that_use_it(tmp_path, monkeypatch):
+    bug, _ = with_constants(tmp_path)
+    uses = plant_bugs.uses_of(bug, tmp_path)
+    monkeypatch.setattr(plant_bugs, "uses_of", lambda _: uses)
+    ran = {"api/app/parts.py": {1: {"", "first_to_import|run"}}, "api/app/lists.py": {7: {"a|run"}}, "api/app/fees.py": {4: {"b|run", "c|setup"}}}
+    tests = plant_bugs.Tests({"first_to_import": 0.1, "a": 1.0, "b": 2.0, "c": 0.5, "unrelated": 0.1}, [], ran)
+    assert tests.for_bug(bug) == ["a", "b", "c"]
+    nobody = plant_bugs.Tests({"unrelated": 0.1}, [], {"api/app/parts.py": {1: {""}}})
+    assert nobody.for_bug(bug) == ["unrelated"]  # no test runs a use: any may notice

@@ -53,6 +53,7 @@ from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from functools import cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -594,6 +595,66 @@ def closeness(changed_tests: set[str]) -> Callable[[Bug, str], int]:
     return rank
 
 
+# ------------------------------------------------------------------ constants
+
+
+@cache
+def _parsed(file: Path) -> tuple[str, ast.Module]:
+    source = file.read_text(encoding="utf-8")
+    return source, ast.parse(source)
+
+
+def _constants(module: ast.Module) -> Iterator[tuple[str, range]]:
+    """The name and the lines of each value that a file sets as it is imported."""
+    for node in module.body:
+        for target in node.targets if isinstance(node, ast.Assign) else [node.target] if isinstance(node, ast.AnnAssign) else []:
+            if isinstance(target, ast.Name):
+                yield target.id, range(node.lineno, (node.end_lineno or node.lineno) + 1)
+
+
+def _lines_naming(name: str, module: ast.Module) -> Iterator[range]:
+    """The statements that use this name, without the blocks inside them."""
+    for node in ast.walk(module):
+        if not isinstance(node, ast.stmt):
+            continue
+        own: list[ast.AST] = [child for child in ast.iter_child_nodes(node) if not isinstance(child, ast.stmt)]
+        named = any((isinstance(n, ast.Name) and n.id == name) or (isinstance(n, ast.Attribute) and n.attr == name) for child in own for n in ast.walk(child))
+        if named:
+            inside = [child.lineno for child in ast.iter_child_nodes(node) if isinstance(child, ast.stmt)]
+            yield range(node.lineno, min(inside) if inside else (node.end_lineno or node.lineno) + 1)
+
+
+@cache
+def uses_of(bug: Bug, root: Path = ROOT) -> dict[str, set[int]]:
+    """The lines that use the constant a bug is in, by file. Nothing for a bug anywhere else.
+
+    The constant itself is set while the app is imported, so what ran its line says nothing about which tests need it.
+    A constant made from it is followed to its own uses.
+    """
+    uses: dict[str, set[int]] = defaultdict(set)
+    if not (root / bug.path).is_file():
+        return uses
+    waiting = [(bug.path, name) for name, lines in _constants(_parsed(root / bug.path)[1]) if bug.line in lines]
+    seen = set(waiting)
+    while waiting:
+        path, name = waiting.pop()
+        files = [root / path] if name.startswith("_") else sorted((root / "api/app").rglob("*.py"))
+        for file in files:
+            source, module = _parsed(file)
+            if name not in source:
+                continue
+            where = file.relative_to(root).as_posix()
+            constants = list(_constants(module))
+            for lines in _lines_naming(name, module):
+                made = [(where, other) for other, its_lines in constants if lines.start in its_lines]
+                if made:
+                    waiting += [found for found in made if found not in seen]
+                    seen.update(made)
+                else:
+                    uses[where].update(lines)
+    return uses
+
+
 # ------------------------------------------------------------------ inside pytest (loaded with -p plant_bugs)
 
 _reports: dict[str, dict] = {}
@@ -651,7 +712,13 @@ class Tests:
     rank: Callable[[Bug, str], int] = _any_order
 
     def contexts(self, bug: Bug) -> set[str]:
-        """What ran this statement, as coverage names it. For a program in its own process, what ran the file that starts it."""
+        """What ran this statement, as coverage names it.
+
+        For a program in its own process, what ran the file that starts it. For a constant, what ran the lines that use it.
+        """
+        using = {c for path, lines in uses_of(bug).items() for line in lines for c in self.by_line.get(path, {}).get(line, ()) if c.strip("|")}
+        if using:
+            return using
         ran = self.by_line.get(bug.path, {})
         starter = self.by_line.get(STARTED_BY.get(bug.path, ""), {})
         started = {c for found in starter.values() for c in found if c.endswith("|run")}
@@ -1017,7 +1084,7 @@ def _measure(changes: Changes, to: Path, processes: int) -> None:
     with tempfile.TemporaryDirectory(prefix="planted-bugs-") as made:
         work = Path(made)
         tests = try_unchanged(_copy(ROOT, work / "unchanged"), work, [], processes)
-    save_measured(tests, {bug.path for bug in changes.bugs}, to)
+    save_measured(tests, {path for bug in changes.bugs for path in (bug.path, *uses_of(bug))}, to)
     print(f"{len(tests.seconds)} tests pass and {len(tests.failing)} fail on the unchanged app")
 
 
