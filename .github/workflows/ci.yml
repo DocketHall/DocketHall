@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  # A newer push replaces the run of a pull request. On main every run finishes: only those check the pages against WCAG.
+  # A newer push replaces the run of a pull request. On main every run finishes: each checks every page against WCAG.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
@@ -180,41 +180,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "26"
-          cache: npm
-          cache-dependency-path: e2e/package-lock.json
-      - name: Set up Docker Buildx
-        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
-        with:
-          driver-opts: image=mirror.gcr.io/moby/buildkit:buildx-stable-1
-          buildkitd-config-inline: |
-            [registry."docker.io"]
-              mirrors = ["mirror.gcr.io"]
-      - name: Set daily OS patch stamp
-        id: patch-stamp
-        run: echo "date=$(date -u +%Y-%m-%d)" >> "$GITHUB_OUTPUT"
-      - name: Build API Docker image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: ./api
-          load: true
-          tags: dockethall-api:ci
-          build-args: |
-            OS_PATCH_STAMP=${{ steps.patch-stamp.outputs.date }}
-          cache-from: type=gha,scope=ci-api
-          cache-to: type=gha,mode=max,scope=ci-api
-      - name: Build Web Docker image
-        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
-        with:
-          context: ./web
-          load: true
-          tags: dockethall-web:ci
-          build-args: |
-            OS_PATCH_STAMP=${{ steps.patch-stamp.outputs.date }}
-          cache-from: type=gha,scope=ci-web
-          cache-to: type=gha,mode=max,scope=ci-web
+      - name: Start the site
+        id: site
+        uses: ./.github/actions/start-site
       - name: Scan API container image for HIGH/CRITICAL CVEs
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock mirror.gcr.io/aquasec/trivy:0.58.2@sha256:665030f4d33a82c1e8d9d5e0453365842236723c1ee5cc3becca698268e66a56 \
@@ -223,44 +191,7 @@ jobs:
         run: |
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock mirror.gcr.io/aquasec/trivy:0.58.2@sha256:665030f4d33a82c1e8d9d5e0453365842236723c1ee5cc3becca698268e66a56 \
             image --exit-code 1 --severity HIGH,CRITICAL --ignore-unfixed dockethall-web:ci
-      - name: Boot isolated Docker stack
-        run: |
-          docker network create ci-net
-          docker run -d --name db --network ci-net \
-            -e POSTGRES_DB=dockethall -e POSTGRES_USER=dockethall -e POSTGRES_PASSWORD=testpassword \
-            mirror.gcr.io/library/postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
-          for i in $(seq 1 30); do docker exec db pg_isready -U dockethall >/dev/null 2>&1 && break; sleep 1; done
-          e2e/fake-stripe/start.sh ci-net dockethall-api:ci "$RUNNER_TEMP/certs"
-          docker run -d --name api --network ci-net \
-            -v "$RUNNER_TEMP/certs:/certs:ro" -e SSL_CERT_FILE=/certs/stripe.pem \
-            -e APP_BASE_URL=http://localhost:8080 \
-            -e POSTGRES_HOST=db -e POSTGRES_PORT=5432 -e POSTGRES_DB=dockethall \
-            -e POSTGRES_USER=dockethall -e POSTGRES_PASSWORD=testpassword \
-            -e STORAGE_BACKEND=local -e COOKIE_SECURE=false \
-            -e ALLOW_DEFAULT_ADMIN_PASSWORD=true -e ALLOW_DEV_ENCRYPTION_KEY=true -e RATE_LIMIT_ENABLED=false \
-            dockethall-api:ci
-          # Like RATE_LIMIT_ENABLED above: these tests all come from one address, and together would use up what one visitor may ask for.
-          sed 's/zone=public_api:10m rate=30r\/m/zone=public_api:10m rate=100r\/s/' web/nginx_http_common.conf > "$RUNNER_TEMP/nginx_http_common.conf"
-          grep -q 'zone=public_api:10m rate=100r/s' "$RUNNER_TEMP/nginx_http_common.conf"
-          docker run -d --name web --network ci-net -p 8080:8080 \
-            -v "$RUNNER_TEMP/nginx_http_common.conf:/etc/nginx/nginx_http_common.conf:ro" dockethall-web:ci
-          for i in $(seq 1 30); do curl -sf http://localhost:8080/api/health >/dev/null && break; sleep 2; done
-      - name: Install Playwright
-        id: playwright
-        working-directory: e2e
-        run: |
-          npm ci
-          npx playwright install chromium --with-deps
-      - name: Load the sample data
-        working-directory: e2e
-        env:
-          DOCKETHALL_LIVE_URL: http://localhost:8080
-        run: |
-          jar="$(mktemp)"
-          curl -sSf -o /dev/null -c "$jar" -H 'X-Requested-With: fetch' --json '{"username":"admin","password":"admin"}' "$DOCKETHALL_LIVE_URL/api/login"
-          curl -sSf -b "$jar" -H 'X-Requested-With: fetch' -X POST "$DOCKETHALL_LIVE_URL/api/backup/seed-demo"
-          docker exec -i db psql -q -v ON_ERROR_STOP=1 -U dockethall -d dockethall < a11y/sample.sql
-      # Too slow for every pull request, so it runs after a merge and by hand; release.yml requires it.
+      # After a merge and by hand; release.yml requires it. On a pull request the job wcag does it, beside this one.
       # Before the other tests: what the judge has read must not depend on what they leave behind.
       - name: Check every page against WCAG
         id: wcag
@@ -270,7 +201,7 @@ jobs:
           DOCKETHALL_LIVE_URL: http://localhost:8080
           A11Y_EVIDENCE_DIR: a11y-results  # outside test-results, which each run of Playwright empties
         run: npx playwright test --project wcag --workers 4
-      # Quick, and a page that is missing there would first be noticed after the merge.
+      # The job wcag checks this too, but this job is a required check and answers sooner.
       - name: Check that the accessibility tests know every page in the menus
         if: github.event_name == 'pull_request'
         working-directory: e2e
@@ -278,7 +209,7 @@ jobs:
           DOCKETHALL_LIVE_URL: http://localhost:8080
         run: npx playwright test --project wcag --no-deps --grep "every page in the menus is on the list"
       - name: Run the other browser tests
-        if: ${{ !cancelled() && steps.playwright.outcome == 'success' }}
+        if: ${{ !cancelled() && steps.site.outcome == 'success' }}
         working-directory: e2e
         env:
           DOCKETHALL_LIVE_URL: http://localhost:8080
@@ -303,6 +234,83 @@ jobs:
           name: playwright-report
           path: e2e/playwright-report
           retention-days: 7
+
+  # Whether a pull request changes anything that the pages are made of or tested with. The pages show what the API sends.
+  # Not "paths" on the workflow: a required check that never starts would block the merge.
+  wcag-needed:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      needed: ${{ steps.compare.outputs.needed }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # the merge of the pull request, and the tip of its base to compare with
+      - name: Compare with the base branch
+        id: compare
+        run: |
+          differs=0
+          git diff --quiet HEAD^1 HEAD -- api web e2e .github/actions .github/workflows/ci.yml || differs=$?
+          case "$differs" in
+            0) needed=false ;;
+            1) needed=true ;;
+            *) exit "$differs" ;;
+          esac
+          echo "needed=$needed" | tee -a "$GITHUB_OUTPUT"
+
+  # Takes the longest of the tests, so nothing but the required check below waits for it: it runs beside the planted bugs.
+  wcag:
+    needs: wcag-needed
+    if: needs.wcag-needed.outputs.needed == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Start the site
+        uses: ./.github/actions/start-site
+        with:
+          save-cache: "false"
+      - name: Check every page against WCAG
+        id: wcag
+        working-directory: e2e
+        env:
+          DOCKETHALL_LIVE_URL: http://localhost:8080
+          A11Y_EVIDENCE_DIR: a11y-results
+        run: npx playwright test --project wcag --workers 4
+      - name: Report the result for each WCAG criterion
+        if: ${{ failure() && steps.wcag.outcome == 'failure' }}
+        run: python3 e2e/a11y/tools/generate_a11y_evidence.py --input e2e/a11y-results --out artifacts/a11y
+      - name: Upload the WCAG results on failure
+        if: ${{ failure() && steps.wcag.outcome == 'failure' }}
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: wcag-failure
+          path: |
+            artifacts/a11y
+            e2e/playwright-report
+          retention-days: 7
+
+  # The rules of the main branch require a check of this name.
+  wcag-on-changes:
+    needs: [wcag-needed, wcag]
+    if: ${{ !cancelled() && github.event_name == 'pull_request' }}  # a skipped check counts as passed, so run and fail instead
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Require that every page passed the WCAG check, or that nothing it covers changed
+        env:
+          NEEDED: ${{ needs.wcag-needed.outputs.needed }}
+          RESULTS: ${{ needs.wcag-needed.result }} ${{ needs.wcag.result }}
+        run: |
+          echo "needed: $NEEDED; wcag-needed, wcag: $RESULTS"
+          case "$NEEDED $RESULTS" in
+            "true success success" | "false success skipped") ;;
+            *) echo "::error::The WCAG check did not pass. See the job wcag, and its artifact wcag-failure."; exit 1 ;;
+          esac
 
   # Last, because it takes the longest and a pull request with a failing test has to be pushed again anyway.
   planted-bugs:

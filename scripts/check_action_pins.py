@@ -15,7 +15,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-"""Check that every action pinned in a workflow is the commit its version comment names.
+"""Check that every action pinned in a workflow, or in an action of our own, is the commit its version comment names.
 
 A pin looks like `uses: owner/repo@<40-character commit> # v1.2.3`. The tag is looked up
 with `git ls-remote` over public HTTPS, so no token is needed.
@@ -27,7 +27,7 @@ import re
 import subprocess
 import sys
 
-WORKFLOWS = Path(__file__).resolve().parent.parent / ".github" / "workflows"
+GITHUB = Path(__file__).resolve().parent.parent / ".github"
 USES = re.compile(r"^\s*(?:-\s*)?uses:\s*(?P<ref>\S+)(?:\s+#\s*(?P<tag>\S+))?")
 PIN = re.compile(r"^(?P<repo>[\w.-]+/[\w.-]+)(?:/[\w./-]+)?@(?P<sha>[0-9a-f]{40})$")
 TAG = re.compile(r"^v?[0-9][\w.+-]*$")
@@ -50,7 +50,7 @@ def ls_remote(repo: str, tag: str) -> str:
 
 
 def check(text: str, lookup=ls_remote) -> list[str]:
-    """Problems in one workflow file, as `line: message`."""
+    """Problems in one file, as `line: message`."""
     problems = []
     for number, line in enumerate(text.splitlines(), 1):
         match = USES.match(line)
@@ -67,11 +67,16 @@ def check(text: str, lookup=ls_remote) -> list[str]:
     return problems
 
 
+def files(github: Path = GITHUB) -> list[Path]:
+    """Every workflow, and every action of our own that a workflow uses."""
+    return sorted(path for kind in ("yml", "yaml") for pattern in (f"workflows/*.{kind}", f"actions/**/action.{kind}") for path in github.glob(pattern))
+
+
 def main() -> int:
     failed = False
-    for path in sorted([*WORKFLOWS.glob("*.yml"), *WORKFLOWS.glob("*.yaml")]):
+    for path in files():
         for problem in check(path.read_text(encoding="utf-8")):
-            print(f"{path.name}:{problem}", file=sys.stderr)
+            print(f"{path.relative_to(GITHUB)}:{problem}", file=sys.stderr)
             failed = True
     if not failed:
         print("Every pinned action matches its version comment.")

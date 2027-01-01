@@ -116,7 +116,8 @@ Add a test that fails with that change. For a query that lost its record, make t
 that the first stayed as it was, as in `features/permits/test_changes_reach_only_one_permit.py`.
 
 The check also fails when time ran out before every mistake that can fail it was tried: split the pull request. It starts
-once the other required checks of `ci.yml` have passed. While one of them fails, it fails too, without planting anything.
+once the other required checks of `ci.yml`, except `wcag-on-changes`, have passed. While one of them fails, it fails too,
+without planting anything.
 
 A pull request in which no mistake could fail the check passes it within a minute, and `planted-bugs-report` then plants its
 mistakes. You need not wait for it.

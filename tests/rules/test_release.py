@@ -175,6 +175,7 @@ esac
         for name in ("ci.yml", "release.yml"):  # the release workflow starts one to try the built images
             found = re.findall(r"postgres:16-alpine\S*", read(WORKFLOWS / name))
             self.assertEqual(set(found), {image}, name)
+        self.assertEqual(re.findall(r"postgres:16-alpine\S*", read(ROOT / ".github/actions/start-site/action.yml")), [image])
 
     def test_generated_admin_passwords_are_ignored_for_every_stack(self) -> None:
         self.assertIn("\n.*_initial-admin-password\n", read(ROOT / ".gitignore"))
@@ -534,6 +535,10 @@ class Release4Tests(unittest.TestCase):
 
     def test_workflows_run_the_pin_check(self) -> None:
         self.assertIn("python scripts/check_action_pins.py", read(WORKFLOWS / "ci.yml"))
+
+    def test_the_pins_of_our_own_actions_are_checked_too(self) -> None:
+        checked = {str(path.relative_to(ROOT / ".github")) for path in check_action_pins.files()}
+        self.assertLessEqual({"workflows/ci.yml", "workflows/release.yml", "actions/start-site/action.yml"}, checked)
 
 
 class Release5Tests(unittest.TestCase):

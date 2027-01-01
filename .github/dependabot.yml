@@ -67,7 +67,9 @@ updates:
           - "*"
 
   - package-ecosystem: "github-actions"
-    directory: "/"
+    directories:
+      - "/"
+      - "/.github/actions/*"  # "/" covers only the workflows
     schedule:
       interval: "weekly"
     open-pull-requests-limit: 2
