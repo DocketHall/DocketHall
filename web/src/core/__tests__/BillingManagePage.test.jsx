@@ -219,6 +219,26 @@ describe('BillingManagePage', () => {
     expect(await screen.findByText('Row 3 (CIT-9): Invalid due_date')).toBeInTheDocument();
   });
 
+  it('sends the chosen file, and emails the notices only when that is ticked', async () => {
+    const path = '/api/payments/bills/import-csv';
+    serve({ [`POST ${path}`]: { created: 2, updated: 1, emailed: 2, errors: [] } });
+    renderBilling({ fixedBillType: 'citation' });
+    fireEvent.click(await screen.findByRole('tab', { name: 'CSV Import & Late Fees' }));
+    const input = await screen.findByLabelText(/^Import citations from a CSV file/);
+    const sent = () => mockApi.mock.calls.filter(([url]) => url === path).map(([, { body }]) => [body.get('file').name, body.get('send_emails')]);
+    const send = (name) => {
+      fireEvent.change(input, { target: { files: [new File(['x'], name, { type: 'text/csv' })] } });
+      fireEvent.submit(input.closest('form'));
+    };
+    expect(screen.getByLabelText('Email notices')).not.toBeChecked();
+    send('one.csv');
+    expect(await screen.findByText('Imported CSV: 2 created, 1 updated, 2 emailed')).toBeInTheDocument();
+    expect(sent()).toEqual([['one.csv', 'false']]);
+    fireEvent.click(screen.getByLabelText('Email notices'));
+    send('two.csv');
+    await waitFor(() => expect(sent()).toEqual([['one.csv', 'false'], ['two.csv', 'true']]));
+  });
+
   it.each([['license', /Saving emails the bill to pat@example.com, if outgoing email is set up/], ['utility', /Saving emails nobody/]])('says before a %s bill is saved whether it is emailed', async (fixedBillType, said) => {
     serve({});
     window.history.replaceState(null, '', '/app/license-fees/create');
@@ -289,5 +309,145 @@ describe('BillingManagePage', () => {
     fireEvent.click(screen.getByRole('button', { name: /Try again|Retry/i }));
     expect(await screen.findByText('No billing records match the selected filters.')).toBeInTheDocument();
     expect(screen.queryByText(/Database is busy/)).toBeNull();
+  });
+
+  it('cancels the debt when staff choose to on a full refund', async () => {
+    const path = '/api/payments/bills/1/refund';
+    serve({ '/api/payments/bills': [{ ...BILL, payment_status: 'paid', amount_paid: '$1,100.00', balance_due: '$0.00' }], [`POST ${path}`]: {} });
+    renderBilling();
+    await more(/Refund/);
+    expect(screen.getByLabelText('Refund Amount (required)')).toHaveValue('1100.00');
+    fireEvent.click(screen.getByLabelText(/Also cancel this bill/));
+    fireEvent.change(screen.getByLabelText('Refund Reason (optional)'), { target: { value: ' Paid twice ' } });
+    fireEvent.change(screen.getByLabelText(/^Check # or Receipt/), { target: { value: ' 1042 ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Record Refund' }));
+    expect(await screen.findByText('Recorded refund on UTIL-1')).toBeInTheDocument();
+    expect(calls(path)).toEqual([{ refund_amount: '1100.00', refund_method: 'check', refund_ref: '1042', reason: 'Paid twice', cancel_debt: true }]);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('says before a payment is saved who gets a receipt, and not about a refund', async () => {
+    serve({ '/api/payments/bills': [{ ...BILL, payer_email: 'pat@example.com' }] });
+    renderBilling();
+    fireEvent.click(await screen.findByRole('button', { name: 'Record Payment for bill UTIL-1' }));
+    const payment = await dialog('Record Payment — UTIL-1');
+    expect(payment).toHaveTextContent('Amount Due: $1,100.00 · Paid: $40.00');
+    expect(within(payment).getByText(/Saving emails a receipt to pat@example.com/)).toBeInTheDocument();
+    expect(within(payment).queryByText(/No money goes back to the card/)).toBeNull();
+    expect(within(payment).queryByLabelText(/Refund Reason/)).toBeNull();
+    fireEvent.click(within(payment).getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await more(/Refund/);
+    expect(await dialog('Record Refund — UTIL-1')).toBeInTheDocument();
+    expect(screen.queryByText(/Saving emails a receipt/)).toBeNull();
+  });
+
+  it('shows why a bill could not be deleted', async () => {
+    serve({
+      '/api/payments/bills': [{ ...BILL, payment_status: 'unpaid', amount_paid: '' }],
+      'DELETE /api/payments/bills/1': new Error('A payment is on its way'),
+    });
+    renderBilling();
+    await more('Delete');
+    expect(await screen.findByText('A payment is on its way')).toBeInTheDocument();
+    expect(screen.queryByText('Deleted UTIL-1')).toBeNull();
+  });
+
+  it('narrows the ledger by words, type and status, and keeps each while another changes', async () => {
+    serve({});
+    renderBilling({ fixedBillType: 'license' });
+    const asked = () => new URLSearchParams(mockApi.mock.calls.map(([path]) => path).filter((path) => path.startsWith('/api/payments/bills')).at(-1).split('?')[1]);
+    expect(await screen.findByText(/^No .* yet\.$/)).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Filter by bill type'), { target: { value: 'misc' } });
+    fireEvent.change(screen.getByLabelText('Filter by payment status'), { target: { value: 'unpaid' } });
+    fireEvent.change(screen.getByLabelText('Search bills and citations'), { target: { value: ' Elm ' } });
+    await waitFor(() => expect(Object.fromEntries(asked())).toMatchObject({ bill_type: 'misc', payment_status: 'unpaid', q: 'Elm' }));
+    await waitFor(() => expect(screen.queryByText(/^No .* yet\.$/)).toBeNull());
+  });
+
+  it('shows held and reversed payments with the ledger only, and the late fee tab only where late fees are on', async () => {
+    const held = { item_type: 'bill', item_id: 1, reference_number: 'UTIL-1', amount: '$50.00', currency: 'usd', reason: '' };
+    serve({
+      '/api/payments/unapplied': [{ ...held, id: 7, session_id: 'cs_1' }],
+      '/api/payments/reversals': [{ ...held, id: 4, kind: 'refund', stripe_id: 're_1' }],
+      '/api/payments/reconciliation': { summary: [], total_rows: 0 },
+    });
+    renderBilling({ lateFeesOn: false });
+    expect(await screen.findByRole('heading', { name: 'Online Payments Needing Attention (1)' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Disputed and Refunded Payments (1)' })).toBeInTheDocument();
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(['Bills & Ledger (0)', 'GL & Reconciliation']);
+    fireEvent.click(screen.getByRole('tab', { name: 'GL & Reconciliation' }));
+    expect(await screen.findByText('No billing records match the selected filters.')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /Payments/ })).toBeNull();
+    expect(screen.queryByLabelText('Search bills and citations')).toBeNull();
+  });
+
+  it('sends each line of a new bill as its words and its amount', async () => {
+    serve({ 'POST /api/payments/bills': { reference_number: 'LIC-2', told: '' } });
+    window.history.replaceState(null, '', '/app/license-fees/create');
+    renderBilling({ fixedBillType: 'license' });
+    fireEvent.change(await screen.findByLabelText('Type (required)'), { target: { value: 'misc' } });
+    fireEvent.change(screen.getByLabelText('Total Amount Due (required)'), { target: { value: '85' } });
+    fireEvent.change(screen.getByLabelText('Line Items (optional)'), { target: { value: ' Permit: late: $75.00 \n\nProcessing\n:5' } });
+    fireEvent.click(within(screen.getByRole('tabpanel')).getByRole('button', { name: 'Create License Bill or Fee' }));
+    expect(await screen.findByText('Created LIC-2')).toBeInTheDocument();
+    expect(calls('/api/payments/bills').at(-1)).toMatchObject({
+      bill_type: 'misc', amount_due: '85', line_items: [{ label: 'Permit: late', amount: '$75.00' }, { label: 'Processing', amount: '' }, { label: ':5', amount: '' }],
+    });
+    // The ledger is shown next, and the form starts empty again.
+    fireEvent.click(await screen.findByRole('tab', { name: 'Create License Bill or Fee' }));
+    expect(screen.getByLabelText('Total Amount Due (required)')).toHaveValue('');
+  });
+
+  it.each([
+    ['Mark Paid', 'PATCH', '', {}, { payment_status: 'paid', payment_method: 'cash_or_check' }, 'UTIL-1 marked paid'],
+    ['Waive', 'PATCH', '', {}, { payment_status: 'waived' }, 'UTIL-1 marked waived'],
+    ['Reopen', 'POST', '/reopen', { payment_status: 'paid' }, undefined, 'UTIL-1 reopened'],
+    ['Delete', 'DELETE', '', {}, undefined, 'Deleted UTIL-1'],
+  ])('%s sends what it says, and says what was done', async (item, method, path, fields, body, said) => {
+    const url = `/api/payments/bills/1${path}`;
+    serve({ '/api/payments/bills': [{ ...BILL, payment_status: 'unpaid', amount_paid: '', ...fields }], [`${method} ${url}`]: {} });
+    renderBilling();
+    await more(item);
+    expect(await screen.findByText(said)).toBeInTheDocument();
+    expect(mockApi.mock.calls.filter(([, o]) => o?.method).map(([at, o]) => [at, o.method, o.body])).toEqual([[url, method, body]]);
+  });
+
+  it.each([['Cancel', false], ['Replace it', true]])('a half-typed bill is replaced only when staff say so: %s', async (answer, replaced) => {
+    const LICENSE = { ...BILL, bill_type: 'misc', reference_number: 'LIC-1', gl_account_code: '100-4200' };
+    serve({ '/api/payments/bills': [LICENSE] });
+    window.history.replaceState(null, '', '/app/license-fees/create');
+    renderBilling({ fixedBillType: 'license' });
+    fireEvent.change(await screen.findByLabelText('Payer Name'), { target: { value: 'Sam' } });
+    fireEvent.click(screen.getByRole('tab', { name: /Bills & Ledger/ }));
+    await more('New Bill for This Payer', 'LIC-1');
+    const asked = within(await dialog('Replace the bill you started?'));
+    fireEvent.click(asked.getByRole('button', { name: answer }));
+    if (!replaced) fireEvent.click(screen.getByRole('tab', { name: 'Create License Bill or Fee' }));
+    await waitFor(() => expect(screen.getByLabelText('Payer Name')).toHaveValue(replaced ? 'Pat' : 'Sam'));
+    expect(screen.getByLabelText('GL Account Code')).toHaveValue(replaced ? '100-4200' : '');
+    expect(screen.getByLabelText('Type (required)')).toHaveValue(replaced ? 'misc' : 'license');
+    expect(Boolean(screen.queryByText(/details are copied from LIC-1/))).toBe(replaced);
+  });
+
+  it.each([
+    ['utility', ['Bills & Ledger (0)', 'Late Fees', 'GL & Reconciliation'], 'No utility bills yet.'],
+    ['license', ['Bills & Ledger (0)', 'Create License Bill or Fee', 'CSV Import & Late Fees', 'GL & Reconciliation'], 'No license bills or fees yet.'],
+  ])('the %s ledger has its own tabs, and says when it is empty', async (fixedBillType, tabs, empty) => {
+    serve({});
+    renderBilling({ fixedBillType });
+    expect(await screen.findByText(empty)).toBeInTheDocument();
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual(tabs);
+    fireEvent.change(screen.getByLabelText('Filter by payment status'), { target: { value: 'paid' } });
+    expect(await screen.findByText('Nothing matches these filters.')).toBeInTheDocument();
+  });
+
+  it('a utility bill is not created or imported here', async () => {
+    serve({});
+    window.history.replaceState(null, '', '/app/license-fees/tools');
+    renderBilling({ fixedBillType: 'utility' });
+    expect(await screen.findByRole('button', { name: 'Apply Late Fees to Overdue Bills' })).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Import/)).toBeNull();
+    expect(screen.queryByLabelText('Bill Type (required)')).toBeNull();
   });
 });

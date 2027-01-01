@@ -364,7 +364,7 @@ def test_a_long_decision_is_saved_whole_under_the_residents_reason(admin_client)
     assert admin_client.patch(url, json={"dispute_notes": record + "d"}).status_code == 422
 
 
-def test_a_zero_fine_makes_no_bill_where_there_was_none():
+def test_a_zero_fine_makes_no_bill_where_there_was_none(api_client):
     number = f"CMP-{_uid()}"
     _save_fine(number, 0)
     assert sql("SELECT count(*) FROM municipal_bills WHERE account_number = %s", number)[0] == 0

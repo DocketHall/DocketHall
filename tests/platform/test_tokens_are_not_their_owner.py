@@ -13,28 +13,22 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""A personal access token may do what its permissions say, and nothing just because of whose it is."""
+"""A personal access token may do what its permissions say, and nothing just because of whose it is.
 
-import re
+`route_access.txt` says which routes a token may use; `test_tokens_and_their_owners_records.py` tries them on real records.
+"""
+
 from datetime import date, timedelta
-from pathlib import Path
 
 import pytest
 
 from tests.support.accounts import browser, make_user, sign_in, token_browser
 from tests.support.agendas import finalize, make_agenda
-from tests.support.complaints import attach, file_complaint
+from tests.support.complaints import attach, file_complaint, say
 from tests.support.outbox import mail_settings
 from tests.support.payments import make_permit, ok, post_bill, sql, uid
 from tests.support.questions import agree
 from tests.support.website import limit_visitors, picture
-
-# What a token may use although no permission says so. It learns whose it is and what is waiting for the permissions it has,
-# and may start what only the person can finish: signing in at Microsoft.
-OPEN_TO_ANY_TOKEN = {
-    "GET /api/auth/o365/reauth", "GET /api/docs", "GET /api/me", "GET /api/modules", "GET /api/notifications/mail-status",
-    "GET /api/notifications/pending",
-}
 
 
 @pytest.fixture()
@@ -89,20 +83,6 @@ def test_what_a_token_files_is_not_filed_as_its_owner(token):
         "subject_property_address": "9 Elm St", "conduct_description": "Tall weeds", "complainant_name": "Someone Else",
         "complainant_email": "else@example.com"}))
     assert sql("SELECT complainant_user_id FROM complaints ORDER BY id DESC LIMIT 1") == (None,)
-
-
-def test_a_token_uses_nothing_that_is_open_to_whoever_signed_in(token):
-    """Every route that needs a sign-in but no permission, so that a new one is decided on too."""
-    client, _ = token
-    routes = Path(__file__).with_name("route_access.txt").read_text(encoding="utf-8").split("[signed in]")[1].split("\n[")[0]
-    asked = re.findall(r"^(GET|POST|PUT|PATCH|DELETE) (\S+)", routes, re.MULTILINE)
-    sent = {
-        f"{method} {path}": client.request(method, re.sub(r"\{[^}]*\}", "999999", path), json=None if method in ("GET", "DELETE") else {
-            "body": "Good idea", "token": "x", "current_password": "x", "new_password": "x", "password": "x", "code": "1"}, follow_redirects=False)
-        for method, path in asked
-    }
-    assert len(sent) > 20
-    assert {route for route, res in sent.items() if res.status_code not in (401, 403)} == OPEN_TO_ANY_TOKEN
 
 
 def test_a_token_does_not_comment_on_an_agenda_as_its_owner(token, admin_client):
@@ -288,3 +268,72 @@ def test_a_token_reads_the_staff_guides_only_for_a_job(token):
 def test_a_token_does_not_confirm_an_address(token):
     client, _ = token
     assert client.post("/api/email-verification/confirm", json={"token": "x"}).status_code == 403
+
+
+def test_a_token_lists_its_owners_reports_only_if_it_tracks_them(token):
+    client, user = token
+    mine = file_complaint(sign_in(user["username"]))
+    sql("UPDATE complaints SET complainant_name = 'Dana Reed' WHERE id = %s RETURNING id", mine["id"])
+    sql("INSERT INTO public_works_orders (work_order_number, category, location, description, reporter_email) "
+        "VALUES (%s, 'Pothole', 'Elm St', 'Deep', %s) RETURNING id", uid(), user["email"])
+
+    def listed(reader):
+        answer = ok(reader.get("/api/complaints/mine"))
+        return len(answer["items"]), len(answer["service_requests"])
+
+    assert client.get("/api/complaints/mine").status_code == 403
+    assert listed(token_browser(user, "complaints.manage")) == (0, 0), "Who complained needs complaints.view_private"
+    assert listed(token_browser(user, "complaints.submit")) == listed(sign_in(user["username"])) == (1, 1)
+
+
+def test_a_token_does_not_decide_on_a_drawing_because_its_owner_may(token, admin_client, applicant_client):
+    """Of those who manage permits, only the one whose job it is and administrators decide."""
+    permit = make_permit(admin_client, applicant_client)
+    for decider in (make_user("admin"), make_user("admin_staff", title="City Engineer")):
+        client = token_browser(decider, "permits.manage")
+        review = {"url": f"/api/permits/{permit['id']}/as-built/review", "json": {"action": "request_revisions", "notes": "Show the culvert."}}
+        assert client.post(**review).status_code == 403
+        ok(agree(sign_in(decider["username"]), "POST", review["url"], json=review["json"]))
+
+
+def test_a_token_changes_its_owners_proposals_only_if_it_may_make_them(token):
+    _, user = token
+    colleague = make_user("council_member")
+    owner, paper = sign_in(user["username"]), {"files": {"file": ("map.txt", b"Map")}}
+
+    def made_by(client):
+        number = ok(client.post("/api/agendas/council/submissions", json={"title": "Crosswalk"}), 201)["id"]
+        url = f"/api/agendas/council/submissions/{number}"
+        return url, ok(client.post(f"{url}/documents", **paper), 201)["id"]
+
+    def answers(client, url, file):
+        return [res.status_code for res in (
+            client.patch(url, json={"title": "Two crosswalks"}), client.post(f"{url}/documents", **paper),
+            client.get(f"{url}/documents/{file}/download"), agree(client, "DELETE", f"{url}/documents/{file}"), agree(client, "DELETE", url))]
+
+    sql("UPDATE users SET permissions = '[\"agendas.submit\"]'::jsonb WHERE id = %s RETURNING id", user["id"])
+    own, others = made_by(owner), made_by(sign_in(colleague["username"]))
+    assert answers(token_browser(user, "agendas.view"), *own) == [403] * 5
+    proposer = token_browser(user, "agendas.submit")
+    assert answers(proposer, *others) == [403] * 5
+    assert answers(proposer, *own) == [200, 201, 200, 200, 200]
+
+
+def test_a_token_writes_on_its_owners_complaint_only_if_it_tracks_them(token):
+    _, user = token
+    own, others = file_complaint(sign_in(user["username"])), file_complaint(sign_in(make_user()["username"]))
+    assert say(token_browser(user, "complaints.log"), own, "Still there").status_code == 403
+    tracker = token_browser(user, "complaints.submit")
+    assert say(tracker, others, "Still there").status_code == 403
+    ok(say(tracker, own, "Still there"), 201)
+
+
+def test_a_token_opens_its_owners_permit_only_if_it_tracks_them(admin_client, applicant_client, monkeypatch):
+    monkeypatch.setenv("ENABLE_EXPERIMENTAL_FEATURES", "true")
+    user = make_user()
+    own, others = make_permit(admin_client, applicant_client), make_permit(admin_client, applicant_client)
+    sql("UPDATE permits SET applicant_user_id = %s WHERE id = %s RETURNING id", user["id"], own["id"])
+    assert token_browser(user, "agendas.view").get(f"/api/permits/{own['id']}").status_code == 403
+    tracker = token_browser(user, "permits.submit")
+    assert tracker.get(f"/api/permits/{others['id']}").status_code == 403
+    assert tracker.get(f"/api/permits/{own['id']}").status_code == 200
