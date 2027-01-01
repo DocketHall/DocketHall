@@ -82,5 +82,5 @@ def test_a_new_city_starts_without_the_modules_and_can_be_given_them_later(new_d
 
     without = _run(STARTED, tmp_path / "without", FOLDERS, POSTGRES_DB=new_database)
     given = [module for module in registry.get_all_registered_modules() if module.id in FOLDERS]
-    after = int(without) + sum(1 + len(module.migrations) for module in given)
+    after = int(without) + sum(1 + len(module.migrations) + sum(len(f.versions) for f in module.folded) for module in given)
     assert _run(STARTED, tmp_path / "with", [], POSTGRES_DB=new_database) == str(after)
