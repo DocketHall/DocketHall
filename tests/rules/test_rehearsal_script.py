@@ -74,7 +74,11 @@ def test_a_loss_is_found_after_an_upgrade_and_after_a_restore(change):
     assert len(rehearse.differences(STORED, now, upgraded=False)) == 1
 
 
-@pytest.mark.parametrize("change", [_change_a_row, _add_a_row, _add_a_file])
+def _drop_an_empty_table(now):
+    del now["tables"]["public.bills"]
+
+
+@pytest.mark.parametrize("change", [_change_a_row, _add_a_row, _add_a_file, _drop_an_empty_table])
 def test_an_upgrade_may_change_and_add_what_a_restore_may_not(change):
     now = deepcopy(STORED)
     change(now)

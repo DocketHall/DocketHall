@@ -40,7 +40,6 @@ import json
 import os
 from pathlib import Path
 import secrets
-import ssl
 import struct
 import subprocess
 import sys
@@ -53,8 +52,6 @@ STATUS = Path("/var/lib/dockethall-upgrade/status.json")
 FIRST_PASSWORD = Path("/etc/dockethall/initial-admin-password")
 FILE_TEXT = "Made up for a deployment rehearsal.\n"
 
-# A running site writes these by itself or at every sign-in, so they differ a moment after a backup.
-WRITTEN_ALL_THE_TIME: dict[str, str] = {}
 # Which modules are switched on. When a new version makes one module of two, one row goes (licensing went into permits).
 MERGED_BY_UPGRADES = {"core_modules"}
 
@@ -70,13 +67,10 @@ def totp_code(secret: str, step: int) -> str:
 class Site:
     """The site as a browser sees it, with what is remembered about it between runs."""
 
-    def __init__(self, url: str, state: Path, ca: str | None) -> None:
+    def __init__(self, url: str, state: Path) -> None:
         self.url, self.state_file = url.rstrip("/"), state
         self.state: dict = json.loads(state.read_text(encoding="utf-8")) if state.exists() else {}
-        self.opener = urllib.request.build_opener(
-            urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()),
-            urllib.request.HTTPSHandler(context=ssl.create_default_context(cafile=ca)),
-        )
+        self.opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
 
     def save(self, **values: object) -> None:
         self.state.update(values)
@@ -228,28 +222,29 @@ def what_is_stored() -> dict[str, dict]:
     return {"tables": tables, "files": files}
 
 
+def _table_change(was: dict, table: dict | None, upgraded: bool) -> str:
+    """What is wrong with a table now, or nothing. An upgrade may change rows and add some, but lose none."""
+    if table is None:
+        return f"is gone, with {was['rows']} rows" if was["rows"] or not upgraded else ""
+    if table["rows"] < was["rows"] or (not upgraded and table["rows"] != was["rows"]):
+        return f"had {was['rows']} rows and has {table['rows']}"
+    if not upgraded and table["checksum"] != was["checksum"]:
+        return f"has other content in its {was['rows']} rows"
+    return ""
+
+
 def differences(before: dict[str, dict], now: dict[str, dict], upgraded: bool) -> list[str]:
-    """After a restore everything must be the same. An upgrade may change rows and add some, but lose none."""
+    """After a restore everything must be the same; an upgrade may only add to it."""
     found = []
-    left_out = {*WRITTEN_ALL_THE_TIME, *(MERGED_BY_UPGRADES if upgraded else ())}
     for name, was in before["tables"].items():
-        if name.partition(".")[2] in left_out:
-            continue
-        table = now["tables"].get(name)
-        if table is None:
-            found.append(f"{name} is gone, with {was['rows']} rows")
-        elif table["rows"] < was["rows"] or (not upgraded and table["rows"] != was["rows"]):
-            found.append(f"{name} had {was['rows']} rows and has {table['rows']}")
-        elif not upgraded and table["checksum"] != was["checksum"]:
-            found.append(f"{name} has other content in its {was['rows']} rows")
-    if not upgraded:
-        found += [f"{name} is new" for name in now["tables"] if name not in before["tables"]]
-        found += [f"{path} is new" for path in now["files"] if path not in before["files"]]
+        merged = upgraded and name.partition(".")[2] in MERGED_BY_UPGRADES
+        if not merged and (change := _table_change(was, now["tables"].get(name), upgraded)):
+            found.append(f"{name} {change}")
     for path, checksum in before["files"].items():
-        if path not in now["files"]:
-            found.append(f"{path} is gone")
-        elif now["files"][path] != checksum:
-            found.append(f"{path} has other content")
+        if now["files"].get(path) != checksum:
+            found.append(f"{path} {'has other content' if path in now['files'] else 'is gone'}")
+    if not upgraded:
+        found += [f"{name} is new" for kind in ("tables", "files") for name in now[kind] if name not in before[kind]]
     return found
 
 
@@ -268,7 +263,6 @@ def arguments() -> argparse.ArgumentParser:
         command = commands.add_parser(name)
         command.add_argument("--url", required=True, help="the site's address")
         command.add_argument("--state", type=Path, default=Path("rehearsal.json"), help="where to keep what signing in needs")
-        command.add_argument("--ca", help="certificate authority to trust, for a site without a public certificate")
         if name == "upgrade":
             command.add_argument("--expect", choices=("succeeded", "failed"), required=True)
             command.add_argument("--says", default="", help="what the message must contain")
@@ -287,7 +281,7 @@ def main() -> None:
     elif args.command == "compare":
         compare(args.file, args.upgraded)
     else:
-        site = Site(args.url, args.state, args.ca)
+        site = Site(args.url, args.state)
         if args.command == "fill":
             fill(site)
         elif args.command == "check":

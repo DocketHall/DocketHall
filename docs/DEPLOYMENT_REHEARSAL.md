@@ -18,7 +18,7 @@ It cannot show what needs a real server or account, so look at these most closel
 | Only by hand | Step |
 | --- | --- |
 | The published images and their signatures: the workflow builds its own | 2, 3 |
-| A Let's Encrypt certificate: the workflow uses one that Caddy makes itself | 2 |
+| HTTPS with a Let's Encrypt certificate: the workflow uses plain HTTP | 2 |
 | A card payment in Stripe's test mode | 3 |
 | Email that arrives in a real mailbox | 3 |
 | Backups on another company's storage: the workflow's are on the same disk | 6, 7 |

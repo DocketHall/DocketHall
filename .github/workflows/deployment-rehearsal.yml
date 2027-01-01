@@ -3,8 +3,8 @@ name: Deployment rehearsal
 # The parts of docs/DEPLOYMENT_REHEARSAL.md that need no server of ours: GitHub's own machines are new Ubuntu servers.
 # It uses the real installer, updater, backup, restore and health check. Not a check that a pull request must pass.
 #
-# Different from a real server: the images are built here and not signed, the code is not signed either, the certificate
-# is Caddy's own, and no email is sent. Those are in the guide.
+# Different from a real server: the images are built here and not signed, the code is not signed either, the site has no
+# certificate, and no email is sent. Those are in the guide.
 on:
   schedule:
     - cron: "41 9 * * 1"
@@ -40,10 +40,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # localhost gives HTTPS with a certificate that Caddy makes itself.
-  DOMAIN: localhost
-  SITE: https://localhost
-  CA: /var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt
+  # Without a domain the installer sets up plain HTTP. On some of its machines GitHub itself uses port 443.
+  SITE: http://localhost
   REGISTRY: localhost:5000/
   REGISTRY_IMAGE: mirror.gcr.io/library/registry:3@sha256:b16f50434f3fc0f545c4b340b166b0d80f229c027859729bff1407396d006586
   # Stands for the repository on GitHub. Pushing to its main is what publishing a release is to a server.
@@ -111,42 +109,42 @@ jobs:
         run: |
           sudo git init -q --bare -b main "$PUBLISHED"
           sudo git -C "$GITHUB_WORKSPACE" push -q "$PUBLISHED" "${old}:refs/heads/main"
-          sudo env DOMAIN="$DOMAIN" REPO_URL="$PUBLISHED" DOCKETHALL_REGISTRY="$REGISTRY" DOCKETHALL_VERIFY_GIT_SIG=false \
+          sudo env REPO_URL="$PUBLISHED" DOCKETHALL_REGISTRY="$REGISTRY" DOCKETHALL_VERIFY_GIT_SIG=false \
             RESTIC_REPOSITORY="$RESTIC_REPOSITORY" RESTIC_PASSWORD="$RESTIC_PASSWORD" ./scripts/install-vps.sh
           # The updater would otherwise ask for the release key's signature, which only a person can give.
           sudo sed -i 's/^DOCKETHALL_VERIFY_GIT_SIG=.*/DOCKETHALL_VERIFY_GIT_SIG=false/' /etc/dockethall/upgrade.env
 
       - name: Add records, a file and an account with two-factor sign-in
         run: |
-          sudo python3 scripts/rehearse.py fill --url "$SITE" --ca "$CA"
-          sudo python3 scripts/rehearse.py check --url "$SITE" --ca "$CA"
+          sudo python3 scripts/rehearse.py fill --url "$SITE"
+          sudo python3 scripts/rehearse.py check --url "$SITE"
           sudo python3 scripts/rehearse.py record before.json
 
       - name: Upgrade to this version
         run: |
           sudo git push -q "$PUBLISHED" "${new}:refs/heads/main"
-          sudo python3 scripts/rehearse.py upgrade --url "$SITE" --ca "$CA" --expect succeeded --says "Upgraded to"
-          sudo python3 scripts/rehearse.py check --url "$SITE" --ca "$CA"
+          sudo python3 scripts/rehearse.py upgrade --url "$SITE" --expect succeeded --says "Upgraded to"
+          sudo python3 scripts/rehearse.py check --url "$SITE"
           sudo python3 scripts/rehearse.py compare before.json --upgraded
 
       - name: Upgrade to a version that cannot start, which must put this one back
         run: |
           sudo git push -q "$PUBLISHED" "${broken}:refs/heads/main"
-          sudo python3 scripts/rehearse.py upgrade --url "$SITE" --ca "$CA" --expect failed \
+          sudo python3 scripts/rehearse.py upgrade --url "$SITE" --expect failed \
             --says "The new version did not start, so the previous one was put back."
           for service in api web; do
             image="$(docker service inspect --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}' "dockethall_${service}")"
             echo "${service}: ${image}"
             [[ "$image" == *":sha-${new}@"* ]]
           done
-          sudo python3 scripts/rehearse.py check --url "$SITE" --ca "$CA"
+          sudo python3 scripts/rehearse.py check --url "$SITE"
           sudo python3 scripts/rehearse.py compare before.json --upgraded
 
       - name: Upgrade to the version after it
         run: |
           sudo git push -q "$PUBLISHED" "${repaired}:refs/heads/main"
-          sudo python3 scripts/rehearse.py upgrade --url "$SITE" --ca "$CA" --expect succeeded --says "Upgraded to"
-          sudo python3 scripts/rehearse.py check --url "$SITE" --ca "$CA"
+          sudo python3 scripts/rehearse.py upgrade --url "$SITE" --expect succeeded --says "Upgraded to"
+          sudo python3 scripts/rehearse.py check --url "$SITE"
 
       - name: Make two more backups today, and keep them all
         run: |
@@ -210,7 +208,7 @@ jobs:
           for name in api web; do docker push -q "${REGISTRY}dockethall-${name}:sha-${new}"; done
           sudo git init -q --bare -b main "$PUBLISHED"
           sudo git push -q "$PUBLISHED" "${new}:refs/heads/main"
-          sudo env DOMAIN="$DOMAIN" REPO_URL="$PUBLISHED" DOCKETHALL_REGISTRY="$REGISTRY" DOCKETHALL_VERIFY_GIT_SIG=false \
+          sudo env REPO_URL="$PUBLISHED" DOCKETHALL_REGISTRY="$REGISTRY" DOCKETHALL_VERIFY_GIT_SIG=false \
             RESTIC_REPOSITORY="$RESTIC_REPOSITORY" RESTIC_PASSWORD="$RESTIC_PASSWORD" ./scripts/install-vps.sh
 
       - name: Restore the last backup there, and compare every table and file
@@ -222,7 +220,7 @@ jobs:
           fi
           sudo /opt/dockethall/scripts/restore-server.sh latest --yes
           sudo python3 scripts/rehearse.py compare carried/backed-up.json
-          sudo python3 scripts/rehearse.py check --url "$SITE" --ca "$CA" --state carried/rehearsal.json
+          sudo python3 scripts/rehearse.py check --url "$SITE" --state carried/rehearsal.json
 
       - name: Refuse damaged backups, and leave the site alone
         run: |
@@ -302,7 +300,7 @@ jobs:
           docker service scale dockethall_db=1
           for _ in $(seq 20); do health && break; sleep 3; done
           grep -F "POST /alert" heard.txt | grep -F "The site is well again"
-          sudo python3 scripts/rehearse.py check --url "$SITE" --ca "$CA" --state carried/rehearsal.json
+          sudo python3 scripts/rehearse.py check --url "$SITE" --state carried/rehearsal.json
 
       - name: Say what went wrong
         if: failure()
