@@ -169,15 +169,29 @@ def missing_files(listed: dict, folder: Path = SAVED) -> list[str]:
     return [str(path.relative_to(folder)) for path in paths if not path.is_file() or not path.stat().st_size]
 
 
+def _differing_parts(entry: dict, app: dict) -> list[str]:
+    return [part for part in ("migrations", "folded") if {name: list(v) for name, v in app[part].items()} != entry[part]]
+
+
+def _has_the_tables_of_a_listed_release(listed: dict, app: dict) -> bool:
+    """Whether this version has exactly the migrations of a listed release, each with what it did there."""
+    return any(not _differing_parts(r, app) for r in listed["releases"]) and not [*_lost_or_changed(listed, app)]
+
+
 def not_ready(version: str, listed: dict, app: dict, folder: Path = SAVED) -> list[str]:
     """Why this release must not be published."""
     entry = next((r for r in listed["releases"] if r["version"] == version), None)
+    missing = [f"{name} is missing" for name in missing_files(listed, folder)]
     if entry is None:
-        return [f"{version} is not in {LISTED.name}"]
-    found = [f"{name} is missing" for name in missing_files(listed, folder)]
-    for part in ("migrations", "folded"):
-        if {name: list(v) for name, v in app[part].items()} != entry[part]:
-            found.append(f"The {part} listed for {version} are not those of this version. Add it again with what CI saved")
+        if not version.startswith("v0."):
+            return [f"{version} is not in {LISTED.name}"]
+        # A pilot release need not be listed when upgrades from it are tested already, by a listed one with the same tables.
+        if not _has_the_tables_of_a_listed_release(listed, app):
+            return [f"{version} is not in {LISTED.name}, and no listed release has the same migrations"]
+        return missing
+    found = missing
+    for part in _differing_parts(entry, app):
+        found.append(f"The {part} listed for {version} are not those of this version. Add it again with what CI saved")
     return found
 
 
