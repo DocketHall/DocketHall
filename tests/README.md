@@ -37,7 +37,22 @@ Tests run in random order. The seed is printed first; repeat an order with `-p r
 - The database and stored files return to their just-installed state before every test, so create what you need and do not clean up.
 - Ask for `api_client`, or a fixture that uses it, in every test that reaches the database, also when it only calls a function. Without it the test is refused a connection.
 - Put a permission or security test beside the feature it protects.
-- Count a day that must be in the future from today, with `day` in `support/days.py`: a meeting on a fixed day becomes short notice, and then a meeting in the past. A day that has passed can be fixed. `TEST_DAYS_AHEAD` finds what would stop working. It does not change the age of files, so the two tests that look at one fail under it: `test_purging_unused_files.py` and the interrupted upgrade in `test_shared_rules.py`.
+- Count a day that must be in the future from today, with `day` in `support/days.py`: a meeting on a fixed day becomes short notice, and then a meeting in the past. A day that has passed can be fixed.
+
+### On other dates
+
+Every night [`other-dates.yml`](../.github/workflows/other-dates.yml) runs the backend and web tests as they will run in 1, 35
+and 400 days, and at 11 p.m. in `America/Chicago`, when UTC is already on tomorrow. When a test fails there, it opens the issue
+"Tests fail on another date", which names the test. The issue closes itself once every test passes.
+
+To try a backend test yourself, give the days, or the seconds for another time of day:
+
+```bash
+TEST_DAYS_AHEAD=35 ./scripts/test-docker.sh tests/features/agendas
+TEST_SECONDS_AHEAD=5400 ./scripts/test-docker.sh tests/features/agendas   # in an hour and a half
+```
+
+Count the day from today with `day`, or fix the app if it is the one that is wrong.
 
 ## Queries
 
