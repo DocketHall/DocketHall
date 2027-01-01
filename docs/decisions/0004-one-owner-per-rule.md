@@ -138,7 +138,8 @@ A rule is written once, on the server where that is possible, and everything els
 | The form for a new to-do of the clerk | `web/src/modules/agendas/backlog/TodoFields.tsx` and `useTodoForm.ts` |
 | Filling a public form when the server says who is signed in | `useLateContact` in `web/src/core/contactPrefill.ts` |
 | Whether a caller is acting directly as an administrator (not via a personal access token) | `is_full_admin` in `api/app/auth/sessions.py` |
-| What a caller may do because of who they are, which a personal access token may not | `in_person` in `api/app/auth/sessions.py`; for complaints and their files, `follows_own_cases` and `adds_files_as` in `api/app/modules/complaints/case_view.py` |
+| What a caller may do because of who they are, which a personal access token may not | `in_person` in `api/app/auth/sessions.py`; for complaints and their files, `follows_own_cases` and `adds_files_as` in `api/app/modules/complaints/case_view.py`. `tests/rules/test_tokens.py` finds code that looks at who is signed in without asking |
+| Which routes a personal access token may use | `tests/platform/route_access.txt`, where each route, or its whole section, says `+token` or `+no-token`; `tests/platform/test_route_access.py` asks them all |
 | Ending all sign-ins and personal access tokens for a user | `end_sessions` in `api/app/auth/user_queries.py` |
 | Reading a visitor's IP address behind the proxy | `get_client_ip` in `api/app/limits/rate_limit.py` |
 | Making sure every publicly cacheable response varies by `Host` | `_add_cache_headers` in `api/app/middleware/request_log.py` |

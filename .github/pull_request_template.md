@@ -3,6 +3,7 @@
 
 ## Security & Hardening Checklist
 - [ ] **Auth & RBAC:** New routes use explicit `Depends(require_user)` / `Depends(require_permission(...))` (avoid adding to `INLINE_AUTH_ROUTES` in `tests/rules/test_routes.py`).
+- [ ] **Access tokens:** New routes say in `tests/platform/route_access.txt` what a personal access token may do, and ask `in_person()` before giving anything because of who somebody is.
 - [ ] **Tenancy & Storage:** File reads/writes/deletes go through `get_storage_client()` (`TenantStorage`); background tasks preserve `tenant_context`.
 - [ ] **Input & I/O Bounds:** Pydantic models use `bounded_types` (or `Field(..., max_length=...)`), `Form(...)` params have `max_length`, and HTTP/file/stream reads are byte-bounded.
 - [ ] **SSRF & URLs:** Outbound fetches use `ssrf_safe_urlopen` + `read_bounded_bytes`; frontend URLs use `safeHttpUrl` / `isExternalHttpUrl` from `web/src/core/safeUrl.ts`.
