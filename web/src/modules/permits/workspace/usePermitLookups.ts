@@ -30,6 +30,7 @@ import type {
 } from '../../../core/apiTypes/index.js';
 
 const NO_FIELDS: CustomField[] = [];
+const NO_NAMES: string[] = [];
 
 const loadRegistered = (address: string) => fetchAllPages<RegisteredContractorOut>(address, { firstPageBare: true });
 
@@ -58,6 +59,7 @@ export function usePermitLookups(permit: PermitDetail, isManager: boolean | unde
     registeredContractors: listOf(registered.data),
     customFieldDefs: catalog.data?.types?.find((x) => x.id === permit.permit_type_id)?.custom_fields ?? NO_FIELDS,
     linkCandidates,
+    outsideAgencies: catalog.data?.settings?.outside_agencies ?? NO_NAMES,
     ...waysToPay(isManager, catalog.data?.settings, config.data),
     lookupFailures: [
       staff.error && 'the staff list',

@@ -58,6 +58,11 @@ def _prerequisites(permit: dict) -> list[Hold]:
     return [Hold(f"A permit that must come first is not approved: {numbers}.", "overview")] if numbers else []
 
 
+def _agencies(permit: dict) -> list[Hold]:
+    names = ", ".join(permit["outstanding_agencies"])
+    return [Hold(f"Approvals of other agencies have not been received: {names}.", "approvals")] if names else []
+
+
 def _escrow(permit: dict) -> list[Hold]:
     due = permit["fee_summary"]["escrow_due_cents"]
     return [Hold(f"An escrow deposit of {format_cents(due)} has not been received.", "fees")] if due > 0 else []
@@ -94,7 +99,7 @@ def _holds(conn: Conn, permit: dict, new_status: str) -> list[Hold]:
         return []
     held = _documents(permit) + _review(permit)
     if new_status == "issued":
-        held += _prerequisites(permit) + _escrow(permit) + _contractor(conn, permit)
+        held += _prerequisites(permit) + _agencies(permit) + _escrow(permit) + _contractor(conn, permit)
         # An unpaid fee alone does not hold a permit: the applicant is told of it when the permit is issued.
         held += _balance(permit) if held else []
     return held

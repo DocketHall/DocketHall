@@ -107,6 +107,7 @@ WORDS: dict[str, dict[str, str]] = {
     "as_built_approver": {
         "city_engineer": "City Engineer", "building_inspector": "Building Inspector", "zoning_admin": "Zoning Admin", "clerk": "Clerk",
     },
+    "agency_approval": {"awaited": "Not Received", "received": "Received", "expired": "Expired", "not_required": "Not Required"},
     "inspection_result": {
         "scheduled": "Scheduled", "passed": "Passed", "partial": "Passed in Part", "failed": "Failed", "cancelled": "Cancelled",
     },

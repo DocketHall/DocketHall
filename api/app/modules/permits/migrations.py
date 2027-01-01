@@ -27,4 +27,22 @@ MIGRATIONS: tuple[Migration, ...] = (
         ALTER TABLE permit_fee_entries ADD COLUMN invoice_date DATE;
         """,
     ),
+    Migration(
+        "0009",
+        "agency_approvals",
+        """
+        CREATE TABLE permit_agency_approvals (
+            id              BIGSERIAL PRIMARY KEY,
+            permit_id       BIGINT NOT NULL REFERENCES permits(id) ON DELETE CASCADE,
+            agency          TEXT NOT NULL,
+            is_required     BOOLEAN NOT NULL DEFAULT TRUE,
+            received_on     DATE,
+            approval_number TEXT NOT NULL DEFAULT '',
+            expires_on      DATE,
+            created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+        );
+        CREATE UNIQUE INDEX permit_agency_approvals_agency_idx ON permit_agency_approvals (permit_id, lower(agency));
+        ALTER TABLE permit_portal_settings ADD COLUMN outside_agencies JSONB NOT NULL DEFAULT '[]'::jsonb;
+        """,
+    ),
 )

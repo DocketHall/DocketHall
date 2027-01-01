@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import PermitApprovalsTab from '../tabs/PermitApprovalsTab.jsx';
 import PermitDocumentsTab from '../tabs/PermitDocumentsTab.jsx';
 import PermitFeesTab from '../tabs/PermitFeesTab.jsx';
 import PermitInspectionsTab from '../tabs/PermitInspectionsTab.jsx';
@@ -25,9 +26,9 @@ import type { ReactNode } from 'react';
 import type { Me, PermitDetail, StaffUser } from '../detailTypes.js';
 
 /** The open tab. The overview only hides, so that its forms keep what was typed in them. */
-export default function PermitTabPanel({ tab, permit, me, isManager, inspectionsEnabled, staffUsers, paymentAsked, onUpdated, children }: {
+export default function PermitTabPanel({ tab, permit, me, isManager, inspectionsEnabled, staffUsers, outsideAgencies = [], paymentAsked, onUpdated, children }: {
   tab: string; permit: PermitDetail; me?: Me | null; isManager?: boolean; inspectionsEnabled?: boolean;
-  staffUsers?: StaffUser[]; paymentAsked?: number; onUpdated: (permit: PermitDetail) => void; children?: ReactNode;
+  staffUsers?: StaffUser[]; outsideAgencies?: string[]; paymentAsked?: number; onUpdated: (permit: PermitDetail) => void; children?: ReactNode;
 }) {
   return (
     <>
@@ -45,6 +46,8 @@ export default function PermitTabPanel({ tab, permit, me, isManager, inspections
           onUpdated={onUpdated}
         />
       )}
+
+      {tab === 'approvals' && <PermitApprovalsTab permit={permit} isManager={isManager} outsideAgencies={outsideAgencies} onUpdated={onUpdated} />}
 
       {inspectionsEnabled && tab === 'inspections' && <PermitInspectionsTab permit={permit} isManager={isManager} staffUsers={staffUsers} onUpdated={onUpdated} />}
 

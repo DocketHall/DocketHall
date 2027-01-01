@@ -197,6 +197,12 @@
     "zoning_admin": "Zoning Admin",
     "clerk": "Clerk"
   },
+  "agency_approval": {
+    "awaited": "Not Received",
+    "received": "Received",
+    "expired": "Expired",
+    "not_required": "Not Required"
+  },
   "inspection_result": {
     "scheduled": "Scheduled",
     "passed": "Passed",

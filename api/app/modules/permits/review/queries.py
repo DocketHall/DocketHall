@@ -108,3 +108,17 @@ def set_planning_data(conn: Conn, permit_id: int, planning_data: dict) -> None:
 
 def mark_updated(conn: Conn, permit_id: int) -> None:
     conn.execute("UPDATE permits SET updated_at = now() WHERE id = %s", (permit_id,))
+
+
+# ------------------------------------------------------------------ approvals of other agencies
+
+
+def agency_approval(conn: Conn, permit_id: int, approval_id: int) -> Row | None:
+    return conn.execute(
+        "SELECT agency, is_required, received_on, approval_number, expires_on FROM permit_agency_approvals WHERE id = %s AND permit_id = %s",
+        (approval_id, permit_id),
+    ).fetchone()
+
+
+def delete_agency_approval(conn: Conn, approval_id: int) -> None:
+    conn.execute("DELETE FROM permit_agency_approvals WHERE id = %s", (approval_id,))

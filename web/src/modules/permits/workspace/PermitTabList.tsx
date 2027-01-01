@@ -20,8 +20,8 @@ import React from 'react';
 import TabList from '../../../core/TabList.jsx';
 import type { PermitDetail } from '../detailTypes.js';
 
-export default function PermitTabList({ permit, tab, setTab, isManager, inspectionsEnabled, planningShown }: {
-  permit: PermitDetail; tab: string; setTab: (tab: string) => void; isManager?: boolean; inspectionsEnabled?: boolean; planningShown?: boolean;
+export default function PermitTabList({ permit, tab, setTab, isManager, inspectionsEnabled, planningShown, approvalsShown }: {
+  permit: PermitDetail; tab: string; setTab: (tab: string) => void; isManager?: boolean; inspectionsEnabled?: boolean; planningShown?: boolean; approvalsShown?: boolean;
 }) {
   const workflow = permit.workflow_steps || [];
   const inspections = permit.inspections || [];
@@ -37,6 +37,7 @@ export default function PermitTabList({ permit, tab, setTab, isManager, inspecti
         planningShown && ['planning', 'Planning & Zoning'],
         ['fees', `Fees & Escrow (${(permit.fee_entries || []).length})`],
         ['workflow', isManager ? `Workflow & Messages (${workflow.length + messages.length})` : `Status & Messages (${messages.length})`],
+        approvalsShown && ['approvals', `Agency Approvals (${(permit.agency_approvals || []).length})`],
         inspectionsEnabled && ['inspections', `Inspections (${inspections.length})`],
         ['documents', `Documents (${docs.length})`],
       ]}

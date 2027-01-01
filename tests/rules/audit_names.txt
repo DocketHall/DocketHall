@@ -272,6 +272,10 @@ payment.reversal_resolved
 [pdf_remediation_request]
 pdf.remediation_request_update
 
+[permit_agency_approvals]
+permits.agency_deleted
+permits.agency_updated
+
 [permit_documents]
 permits.document_supersede_toggled
 
@@ -309,6 +313,7 @@ permit.created
 permit.deleted
 permit.status_changed
 permit.updated
+permits.agency_added
 permits.as_built_approve
 permits.as_built_revision
 permits.certificate_override

@@ -27,12 +27,13 @@ from ..schema import _DEFAULT_PORTAL_SETTINGS
 def load_settings(conn: Conn) -> dict:
     row = conn.execute(
         "SELECT general_instructions, required_documents_note, fee_schedule_url, "
-        "       fee_schedule_label, payment_instructions, payment_url, valuation_brackets "
+        "       fee_schedule_label, payment_instructions, payment_url, valuation_brackets, outside_agencies "
         "FROM permit_portal_settings WHERE id = 1"
     ).fetchone()
     if not row:
         out = dict(_DEFAULT_PORTAL_SETTINGS)
         out["valuation_brackets"] = normalize_valuation_brackets(out.get("valuation_brackets"))
+        out["outside_agencies"] = []
         return out
     return {
         "general_instructions": row["general_instructions"],
@@ -42,6 +43,7 @@ def load_settings(conn: Conn) -> dict:
         "payment_instructions": row["payment_instructions"],
         "payment_url": row["payment_url"],
         "valuation_brackets": normalize_valuation_brackets(row["valuation_brackets"]),
+        "outside_agencies": row["outside_agencies"],
     }
 
 

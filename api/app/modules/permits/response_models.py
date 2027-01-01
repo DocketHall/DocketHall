@@ -53,6 +53,7 @@ class PortalSettingsOut(PublicAnswer):
     payment_instructions: str
     payment_url: str
     valuation_brackets: list[ValuationBracketOut]
+    outside_agencies: list[str]
 
 
 class PermitTypeOut(PublicAnswer):
