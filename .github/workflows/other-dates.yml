@@ -56,19 +56,21 @@ jobs:
       - name: Run this job's share of the backend tests
         env:
           TEST_SHARD: ${{ matrix.shard }}/3
-        run: ./scripts/test-docker.sh 2>&1 | tee output.txt
+        timeout-minutes: 35  # less than the job has, so that the steps below can still name the tests
+        # -v names each test as it ends, also in a run that is stopped. Those that pass are left out of the log.
+        run: ./scripts/test-docker.sh -v 2>&1 | tee output.txt | grep --line-buffered -avE '^\[gw[0-9]+\] .* PASSED '
       - name: List the tests that failed
-        if: failure()
+        if: failure() || cancelled()
         env:
           PART: ${{ matrix.clock }}, part ${{ matrix.shard }} of the backend tests
         run: |
           {
             echo "### $PART"
-            grep -aE '^(FAILED|ERROR) ' output.txt | sed -E 's/^[A-Z]+ //; s/ - .*//; s/.*/- `&`/' | sort -u \
+            sed -nE 's/^(\[gw[0-9]+\] \[ *[0-9]+%\] )?(FAILED|ERROR) (tests\/.*)/\3/p' output.txt | sed -E 's/ - .*//; s/ +$//; s/.*/- `&`/' | sort -u | grep . \
               || echo "No test is named: the job stopped for another reason."
           } | tee failed.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
+        if: failure() || cancelled()
         with:
           name: failed-backend-${{ strategy.job-index }}
           path: failed.md
@@ -103,6 +105,7 @@ jobs:
       # A browser can be in any time zone, so each clock is tried in two.
       - name: Run the web tests in two time zones
         working-directory: web
+        timeout-minutes: 25
         run: |
           export LD_PRELOAD=/usr/lib/x86_64-linux-gnu/faketime/libfaketimeMT.so.1 FAKETIME_DONT_FAKE_MONOTONIC=1 NO_FAKE_STAT=1
           export FAKETIME="+${TEST_SECONDS_AHEAD:-${TEST_DAYS_AHEAD}d}" FAKETIME_DISABLE_SHM=1
@@ -113,7 +116,7 @@ jobs:
           done
           exit "$result"
       - name: List the tests that failed
-        if: failure()
+        if: failure() || cancelled()
         env:
           PART: ${{ matrix.clock }}, web tests
         run: |
@@ -123,7 +126,7 @@ jobs:
               || echo "No test is named: the job stopped for another reason."
           } | tee failed.md >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
+        if: failure() || cancelled()
         with:
           name: failed-web-${{ strategy.job-index }}
           path: failed.md

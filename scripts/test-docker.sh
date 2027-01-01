@@ -23,10 +23,14 @@ if [ -n "${TEST_DAYS_AHEAD:-}" ] && [ -n "${TEST_SECONDS_AHEAD:-}" ]; then
   exit 2
 fi
 if [ -n "${TEST_DAYS_AHEAD:-}${TEST_SECONDS_AHEAD:-}" ]; then
-  # git is for the tests of the scripts that use it.
+  # Debian's libfaketime has a fault that ends each thread's wait for its turn at once, so the tests take five times as long.
+  # This builds 0.9.14, named by its commit, in which that is fixed. Git is also for the tests of the scripts that use it.
   docker build -q -t dockethall-test-later-api - >/dev/null <<< "FROM $API_IMAGE
 USER root
-RUN apt-get update -qq && apt-get install -qq -y git libfaketime && ln -s /usr/lib/*/faketime/libfaketimeMT.so.1 /libfaketime.so"
+RUN apt-get update -qq && apt-get install -qq -y --no-install-recommends ca-certificates gcc git libc6-dev make \\
+ && git init -q /faketime && cd /faketime \\
+ && git fetch -q --depth 1 https://github.com/wolfcw/libfaketime c88b79b4e9cc1c94294037b4677b69185861c2a1 \\
+ && git checkout -q FETCH_HEAD && make -s -C src libfaketimeMT.so.1 && cp src/libfaketimeMT.so.1 /libfaketime.so"
   docker build -q -t dockethall-test-later-db - >/dev/null <<< "FROM $PG_IMAGE
 RUN apk add -q libfaketime && ln -s /usr/lib/faketime/libfaketimeMT.so.1 /libfaketime.so"
   API_IMAGE=dockethall-test-later-api PG_IMAGE=dockethall-test-later-db
