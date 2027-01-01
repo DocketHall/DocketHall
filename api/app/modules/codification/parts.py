@@ -25,7 +25,7 @@ IMAGE_FOLDER = "codification/images/"
 _IMAGE_LINK = re.compile(r"/api/codification/images/(\d+)/([a-f0-9]{12}\.(?:png|jpg|gif|webp))")
 
 
-# A whole code can be as long as several books, so its text is never read for a search: this uses an index (migrations.py).
+# A whole code can be as long as several books, so its text is never read for a search: this uses an index (schema.py).
 # It finds sections with ``query``, or with words that start as in ``starts``.
 _TEXT_MATCHES = (
     "id IN (SELECT found.id FROM code_sections found WHERE found.public_search "

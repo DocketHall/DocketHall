@@ -6,8 +6,15 @@
 #   any of, all of  the permissions that open it, whatever the role. "or" separates two that serve equally.
 #   +password       the password must have been confirmed in the last 10 minutes
 #   +self-hosted    refused to the city when a provider hosts the site
+#
+# What a personal access token may do. A section says it beside its name when one answer is right for every route in it. Under
+# "signed in", "staff" and the permissions to send in one's own (.submit), each route says it, because whose token it is could matter.
+#   +token          a token may use it with the permission of the section, and gets nothing more because of whose it is.
+#                   Where no permission is needed, it gets what a visitor gets and what its permissions add.
+#   +no-token       refused to every token: what only the person may do, or what belongs to an administrator
+# To choose: if no permission says that somebody may do it, take +no-token and require_session_authenticated.
 
-[everyone]
+[everyone] +token
 GET /api/mcp
 DELETE /api/mcp
 POST /api/docs/feedback
@@ -135,39 +142,41 @@ GET /api/subscriptions/bulletins/{slug}
 POST /api/utilities/mail-webhook
 
 [signed in]
-POST /api/agendas/public/{agenda_id}/comments
-GET /api/auth/o365/reauth
-POST /api/change-password
-GET /api/docs
-POST /api/email-verification/confirm
-GET /api/me
-GET /api/modules
-POST /api/my-account/addresses
-DELETE /api/my-account/addresses/{address_id}
-PUT /api/my-account/addresses/{address_id}
-DELETE /api/my-account/addresses/{address_id}/verification
-POST /api/my-account/addresses/{address_id}/verification
-PUT /api/my-account/profile
-GET /api/my-account/summary
-DELETE /api/my-account/tokens/{token_id}
-POST /api/my-account/tokens/revoke-all
-POST /api/my-account/verify-email/request
-GET /api/notifications/mail-status
-GET /api/notifications/pending
-POST /api/notifications/resolve
-POST /api/notifications/resolve-all
-POST /api/reauth
-POST /api/session/extend
-POST /api/auth/totp/disable
+# A token may ask whose it is and what waits for the permissions it has, and may start what only the person can finish: signing
+# in at Microsoft.
+POST /api/agendas/public/{agenda_id}/comments +no-token
+GET /api/auth/o365/reauth +token
+POST /api/change-password +no-token
+GET /api/docs +token
+POST /api/email-verification/confirm +no-token
+GET /api/me +token
+GET /api/modules +token
+POST /api/my-account/addresses +no-token
+DELETE /api/my-account/addresses/{address_id} +no-token
+PUT /api/my-account/addresses/{address_id} +no-token
+DELETE /api/my-account/addresses/{address_id}/verification +no-token
+POST /api/my-account/addresses/{address_id}/verification +no-token
+PUT /api/my-account/profile +no-token
+GET /api/my-account/summary +no-token
+DELETE /api/my-account/tokens/{token_id} +no-token
+POST /api/my-account/tokens/revoke-all +no-token
+POST /api/my-account/verify-email/request +no-token
+GET /api/notifications/mail-status +token
+GET /api/notifications/pending +token
+POST /api/notifications/resolve +no-token
+POST /api/notifications/resolve-all +no-token
+POST /api/reauth +no-token
+POST /api/session/extend +no-token
+POST /api/auth/totp/disable +no-token
 
 [staff]
-POST /api/ai/command/stream
-POST /api/ai/confirm
-GET /api/ai/status
-POST /api/auth/totp/enable
-POST /api/auth/totp/setup
+POST /api/ai/command/stream +no-token
+POST /api/ai/confirm +no-token
+GET /api/ai/status +no-token
+POST /api/auth/totp/enable +no-token
+POST /api/auth/totp/setup +no-token
 
-[any of: agendas.manage]
+[any of: agendas.manage] +token
 GET /api/agendas
 POST /api/agendas
 GET /api/agendas/backlog
@@ -236,7 +245,7 @@ DELETE /api/agendas/{agenda_id}/speakers/{speaker_id}
 PATCH /api/agendas/{agenda_id}/speakers/{speaker_id}
 POST /api/agendas/{agenda_id}/uncancel
 
-[any of: newsletters.manage]
+[any of: newsletters.manage] +token
 GET /api/communications/newsletters/audiences
 POST /api/communications/newsletters/send
 GET /api/communications/newsletters/digests
@@ -245,7 +254,7 @@ PUT /api/communications/newsletters/digests/{issue_id}
 POST /api/communications/newsletters/digests/{issue_id}/test
 POST /api/communications/newsletters/digests/{issue_id}/send
 
-[any of: blog.manage]
+[any of: blog.manage] +token
 GET /api/blog/categories
 POST /api/blog/categories
 DELETE /api/blog/categories/{category_id}
@@ -262,7 +271,7 @@ PATCH /api/blog/posts/{post_id}
 DELETE /api/blog/posts/{post_id}/image
 POST /api/blog/posts/{post_id}/image
 
-[any of: calendar.manage]
+[any of: calendar.manage] +token
 GET /api/calendar/events
 POST /api/calendar/events
 DELETE /api/calendar/events/{ev_id}
@@ -304,7 +313,7 @@ POST /api/calendar/spots/periods/{period_id}/release-unpaid
 GET /api/calendar/spots/permit-types
 PATCH /api/calendar/spots/spots/{spot_id}
 
-[any of: codification.manage]
+[any of: codification.manage] +token
 GET /api/codification/admin
 POST /api/codification/chapters
 DELETE /api/codification/chapters/{chapter_id}
@@ -325,7 +334,7 @@ POST /api/codification/sections/{section_id}/reformat
 GET /api/codification/sections/{section_id}/revisions
 POST /api/codification/sections/{section_id}/split
 
-[any of: complaints.manage]
+[any of: complaints.manage] +token
 GET /api/complaints/documents/{doc_id}/accessibility
 GET /api/complaints
 GET /api/complaints/reinspections/queue
@@ -336,10 +345,10 @@ POST /api/complaints/{complaint_id}/nov
 GET /api/complaints/{complaint_id}/nov-pdf
 POST /api/complaints/{complaint_id}/reinspections
 
-[any of: complaints.settings]
+[any of: complaints.settings] +token
 PUT /api/complaints/settings
 
-[any of: complaints.work_orders]
+[any of: complaints.work_orders] +token
 GET /api/complaints/assets
 POST /api/complaints/assets
 POST /api/complaints/assets/generate-pm-orders
@@ -349,21 +358,21 @@ GET /api/complaints/work-orders/{wo_id}/photo
 POST /api/complaints/work-orders
 PATCH /api/complaints/work-orders/{wo_id}
 
-[all of: complaints.delete, complaints.manage]
+[all of: complaints.delete, complaints.manage] +token
 DELETE /api/complaints/{complaint_id}
 DELETE /api/complaints/{complaint_id}/documents/{doc_id}
 DELETE /api/complaints/{complaint_id}/reinspections/{reinsp_id}
 
-[all of: complaints.delete, complaints.work_orders]
+[all of: complaints.delete, complaints.work_orders] +token
 DELETE /api/complaints/assets/{asset_id}
 DELETE /api/complaints/work-orders/{wo_id}
 
 [any of: complaints.manage, complaints.submit]
-POST /api/complaints
-GET /api/complaints/mine
-POST /api/complaints/{complaint_id}/messages
+POST /api/complaints +token
+GET /api/complaints/mine +token
+POST /api/complaints/{complaint_id}/messages +token
 
-[any of: directory.manage]
+[any of: directory.manage] +token
 GET /api/directory/boards
 POST /api/directory/boards
 DELETE /api/directory/boards/{board_id}
@@ -385,7 +394,7 @@ POST /api/directory/resources
 DELETE /api/directory/resources/{resource_id}
 PATCH /api/directory/resources/{resource_id}
 
-[any of: forms.manage]
+[any of: forms.manage] +token
 GET /api/forms
 POST /api/forms
 PATCH /api/forms/submissions/{sub_id}
@@ -395,7 +404,7 @@ PATCH /api/forms/{form_id}
 GET /api/forms/{form_id}/submissions
 GET /api/forms/{form_id}/submissions.csv
 
-[any of: gallery.manage]
+[any of: gallery.manage] +token
 GET /api/gallery/albums
 POST /api/gallery/albums
 DELETE /api/gallery/albums/{album_id}
@@ -404,7 +413,7 @@ POST /api/gallery/albums/{album_id}/photos
 DELETE /api/gallery/photos/{photo_id}
 PATCH /api/gallery/photos/{photo_id}
 
-[any of: notices.manage]
+[any of: notices.manage] +token
 GET /api/notices
 POST /api/notices
 DELETE /api/notices/{notice_id}
@@ -415,7 +424,7 @@ POST /api/notices/{notice_id}/attachment
 GET /api/notices/{notice_id}/responses
 GET /api/notices/{notice_id}/responses.csv
 
-[any of: pages.manage]
+[any of: pages.manage] +token
 GET /api/pages
 POST /api/pages
 POST /api/pages/accessibility-statement/use-current-template
@@ -427,7 +436,7 @@ POST /api/pages/seed-legal-templates
 DELETE /api/pages/{page_id}
 PATCH /api/pages/{page_id}
 
-[any of: permits.manage]
+[any of: permits.manage] +token
 GET /api/permits/surveys/{survey_id}/accessibility
 GET /api/permits/{permit_id}/documents/{doc_id}/accessibility
 POST /api/ai/permits/{permit_id}/evaluate
@@ -489,7 +498,7 @@ POST /api/permits/{permit_id}/workflow
 DELETE /api/permits/{permit_id}/workflow/{step_id}
 PATCH /api/permits/{permit_id}/workflow/{step_id}
 
-[any of: records.manage]
+[any of: records.manage] +token
 POST /api/records
 GET /api/records/requests
 GET /api/records/requests/export.csv
@@ -502,7 +511,7 @@ PATCH /api/records/{doc_id}
 POST /api/records/{doc_id}/files
 DELETE /api/records/{doc_id}/files/{file_id}
 
-[any of: settings.manage]
+[any of: settings.manage] +token
 GET /api/docs/feedback
 GET /api/backup/readiness
 PUT /api/branding
@@ -524,7 +533,7 @@ PUT /api/residency/settings
 PATCH /api/sla/rules/{rule_key}
 POST /api/sla/run-digest
 
-[any of: residents.verify]
+[any of: residents.verify] +token
 GET /api/residency/requests
 POST /api/residency/requests/{request_id}/approve
 POST /api/residency/requests/{request_id}/decline
@@ -532,64 +541,64 @@ GET /api/residency/requests/{request_id}/proof
 GET /api/residency/verified
 POST /api/residency/verified/{request_id}/end
 
-[any of: residents.verify, settings.manage]
+[any of: residents.verify, settings.manage] +token
 GET /api/residency/settings
 
-[any of: agendas.manage, settings.manage]
+[any of: agendas.manage, settings.manage] +token
 GET /api/pdf/remediation-requests
 PATCH /api/pdf/remediation-requests/{request_id}
 GET /api/pdf/settings
 
 [any of: permits.manage, permits.submit]
-POST /api/permits
-GET /api/permits/catalog
-GET /api/permits/contractors/check
-GET /api/permits/contractors/mine
-PATCH /api/permits/contractors/mine
-POST /api/permits/contractors/mine
-POST /api/permits/contractors/mine/coi
-GET /api/permits/contractors/registered
-GET /api/permits/link-candidates
-GET /api/permits/mine
-GET /api/permits/parcels
-GET /api/permits/surveys/lookup
-GET /api/permits/surveys/{survey_id}/download
-GET /api/permits/uses/{use_id}/price
-DELETE /api/permits/{permit_id}
-GET /api/permits/{permit_id}
-GET /api/permits/{permit_id}/certificate-of-occupancy
-POST /api/permits/{permit_id}/documents
-DELETE /api/permits/{permit_id}/documents/{doc_id}
-GET /api/permits/{permit_id}/documents/{doc_id}/download
-PATCH /api/permits/{permit_id}/draft
-POST /api/permits/{permit_id}/inspections
-POST /api/permits/{permit_id}/links
-DELETE /api/permits/{permit_id}/links/{link_id}
-POST /api/permits/{permit_id}/messages
-GET /api/permits/{permit_id}/pdf
-GET /api/permits/{permit_id}/receipt
-POST /api/permits/{permit_id}/renew
-POST /api/permits/{permit_id}/resubmit
-POST /api/permits/{permit_id}/submit
+POST /api/permits +token
+GET /api/permits/catalog +token
+GET /api/permits/contractors/check +token
+GET /api/permits/contractors/mine +token
+PATCH /api/permits/contractors/mine +token
+POST /api/permits/contractors/mine +token
+POST /api/permits/contractors/mine/coi +token
+GET /api/permits/contractors/registered +token
+GET /api/permits/link-candidates +token
+GET /api/permits/mine +token
+GET /api/permits/parcels +token
+GET /api/permits/surveys/lookup +token
+GET /api/permits/surveys/{survey_id}/download +token
+GET /api/permits/uses/{use_id}/price +token
+DELETE /api/permits/{permit_id} +token
+GET /api/permits/{permit_id} +token
+GET /api/permits/{permit_id}/certificate-of-occupancy +token
+POST /api/permits/{permit_id}/documents +token
+DELETE /api/permits/{permit_id}/documents/{doc_id} +token
+GET /api/permits/{permit_id}/documents/{doc_id}/download +token
+PATCH /api/permits/{permit_id}/draft +token
+POST /api/permits/{permit_id}/inspections +token
+POST /api/permits/{permit_id}/links +token
+DELETE /api/permits/{permit_id}/links/{link_id} +token
+POST /api/permits/{permit_id}/messages +token
+GET /api/permits/{permit_id}/pdf +token
+GET /api/permits/{permit_id}/receipt +token
+POST /api/permits/{permit_id}/renew +token
+POST /api/permits/{permit_id}/resubmit +token
+POST /api/permits/{permit_id}/submit +token
 
 [any of: permits.submit]
-POST /api/permits/{permit_id}/inspections/{insp_id}/cancel
-POST /api/permits/{permit_id}/withdraw
+POST /api/permits/{permit_id}/inspections/{insp_id}/cancel +token
+POST /api/permits/{permit_id}/withdraw +token
 
 [any of: permits.submit, utilities.manage]
-POST /api/utilities/accounts/apply
+POST /api/utilities/accounts/apply +token
 
-[any of: records.manage, records.view]
+[any of: records.manage, records.view] +token
 GET /api/records
 GET /api/records/files/{file_id}/accessibility
 GET /api/records/files/{file_id}/compliance
 GET /api/records/files/{file_id}/download
 GET /api/records/{doc_id}
 
-[any of: billing.manage]
+[any of: billing.manage] +token
 PUT /api/payments/automation-settings
 
-[any of: billing.manage, utilities.manage]
+[any of: billing.manage, utilities.manage] +token
 POST /api/payments/bills
 POST /api/payments/bills/apply-late-fees
 GET /api/utilities/accounts
@@ -616,30 +625,30 @@ GET /api/utilities/tax-certification.pdf
 POST /api/utilities/tax-certification/certify
 
 [any of: agendas.manage, agendas.submit]
-GET /api/agendas/council/submissions
-POST /api/agendas/council/submissions
-DELETE /api/agendas/council/submissions/{sub_id}
-PATCH /api/agendas/council/submissions/{sub_id}
-POST /api/agendas/council/submissions/{sub_id}/documents
-DELETE /api/agendas/council/submissions/{sub_id}/documents/{doc_id}
-GET /api/agendas/council/submissions/{sub_id}/documents/{doc_id}/download
-GET /api/agendas/council/targets
+GET /api/agendas/council/submissions +token
+POST /api/agendas/council/submissions +token
+DELETE /api/agendas/council/submissions/{sub_id} +token
+PATCH /api/agendas/council/submissions/{sub_id} +token
+POST /api/agendas/council/submissions/{sub_id}/documents +token
+DELETE /api/agendas/council/submissions/{sub_id}/documents/{doc_id} +token
+GET /api/agendas/council/submissions/{sub_id}/documents/{doc_id}/download +token
+GET /api/agendas/council/targets +token
 
 [any of: agendas.manage, agendas.submit, agendas.view]
-GET /api/agendas/council
-GET /api/agendas/{agenda_id}/minutes.pdf
-GET /api/agendas/{agenda_id}/minutes.pdf/compliance
-GET /api/agendas/{agenda_id}/packet.pdf
-GET /api/agendas/{agenda_id}/packet-print.pdf
-GET /api/agendas/{agenda_id}/packet.pdf/compliance
+GET /api/agendas/council +token
+GET /api/agendas/{agenda_id}/minutes.pdf +token
+GET /api/agendas/{agenda_id}/minutes.pdf/compliance +token
+GET /api/agendas/{agenda_id}/packet.pdf +token
+GET /api/agendas/{agenda_id}/packet-print.pdf +token
+GET /api/agendas/{agenda_id}/packet.pdf/compliance +token
 
-[any of: blog.manage, pages.manage, settings.manage]
+[any of: blog.manage, pages.manage, settings.manage] +token
 PUT /api/branding/home-text
 
-[any of: blog.manage, gallery.manage, notices.manage, pages.manage]
+[any of: blog.manage, gallery.manage, notices.manage, pages.manage] +token
 GET /api/gallery/photos
 
-[any of: billing.manage, citations.manage, licensing.manage, utilities.manage]
+[any of: billing.manage, citations.manage, licensing.manage, utilities.manage] +token
 GET /api/payments/automation-settings
 GET /api/payments/bills
 POST /api/payments/bills/import-csv
@@ -658,11 +667,11 @@ POST /api/payments/reversals/{reversal_id}/resolve
 GET /api/payments/unapplied
 POST /api/payments/unapplied/{payment_id}/resolve
 
-[any of: complaints.manage, permits.manage, records.manage, settings.manage]
+[any of: complaints.manage, permits.manage, records.manage, settings.manage] +token
 GET /api/sla/alerts
 GET /api/sla/rules
 
-[any of: agendas.manage, codification.manage, complaints.manage, notices.manage, permits.manage, records.manage, settings.manage]
+[any of: agendas.manage, codification.manage, complaints.manage, notices.manage, permits.manage, records.manage, settings.manage] +token
 POST /api/pdf/accessible-html
 POST /api/pdf/check
 GET /api/pdf/companions/{source_type}/{source_id}
@@ -675,21 +684,21 @@ POST /api/pdf/reviews/{source_type}/{source_id}
 PUT /api/pdf/triage/{source_type}/{source_id}
 POST /api/pdf/verapdf
 
-[any of: agendas.manage, blog.manage, calendar.manage, citations.manage, complaints.settings, forms.manage, notices.manage, permits.manage, records.manage, settings.manage]
+[any of: agendas.manage, blog.manage, calendar.manage, citations.manage, complaints.settings, forms.manage, notices.manage, permits.manage, records.manage, settings.manage] +token
 GET /api/integrations/notification-users
 GET /api/integrations/notifications/{module_id}
 PUT /api/integrations/notifications/{module_id}
 
-[all of: agendas.manage, codification.manage]
+[all of: agendas.manage, codification.manage] +token
 POST /api/agendas/{agenda_id}/items/{item_id}/adopt-to-code
 
-[all of: agendas.manage, permits.manage]
+[all of: agendas.manage, permits.manage] +token
 POST /api/permits/{permit_id}/push-to-agenda
 
-[all of: agendas.manage, records.manage]
+[all of: agendas.manage, records.manage] +token
 POST /api/agendas/{agenda_id}/items/{item_id}/archive-to-records
 
-[all of: licensing.manage, permits.manage]
+[all of: licensing.manage, permits.manage] +token
 GET /api/permits/contractors/{contractor_id}/documents/{doc_id}/accessibility
 GET /api/permits/compliance-programs
 POST /api/permits/compliance-programs
@@ -715,11 +724,11 @@ GET /api/permits/contractors/{contractor_id}/permits
 POST /api/permits/renewals/generate
 GET /api/permits/renewals/upcoming
 
-[any of: tokens.use]
+[any of: tokens.use] +no-token
 GET /api/my-account/tokens
 POST /api/my-account/tokens +password
 
-[administrators]
+[administrators] +no-token
 GET /api/admin/tokens
 DELETE /api/admin/tokens/{token_id}
 DELETE /api/ai/config +password +self-hosted

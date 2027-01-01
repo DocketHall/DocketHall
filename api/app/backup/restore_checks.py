@@ -44,7 +44,7 @@ def read_manifest(zf: zipfile.ZipFile) -> tuple[dict, set[str], int]:
     manifest = json.loads(manifest_bytes.decode("utf-8"))
     if isinstance(manifest, dict) and manifest.get("format") in _EARLIER_BACKUP_FORMATS:
         raise Refusal(
-            "This archive was made by an earlier version of DocketHall that this version cannot restore. Nothing was changed.",
+            migrations.FROM_EARLIER_VERSION["archive"],
         )
     if not isinstance(manifest, dict) or manifest.get("format") != BACKUP_FORMAT:
         raise Refusal("Unsupported backup archive format")
@@ -166,11 +166,9 @@ def versions_made_with(tables: ArchivedTables) -> set[str]:
 
 def refuse_too_old(tables: ArchivedTables) -> None:
     """What a folded migration did cannot be done again on the archived rows."""
-    release = migrations.release_to_install_first(
-        versions_made_with(tables) | {TABLES_VERSION}, folded_migrations()
-    )
-    if release:
-        raise Refusal(migrations.TOO_OLD.format(what="archive", first="Restore it into", release=release))
+    made_with = versions_made_with(tables) | {TABLES_VERSION}
+    if refused := migrations.why_too_old("archive", made_with, folded_migrations()):
+        raise Refusal(refused)
 
 
 def require_active_admin(users: list[dict]) -> None:

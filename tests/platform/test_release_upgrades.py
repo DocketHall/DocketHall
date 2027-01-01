@@ -31,6 +31,7 @@ from app.db import pool
 from app.migrations import Migration
 from tests.support import releases as saved
 from tests.support.catalog import differences, read_catalog
+from tests.support.migrations import next_version
 from tests.support.payments import sql
 
 NEW, NEW_SCHEMA = "brand_new", "tenant_brand_new"
@@ -91,11 +92,11 @@ def test_this_version_can_be_saved_and_upgraded_later(api_client, tmp_path, monk
 
     # The next release, with changes to the shared tables and to a module's.
     shared = Migration(
-        f"{len(migrations.MIGRATIONS) + 1:04}", "nickname",
+        next_version(), "nickname",
         "ALTER TABLE users ADD COLUMN nickname TEXT NOT NULL DEFAULT ''; UPDATE users SET nickname = 'none'",
     )
     gallery = registry._REGISTERED["gallery"]
-    of_module = Migration(f"{len(gallery.migrations) + 1:04}", "year", "ALTER TABLE photo_albums ADD COLUMN year INTEGER")
+    of_module = Migration(next_version("gallery"), "year", "ALTER TABLE photo_albums ADD COLUMN year INTEGER")
     monkeypatch.setattr(migrations, "MIGRATIONS", (*migrations.MIGRATIONS, shared))
     monkeypatch.setattr(gallery, "migrations", (*gallery.migrations, of_module))
     _upgrade_and_restore(folder, tmp_path)

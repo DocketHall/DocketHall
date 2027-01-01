@@ -18,7 +18,6 @@
 - `read_cents` reads what a person types as one exact amount. `require_amount` does so for a field that must be filled in,
   and `read_signed_cents` for one that may be a credit.
 - `parse_plain_cents` reads a rate or deposit, which may also say "Free", and `require_plain_amount` one that somebody typed.
-- `parse_fee_cents` reads what an old fee text asked for, such as "$50.00 + $100.00 deposit". Only migrations need it now.
 - `to_cents` and `percent_of` round what is worked out from a rate or a percentage.
 - `format_cents` and `format_dollars` write every amount.
 
@@ -31,13 +30,6 @@ import re
 from decimal import ROUND_HALF_UP, Decimal
 
 from .field_errors import field_error
-
-_NUM = r"(?:[0-9]+(?:\.[0-9]{1,2})?|\.[0-9]{1,2})"
-_END = r"(?![0-9]|\.[0-9])"
-_DOLLAR_RE = re.compile(rf"\$\s*({_NUM}){_END}")
-_LEADING_RE = re.compile(rf"({_NUM}){_END}")
-_LATER_RE = re.compile(rf"({_NUM})(?:\s*deposit)?$", re.IGNORECASE)
-_NEGATIVE_RE = re.compile(r"(?:^\s*-\s*\$?\s*\.?[0-9]|-\s*\$\s*\.?[0-9])")
 
 _FREE_RE = re.compile(r"(?:free(?: of charge)?|no (?:charge|fee|cost)|none|n/a|waived)\.?", re.IGNORECASE)
 
@@ -165,27 +157,6 @@ def money_text(text: str | None) -> str:
         return format_cents(read_cents(text))
     except ValueError:
         return str(text).strip()
-
-
-def _segments(text: str | None) -> list[str]:
-    return [s.strip() for s in str(text or "").replace(",", "").split("+")]
-
-
-def parse_fee_cents(text: str | None) -> int:
-    """The cents a fee text asks for; 0 when it names no amount or a negative one.
-
-    `+` adds amounts (`"$50.00 + $100.00 deposit"`). Other numbers in prose are not added
-    (`"$50.00 for 4 hours"`, `"ages 6-12"`). Without a "$", the first part counts only a number it
-    starts with, and a later part only a number standing alone or before "deposit".
-    """
-    total = 0
-    for index, segment in enumerate(_segments(text)):
-        if _NEGATIVE_RE.search(segment):
-            return 0
-        match = _DOLLAR_RE.search(segment) or (_LEADING_RE if index == 0 else _LATER_RE).match(segment)
-        if match:
-            total += _cents(match.group(1))
-    return total
 
 
 def is_free_word(text: str) -> bool:

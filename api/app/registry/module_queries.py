@@ -46,15 +46,3 @@ def save_preset(conn: Conn, module_id: str, enabled: bool, features: dict) -> No
         "ON CONFLICT (module_id) DO UPDATE SET enabled = EXCLUDED.enabled, features = EXCLUDED.features, updated_at = now()",
         (module_id, enabled, Jsonb(features)),
     )
-
-
-def fold_module(conn: Conn, old: str, *, into: str, features: tuple[str, ...]) -> None:
-    """For a migration: a module becomes these features of another. What the city had switched off stays off."""
-    forget("modules")
-    conn.execute(
-        "UPDATE core_modules kept SET features = COALESCE(kept.features, '{}'::jsonb) || ("
-        "SELECT jsonb_object_agg(key, old.enabled AND COALESCE((old.features->>key)::boolean, TRUE)) FROM unnest(%s::text[]) AS key"
-        ") FROM core_modules old WHERE kept.module_id = %s AND old.module_id = %s",
-        (list(features), into, old),
-    )
-    conn.execute("DELETE FROM core_modules WHERE module_id = %s", (old,))

@@ -83,6 +83,23 @@ CREATE TABLE email_verification_tokens (
 );
 CREATE INDEX email_verification_tokens_uid_idx ON email_verification_tokens (user_id);
 
+CREATE TABLE personal_access_tokens (
+    id           BIGSERIAL PRIMARY KEY,
+    user_id      BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    name         TEXT NOT NULL,
+    token_prefix TEXT NOT NULL,
+    token_hash   TEXT NOT NULL UNIQUE,
+    scopes       JSONB NOT NULL DEFAULT '[]'::jsonb,
+    access_mode  TEXT NOT NULL DEFAULT 'read'
+        CONSTRAINT personal_access_tokens_access_mode_allowed CHECK (access_mode IN ('read', 'read_write')),
+    expires_at   TIMESTAMPTZ NOT NULL,
+    last_used_at TIMESTAMPTZ,
+    last_used_ip TEXT NOT NULL DEFAULT '',
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+    revoked_at   TIMESTAMPTZ
+);
+CREATE INDEX personal_access_tokens_user_id_idx ON personal_access_tokens (user_id);
+
 CREATE TABLE oidc_states (
     state      TEXT PRIMARY KEY,
     nonce      TEXT NOT NULL,
@@ -134,7 +151,9 @@ CREATE TABLE address_verifications (
     status          TEXT NOT NULL DEFAULT 'waiting'
         CONSTRAINT address_verifications_status_allowed
         CHECK (status IN ('waiting', 'approved', 'declined', 'ended', 'cancelled')),
-    proof_kind      TEXT NOT NULL,
+    proof_kind      TEXT NOT NULL
+        CONSTRAINT address_verifications_proof_kind_allowed
+        CHECK (proof_kind IN ('utility_bill', 'lease', 'tax_statement', 'photo_id', 'other')),
     proof_file_key  TEXT NOT NULL DEFAULT '',
     proof_file_name TEXT NOT NULL DEFAULT '',
     reason          TEXT NOT NULL DEFAULT '',

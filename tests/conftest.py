@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.support.connections import nested, on_the_event_loop, watch_connections
+from tests.support.connections import nested, on_the_event_loop, refuse_connections, watch_connections
 from tests.support.database import create_worker_database
 from tests.support.email_links import watch_email_links
 from tests.support.row_reads import by_position, watch_row_reads
@@ -53,6 +53,21 @@ def pytest_collection_modifyitems(config, items):
         kept, dropped = split(items, shard)
         items[:] = kept
         config.hook.pytest_deselected(items=dropped)
+
+
+@pytest.hookimpl(wrapper=True, tryfirst=True)
+def pytest_runtest_setup(item):
+    """Refuse the database to a test that does not ask for the running app.
+
+    Otherwise it passes only when another test of the same process has started the app first. This comes before the
+    fixtures of its module and class. `_no_database_unless_asked` ends it.
+    """
+    refuse_connections(None if "api_app" in getattr(item, "fixturenames", ()) else item.nodeid)
+    try:
+        return (yield)
+    except BaseException:
+        refuse_connections(None)
+        raise
 
 
 def _postgres_configured() -> bool:
@@ -93,6 +108,12 @@ def _modules(test_storage_dir):
     register_builtin_modules()
 
 
+@pytest.fixture(scope="session", autouse=True)
+def _watched_pool(_modules):
+    """Before the first test, so that one that forgot to ask for the database is refused it in any order."""
+    watch_connections()
+
+
 @pytest.fixture(scope="session")
 def api_app(test_storage_dir):
     """Return FastAPI app instance when Postgres integration testing is enabled."""
@@ -104,7 +125,6 @@ def api_app(test_storage_dir):
     from app.main import app  # noqa: WPS433
 
     Answer.strict = True  # an answer that is not what its model says fails the test
-    watch_connections()
     watch_row_reads()
     watch_email_links()
     return app
@@ -139,6 +159,13 @@ def _baseline(api_client):
 
 
 @pytest.fixture(autouse=True)
+def _no_database_unless_asked():
+    """Only until the test ends: what wider fixtures tidy up afterwards may belong to other tests."""
+    yield
+    refuse_connections(None)
+
+
+@pytest.fixture(autouse=True)
 def _one_connection_at_a_time():
     """Requests that hold one database connection and wait for another stop each other when many come at once."""
     nested.clear()
@@ -162,27 +189,19 @@ def _columns_by_name():
     assert not by_position, "Read these columns by name:\n" + "\n".join(sorted(set(by_position)))
 
 
-_started = None
-
-
 @pytest.fixture(autouse=True)
 def _isolated_database(request):
     """Every test starts from a freshly installed city, whatever ran before it."""
+    from app.ai_assistant.providers import ADDRESS_SPENDING
     from app.limits import rate_limit
     from app.limits.lookup_guard import forget_wrong_guesses
 
-    global _started
     forget_wrong_guesses()
     rate_limit.login_tracker.reset()
     rate_limit.rate_limiter.reset()
+    ADDRESS_SPENDING.reset()
     if "api_app" in request.fixturenames:
-        _started = request.getfixturevalue("_baseline")
-    # Also before tests that do not ask for the database: some code they call reads settings from it.
-    if _started:
-        from app.ai_assistant.providers import ADDRESS_SPENDING
-
-        ADDRESS_SPENDING.reset()
-        _started.restore()
+        request.getfixturevalue("_baseline").restore()
         # Stored files too: a record that gets a used number again must not find the earlier test's files.
         for path in request.getfixturevalue("test_storage_dir").rglob("*"):
             if path.is_file():

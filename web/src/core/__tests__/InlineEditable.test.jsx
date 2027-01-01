@@ -60,7 +60,7 @@ describe('InlineEditable', () => {
     screen.getByLabelText('Search').focus();
     refuse();
     expect(await screen.findByRole('textbox', { name: 'Title' })).toHaveValue('Paving on Elm St');
-    expect(screen.getByLabelText('Search')).toHaveFocus();
+    expect(document.activeElement).toBe(screen.getByLabelText('Search'));
   });
 
   it('goes back to the saved text on Escape after a failed save', async () => {

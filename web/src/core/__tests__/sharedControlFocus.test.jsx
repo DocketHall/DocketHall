@@ -177,7 +177,7 @@ describe('row actions', () => {
         frames.splice(0).forEach((draw) => draw(0));
         remove('Elm');
         await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
-        expect(screen.getByRole('button', { name: left })).toHaveFocus();
+        await waitFor(() => expect(screen.getByRole('button', { name: left })).toHaveFocus());
       } finally {
         frame.mockRestore();
       }

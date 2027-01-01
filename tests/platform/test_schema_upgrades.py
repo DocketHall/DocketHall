@@ -21,6 +21,7 @@ from app.db import pool
 from app.migrations import Folded, Migration
 from tests.support.backup import download_archive, rebuild, restore, rows
 from tests.support.catalog import read_catalog
+from tests.support.migrations import next_version
 from tests.support.payments import ok, sql
 
 SLUG, SCHEMA = "upgrade", "tenant_upgrade"
@@ -56,22 +57,18 @@ def _release(monkeypatch, *shared, **of_modules):
         monkeypatch.setattr(module, "migrations", (*module.migrations, added))
 
 
-def _next_version(module_id=None):
-    listed = registry._REGISTERED[module_id].migrations if module_id else migrations.MIGRATIONS
-    return f"{len(listed) + 1:04}"
-
-
-def test_a_new_city_records_its_tables_and_every_migration(city):
+def test_a_new_city_records_its_tables_and_every_migration_that_is_or_was(city):
     modules = registry.get_all_registered_modules()
     assert _recorded() == {
         "0000", *(f"{m.id}:0000" for m in modules),
         *(m.version for m in (*migrations.MIGRATIONS, *registry.module_migrations())),
+        *(version for f in (*migrations.FOLDED, *registry.folded_migrations()) for version in f.versions),
     }
 
 
 def test_a_later_migration_changes_an_existing_city_once(city, monkeypatch):
     _query("INSERT INTO city_notices (title) VALUES ('Kept')")
-    shared, of_module = _next_version(), _next_version("communications")
+    shared, of_module = next_version(), next_version("communications")
     _release(
         monkeypatch, Migration(shared, "nickname", "ALTER TABLE users ADD COLUMN nickname TEXT NOT NULL DEFAULT 'none'"),
         communications=Migration(of_module, "color", "ALTER TABLE city_notices ADD COLUMN color TEXT NOT NULL DEFAULT 'red'"),
@@ -84,7 +81,7 @@ def test_a_later_migration_changes_an_existing_city_once(city, monkeypatch):
 
 
 def test_a_new_city_gets_later_migrations_too(api_client, monkeypatch):
-    _release(monkeypatch, Migration(_next_version(), "nickname", "ALTER TABLE users ADD COLUMN nickname TEXT"))
+    _release(monkeypatch, Migration(next_version(), "nickname", "ALTER TABLE users ADD COLUMN nickname TEXT"))
     sql(f"CREATE SCHEMA {SCHEMA}")
     _start()
     assert _query("SELECT nickname FROM users") == [(None,)]
@@ -92,7 +89,7 @@ def test_a_new_city_gets_later_migrations_too(api_client, monkeypatch):
 
 def test_a_migration_that_fails_changes_nothing(city, monkeypatch):
     before = _recorded()
-    first = _next_version()
+    first = next_version()
     _release(
         monkeypatch, Migration(first, "nickname", "ALTER TABLE users ADD COLUMN nickname TEXT"),
         Migration(f"{int(first) + 1:04}", "wrong", "ALTER TABLE no_such_table ADD COLUMN x TEXT"),
@@ -193,10 +190,46 @@ def test_an_empty_database_is_not_refused(api_client, monkeypatch):
 def test_a_migration_of_data_runs_again_on_an_older_backup(admin_client, monkeypatch, repeats):
     archive = download_archive(admin_client)
     _release(monkeypatch, Migration(
-        _next_version(), "rename", "UPDATE site_settings SET city_title = 'Changed by the migration'", repeat_on_restore=repeats,
+        next_version(), "rename", "UPDATE site_settings SET city_title = 'Changed by the migration'", repeat_on_restore=repeats,
     ))
     ok(restore(admin_client, archive))
     assert sql("SELECT city_title FROM site_settings") == ("Changed by the migration" if repeats else "",)
+
+
+class _PinnedOn(Migration):
+    """Whether a notice is pinned becomes the day it was: a column gives way to another."""
+
+    def apply(self, conn):
+        conn.execute("ALTER TABLE city_notices ADD COLUMN IF NOT EXISTS pinned_on DATE")
+        conn.execute("UPDATE city_notices SET pinned_on = '2027-01-01' WHERE is_pinned")
+        conn.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        conn.execute("ALTER TABLE city_notices DROP COLUMN is_pinned")
+
+    def make_way(self, conn):
+        conn.execute("ALTER TABLE city_notices ADD COLUMN is_pinned BOOLEAN NOT NULL DEFAULT FALSE")
+
+    def older_columns(self, table):
+        return ["is_pinned"] if table == "city_notices" else []
+
+
+def test_an_older_backup_fills_a_column_that_has_been_taken_away_since(admin_client, monkeypatch):
+    sql("INSERT INTO city_notices (title, is_pinned) VALUES ('Pinned', TRUE), ('Plain', FALSE)")
+    archive = download_archive(admin_client)
+    change = _PinnedOn(next_version("communications"), "pinned_on", "", repeat_on_restore=True)
+    _release(monkeypatch, communications=change)
+    notices = next(table for table in registry._REGISTERED["communications"].backup_tables if table[0] == "city_notices")
+    monkeypatch.setattr(registry._REGISTERED["communications"], "backup_tables", [
+        (name, [c for c in columns if c != "is_pinned"] if name == notices[0] else columns, *rest)
+        for name, columns, *rest in registry._REGISTERED["communications"].backup_tables
+    ])
+    with pool.connection() as conn:
+        change.apply(conn)
+    try:
+        ok(restore(admin_client, archive))
+        assert sql("SELECT array_agg(title || ' ' || COALESCE(pinned_on::text, 'never') ORDER BY title) FROM city_notices") == (
+            ["Pinned 2027-01-01", "Plain never"],)
+    finally:
+        sql("ALTER TABLE city_notices DROP COLUMN pinned_on, ADD COLUMN is_pinned BOOLEAN NOT NULL DEFAULT FALSE")
 
 
 def test_a_column_added_since_a_backup_takes_its_default(admin_client):
@@ -272,3 +305,31 @@ def test_an_archive_that_lacks_what_was_folded_is_refused_and_changes_nothing(ad
     # Made before the app had the module: its tables start as in a new city.
     without = [row for row in recorded if not row["version"].startswith("gallery:")]
     ok(restore(admin_client, rebuild(archive, tables={"schema_migrations": without})))
+
+
+@pytest.mark.parametrize("lacks", ["0005", "permits:0007"])
+def test_a_city_that_lacks_what_was_folded_before_the_first_release_is_refused(city, monkeypatch, lacks):
+    monkeypatch.setenv("MULTI_TENANT", "true")
+    sql("INSERT INTO platform_tenants (slug, schema_name, display_name, status) VALUES (%s, %s, 'Older', 'active')", SLUG, SCHEMA)
+    upgrade_check.refuse_earlier_version()
+    _query("DELETE FROM schema_migrations WHERE version = %s", lacks)
+    before = _recorded()
+    with pytest.raises(RuntimeError, match="City upgrade: This database was made by an earlier version"):
+        upgrade_check.refuse_earlier_version()
+    assert upgrade_check.main() == upgrade_check.PROBLEMS_FOUND
+    with pytest.raises(RuntimeError, match="made by an earlier version"):
+        _start()
+    assert _recorded() == before
+
+
+@pytest.mark.parametrize("lacks", ["0005", "permits:0007"])
+def test_an_archive_that_lacks_what_was_folded_before_the_first_release_is_refused(admin_client, lacks):
+    archive = download_archive(admin_client, include_users=False)  # so that the administrator stays signed in
+    sql("UPDATE site_settings SET city_title = 'After the backup'")
+    recorded = [row for row in rows(archive, "schema_migrations") if row["version"] != lacks]
+    res = restore(admin_client, rebuild(archive, tables={"schema_migrations": recorded}))
+    assert res.status_code == 400
+    assert "This archive was made by an earlier version" in res.json()["detail"]
+    assert sql("SELECT city_title FROM site_settings") == ("After the backup",)
+    ok(restore(admin_client, archive))
+    assert sql("SELECT city_title FROM site_settings") == ("",)

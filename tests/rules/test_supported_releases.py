@@ -129,6 +129,20 @@ def test_folding_names_a_release_that_has_the_migration_and_the_oldest_that_can_
     assert "shared 0002 is folded and still a migration" in releases.problems(listed, app, TODAY)
 
 
+def test_what_was_folded_before_the_first_release_needs_no_listed_release(listed, app):
+    del app["migrations"]["shared"]["0001"]
+    app["folded"]["shared"]["0001"] = None
+    assert "shared 0001 is folded without a last release, but a listed release has it as a migration. Name the last one" in releases.problems(listed, app, TODAY)
+    for release in listed["releases"]:
+        release["migrations"]["shared"].remove("0001")
+        release["folded"]["shared"].append("0001")
+    assert releases.problems(listed, app, TODAY) == []
+    listed["releases"][-1]["folded"]["shared"] = []
+    assert releases.problems(listed, app, TODAY) == [
+        "shared 0001 is folded, but v1.10.0 does not have it, and cities may still upgrade from there",
+    ]
+
+
 def test_what_was_folded_in_a_release_stays_folded(listed, app):
     _fold(app, listed, "shared", ["0001"])
     listed["releases"].append(_release("v2.0.0", "2030-05-01", ["0002", "0003", "0004"], folded=["0001"], plots=["0001", "0002"]))
@@ -184,6 +198,25 @@ def test_a_release_is_published_only_once_it_is_listed_with_its_files(made):
     assert releases.not_ready("v1.1.0", listed, app, kept) == ["v1.1.0/database.sql.gz is missing"]
     app["migrations"]["shared"]["0002"] = "b"
     assert "Add it again with what CI saved" in releases.not_ready("v1.1.0", listed, app, kept)[-1]
+
+
+def test_a_pilot_release_need_not_be_listed_while_the_tables_are_those_of_a_listed_one(made):
+    path, saved, kept, app = made
+    unlisted = "v0.9.1 is not in supported-releases.json, and no listed release has the same migrations"
+    assert releases.not_ready("v0.9.1", releases.read_list(path), app, kept) == [unlisted]
+    releases.add("v0.9.0", saved, date(2027, 2, 1), path, kept)
+    listed = releases.read_list(path)
+    assert releases.not_ready("v0.9.1", listed, app, kept) == []
+    assert releases.not_ready("v1.0.0", listed, app, kept) == ["v1.0.0 is not in supported-releases.json"]
+
+    changed, added = deepcopy(app), deepcopy(app)
+    changed["migrations"]["shared"]["0001"] = "other"
+    added["migrations"]["shared"]["0099"] = "new"
+    assert releases.not_ready("v0.9.1", listed, changed, kept) == [unlisted]
+    assert releases.not_ready("v0.9.1", listed, added, kept) == [unlisted]
+
+    (kept / "v0.9.0" / releases.BACKUP).unlink()
+    assert releases.not_ready("v0.9.1", listed, app, kept) == ["v0.9.0/backup.zip.enc is missing"]
 
 
 def test_adding_a_release_again_replaces_it_but_not_what_others_have(made):

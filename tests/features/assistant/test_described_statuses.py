@@ -20,7 +20,7 @@ import re
 import pytest
 
 from app.ai_assistant.catalog import all_tools
-from app.payments.migrations import BILL_PARTS
+from app.payments import schema as payments
 from app.modules.permits import schema as permits
 from app.modules.records import schema as records
 
@@ -39,7 +39,7 @@ def _stored(tables, constraint):
 
 @pytest.mark.parametrize(("tool", "argument", "tables", "constraint"), [
     ("update_foia_request", "status", records.TABLES, "public_records_requests_status_allowed"),
-    ("update_bill", "dispute_status", BILL_PARTS, "citation_bills_dispute_status_allowed"),
+    ("update_bill", "dispute_status", payments.TABLES, "citation_bills_dispute_status_allowed"),
 ])
 def test_a_tool_offers_every_status(tool, argument, tables, constraint):
     assert _described(tool, argument) == _stored(tables, constraint)

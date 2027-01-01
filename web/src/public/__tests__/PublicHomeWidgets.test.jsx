@@ -88,7 +88,7 @@ describe('NotifyMeCard and search failures', () => {
     routes['/api/subscriptions/topics'] = reply({ topics: [{ id: 'agendas', label: 'Agendas' }] });
     const first = render(<NotifyMeCard />);
     await screen.findByRole('textbox');
-    expect(document.body).toHaveFocus();
+    expect(document.activeElement).toBe(document.body);
     first.unmount();
     history.replaceState(null, '', '/?alerts');
     render(<NotifyMeCard />);

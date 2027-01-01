@@ -56,7 +56,7 @@ CREATE TABLE complaints (
     subject_person_name        TEXT NOT NULL DEFAULT '',
     ordinance_section          TEXT NOT NULL DEFAULT '',
     conduct_description        TEXT NOT NULL DEFAULT '',
-    date_observed              TEXT NOT NULL DEFAULT '',
+    date_observed              DATE,
     -- Workflow & investigation (Section 618.030 - 618.070)
     status                     TEXT NOT NULL DEFAULT 'submitted'
         CONSTRAINT complaints_status_allowed CHECK (status IN (
@@ -72,11 +72,11 @@ CREATE TABLE complaints (
     nov_issuing_official       TEXT NOT NULL DEFAULT '',
     nov_violation_datetime     TEXT NOT NULL DEFAULT '',
     nov_required_action        TEXT NOT NULL DEFAULT '',
-    nov_compliance_deadline    TEXT NOT NULL DEFAULT '',
+    nov_compliance_deadline    DATE,
     nov_observed_violation     TEXT NOT NULL DEFAULT '',
     nov_hearing_days           INTEGER NOT NULL DEFAULT 10,
     hearing_requested_at       TIMESTAMPTZ,
-    council_meeting_date       TEXT NOT NULL DEFAULT '',
+    council_meeting_date       DATE,
     -- Final resolution (Section 618.070)
     final_resolution           TEXT NOT NULL DEFAULT '',
     resolved_at                TIMESTAMPTZ,
@@ -86,7 +86,7 @@ CREATE TABLE complaints (
         CONSTRAINT complaints_enforcement_stage_allowed CHECK (enforcement_stage IN (
             'intake', 'courtesy_warning', 'formal_nov', 'reinspection', 'citation', 'abatement', 'closed'
         )),
-    reinspection_date          TEXT NOT NULL DEFAULT '',
+    reinspection_date          DATE,
     citation_amount_cents      BIGINT
         CONSTRAINT complaints_citation_amount_cents_not_negative CHECK (citation_amount_cents >= 0),
     citation_issued_at         TIMESTAMPTZ,
@@ -105,7 +105,7 @@ CREATE INDEX complaints_number_upper_idx ON complaints (UPPER(complaint_number))
 CREATE TABLE complaint_reinspections (
     id           BIGSERIAL PRIMARY KEY,
     complaint_id BIGINT NOT NULL REFERENCES complaints(id) ON DELETE CASCADE,
-    inspect_date TEXT NOT NULL DEFAULT '',
+    inspect_date DATE,
     inspector    TEXT NOT NULL DEFAULT '',
     outcome      TEXT NOT NULL DEFAULT 'scheduled'
         CONSTRAINT complaint_reinspections_outcome_allowed CHECK (outcome IN (
@@ -214,7 +214,8 @@ CREATE TABLE public_works_orders (
             'open', 'assigned', 'in_progress', 'completed', 'cancelled'
         )),
     assigned_crew       TEXT NOT NULL DEFAULT '',
-    estimated_cost      TEXT NOT NULL DEFAULT '',
+    estimated_cost_cents BIGINT
+        CONSTRAINT public_works_orders_estimated_cost_cents_check CHECK (estimated_cost_cents >= 0),
     reporter_name       TEXT NOT NULL DEFAULT '',
     reporter_email      TEXT NOT NULL DEFAULT '',
     completion_notes    TEXT NOT NULL DEFAULT '',

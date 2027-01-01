@@ -115,6 +115,17 @@ describe('Field Inspector drafts and photos', () => {
     expect(screen.getByRole('button', { name: 'Pass: Hurricane ties' })).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('does not say that a visit is saved when this device has no room for it', async () => {
+    answers[PATCH] = () => { throw offline; };
+    await open();
+    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new DOMException('full', 'QuotaExceededError'); });
+    submit('passed');
+    expect(await screen.findByRole('alert')).toHaveTextContent('storage is full, so the visit was not saved');
+    expect(screen.getByLabelText('Inspection Result')).toHaveValue('passed');
+    fireEvent.click(screen.getByRole('button', { name: 'Save Offline Draft' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('storage is full');
+  });
+
   it('leaves what was typed alone when the queue is refreshed', async () => {
     await open();
     fireEvent.change(screen.getByLabelText(/^Field Notes/), { target: { value: 'Ties missing' } });

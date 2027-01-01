@@ -13,7 +13,6 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Requests that need a utility account and its bills take the account first, so they cannot block each other forever."""
 """Who may use each route. `route_access.txt` states it, and every route is asked by each kind of user."""
 
 import base64
@@ -22,6 +21,7 @@ from pathlib import Path
 
 import pytest
 
+from tests.support.accounts import make_user, token_browser
 from tests.support.integrations import staff
 from tests.support.payments import sql
 from tests.support.platform import operations
@@ -32,18 +32,30 @@ HELP = f"State who may use it in {TABLE.name}"
 # Refusals that are about what was sent or which features are on, not about who is asking.
 OTHER_REASONS = ("Invalid password", "Invalid username", "Public AI Assistant", "Print & Mail", "Invalid or expired confirmation")
 FILLS_THE_SITE = "POST /api/backup/seed-demo"  # asked only by those it refuses; its own tests run it
+TOKEN_MARKS = {"+token", "+no-token"}
+HOW_TO_CHOOSE = f"""Say what a personal access token may do there, in {TABLE.name}:
+  +no-token  if no permission says that somebody may do it. The route then takes require_session_authenticated.
+  +token     if a permission covers it. The route then asks in_person() before it gives anything because of who somebody is."""
 BEARER_ONLY = {"POST /api/mcp"}  # accepts only Bearer PATs, not session cookies; tested in test_mcp_server.py
 
 
+def _depends_on_the_person(section):
+    """Whether its routes are open because of who somebody is, or hold what people sent in themselves."""
+    return section in ("signed in", "staff") or ".submit" in section
+
+
 def _read_table():
-    who, marks, section = {}, {}, None
+    """The section and the marks of each route. What a section says about tokens counts for its routes that say nothing."""
+    who, marks, section, for_all = {}, {}, None, set()
     for line in TABLE.read_text(encoding="utf-8").splitlines():
         if line.startswith("["):
-            section = line.strip("[]")
+            section, _, rest = line[1:].partition("]")
+            for_all = set(rest.split())
+            assert not (for_all and _depends_on_the_person(section)), f"Each route of [{section}] says itself what a token may do"
         elif line and not line.startswith("#"):
             method, path, *extra = line.split()
             assert f"{method} {path}" not in who, f"{method} {path} is listed twice"
-            who[f"{method} {path}"], marks[f"{method} {path}"] = section, set(extra)
+            who[f"{method} {path}"], marks[f"{method} {path}"] = section, set(extra) if TOKEN_MARKS & set(extra) else {*extra, *for_all}
     return who, marks
 
 
@@ -94,6 +106,11 @@ def test_every_route_states_who_may_use_it(api_app):
     assert set(WHO) - routes == set(), "listed, but gone"
 
 
+def test_every_route_says_what_a_token_may_do():
+    undecided = "".join(f"\n  {name}" for name, marks in MARKS.items() if len(marks & TOKEN_MARKS) != 1)
+    assert not undecided, f"{HOW_TO_CHOOSE}\nNot said:{undecided}"
+
+
 def test_every_permission_opens_something(api_app):
     # complaints.view_private only shows more of what complaints.manage opens; mcp.use is Bearer-only.
     assert _all_permissions() - {p for s in BY_PERMISSION for some in _permissions(s) for p in some} == {"complaints.log", "complaints.view_private", "mcp.use"}
@@ -142,6 +159,24 @@ def test_sample_data_needs_an_administrator(api_app, anon_client):
 def test_every_permission_together_does_not_make_an_administrator(admitted):
     for role in ("read_only", "admin_staff"):
         assert admitted(staff(*_all_permissions(), role=role), "administrators") == set()
+
+
+def _open_to_tokens(*sections):
+    return {name for name in _listed(*sections) if "+token" in MARKS[name]}
+
+
+@pytest.mark.parametrize("holds", ["everything", "nothing"])
+def test_a_token_uses_only_what_the_table_says(admitted, monkeypatch, holds):
+    """The tokens are an administrator's, so that only the permissions of the token can keep them out."""
+    monkeypatch.setenv("ENABLE_EXPERIMENTAL_FEATURES", "true")
+    administrator = make_user("admin")
+    if holds == "everything":
+        token, may_use = token_browser(administrator, *_all_permissions()), _open_to_tokens(*SECTIONS)
+    else:
+        token, may_use = token_browser(administrator), _open_to_tokens("everyone", "signed in")
+    used = admitted(token) - BEARER_ONLY
+    assert used - may_use == set(), f"A token got in. {HOW_TO_CHOOSE}"
+    assert may_use - used == set(), "Marked +token, but a token is refused"
 
 
 def _refused_to(admitted, admin):

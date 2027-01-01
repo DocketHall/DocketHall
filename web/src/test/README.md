@@ -31,6 +31,8 @@ npx vitest run --sequence.shuffle     # random order, to find tests that depend 
 - Every component is rendered inside the router (`library.jsx`). Open a page at its address with `render(<Page />, { at: '/app/agendas/3' })`, follow a link with `goTo`, and press Back with `goBack`.
 - Render the component, act as a user would, and check what they see or what is sent. Add to `rules/` only when no rendered page could show the problem.
 - Answer requests the way the API does: a field or value that `openapi.json` does not have fails the test. You may leave fields out. `{}` or `[]` stands for an empty answer of the right kind.
+- After an `await`, wait for the focus too: `await waitFor(() => expect(box).toHaveFocus())`. ESLint asks for it. Where the focus must have stayed, compare the element with `document.activeElement`.
+- Where an answer fills in a form that is already on screen, wait until a field has the new value before pressing Save. The text around the form can be there a moment earlier.
 - Do not depend on today's date, or on another test having run first.
 
 ## Shared helpers
