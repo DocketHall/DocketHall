@@ -186,6 +186,25 @@ def test_a_release_is_published_only_once_it_is_listed_with_its_files(made):
     assert "Add it again with what CI saved" in releases.not_ready("v1.1.0", listed, app, kept)[-1]
 
 
+def test_a_pilot_release_need_not_be_listed_while_the_tables_are_those_of_a_listed_one(made):
+    path, saved, kept, app = made
+    unlisted = "v0.9.1 is not in supported-releases.json, and no listed release has the same migrations"
+    assert releases.not_ready("v0.9.1", releases.read_list(path), app, kept) == [unlisted]
+    releases.add("v0.9.0", saved, date(2027, 2, 1), path, kept)
+    listed = releases.read_list(path)
+    assert releases.not_ready("v0.9.1", listed, app, kept) == []
+    assert releases.not_ready("v1.0.0", listed, app, kept) == ["v1.0.0 is not in supported-releases.json"]
+
+    changed, added = deepcopy(app), deepcopy(app)
+    changed["migrations"]["shared"]["0001"] = "other"
+    added["migrations"]["shared"]["0099"] = "new"
+    assert releases.not_ready("v0.9.1", listed, changed, kept) == [unlisted]
+    assert releases.not_ready("v0.9.1", listed, added, kept) == [unlisted]
+
+    (kept / "v0.9.0" / releases.BACKUP).unlink()
+    assert releases.not_ready("v0.9.1", listed, app, kept) == ["v0.9.0/backup.zip.enc is missing"]
+
+
 def test_adding_a_release_again_replaces_it_but_not_what_others_have(made):
     path, saved, kept, app = made
     releases.add("v1.2.0", saved, date(2027, 2, 1), path, kept)

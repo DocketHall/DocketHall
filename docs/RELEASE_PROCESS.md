@@ -6,7 +6,8 @@ DocketHall uses **release branches (`release/<major>.<minor>`)** alongside a mov
 - **`main`** *(protected by the [rulesets](#github-rulesets) below)* — Active integration branch for the next release (`1.1+`). New features and bug fixes enter `main` via Pull Request only.
 - **`feat/*`, `fix/*`, `docs/*`** — Short-lived working branches created from `main` and merged back via PR once CI passes.
 - **`release/<major>.<minor>`** *(protected by the same rulesets, e.g., `release/1.0`)* — Long-lived maintenance branch for a shipped minor release. Receives **bug fixes and security patches only** (no new features).
-- **`v<major>.<minor>.<patch>`** *(signed, annotated Git tags, e.g., `v1.0.0`, `v1.0.1`)* — Immutable release points on `release/*` branches. Sign them (`git tag -s`) with the release key (see [Release signing key](#release-signing-key)): the release workflow publishes nothing for an unsigned `v*` tag, and self-hosted servers do not install it.
+- **`pilot/0.<minor>`** *(not protected, e.g., `pilot/0.9`)* — What the pilot city runs. Fixes are pushed to it directly. See [Running the pilot](#4-running-the-pilot-eg-091).
+- **`v<major>.<minor>.<patch>`** *(signed, annotated Git tags, e.g., `v1.0.0`, `v1.0.1`)* — Immutable release points on `release/*` and `pilot/*` branches. Sign them (`git tag -s`) with the release key (see [Release signing key](#release-signing-key)): the release workflow publishes nothing for an unsigned `v*` tag, and self-hosted servers do not install it.
 
 ---
 
@@ -48,6 +49,20 @@ DocketHall uses **release branches (`release/<major>.<minor>`)** alongside a mov
    ```
 2. `main` immediately continues toward `1.2`.
 
+### 4. Running the Pilot (e.g., `0.9.1`)
+The pilot city keeps its records when it moves to `1.0.0`. Its branch has no ruleset, so that a fix can go out quickly. The signed tag decides what its server installs.
+
+1. Start the branch from `main` once: list `v0.9.0` as in [Making a release](#making-a-release), then create `pilot/0.9` and the signed tag `v0.9.0` on that commit.
+2. Push a fix to `pilot/0.9`. When its CI run has passed, tag it. `v0.*` releases need no entry in `scripts/supported-releases.json` while they have exactly the migrations of a listed release.
+   ```bash
+   git checkout pilot/0.9 && git pull
+   git tag -s v0.9.1 -m "DocketHall 0.9.1"
+   git push origin v0.9.1
+   ```
+3. Bring each fix to `main` too, through a pull request.
+4. **A change to the tables goes into `main` first.** Cherry-pick its migration from there, with its number, after every earlier migration on `main`. Two different migrations with one number would leave the city without one of them. Then list the release: steps 1 and 2 of [Making a release](#making-a-release), pushed to the pilot branch and brought to `main`.
+5. Before tagging `v1.0.0`, merge `pilot/0.9` into `main` with a merge commit. The city's server installs only a tag that contains the version it runs.
+
 ---
 
 ## How old a version can be upgraded
@@ -63,7 +78,7 @@ A city can upgrade directly to a new release from any release of the **two years
 
 ### Making a release
 
-The release workflow publishes nothing for a `v*` tag that is not listed, or whose commit has no passing CI run other
+The release workflow publishes nothing for a `v*` tag that is not listed (except [pilot releases](#4-running-the-pilot-eg-091) with the same tables), or whose commit has no passing CI run other
 than a pull request's (pull requests skip the WCAG check). It also repeats `pip-audit` and `npm audit`, since a hole in
 a dependency may have become known after that run. A newer push cancels a branch's run; if the commit to be
 tagged has none, run `gh workflow run ci.yml --ref <branch or tag>` while it is the tip. Before tagging:
