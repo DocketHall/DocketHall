@@ -394,3 +394,67 @@ def test_only_a_bill_that_residents_can_look_up_says_where_to_pay_online(api_cli
     monkeypatch.setattr(bill_pdfs.mail, "email_base_url", lambda: "https://city.example.com")
     with pool.connection() as conn:
         assert [bill_pdfs.online_pay_base(conn, kind) for kind in ("utility", "license")] == ["https://city.example.com", ""]
+
+
+def test_only_the_bill_of_that_type_and_number_is_contested(admin_client):
+    from app.db import pool
+    from app.payments.bill_queries import contest_bill
+
+    bills = [make_bill(admin_client) for _ in range(2)]
+    numbers = [bill["reference_number"].upper() for bill in bills]
+
+    def contest(kind, number):
+        with pool.connection() as conn:
+            return contest_bill(conn, kind, number, "Not mine", contact_email="", contact_phone="")
+
+    assert contest("utility", numbers[1]) is None
+    assert contest("citation", "NO-SUCH-BILL") is None
+    assert contest("citation", numbers[1])["id"] == bills[1]["id"]
+    assert contest("citation", numbers[0])["id"] == bills[0]["id"]
+
+
+def test_an_added_bill_answers_with_its_own_number(api_client):
+    from app.db import pool
+    from app.payments.bill_queries import insert_bill
+
+    with pool.connection() as conn:
+        added = [insert_bill(conn, {"bill_type": "citation", "reference_number": number, "payer_name": "Pat", "amount_due_cents": 100},
+                             "reference_number")["reference_number"] for number in ("C-1", "C-2")]
+    assert added == ["C-1", "C-2"]
+
+
+def test_a_new_account_number_moves_a_bill_as_the_type_it_has_itself(admin_client):
+    from app.db import pool
+    from app.payments.bill_queries import change_bill
+
+    made = make_account(admin_client, "W-1")["id"]
+    make_account(admin_client, "W-2")
+    fine = make_bill(admin_client)
+    water = make_bill(admin_client, bill_type="utility", account_number="W-2")
+    with pool.connection() as conn:
+        # Changing a row moves it in the table, so the second time the other bill comes first if it did not before.
+        for bill in (water, water, fine, fine):
+            change_bill(conn, bill["id"], {"account_number": "W-1", "payment_status": "unpaid"})
+    assert (column(fine, "utility_account_id"), column(water, "utility_account_id")) == (None, made)
+
+
+def test_an_account_has_its_own_number_and_balance(admin_client):
+    from app.db import pool
+    from app.modules.utilities.balances import balance_cents, number_of
+
+    ids = [make_account(admin_client, number)["id"] for number in ("W-1", "W-2")]
+    sql("UPDATE utility_accounts SET previous_balance_cents = CASE account_number WHEN 'W-1' THEN 100 ELSE 200 END")
+    with pool.connection() as conn:
+        assert [(number_of(conn, i), balance_cents(conn, i)) for i in ids] == [("W-1", 100), ("W-2", 200)]
+
+
+def test_a_new_account_takes_over_only_from_an_active_one(admin_client):
+    from app.db import pool
+    from app.modules.utilities.queries import lock_active_account_at
+
+    closed = make_account(admin_client, "W-1", meter_id="M-1")["id"]
+    with pool.connection() as conn:
+        assert lock_active_account_at(conn, 0, "M-1", "")["account_number"] == "W-1"
+        assert lock_active_account_at(conn, closed, "M-1", "") is None  # not from itself
+        conn.execute("UPDATE utility_accounts SET status = 'closed' WHERE id = %s", (closed,))
+        assert lock_active_account_at(conn, 0, "M-1", "") is None

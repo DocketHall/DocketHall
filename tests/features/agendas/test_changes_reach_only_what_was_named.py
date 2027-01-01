@@ -122,7 +122,9 @@ def test_a_file_is_deleted_only_through_the_item_it_is_on(admin_client):
     file = sql("INSERT INTO agenda_documents (agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key) "
                "VALUES (%s, 1, 'Map', 'map.pdf', 'application/pdf', 1, '', 'k') RETURNING id", paving)[0]
     with pool.connection() as conn:
+        assert delete_document(conn, agenda["id"], paving, file + 1) is None
         assert delete_document(conn, agenda["id"], parks, file) is None
+        assert delete_document(conn, agenda["id"] + 1, paving, file) is None  # not an item of that meeting
         assert delete_document(conn, agenda["id"], paving, file)["filename"] == "map.pdf"
 
 
@@ -168,3 +170,49 @@ def test_a_file_is_decided_on_only_through_its_own_proposal(api_client):
         for look in (submission_queries.document_to_approve, submission_queries.lock_document_to_decline):
             assert look(conn, mine, file)["filename"] == "mine-pending.pdf"
             assert look(conn, theirs, file) is None
+
+
+@pytest.mark.parametrize("look_up", ["submission_taking_files", "lock_submission_to_edit", "lock_submission_to_accept", "lock_submission_to_remove"])
+def test_a_proposal_is_found_by_its_id(api_client, look_up):
+    from app.modules.agendas import submission_queries
+
+    people = [make_user("council_member") for _ in range(2)]
+    proposals = [sql("INSERT INTO council_submissions (title, submitted_by) VALUES ('Crosswalk', %s) RETURNING id", p["id"])[0] for p in people]
+    with pool.connection() as conn:
+        found = [getattr(submission_queries, look_up)(conn, proposal)["submitted_by"] for proposal in proposals]
+    assert found == [person["id"] for person in people]
+
+
+def test_what_is_known_of_a_proposal_and_its_sender_is_their_own(api_client):
+    from app.modules.agendas import submission_queries as queries
+
+    people = [make_user("council_member") for _ in range(2)]
+    add = "INSERT INTO council_submissions (title, submitted_by, status) VALUES ('Crosswalk', %s, %s) RETURNING id"
+    waiting, declined = (sql(add, person["id"], status)[0] for person, status in zip(people, ("pending", "declined"), strict=True))
+    mine, _ = proposals_with_files()
+    with pool.connection() as conn:
+        assert [queries.account_email(conn, person["id"]) for person in people] == [person["email"] for person in people]
+        assert [queries.count_pending_submissions(conn, person["id"]) for person in people] == [1, 0]
+        assert [queries.submission_status(conn, proposal) for proposal in (waiting, declined)] == ["pending", "declined"]
+        assert [queries.count_submission_documents(conn, proposal) for proposal in (waiting, mine)] == [0, 2]
+
+
+def test_the_text_of_a_meeting_is_its_own(api_client):
+    from app.modules.agendas.submission_queries import body_of_agenda, title_body_and_day
+
+    meetings = [sql("INSERT INTO agendas (title, body, meeting_date) VALUES (%s, %s, '2027-03-01') RETURNING id", f"Title {n}", f"Body {n}")[0]
+                for n in range(2)]
+    with pool.connection() as conn:
+        assert [body_of_agenda(conn, meeting) for meeting in meetings] == ["Body 0", "Body 1"]
+        assert [title_body_and_day(conn, meeting)["title"] for meeting in meetings] == ["Title 0", "Title 1"]
+
+
+def test_one_of_two_files_of_a_proposal_is_decided_on(api_client):
+    from app.modules.agendas import submission_queries
+
+    mine, _ = proposals_with_files()
+    names = ("mine-pending.pdf", "mine-declined.pdf")
+    files = [sql("SELECT id FROM council_submission_documents WHERE filename = %s", name)[0] for name in names]
+    with pool.connection() as conn:
+        for look in (submission_queries.document_to_approve, submission_queries.lock_document_to_decline):
+            assert [look(conn, mine, file)["filename"] for file in files] == list(names)

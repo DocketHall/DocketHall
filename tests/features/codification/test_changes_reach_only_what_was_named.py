@@ -59,3 +59,13 @@ def test_the_clerk_is_told_why_the_text_of_a_pdf_was_not_used():
 
     assert _attached_without_text(Refusal("It has too many pages.")).endswith("its text was not used. It has too many pages.")
     assert _attached_without_text(ValueError("internal detail")) == "The PDF was attached, but its text could not be extracted."
+
+
+def test_a_pdf_is_attached_to_the_section_named(admin_client):
+    from app.db import pool
+    from app.modules.codification.text_queries import attach_pdf
+
+    other, named = (make_section(admin_client, number=number) for number in ("1-1", "1-2"))
+    with pool.connection() as conn:
+        attach_pdf(conn, named, "new.pdf")
+    assert [sql("SELECT object_key FROM code_sections WHERE id = %s", section)[0] == "new.pdf" for section in (other, named)] == [False, True]

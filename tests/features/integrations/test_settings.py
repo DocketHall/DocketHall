@@ -326,3 +326,13 @@ def test_the_mail_settings_are_told_apart_from_those_of_other_services(db):
         assert settings_queries.mail_settings_to_test(conn)["project_id"] == "city@example.com"
         settings_queries.note_test_email_failed(conn, "refused", "admin")
     assert dict(tuple(row) for row in db("SELECT provider, last_status FROM core_integrations")) == {"stripe": "fine", "gmail_smtp": "refused"}
+
+
+def test_the_google_key_is_told_apart_from_those_of_other_services(db):
+    from app.db import pool
+    from app.integrations import settings_queries
+
+    db("DELETE FROM core_integrations")
+    db("INSERT INTO core_integrations (provider, api_key) VALUES ('stripe', 'other')")
+    with pool.connection() as conn:
+        assert settings_queries.google_cloud_key(conn) is settings_queries.google_cloud_settings(conn) is None

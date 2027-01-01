@@ -173,3 +173,20 @@ def test_clearing_away_an_unfinished_city_leaves_a_working_one(api_client, monke
             queries.delete_unfinished_city(conn, name)
         assert queries.active_city(conn, slug)["schema_name"] == schema
         assert not queries.is_slug_taken(conn, "elmwood")
+
+
+def test_a_city_is_found_by_its_own_name_or_web_address(api_client, monkeypatch):
+    from app.db import pool
+    from app.tenancy import queries, tenant_context
+
+    with another_city(monkeypatch), tenant_context("default", "public"), pool.connection() as conn:
+        cities = {"default": "first.example.gov", "oakridge": "second.example.gov"}
+        for slug, domain in cities.items():
+            conn.execute("UPDATE public.platform_tenants SET custom_domain = %s WHERE slug = %s", (domain, slug))
+        for slug, domain in cities.items():
+            assert queries.custom_domain(conn, slug)["custom_domain"] == domain
+            assert queries.city_details(conn, slug)["custom_domain"] == domain
+            assert queries.active_city(conn, slug)["slug"] == slug
+            assert queries.active_city_with_domain(conn, domain)["slug"] == slug
+            assert queries.is_slug_taken(conn, slug) and queries.is_domain_taken(conn, domain)
+        assert not queries.is_slug_taken(conn, "elmwood") and not queries.is_domain_taken(conn, "elm.example.gov")

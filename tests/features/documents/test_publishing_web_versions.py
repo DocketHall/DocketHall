@@ -333,3 +333,26 @@ def test_a_file_shows_its_own_web_version(api_client):
                          "VALUES ('notice', %s, %s, '<p>', 'approved')", (source_id, f"Notice {source_id}"))
         assert published_version(conn, "notice", 2)["title"] == "Notice 2"
         assert published_version(conn, "notice", 3) is None
+
+
+def test_the_notes_on_a_web_version_are_those_of_its_own_file(api_client):
+    from app.db import pool
+    from app.pdf_accessibility.web_version_queries import review_notes
+
+    sql("INSERT INTO accessible_html_companions (source_type, source_id, html_content) VALUES ('notice', 2, '')")
+    for number in (1, 2):
+        sql("INSERT INTO accessible_html_companions (source_type, source_id, html_content, review_notes) "
+            "VALUES ('record', %s, '', to_jsonb(ARRAY[%s]))", number, f"Note {number}")
+    with pool.connection() as conn:
+        assert [review_notes(conn, "record", number) for number in (1, 2, 3)] == [["Note 1"], ["Note 2"], []]
+
+
+def test_only_archived_web_content_is_listed_as_archived(api_client):
+    from app.db import pool
+    from app.pdf_accessibility.queries import archived_files
+
+    files = (("archived_exempt", "archived_web"), ("archived_exempt", "preexisting_document"), ("active", "archived_web"))
+    for number, (status, exemption) in enumerate(files, start=1):
+        sql("INSERT INTO pdf_triage_status (source_type, source_id, triage_status, exemption_type) VALUES ('record', %s, %s, %s)", number, status, exemption)
+    with pool.connection() as conn:
+        assert [row["source_id"] for row in archived_files(conn, [])] == [1]

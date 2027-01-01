@@ -19,7 +19,7 @@ import pytest
 
 from app.db import pool
 from app.refusals import Conflict
-from tests.support.payments import make_permit, sql, uid
+from tests.support.payments import make_bill, make_permit, sql, uid
 from tests.support.permits import make_contractor, set_status
 
 
@@ -178,3 +178,54 @@ def test_a_permit_without_a_quoted_fee_gets_no_entry_for_it():
 
     assert with_quoted_fee([], 0, "unpaid") == with_quoted_fee([], None, "unpaid") == []
     assert [entry["amount_cents"] for entry in with_quoted_fee([], 500, "unpaid")] == [500]
+
+
+def test_deleting_a_permit_leaves_the_others(two):
+    from app.modules.permits.queries import delete_permit
+
+    with pool.connection() as conn:
+        assert delete_permit(conn, two[1]["id"]) == two[1]["permit_number"]
+    assert stored(two[0], "permit_number") == two[0]["permit_number"]
+
+
+def test_notes_and_messages_belong_to_one_permit(two):
+    from app.modules.permits.queries import count_messages
+    from app.modules.permits.review.queries import set_planning_data, set_review_notes
+
+    other, permit = two
+    sql("INSERT INTO permit_messages (permit_id, body) VALUES (%s, 'Hello')", other["id"])
+    before = stored(other, "review_notes")
+    with pool.connection() as conn:
+        set_review_notes(conn, permit["id"], "Needs a survey")
+        set_planning_data(conn, permit["id"], {"zone": "R-1"})
+        assert count_messages(conn, other["id"]) == count_messages(conn, permit["id"]) + 1
+    assert (stored(permit, "review_notes"), stored(other, "review_notes")) == ("Needs a survey", before)
+    assert (stored(permit, "planning_data") == {"zone": "R-1"}, stored(other, "planning_data") == {"zone": "R-1"}) == (True, False)
+
+
+def test_notes_on_one_step_leave_the_other_steps(two):
+    from app.modules.permits.review.queries import set_step_notes
+
+    add = "INSERT INTO permit_workflow_steps (permit_id, step_name, notes) VALUES (%s, 'Fire', 'As it was') RETURNING id"
+    other, step = (sql(add, two[1]["id"])[0] for _ in range(2))
+    with pool.connection() as conn:
+        set_step_notes(conn, step, "Fire", "Changed")
+    assert [sql("SELECT notes FROM permit_workflow_steps WHERE id = %s", i)[0] for i in (other, step)] == ["As it was", "Changed"]
+
+
+def test_a_report_lists_only_inspections_still_to_come(two):
+    from app.modules.permits.reports.queries import scheduled_inspections
+
+    other, permit = two
+    for listed, result in ((permit, "scheduled"), (permit, "passed"), (other, "scheduled")):
+        inspection(listed, result)
+    with pool.connection() as conn:
+        assert [row["permit_id"] for row in scheduled_inspections(conn, [permit["id"]])] == [permit["id"]]
+
+
+def test_a_renewal_finds_only_the_bills_it_names(admin_client):
+    from app.modules.permits.renewals.queries import bills_with_references
+
+    named, _ = make_bill(admin_client), make_bill(admin_client)
+    with pool.connection() as conn:
+        assert [row["reference_number"] for row in bills_with_references(conn, [named["reference_number"]])] == [named["reference_number"]]
