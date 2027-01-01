@@ -1,0 +1,327 @@
+name: Deployment rehearsal
+
+# The parts of docs/DEPLOYMENT_REHEARSAL.md that need no server of ours: GitHub's own machines are new Ubuntu servers.
+# It uses the real installer, updater, backup, restore and health check. Not a check that a pull request must pass.
+#
+# Different from a real server: the images are built here and not signed, the code is not signed either, the site has no
+# certificate, and no email is sent. Those are in the guide.
+on:
+  schedule:
+    - cron: "41 9 * * 1"
+  workflow_dispatch:
+    inputs:
+      from:
+        description: "Commit or tag to install first (blank: the last listed release, or else main two weeks ago)"
+        default: ""
+  pull_request:
+    paths:
+      - .github/workflows/deployment-rehearsal.yml
+      - docker-stack.yml
+      - scripts/alert.sh
+      - scripts/backup-all.sh
+      - scripts/backup-offsite.sh
+      - scripts/check-stored-data.sh
+      - scripts/deploy.sh
+      - scripts/document-storage.sh
+      - scripts/health-check.sh
+      - scripts/image-signature.sh
+      - scripts/install-vps.sh
+      - scripts/rehearse.py
+      - scripts/release-tag.sh
+      - scripts/restore-server.sh
+      - scripts/upgrade-path.sh
+      - scripts/upgrade.sh
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Without a domain the installer sets up plain HTTP. On some of its machines GitHub itself uses port 443.
+  SITE: http://localhost
+  REGISTRY: localhost:5000/
+  REGISTRY_IMAGE: mirror.gcr.io/library/registry:3@sha256:b16f50434f3fc0f545c4b340b166b0d80f229c027859729bff1407396d006586
+  # Stands for the repository on GitHub. Pushing to its main is what publishing a release is to a server.
+  PUBLISHED: /srv/DocketHall.git
+  RESTIC_REPOSITORY: /srv/offsite
+  RESTIC_PASSWORD: made-up-records-only
+
+jobs:
+  first-server:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0 # an earlier commit is installed first
+          persist-credentials: false
+
+      - name: Choose the version to start from, and make one that cannot start
+        env:
+          FROM: ${{ inputs.from }}
+          # The last version before the tables of 1.0. An older one may lack a migration that 1.0 asks for.
+          OLDEST: 02d66280c
+          GIT_AUTHOR_NAME: Rehearsal
+          GIT_AUTHOR_EMAIL: rehearsal@example.com
+          GIT_COMMITTER_NAME: Rehearsal
+          GIT_COMMITTER_EMAIL: rehearsal@example.com
+        run: |
+          new="$(git rev-parse HEAD)"
+          if [ -z "$FROM" ]; then
+            for tag in $(python3 -c 'import json; print(*[r["version"] for r in json.load(open("scripts/supported-releases.json"))["releases"]])'); do
+              if git merge-base --is-ancestor "${tag}^{commit}" HEAD && [ "$(git rev-parse "${tag}^{commit}")" != "$new" ]; then FROM="$tag"; fi
+            done
+          fi
+          if [ -z "$FROM" ]; then
+            FROM="$(git rev-list -1 --first-parent --before='14 days ago' HEAD)"
+            git merge-base --is-ancestor "$OLDEST" "$FROM" || FROM="$OLDEST"
+          fi
+          old="$(git rev-parse --verify "${FROM}^{commit}")"
+          git worktree add --detach "$RUNNER_TEMP/old" "$old"
+          git worktree add --detach "$RUNNER_TEMP/broken" "$new"
+          cd "$RUNNER_TEMP/broken"
+          printf '\nraise RuntimeError("This version cannot start, for the rehearsal")\n' >> api/app/main.py
+          git commit -qam "A version that cannot start"
+          broken="$(git rev-parse HEAD)"
+          repaired="$(git commit-tree "${new}^{tree}" -p "$broken" -m "The version after it")"
+          for name in old new broken repaired; do echo "${name}=${!name}" >> "$GITHUB_ENV"; done
+          { echo "From $(git log -1 --format='%h (%cs) %s' "$old")"; echo; echo "to $(git log -1 --format='%h (%cs) %s' "$new")"; } | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - name: Build the images and put them in a registry
+        run: |
+          docker run -d --name registry --restart always -p 127.0.0.1:5000:5000 "$REGISTRY_IMAGE"
+          build() {  # folder commit
+            docker build -q --build-arg "DOCKETHALL_COMMIT=$2" -t "${REGISTRY}dockethall-api:sha-$2" "$1/api"
+            docker build -q -t "${REGISTRY}dockethall-web:sha-$2" "$1/web"
+            docker push -q "${REGISTRY}dockethall-api:sha-$2"
+            docker push -q "${REGISTRY}dockethall-web:sha-$2"
+          }
+          build "$RUNNER_TEMP/old" "$old"
+          build . "$new"
+          build "$RUNNER_TEMP/broken" "$broken"
+          build . "$repaired"
+
+      - name: Install the earlier version
+        working-directory: ${{ runner.temp }}/old
+        run: |
+          sudo git init -q --bare -b main "$PUBLISHED"
+          sudo git -C "$GITHUB_WORKSPACE" push -q "$PUBLISHED" "${old}:refs/heads/main"
+          sudo env REPO_URL="$PUBLISHED" DOCKETHALL_REGISTRY="$REGISTRY" DOCKETHALL_VERIFY_GIT_SIG=false \
+            RESTIC_REPOSITORY="$RESTIC_REPOSITORY" RESTIC_PASSWORD="$RESTIC_PASSWORD" ./scripts/install-vps.sh
+          # The updater would otherwise ask for the release key's signature, which only a person can give.
+          sudo sed -i 's/^DOCKETHALL_VERIFY_GIT_SIG=.*/DOCKETHALL_VERIFY_GIT_SIG=false/' /etc/dockethall/upgrade.env
+
+      - name: Add records, a file and an account with two-factor sign-in
+        run: |
+          sudo python3 scripts/rehearse.py fill --url "$SITE"
+          sudo python3 scripts/rehearse.py check --url "$SITE"
+          sudo python3 scripts/rehearse.py record before.json
+
+      - name: Upgrade to this version
+        run: |
+          sudo git push -q "$PUBLISHED" "${new}:refs/heads/main"
+          sudo python3 scripts/rehearse.py upgrade --url "$SITE" --expect succeeded --says "Upgraded to"
+          sudo python3 scripts/rehearse.py check --url "$SITE"
+          sudo python3 scripts/rehearse.py compare before.json --upgraded
+
+      - name: Upgrade to a version that cannot start, which must put this one back
+        run: |
+          sudo git push -q "$PUBLISHED" "${broken}:refs/heads/main"
+          sudo python3 scripts/rehearse.py upgrade --url "$SITE" --expect failed \
+            --says "The new version did not start, so the previous one was put back."
+          for service in api web; do
+            image="$(docker service inspect --format '{{.Spec.TaskTemplate.ContainerSpec.Image}}' "dockethall_${service}")"
+            echo "${service}: ${image}"
+            [[ "$image" == *":sha-${new}@"* ]]
+          done
+          sudo python3 scripts/rehearse.py check --url "$SITE"
+          sudo python3 scripts/rehearse.py compare before.json --upgraded
+
+      - name: Upgrade to the version after it
+        run: |
+          sudo git push -q "$PUBLISHED" "${repaired}:refs/heads/main"
+          sudo python3 scripts/rehearse.py upgrade --url "$SITE" --expect succeeded --says "Upgraded to"
+          sudo python3 scripts/rehearse.py check --url "$SITE"
+
+      - name: Make two more backups today, and keep them all
+        run: |
+          # The command of the nightly job, as the installer wrote it.
+          nightly="$(sed -n 's/^15 2 \* \* \* root //p' /etc/cron.d/dockethall)"
+          [[ "$nightly" == *backup-all.sh* ]]
+          for _ in 1 2; do sudo bash -c "$nightly"; done
+          sudo python3 scripts/rehearse.py record backed-up.json
+          # Before each of the three upgrades, and these two.
+          count="$(sudo --preserve-env=RESTIC_REPOSITORY,RESTIC_PASSWORD restic snapshots --json | jq length)"
+          echo "${count} backups"
+          [ "$count" = 5 ]
+
+      - name: Say what went wrong
+        if: failure()
+        run: &what_went_wrong |
+          set +e
+          docker stack ps --no-trunc dockethall
+          for service in api web db; do docker service logs --tail 80 "dockethall_${service}"; done
+          sudo tail -n 200 /var/log/dockethall/*.log
+          sudo cat /var/lib/dockethall-upgrade/status.json
+          sudo journalctl --no-pager -n 60 -u caddy -u dockethall-upgrade
+
+      - name: Pack what goes to the second server
+        run: |
+          mkdir carried
+          sudo cp -a "$RESTIC_REPOSITORY" carried/offsite
+          sudo cp backed-up.json rehearsal.json carried/
+          docker save "${REGISTRY}dockethall-api:sha-${new}" "${REGISTRY}dockethall-web:sha-${new}" > carried/images.tar
+          sudo tar -C carried -c . | zstd -q -T0 -o carried.tar.zst
+      # Made-up records, under a password that is in this file.
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: carried
+          path: carried.tar.zst
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  second-server:
+    needs: first-server
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: carried
+
+      - name: Install this version on a new server
+        run: |
+          mkdir carried
+          zstd -dc carried.tar.zst | sudo tar -C carried -x
+          sudo mv carried/offsite "$RESTIC_REPOSITORY"
+          new="$(git rev-parse HEAD)"
+          docker run -d --name registry --restart always -p 127.0.0.1:5000:5000 "$REGISTRY_IMAGE"
+          docker load < carried/images.tar
+          for name in api web; do docker push -q "${REGISTRY}dockethall-${name}:sha-${new}"; done
+          sudo git init -q --bare -b main "$PUBLISHED"
+          sudo git push -q "$PUBLISHED" "${new}:refs/heads/main"
+          sudo env REPO_URL="$PUBLISHED" DOCKETHALL_REGISTRY="$REGISTRY" DOCKETHALL_VERIFY_GIT_SIG=false \
+            RESTIC_REPOSITORY="$RESTIC_REPOSITORY" RESTIC_PASSWORD="$RESTIC_PASSWORD" ./scripts/install-vps.sh
+
+      - name: Restore the last backup there, and compare every table and file
+        run: |
+          for _ in $(seq 100); do curl -fsS http://127.0.0.1:8080/api/health && break; sleep 3; done
+          if sudo python3 scripts/rehearse.py compare carried/backed-up.json; then
+            echo "::error::The new server already had the records, so restoring them would show nothing."
+            exit 1
+          fi
+          sudo /opt/dockethall/scripts/restore-server.sh latest --yes
+          sudo python3 scripts/rehearse.py compare carried/backed-up.json
+          sudo python3 scripts/rehearse.py check --url "$SITE" --state carried/rehearsal.json
+
+      - name: Refuse damaged backups, and leave the site alone
+        run: |
+          refused() {  # what it must say, then the arguments of restore-server.sh
+            local says="$1" output
+            shift
+            if output="$(sudo --preserve-env=RESTIC_REPOSITORY /opt/dockethall/scripts/restore-server.sh "$@" --yes 2>&1)"; then
+              echo "$output"; echo "::error::A damaged backup was restored."; return 1
+            fi
+            echo "$output"
+            grep -qF "$says" <<< "$output" && grep -qF "Nothing was changed." <<< "$output"
+          }
+          damage() { sudo python3 -c '
+          import os, sys
+          for path in sys.argv[1:]:
+              with open(path, "r+b") as f:
+                  f.seek(os.path.getsize(path) // 2)
+                  byte = f.read(1)[0]
+                  f.seek(-1, 1)
+                  f.write(bytes([byte ^ 255]))' "$@"; }
+
+          sudo python3 scripts/rehearse.py record restored.json
+          running="$(docker ps -q --no-trunc | sort)"
+
+          # A folder, as made without restic. Undamaged, it gets past the checks up to the question, which nobody answers.
+          sudo env BACKUP_DIR=/srv/plain /opt/dockethall/scripts/backup-all.sh
+          folder="$(sudo find /srv/plain -mindepth 1 -maxdepth 1)"
+          asked="$(sudo /opt/dockethall/scripts/restore-server.sh "$folder" --keep-key < /dev/null 2>&1)" && exit 1
+          grep -F "Not confirmed." <<< "$asked"
+          sudo cp -a "$folder" /srv/cut-short
+          damage "${folder}/postgres.dump"
+          refused "The backup is damaged." "$folder" --keep-key
+          # The same without its checksums, and with half of the database.
+          sudo rm /srv/cut-short/SHA256SUMS
+          sudo truncate -s "$(($(sudo stat -c %s /srv/cut-short/postgres.dump) / 2))" /srv/cut-short/postgres.dump
+          refused "The database in the backup could not be restored." /srv/cut-short --keep-key
+
+          sudo cp -a "$RESTIC_REPOSITORY" /srv/damaged
+          mapfile -t packs < <(sudo find /srv/damaged/data -type f)
+          damage "${packs[@]}"
+          RESTIC_REPOSITORY=/srv/damaged refused "restic could not fetch the backup." latest
+
+          sudo python3 scripts/rehearse.py compare restored.json
+          [ "$(docker ps -q --no-trunc | sort)" = "$running" ]
+
+      - name: Stop the database, and have somebody told
+        run: |
+          cat > monitor.py <<'PY'
+          import http.server
+
+          class Monitor(http.server.BaseHTTPRequestHandler):
+              def do_POST(self):
+                  text = self.rfile.read(int(self.headers.get("Content-Length") or 0)).decode()
+                  print(self.command, self.path, text, flush=True)
+                  self.send_response(200)
+                  self.end_headers()
+
+              do_GET = do_POST
+              log_message = lambda *_: None
+
+          http.server.HTTPServer(("127.0.0.1", 9000), Monitor).serve_forever()
+          PY
+          python3 monitor.py > heard.txt &
+          # GitHub's disk is nearly full from the start.
+          printf '%s\n' ALERT_WEBHOOK_URL=http://127.0.0.1:9000/alert HEALTH_PING_URL=http://127.0.0.1:9000/well DISK_WARN_PCT=99 \
+            | sudo tee /etc/dockethall/health.env
+          health() { sudo HEALTH_URL=http://127.0.0.1:8080/api/health /opt/dockethall/scripts/health-check.sh; }
+
+          health
+          grep -F "GET /well" heard.txt
+          docker service scale dockethall_db=0
+          before="$(grep -cF "GET /well" heard.txt)"
+          for _ in 1 2; do if health; then echo "::error::The health check did not notice."; exit 1; fi; done
+          grep -F "POST /alert" heard.txt | grep -F "The health check failed"
+          [ "$(grep -cF "GET /well" heard.txt)" = "$before" ]
+
+          docker service scale dockethall_db=1
+          for _ in $(seq 20); do health && break; sleep 3; done
+          grep -F "POST /alert" heard.txt | grep -F "The site is well again"
+          sudo python3 scripts/rehearse.py check --url "$SITE" --state carried/rehearsal.json
+
+      - name: Say what went wrong
+        if: failure()
+        run: *what_went_wrong
+
+  report-failure:
+    needs: [first-server, second-server]
+    if: failure() && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Open or update the issue about it
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TITLE: The deployment rehearsal failed on main
+        run: |
+          body="Installing, upgrading, backing up or restoring failed for ${GITHUB_SHA}. Do not release it before this is understood. ${RUN_URL}"
+          # Only an issue this workflow opened counts, whatever other people name theirs.
+          issue="$(gh issue list --state open --app github-actions --limit 100 --json number,title \
+            --jq '[.[] | select(.title == env.TITLE)][0].number // empty')"
+          if [ -n "$issue" ]; then gh issue comment "$issue" --body "$body"; else gh issue create --title "$TITLE" --body "$body"; fi
