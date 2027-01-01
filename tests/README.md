@@ -60,6 +60,8 @@ to the wrong person. The areas are at the top of
 [`plant_bugs.py`](../scripts/plant_bugs.py), which works the mistakes out from the code. Each week takes a quarter
 of them, with the files taking turns. What time does not allow is counted in the summary, and comes earlier in a later round.
 
+The web app has [a weekly run of its own](../web/src/test/README.md#planted-bugs).
+
 To try one file while you work on it (a Python file under `api/app`), with the quickest tests that cover it:
 
 ```bash
