@@ -45,6 +45,7 @@ def test_only_old_unused_files_are_deleted(admin_client, test_storage_dir):
     store("agendas/9999/new.txt", b"unused")
     for key in (*used, "agendas/9999/old.txt"):
         _age(test_storage_dir, key, 3)
+    _age(test_storage_dir, "agendas/9999/new.txt", 0)  # on another date the clock of the files stays as it is
     url, wish = "/api/backup/storage/purge-orphans", {"grace_hours": 2}
     asked = admin_client.post(url, json=wish)
     assert asked.status_code == 409 and asked.json()["question"]["title"] == "Delete 1 unused file?"
