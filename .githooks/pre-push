@@ -1,0 +1,108 @@
+#!/usr/bin/env bash
+# The quick rules tests, before a push that changes api/, web/ or tests/. CI runs every test.
+# They run on a copy of the commits being pushed, so changes that are not committed do not count.
+# Installed by scripts/install-hooks.sh. See CONTRIBUTING.md.
+set -euo pipefail
+
+TESTS=(
+  tests/rules/test_import_boundaries.py
+  tests/rules/test_routes.py
+  tests/rules/test_answers.py
+  tests/rules/test_table_owners.py
+  tests/rules/test_pdf_renderer.py
+  tests/rules/test_help_guides.py
+)
+IMAGE=dockethall-api-test:latest
+REMOTE="${1:-origin}"
+
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT"
+
+say() {
+  echo "==> [pre-push] $1"
+}
+
+has_commit() {
+  git cat-file -e "$1^{commit}" 2>/dev/null
+}
+
+# Git gives a line for each thing pushed: its name here, its commit, its name there, and the commit there now.
+commits=()
+while read -r _ commit there old; do
+  case "$there" in refs/heads/*) ;; *) continue ;; esac
+  if [[ "$commit" =~ ^0+$ ]]; then continue; fi  # the branch is being deleted
+  # A new branch is compared with where it left main. So is one whose last push is not on this computer.
+  if ! has_commit "$old"; then
+    old="$(git merge-base "$commit" "refs/remotes/$REMOTE/main" 2>/dev/null || true)"
+  fi
+  if [ -n "$old" ] && git diff --quiet "$old" "$commit" -- api web tests; then continue; fi
+  case " ${commits[*]-} " in *" $commit "*) continue ;; esac
+  commits+=("$commit")
+done
+
+if [ "${#commits[@]}" -eq 0 ]; then
+  exit 0
+fi
+
+# Prefer the project's virtual environment when there is one.
+if [ -x "$ROOT/.venv/bin/python" ]; then
+  PATH="$ROOT/.venv/bin:$PATH"
+fi
+
+if python3 -c 'import sys; assert sys.version_info >= (3, 12); import fastapi, psycopg, pymupdf, pytest, xdist' >/dev/null 2>&1; then
+  RUN_WITH=python
+elif command -v docker >/dev/null 2>&1; then
+  RUN_WITH=docker
+  # Takes a second unless the Python packages changed. Offline, the image from last time will do.
+  if ! docker build -q -t "$IMAGE" --target dev api >/dev/null 2>&1 && ! docker image inspect "$IMAGE" >/dev/null 2>&1; then
+    say "Docker is not running, or could not build the test image; CI will run the rules tests."
+    exit 0
+  fi
+else
+  say "Python 3.12 or later with the test packages is not installed, nor Docker; CI will run the rules tests."
+  exit 0
+fi
+
+WORK="$(mktemp -d)"
+trap 'rm -rf "$WORK"' EXIT
+
+run_tests() {
+  local commit="$1"
+  shift
+  local pytest=(pytest -q -x -n 4 -m "not db" "$@")
+  if [ "$RUN_WITH" = docker ]; then
+    # shellcheck disable=SC2016  # "$@" is for the shell in the container
+    git archive "$commit" | docker run --rm -i "$IMAGE" \
+      sh -c 'mkdir /tmp/pushed && cd /tmp/pushed && tar -x && exec "$@"' sh "${pytest[@]}"
+  else
+    mkdir "$WORK/$commit"
+    git archive "$commit" | tar -x -C "$WORK/$commit"
+    # Git names this repository in the environment of a hook. The tests must not see it.
+    # shellcheck disable=SC2046  # one name for each word
+    (unset $(git rev-parse --local-env-vars) && cd "$WORK/$commit" && python3 -m "${pytest[@]}")
+  fi
+}
+
+failed=0
+for commit in "${commits[@]}"; do
+  short="$(git rev-parse --short "$commit")"
+  # An older branch may not have all of them.
+  present=()
+  for file in "${TESTS[@]}"; do
+    if git cat-file -e "$commit:$file" 2>/dev/null; then
+      present+=("$file")
+    else
+      say "$short has no $file, so it is left out."
+    fi
+  done
+  if [ "${#present[@]}" -eq 0 ]; then continue; fi
+  say "Running the quick rules tests on $short"
+  if run_tests "$commit" "${present[@]}" >"$WORK/log" 2>&1; then
+    say "Rules tests: passed"
+  else
+    failed=1
+    cat "$WORK/log"
+    say "Rules tests: FAILED on $short, so nothing was pushed. Fix them, commit, and push again."
+  fi
+done
+exit "$failed"

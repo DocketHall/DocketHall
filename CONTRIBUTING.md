@@ -18,13 +18,17 @@ Run `./scripts/deploy.sh` again to redeploy; it keeps your data.
 ## Sending a change
 
 1. Work on a branch.
-2. Commit. The hook described below runs the quick checks first.
-3. Push and open a pull request.
-4. Let CI run the lint, type checks, tests and build, then fix what fails. A branch with no pull request is not tested.
+2. Commit, push and open a pull request. The hooks described below run the quick checks first.
+3. Let CI run the lint, type checks, tests and build, then fix what fails. A branch with no pull request is not tested.
 
 One check, `planted-bugs-in-changes`, makes small mistakes in the lines of `api/app` that you changed and fails if no test notices one in the code for money, sign-in or who sees what. Elsewhere it only warns. Add a test that does, or, where the mistake would make no difference to anyone, mark the line `# harmless: <reason>`. [`tests/README.md`](tests/README.md#planted-bugs) says more.
 
-Run `./scripts/install-hooks.sh` once to turn on the pre-commit hook. It runs the security guard, Ruff, `mypy`, and the web app's lint and type check. It runs no tests: CI does, on every pull request.
+Run `./scripts/install-hooks.sh` once to turn on two hooks, in this folder and in all its git worktrees:
+
+- **Before a commit:** the security guard, Ruff, `mypy`, and the web app's lint and type check.
+- **Before a push that changes `api/`, `web/` or `tests/`:** a few quick files of `tests/rules`, about half a minute. They run on the commits being pushed, not on your working files. If one fails, nothing is pushed.
+
+Both use `.venv`, or Docker where the computer's Python is too old. With neither, they say that CI will run the checks, and go on. Every other test runs in CI, on every pull request.
 
 Keep a refactor in its own pull request, separate from fixes.
 
