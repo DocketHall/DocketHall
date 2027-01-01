@@ -22,6 +22,7 @@ from app.refusals import Conflict
 from tests.support.payments import make_bill, make_permit, ok, sql, uid
 from tests.support.permits import make_contractor, set_status
 from tests.support.questions import agree
+from tests.support.rows import add_row
 
 
 @pytest.fixture()
@@ -62,6 +63,41 @@ def test_a_hearing_marks_only_its_own_permit_as_changed(two):
     with pool.connection() as conn:
         mark_updated(conn, two[1]["id"])
     assert (stored(two[0], "updated_at").year, stored(two[1], "updated_at").year > 2020) == (2020, True)
+
+
+def test_a_permit_that_does_not_exist_is_not_locked(two):
+    from app.modules.permits.queries import lock_permit
+
+    with pool.connection() as conn:
+        assert lock_permit(conn, two[1]["id"])
+        assert not lock_permit(conn, max(permit["id"] for permit in two) + 1)
+
+
+def test_links_are_looked_up_by_permit(admin_client, applicant_client, two):
+    from app.modules.permits.queries import count_links, insert_link, permit_to_link
+
+    source, target = two
+    apart = make_permit(admin_client, applicant_client)
+    with pool.connection() as conn:
+        insert_link(conn, source["id"], target["id"], "related", "")
+        assert [count_links(conn, permit["id"]) for permit in (source, target, apart)] == [1, 1, 0]
+        assert [permit_to_link(conn, permit["id"])["permit_number"] for permit in two] == [permit["permit_number"] for permit in two]
+
+
+def test_the_staff_list_leaves_out_drafts(two):
+    from app.modules.permits.queries import received_permits
+
+    set_status(two[1], "draft")
+    with pool.connection() as conn:
+        assert [row["id"] for row in received_permits(conn, limit=10, offset=0)] == [two[0]["id"]]
+
+
+def test_a_search_for_permits_to_link_finds_only_those_that_match(two):
+    from app.modules.permits.queries import permits_to_link
+
+    with pool.connection() as conn:
+        found = permits_to_link(conn, two[0]["permit_number"], 0, of_everyone=True)
+    assert [row["id"] for row in found] == [two[0]["id"]]
 
 
 def inspection(permit, result="scheduled"):
@@ -154,6 +190,19 @@ def test_a_permit_was_sent_in_when_its_own_log_says(api_client):
         sql("INSERT INTO permit_activity_log (permit_id, action, created_at) VALUES (%s, 'Submitted', %s)", ids[-1], sent_in)
     with pool.connection() as conn:
         assert [permit_row(conn, permit)["submitted_at"].month for permit in ids] == [2, 3]
+
+
+def test_a_new_calculation_replaces_only_the_fees_of_its_own_permit(two):
+    from app.modules.permits.fees.totals import remove_superseded_fees
+
+    other, permit = two
+    for charged in (other, permit):
+        add_row("permit_fee_entries", permit_id=charged["id"], entry_type="fee", description="Plan Review Fee (65%)", amount_cents=charged["id"])
+    with pool.connection() as conn:
+        removed = [row["amount_cents"] for row in remove_superseded_fees(conn, permit["id"], "clerk") if row["description"].startswith("Plan")]
+    assert removed == [permit["id"]]
+    left = sql("SELECT array_agg(permit_id) FROM permit_fee_entries WHERE description LIKE 'Plan Review%%'")[0]
+    assert left == [other["id"]]
 
 
 def test_only_what_is_required_and_not_done_is_missing():
