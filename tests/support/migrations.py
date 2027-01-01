@@ -13,17 +13,14 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Changes to the tables of the website and communications since they were first made."""
-from ...migrations import Migration
-from ...schema_changes.text_to_dates import TextToDates
 
-MIGRATIONS: tuple[Migration, ...] = (
-    TextToDates(
-        version="0001",
-        name="board_terms",
-        columns=(
-            ("city_board_members", "term_start"),
-            ("city_board_members", "term_end"),
-        ),
-    ),
-)
+"""The number of the next migration."""
+
+from app import migrations, registry
+
+
+def next_version(module_id: str | None = None) -> str:
+    """As it is written in the shared list, or in this module's."""
+    owner = registry._REGISTERED[module_id] if module_id else None
+    listed, folded = (owner.migrations, owner.folded) if owner else (migrations.MIGRATIONS, migrations.FOLDED)
+    return f"{len(listed) + sum(len(f.versions) for f in folded) + 1:04}"

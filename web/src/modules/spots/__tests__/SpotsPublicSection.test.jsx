@@ -370,7 +370,8 @@ describe('reserving spots, step by step', () => {
     await waitFor(() => expect(spoken('polite')).toMatch(/Your spots are now held until/), { timeout: 3000 });
     fireEvent.click(await screen.findByRole('button', { name: /^I will pay \$80\.00 by check/ }));
     expect(await screen.findByText(/by 8 Mar 2031/)).toBeInTheDocument();
-    expect(document.body).not.toHaveTextContent(/held (for you )?until/i);
+    // The message goes a moment after the clock does.
+    await waitFor(() => expect(document.body).not.toHaveTextContent(/held (for you )?until/i));
   });
 
   it('keeps what was typed when the time runs out, and selects the same spots again', async () => {

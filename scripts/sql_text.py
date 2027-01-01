@@ -46,7 +46,6 @@ SQL_TEXT_ALLOWLIST = {
     ("registry/module_parts.py", "stored_at"): "the table and columns that a module declares in StoredPdfTable",
     ("setup/new_city.py", "<module>"): "the TABLES constants of the schema modules",
     ("setup/new_city.py", "bring_up_to_date"): "the TABLES constant of a module's schema",
-    ("schema_changes/text_to_cents.py", "_change"): "the types of the columns that a migration declares in OldAmount",
 }
 
 HOW_TO_FIX = (
