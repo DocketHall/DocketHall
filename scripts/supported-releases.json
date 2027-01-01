@@ -1,5 +1,93 @@
 {
   "oldest_direct": null,
-  "releases": [],
-  "migrations": {}
+  "releases": [
+    {
+      "version": "v0.9.0",
+      "date": "2027-01-01",
+      "migrations": {
+        "shared": [],
+        "agendas": [],
+        "permits": [],
+        "codification": [],
+        "records": [],
+        "complaints": [],
+        "calendar": [],
+        "reservations": [],
+        "spots": [],
+        "communications": [],
+        "utilities": [],
+        "citations": [],
+        "ai_assistant": [],
+        "gallery": []
+      },
+      "folded": {
+        "shared": [
+          "0001",
+          "0002",
+          "0003",
+          "0004",
+          "0005"
+        ],
+        "agendas": [
+          "0001",
+          "0002",
+          "0003"
+        ],
+        "permits": [
+          "0001",
+          "0002",
+          "0003",
+          "0004",
+          "0005",
+          "0006",
+          "0007"
+        ],
+        "codification": [
+          "0001"
+        ],
+        "records": [
+          "0001",
+          "0002"
+        ],
+        "complaints": [
+          "0001",
+          "0002"
+        ],
+        "calendar": [],
+        "reservations": [
+          "0001"
+        ],
+        "spots": [
+          "0001"
+        ],
+        "communications": [
+          "0001"
+        ],
+        "utilities": [
+          "0001",
+          "0002",
+          "0003"
+        ],
+        "citations": [],
+        "ai_assistant": [],
+        "gallery": []
+      }
+    }
+  ],
+  "migrations": {
+    "shared": {},
+    "agendas": {},
+    "permits": {},
+    "codification": {},
+    "records": {},
+    "complaints": {},
+    "calendar": {},
+    "reservations": {},
+    "spots": {},
+    "communications": {},
+    "utilities": {},
+    "citations": {},
+    "ai_assistant": {},
+    "gallery": {}
+  }
 }
