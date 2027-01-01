@@ -48,6 +48,8 @@ def test_each_map_is_found_with_its_own_groups_and_spots(city):
     assert [[row["id"] for row in rows] for rows in each(queries.groups_on_map, maps)] == [[n] for n in city["groups"]]
     assert [[row["id"] for row in rows] for rows in each(queries.spots_on_map, maps)] == [[n] for n in city["spots"]]
     assert call(queries.count_maps, maps[:1]) == 1
+    empty = add_row("spot_maps", name="Empty")
+    assert [call(queries.has_bookings, map_id=n) for n in (*maps, empty)] == [True, True, False]
 
 
 def test_each_period_has_its_own_maps_and_orders(city):
@@ -61,6 +63,8 @@ def test_each_period_has_its_own_maps_and_orders(city):
     assert not call(queries.period_covers_map, empty, maps[0])
     assert each(queries.period_has_orders, [*periods, empty]) == each(queries.period_has_live_orders, [*periods, empty]) == [True, True, False]
     assert [[row["id"] for row in call(queries.search_orders, n, "", 10, 0)] for n in periods] == [[n] for n in city["orders"]]
+    add_row("spot_orders", order_number="SPOT-2", period_id=periods[0], buyer_name="Kim", status="held")
+    assert [row["order_number"] for row in call(queries.search_orders, periods[0], "s-0", 10, 0)] == ["SPOT-0"]
 
 
 def test_a_spot_is_sold_only_in_a_period_that_covers_it(city):
@@ -81,7 +85,7 @@ def test_each_order_is_found_by_its_own_number_link_and_device(city):
     assert call(queries.count_client_spots, "device 1") == 1
     assert [call(queries.count_household_spots, n, "home 1") for n in city["periods"]] == [0, 1]
     assert call(queries.count_household_spots, city["periods"][1], "home 0") == 0
-    assert [row["id"] for row in call(queries.orders_of_buyer, "pat1@example.com", 10)] == orders[1:]
+    assert [(row["id"], row["spots"]) for row in call(queries.orders_of_buyer, "pat1@example.com", 10)] == [(orders[1], "Map 1 #S-1")]
 
 
 def test_an_expired_order_is_held_to_the_limit_of_its_own_household(city):
@@ -169,3 +173,9 @@ def test_an_emailed_link_opens_an_order_only_while_it_is_held(city):
     assert call(queries.order_by_token, "") is None
     call(queries.set_order_state, city["orders"][1], status="cancelled", payment_status="unpaid")
     assert call(queries.order_by_token, "hash-1") is None
+
+
+def test_only_the_map_that_is_changed_is_locked(city):
+    with pool.connection() as conn, conn.transaction():
+        queries.lock_map(conn, city["maps"][1])
+        assert [sql("SELECT 1 FROM spot_maps WHERE id = %s FOR UPDATE SKIP LOCKED", n) is not None for n in city["maps"]] == [True, False]

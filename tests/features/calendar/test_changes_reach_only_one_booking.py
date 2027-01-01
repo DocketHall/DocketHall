@@ -172,6 +172,7 @@ def test_a_link_is_refused_only_to_a_participant_who_keeps_another_place(program
     asked("REG-2", confirm_token_hash="other name", name="Lou")
     asked("REG-3", confirm_token_hash="other address", email="lou@example.com")
     asked("REG-4", confirm_token_hash="used", confirmed_at="2026-01-01")
-    refused = [link for link in ("same", "other name", "other address", "used", "unknown") if call(program_queries.has_kept_another_place, programs[0], link)]
+    asked("REG-5", confirm_token_hash="paid", name="Ann", payment_status="paid")
+    refused = [link for link in ("same", "other name", "other address", "used", "paid", "unknown") if call(program_queries.has_kept_another_place, programs[0], link)]
     assert refused == ["same"]
     assert not call(program_queries.has_kept_another_place, programs[1], "same")

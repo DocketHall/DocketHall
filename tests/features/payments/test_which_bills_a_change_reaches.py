@@ -495,3 +495,19 @@ def test_only_card_payments_for_what_was_asked_about_are_given(api_client):
         sql("INSERT INTO stripe_processed_sessions (session_id, item_type, item_id) VALUES (%s, %s, 1)", f"cs_{kind}", kind)
     with pool.connection() as conn:
         assert [row["session_id"] for row in card_payments(conn, ["permit"])] == ["cs_permit"]
+
+
+def test_only_what_was_waived_with_that_permit_is_owed_again(admin_client):
+    from app.db import pool
+    from app.payments.bill_queries import restore_revocation_waivers, standing_bills, waive_for_revocation
+
+    for number, status, with_permit in (("LIC-1-A", "waived", True), ("LIC-1-B", "paid", True), ("LIC-1-C", "waived", False),
+                                        ("LIC-1-D", "refunded", False), ("LIC-2-A", "waived", True), ("LIC-2-B", "paid", False)):
+        bill = make_bill(admin_client)["id"]
+        sql("UPDATE municipal_bills SET reference_number = %s, payment_status = %s, waived_on_revocation = %s WHERE id = %s", number, status, with_permit, bill)
+    with pool.connection() as conn:
+        counted = standing_bills(conn, [f"LIC-1-{letter}" for letter in "ABCD"])
+        assert sorted(row["reference_number"] for row in counted) == ["LIC-1-B", "LIC-1-C"]
+        assert [row["reference_number"] for row in restore_revocation_waivers(conn, "LIC-1-")] == ["LIC-1-A"]
+        conn.execute("UPDATE municipal_bills SET payment_status = 'unpaid' WHERE reference_number = 'LIC-2-B'")
+        assert [row["reference_number"] for row in waive_for_revocation(conn, "LIC-1-")] == ["LIC-1-A"]
