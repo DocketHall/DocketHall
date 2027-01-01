@@ -5,6 +5,7 @@ from datetime import date
 import pytest
 
 from app.db import pool
+from tests.support.accounts import make_user
 from tests.support.agendas import make_agenda
 from tests.support.payments import sql
 from tests.support.rows import add_row, column
@@ -153,3 +154,56 @@ def test_a_file_of_a_proposal_is_opened_by_its_own_number(api_client):
     assert [call(submission_document, lamp, n)["filename"] for n in files] == ["0.pdf", "1.pdf"]
     assert call(submission_document, bench, files[0]) is None
     assert [row["id"] for row in call(submissions_to_review, 10, 0)] == [lamp]
+
+
+def test_a_file_of_the_packet_is_opened_by_its_own_number(places):
+    from app.modules.agendas.item_document_queries import insert_document
+    from app.modules.agendas.meeting_queries import packet_attachment
+
+    (agenda, item), (other, _) = places
+    files = [call(insert_document, {"agenda_item_id": item, "position": n, "title": "Plan", "filename": f"{n}.pdf", "content_type": "application/pdf",
+                                    "size_bytes": 1, "sha256": "", "object_key": f"key-{n}"}) for n in range(2)]
+    assert [call(packet_attachment, agenda, n)["filename"] for n in files] == ["0.pdf", "1.pdf"]
+    assert call(packet_attachment, other, files[0]) is None
+
+
+def test_a_comment_is_decided_on_and_deleted_by_its_own_number_and_agenda(places):
+    from app.modules.agendas.comment_queries import delete_comment, set_comment_status
+
+    (agenda, _), (other, _) = places
+    first, second = (add_row("agenda_public_comments", agenda_id=agenda, author_name="Pat", body="Yes", status="hidden") for _ in range(2))
+    assert not call(set_comment_status, other, second, "approved")
+    assert call(set_comment_status, agenda, second, "approved")
+    assert column("agenda_public_comments", "status") == ["hidden", "approved"]
+    assert call(delete_comment, other, second) is None
+    assert call(delete_comment, agenda, second)
+    assert column("agenda_public_comments", "id") == [first]
+
+
+def test_only_the_agenda_that_is_written_to_is_locked(places):
+    from app.modules.agendas import comment_queries, meeting_queries
+
+    for lock in (comment_queries.lock_agenda, meeting_queries.lock_agenda_row):
+        with pool.connection() as conn, conn.transaction():
+            lock(conn, places[1][0])
+            assert [is_free("agendas", agenda) for agenda, _ in places] == [True, False]
+
+
+def test_a_proposal_is_a_repeat_only_of_ones_own_that_still_waits(api_client):
+    from app.modules.agendas.queries import pending_submission_titled
+
+    pat, kim = (make_user("council_member")["id"] for _ in range(2))
+    mine = add_row("council_submissions", title="Bench", submitted_by=pat)
+    add_row("council_submissions", title="Bench", submitted_by=kim)
+    add_row("council_submissions", title="Lamp", submitted_by=pat, status="declined")
+    assert call(pending_submission_titled, pat, "bench")["id"] == mine
+    assert call(pending_submission_titled, pat, "Lamp") is None
+
+
+def test_a_published_meeting_is_shown_by_its_own_number_once_it_has_a_date(places):
+    from app.modules.agendas.queries import find_public_meeting
+
+    sql("UPDATE agendas SET finalized_at = now()")
+    undated = add_row("agendas", title="Undated", finalized_at="2090-01-01")
+    assert [call(find_public_meeting, agenda).id for agenda, _ in places] == [agenda for agenda, _ in places]
+    assert call(find_public_meeting, undated) is None

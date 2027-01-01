@@ -125,7 +125,7 @@ def case_counts(conn: Conn, today: date) -> Row:
         "  COUNT(*) FILTER (WHERE status NOT IN ('resolved', 'dismissed')) AS open_count, "
         "  COUNT(*) FILTER (WHERE status = 'notice_of_violation' AND nov_compliance_deadline < %s) AS overdue_nov_count, "
         "  ROUND(AVG(GREATEST(0.0, EXTRACT(EPOCH FROM (COALESCE(resolved_at, updated_at) - created_at)) / 86400.0)) "
-        "        FILTER (WHERE status IN ('resolved', 'dismissed') AND created_at IS NOT NULL AND COALESCE(resolved_at, updated_at) IS NOT NULL)::numeric, 1) AS avg_resolution_days "
+        "        FILTER (WHERE status IN ('resolved', 'dismissed'))::numeric, 1) AS avg_resolution_days "
         "FROM complaints",
         (today,),
     ))

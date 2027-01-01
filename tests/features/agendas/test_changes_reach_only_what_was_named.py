@@ -9,7 +9,7 @@ from tests.support.accounts import make_user, sign_in
 from tests.support.agendas import COMING, finalize, get_agenda, make_agenda
 from tests.support.mailbox import working_mail
 from tests.support.payments import ok, sql
-from tests.support.rows import add_row
+from tests.support.rows import add_row, column
 
 URL = "/api/agendas"
 
@@ -198,6 +198,15 @@ def test_what_is_known_of_a_proposal_and_its_sender_is_their_own(api_client):
         assert [queries.count_submission_documents(conn, proposal) for proposal in (waiting, mine)] == [0, 2]
 
 
+def test_deleting_a_proposal_deletes_the_contents_of_its_own_files(api_client):
+    from app.modules.agendas.submission_queries import submission_file_keys
+
+    mine, theirs = proposals_with_files()
+    sql("UPDATE council_submission_documents SET object_key = filename")
+    with pool.connection() as conn:
+        assert [sorted(submission_file_keys(conn, n)) for n in (mine, theirs)] == [["mine-declined.pdf", "mine-pending.pdf"], ["theirs-declined.pdf", "theirs-pending.pdf"]]
+
+
 def test_the_text_of_a_meeting_is_its_own(api_client):
     from app.modules.agendas.submission_queries import body_of_agenda, title_body_and_day
 
@@ -243,12 +252,21 @@ def test_a_file_is_found_only_on_its_own_item_and_agenda(admin_client):
                 assert find(conn, *wrong) is None
 
 
-def test_copying_an_item_takes_only_its_own_files(admin_client):
-    from app.modules.agendas.item_document_queries import documents_to_copy
+def test_copying_or_archiving_an_item_takes_only_its_own_files(admin_client):
+    from app.modules.agendas.item_document_queries import documents_to_archive, documents_to_copy
 
     files = three_files(admin_client)
     with pool.connection() as conn:
-        assert [[row["title"] for row in documents_to_copy(conn, item)] for _, item, _ in files] == [["File 0"], ["File 1"], ["File 2"]]
+        for taken in (documents_to_copy, documents_to_archive):
+            assert [[row["title"] for row in taken(conn, item)] for _, item, _ in files] == [["File 0"], ["File 1"], ["File 2"]]
+
+
+def test_a_new_version_replaces_only_its_own_file(admin_client):
+    from app.modules.agendas.item_document_queries import replace_document_file
+
+    with pool.connection() as conn:
+        replace_document_file(conn, three_files(admin_client)[1][2], object_key="new", size_bytes=2, sha256="")
+    assert column("agenda_documents", "object_key") == ["key-0", "new", "key-2"]
 
 
 def test_a_title_and_the_sizes_of_pdfs_are_those_of_the_one_asked_for(admin_client):
