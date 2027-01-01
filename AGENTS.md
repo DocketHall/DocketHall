@@ -20,6 +20,10 @@ Read `tests/README.md` before adding a test.
 
 The `planted-bugs-in-changes` check makes small mistakes in the lines of `api/app` that a pull request changes, and fails if the tests miss one in the code for money, sign-in or who sees what. Elsewhere it only warns. Add a test that fails with that mistake. Only where the mistake would make no difference to anyone, mark the line `# harmless: <reason>`. See "Planted bugs" in `tests/README.md`.
 
+## Size and review
+
+Keep a pull request under 1,000 changed lines, and move code in a different one from changing what it does. A change to sign-in, payments, tenancy, storage or uploads, or a new way to let somebody in, needs a review by a person or a new session that did not write it. Never say that your own session's check was one. See "Size and review" in `CONTRIBUTING.md`.
+
 ## Key Conventions
 
 - **Backend (`api/app/`):** FastAPI + `psycopg` (PostgreSQL). New modules or database tables must be registered in `api/app/modules/` with `*_BACKUP_TABLES` kept in sync with SQL schemas (validated by `tests/rules/test_database.py`).

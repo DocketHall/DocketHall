@@ -30,7 +30,24 @@ Run `./scripts/install-hooks.sh` once to turn on two hooks, in this folder and i
 
 Both use `.venv`, or Docker where the computer's Python is too old. With neither, they say that CI will run the checks, and go on. Every other test runs in CI, on every pull request.
 
-Keep a refactor in its own pull request, separate from fixes.
+## Size and review
+
+Keep a pull request under 1,000 changed lines, not counting files that a program writes. Over that, CI warns but does not fail.
+
+- Move or rename code in one pull request, and change what it does in another.
+- Split a large refactor by package.
+
+Some changes need an independent review before they are merged:
+
+- `api/app/auth`, `api/app/sign_in`, `api/app/payments`, `api/app/tenancy` and `api/app/storage`
+- uploading files, and who may open them
+- anything new that lets somebody in, such as another kind of token
+
+Independent means another person, or a new AI session that did not write the change and is given only the diff, for example with `/code-review` or `/security-review`. Say in the pull request who or what reviewed it, and what was found.
+
+When a review finds a fault, look for the same fault elsewhere, and add a test or a rule in `tests/rules` that catches every case of it, not only the one found.
+
+GitHub does not require an approval. While there is one maintainer, it cannot: nobody can approve their own pull request, and no one may bypass the [rulesets](docs/RELEASE_PROCESS.md#github-rulesets), so nothing could be merged. Require one once there is a second maintainer.
 
 ## Running checks
 
