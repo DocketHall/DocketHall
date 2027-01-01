@@ -17,7 +17,7 @@
 
 import json
 import re
-from datetime import date, datetime, timedelta, UTC
+from datetime import datetime, timedelta, UTC
 
 import pytest
 
@@ -335,7 +335,7 @@ def test_holds_in_cancelled_and_past_programs_are_left_alone(admin_client, anon_
 def test_a_paid_place_entered_by_staff_is_held_for_a_week(admin_client, mail):
     pid = program(admin_client)
     made = ok(join(admin_client, pid, " Sam ", " kim@example.com ", participant_age=" 9 ", guardian_name=" Kim ", notes=" Shy "), 201)
-    assert re.fullmatch(rf"REG-{date.today().year}-{made['id']:04d}-[0-9A-F]{{8}}", made["registration_number"])
+    assert re.fullmatch(rf"REG-{city_today().year}-{made['id']:04d}-[0-9A-F]{{8}}", made["registration_number"])
     shown = ("status", "payment_status", "fee_text", "participant_name", "participant_age", "guardian_name", "notes",
              "program_id", "program_title", "schedule_summary", "start_date", "confirmation_emailed")
     assert [made[key] for key in shown] == [

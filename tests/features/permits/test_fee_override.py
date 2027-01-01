@@ -51,8 +51,7 @@ def test_fee_override_shows_in_the_fee_report(admin_client):
     pid = _priced_permit(admin_client)
     assert admin_client.patch(f"/api/permits/{pid}", json={"status": "issued", "fee_amount": "$80.00"}).status_code == 200
     number = admin_client.get(f"/api/permits/{pid}").json()["permit_number"]
-    year = int(admin_client.get(f"/api/permits/{pid}").json()["issued_at"][:4])
-    rows = admin_client.get(f"/api/permits/reports/doli?year={year}").json()["rows"]
+    rows = admin_client.get("/api/permits/reports/doli").json()["rows"]  # of the city's year, which at New Year is not yet that of UTC
     assert next(r for r in rows if r["permit_number"] == number)["city_fee"] == 80.0
 
 
