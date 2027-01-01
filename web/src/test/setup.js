@@ -1,6 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { configure } from '@testing-library/dom';
-import { afterEach } from 'vitest';
+import { afterAll, afterEach } from 'vitest';
 import { cancelWaitingMessages } from '../core/announce.js';
 import { dropHeldFocus } from '../core/holdFocus.js';
 import { forgetLoaded } from '../core/loaded.js';
@@ -28,4 +28,12 @@ afterEach(() => {
   document.querySelectorAll('[id^="cd-announcer-"]').forEach((region) => region.replaceChildren());
   // Last: it may throw, and the page must be empty for the next test all the same.
   failOnWrongAnswers();
+});
+
+// A test can end while the last thing it did is still finishing, which asks for the focus once more. Let it finish, and call
+// that off too: the page is taken away next. The real timer, as a test may have left a fake one behind.
+const realTimeout = setTimeout;
+afterAll(async () => {
+  await new Promise((resolve) => { realTimeout(resolve, 0); });
+  dropHeldFocus();
 });
