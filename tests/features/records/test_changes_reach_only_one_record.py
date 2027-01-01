@@ -68,6 +68,16 @@ def test_deleting_a_request_leaves_the_others(requests):
     assert column("public_records_requests", "id") == requests[:1]
 
 
+def test_only_finished_requests_that_are_old_enough_are_deleted(requests):
+    call(queries.delete_old_requests, 3)
+    assert column("public_records_requests", "id") == requests
+    with pool.connection() as conn:
+        conn.execute("UPDATE public_records_requests SET status = 'fulfilled', updated_at = CASE WHEN id = %s THEN now() ELSE '2001-01-01' END", requests[:1])
+    still_open = add_row("public_records_requests", request_number="PRR-2", requester_name="Pat", subject="Roads", updated_at="2001-01-01")
+    assert call(queries.delete_old_requests, 3) == (1, ["key-1"])
+    assert column("public_records_requests", "id") == [requests[0], still_open]
+
+
 def test_only_categories_with_a_name_are_offered(records):
     add_row("repository_documents", title="Without a category", category="")
     assert call(queries.record_categories) == ["Kind 0", "Kind 1"]
