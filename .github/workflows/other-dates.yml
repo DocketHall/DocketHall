@@ -58,7 +58,7 @@ jobs:
           TEST_SHARD: ${{ matrix.shard }}/3
         timeout-minutes: 35  # less than the job has, so that the steps below can still name the tests
         # -v names each test as it ends, also in a run that is stopped. Those that pass are left out of the log.
-        run: ./scripts/test-docker.sh -v 2>&1 | tee output.txt | grep --line-buffered -avE '^\[gw[0-9]+\] .* PASSED '
+        run: ./scripts/test-docker.sh -v 2>&1 | tee output.txt | grep --line-buffered -avE '^\[gw[0-9]+\] .* PASSED |^tests/[^ ]+::'
       - name: List the tests that failed
         if: failure() || cancelled()
         env:

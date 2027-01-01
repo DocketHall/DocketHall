@@ -51,7 +51,8 @@ TEST_DAYS_AHEAD=35 ./scripts/test-docker.sh tests/features/agendas
 TEST_SECONDS_AHEAD=5400 ./scripts/test-docker.sh tests/features/agendas   # in an hour and a half
 ```
 
-Count the day from today with `day`, or fix the app if it is the one that is wrong.
+Count the day from today with `day`, or fix the app if it is the one that is wrong. A new file still gets the computer's own
+time, so a test that looks at the age of one sets it with `os.utime`.
 
 ## Queries
 
