@@ -19,8 +19,9 @@ import pytest
 
 from app.db import pool
 from app.refusals import Conflict
-from tests.support.payments import make_bill, make_permit, sql, uid
+from tests.support.payments import make_bill, make_permit, ok, sql, uid
 from tests.support.permits import make_contractor, set_status
+from tests.support.questions import agree
 
 
 @pytest.fixture()
@@ -229,3 +230,17 @@ def test_a_renewal_finds_only_the_bills_it_names(admin_client):
     named, _ = make_bill(admin_client), make_bill(admin_client)
     with pool.connection() as conn:
         assert [row["reference_number"] for row in bills_with_references(conn, [named["reference_number"]])] == [named["reference_number"]]
+
+
+@pytest.mark.parametrize(("result", "made"), [("scheduled", False), ("failed", True)])
+def test_an_inspection_is_dated_as_done_only_once_somebody_was_there(admin_client, two, result, made):
+    body = {"inspection_type": "Framing", "result": result, "notes": "Seen on site"}
+    ok(agree(admin_client, "POST", f"/api/permits/{two[1]['id']}/inspections", json=body), 201)
+    assert sql("SELECT completed_at IS NOT NULL FROM permit_inspections WHERE permit_id = %s", two[1]["id"])[0] is made
+
+
+def test_the_least_surcharge_is_due_only_for_work_with_a_value_or_a_fee():
+    from app.modules.permits.reports.doli_ledger import _Sorted, _surcharge
+
+    cfg = {"surcharge_rate": 0.0005, "min_surcharge": 1.0}
+    assert [_surcharge(cfg, _Sorted(), value, charged) for value, charged in ((0, 0), (1, 0), (0, 1))] == [0, 100, 100]
