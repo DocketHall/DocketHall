@@ -56,7 +56,7 @@ A criterion passes only when every page is clean and the tests caught every faul
 - They are DocketHall's own automated tests, on sample data. They are not an independent audit.
 - They do not cover what a city adds, such as documents, photos, page text and colors, or outside services such as payments, maps and video.
 - Windows screen readers, such as NVDA and JAWS, and physical phones were not tested.
-- The VoiceOver tests checked the status messages of only 22 tasks. Residents' tasks were signing in, a records request, a request for an accessible version, a 311 request, a code complaint and a records search. The others were staff and council tasks, such as reviewing a permit and saving a meeting. Other status messages were checked in the browser only.
+- The VoiceOver tests checked the status messages of only 29 tasks. Residents' tasks were signing in, a records request, a request for an accessible version, a 311 request, a code complaint, a records search, reserving a spot, leaving a request that was not sent, and trying again when a page did not load. The others were staff and council tasks, such as reviewing a permit and saving a meeting. Other status messages were checked in the browser only.
 
 Do not edit the tables by hand. `e2e/a11y/tools/generate_a11y_evidence.py --publish` writes them, together with the results that DocketHall shows on a city's accessibility statement.
 
