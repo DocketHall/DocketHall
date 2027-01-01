@@ -9,5 +9,9 @@
 - [ ] **Async & Subprocess:** Blocking PDF/OCR/subprocess calls inside `async def` handlers are offloaded via `run_in_threadpool()`.
 - [ ] **Negative Tests:** Added tests beside the feature in `tests/features/` covering 401/403, cross-tenant isolation, and demo-mode guards where applicable.
 
+## Independent review
+<!-- For sign-in, payments, tenancy, storage, uploads, or a new way in. See "Size and review" in CONTRIBUTING.md. Otherwise: not needed. -->
+- Reviewed by, and what was found:
+
 ## Verification
 - [ ] CI passes on this pull request
