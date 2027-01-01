@@ -109,6 +109,7 @@ def test_mail_tracking_updates_only_the_bill_of_that_letter(admin_client):
     set_on_bill(other["id"], mail_job_id="job-2", mail_status="mailed")
     with pool.connection() as conn:
         assert record_mail_progress(conn, "job-1", "delivered")
+        assert not record_mail_progress(conn, "job-1", "in_transit")  # reported late: it has arrived
     assert (column(mailed, "mail_status"), column(other, "mail_status")) == ("delivered", "mailed")
 
 
@@ -462,3 +463,14 @@ def test_a_new_account_takes_over_only_from_an_active_one(admin_client):
         assert lock_active_account_at(conn, closed, "M-1", "") is None  # not from itself
         conn.execute("UPDATE utility_accounts SET status = 'closed' WHERE id = %s", (closed,))
         assert lock_active_account_at(conn, 0, "M-1", "") is None
+
+
+def test_a_card_payment_is_credited_to_its_own_bill_and_describes_that_one(admin_client):
+    from app.db import pool
+    from app.payments.bill_checkout import BILL_PAYMENTS
+
+    other, bill = make_bill(admin_client), make_bill(admin_client)
+    with pool.connection() as conn:
+        assert BILL_PAYMENTS.record_payment(conn, bill["id"], "cs_test_1", 10000) == bill["id"]
+        described = [BILL_PAYMENTS.describe(conn, asked["id"]) for asked in (other, bill)]
+    assert [(item.reference, item.status) for item in described] == [(other["reference_number"], "unpaid"), (bill["reference_number"], "paid")]
