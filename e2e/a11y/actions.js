@@ -33,12 +33,25 @@ export async function holdBack(page) {
       page.wcagAsked.push(question.message());
       question.dismiss().catch(() => {});
     });
+    // A dialog's code is fetched when it is first opened.
+    page.wcagCode = { fetched: false };
+    page.on('request', (request) => { if (/\.(js|css)$/.test(new URL(request.url()).pathname)) page.wcagCode.fetched = true; });
     page.on('popup', (other) => { other.close().catch(() => {}); });
   }
   return held;
 }
 
-const settle = (page, ms = 120) => page.waitForTimeout(ms);
+/** React shows what it had to fetch no sooner than 300 ms after it began to wait, and slower on a busy computer. */
+const AFTER_CODE = 1000;
+
+/** Wait `ms`, and longer when that fetched any code: what it draws belongs to the last press. */
+async function settle(page, ms = 120) {
+  await page.waitForTimeout(ms);
+  while (page.wcagCode?.fetched) {
+    page.wcagCode.fetched = false;
+    await page.waitForTimeout(AFTER_CODE);
+  }
+}
 const spot = (page) => page.evaluate(() => [location.pathname, document.querySelectorAll('[role=dialog], [role=alertdialog]').length].join(' '));
 
 /** Things that move, blink or change by themselves. */
@@ -169,9 +182,13 @@ export async function dragging(page) {
   return page.evaluate(() => {
     const { name, visible, listened } = window.wcag;
     const problems = [];
+    // Only what is `draggable`, a link and a picture can be dragged. React Aria listens for the start of a drag on every
+    // button and link, to end the press, so for a link that alone says nothing unless there is a place to drop it.
     const handles = (el, ...names) => { const key = Object.keys(el).find((k) => k.startsWith('__reactProps$')); return key && names.some((n) => typeof el[key][n] === 'function'); };
+    const takesDrops = listened.has('drop') || [...document.querySelectorAll('body *')].some((el) => handles(el, 'onDrop') || el.hasAttribute('ondrop'));
     for (const el of document.querySelectorAll('body *')) {
-      const drags = el.draggable && !el.matches('a, img') || handles(el, 'onDragStart', 'onDrop') || el.hasAttribute('ondragstart');
+      const drags = el.draggable && !el.matches('a, img') || handles(el, 'onDrop') || el.hasAttribute('ondragstart')
+        || (el.draggable && takesDrops && handles(el, 'onDragStart'));
       const swipes = handles(el, 'onPointerMove', 'onTouchMove', 'onMouseMove') || el.hasAttribute('onpointermove') || el.hasAttribute('ontouchmove');
       if (!(drags || swipes) || !visible(el)) continue;
       // A place to drop files, and a place to draw, have their plain control beside them.
@@ -263,7 +280,7 @@ export async function pressEverything(page, held, { limit = 100, look } = {}) {
 
   for (let i = 0; i < names.length; i++) {
     if (page.url() !== address || await page.getByRole('dialog').count() || i === 0) {
-      if (i) { await page.goto(address, { waitUntil: 'networkidle' }); await list(); }
+      if (i) { await page.goto(address, { waitUntil: 'networkidle' }); page.wcagCode.fetched = false; await list(); }
     }
     const what = names[i];
     const before = await page.evaluate((n) => {

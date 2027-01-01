@@ -17,7 +17,10 @@ export async function prepare(context) {
     const listened = new Set();
     const add = EventTarget.prototype.addEventListener;
     EventTarget.prototype.addEventListener = function (type, ...rest) {
-      if (!(this instanceof Element && this.childElementCount === 0 && this.parentElement === document.body)) listened.add(type);  // React listens for everything on its root
+      // React listens for everything on its root, and on the body once a dialog or a menu is drawn there. It marks both first.
+      const react = this instanceof Element && ((this.childElementCount === 0 && this.parentElement === document.body)
+        || (this === document.body && Object.keys(this).some((k) => k.startsWith('_reactListening'))));
+      if (!react) listened.add(type);
       return add.call(this, type, ...rest);
     };
     // Timers that repeat, so that a check need not wait for them.
@@ -65,6 +68,8 @@ export async function prepare(context) {
       return best !== 'en' && score(best) >= 3 && score(best) > 2 * score('en') ? best : '';
     };
     window.wcag = { listened, intervals, name, visible, color, over, luminance, contrast, words };
+    // A dialog takes the focus back when it is lost. While `quiet`, it does not notice. Here, to be before the page's own.
+    for (const type of ['focus', 'blur', 'focusin', 'focusout']) add.call(window, type, (e) => { if (window.wcag.quiet) e.stopImmediatePropagation(); }, true);
   });
 }
 
@@ -141,7 +146,9 @@ async function targets(page) {
     const problems = [];
     const all = (selector) => [...document.querySelectorAll(selector)].filter(visible);
     const box = (el) => ((el.matches('[type=checkbox], [type=radio]') && el.closest('label')) || el).getBoundingClientRect();
-    const targets = all('a[href], button, input:not([type=hidden]), select, summary, [role=tab]');
+    // Cut down to a dot, for screen readers only, such as the button that closes a menu: nobody can press it.
+    const cutAway = (el) => { for (let at = el; at; at = at.parentElement) if (at.clientWidth < 2 && at.clientHeight < 2 && getComputedStyle(at).overflow === 'hidden') return true; return false; };
+    const targets = all('a[href], button, input:not([type=hidden]), select, summary, [role=tab]').filter((el) => !cutAway(el) || el.closest('label'));
     for (const el of targets) {
       const r = box(el);
       if (r.width < 2 || (r.width >= 24 && r.height >= 24)) continue;
@@ -234,32 +241,49 @@ async function keyboardWalk(page) {
   const measured = new Set();
   const address = page.url();
   const dialogs = await page.getByRole('dialog').count();
-  await page.evaluate(() => { window.wcag.stops = []; });
+  await page.evaluate(() => {
+    const { visible, name } = window.wcag;
+    const stops = [];
+    window.wcag.stops = stops;
+    /** What Tab should have reached by now, and has not. */
+    window.wcag.missed = () => [...(document.querySelector('[role=dialog]') || document).querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]')]
+      .filter((other) => other.tabIndex >= 0 && !other.disabled && visible(other) && !stops.includes(other) && !other.closest('[inert]')
+        && !(other.type === 'radio' && stops.some((stop) => stop.type === 'radio' && stop.name === other.name)));
+    // For a panel that closes when Tab leaves it, where the walk does not come back to where it began.
+    window.wcag.left = () => window.wcag.missed().map(name);
+    // Start at the edge of the dialog, so that Tab comes to its first control.
+    const dialog = document.querySelector('[role=dialog]');
+    if (dialog && !dialog.hasAttribute('tabindex')) dialog.tabIndex = -1;
+    dialog?.focus({ preventScroll: true });
+  });
+  let left = dialogs ? await page.evaluate(() => window.wcag.left()) : [];
   if (!dialogs) await toTop(page);
   let ended = false;
 
   for (let i = 0; i < MAX_STOPS && !ended; i++) {
     await page.keyboard.press('Tab');
     await settled(page);
-    if (page.url() !== address || await page.getByRole('dialog').count() !== dialogs) {
+    const open = await page.getByRole('dialog').count();
+    if (page.url() === address && open < dialogs) {
+      // A panel beside the page closes when Tab goes past its end. The page itself is walked when nothing is open.
+      if (left.length) problems.push({ criterion: '2.1.2', what: `Tab never reaches ${left.slice(0, 5).join(', ')}` });
+      return problems;
+    }
+    if (page.url() !== address || open !== dialogs) {
       problems.push({ criterion: '3.2.1', what: `reaching stop ${i + 1} opened something: ${page.url()}` });
       break;
     }
     const stop = await page.evaluate(() => {
       const el = document.activeElement;
-      const { stops, name, visible } = window.wcag;
+      const { stops, name } = window.wcag;
       // A date field, a player or a frame takes several presses: its parts are not visible from here.
       const inside = el?.matches('input[type^=date], input[type=time], input[type=month], input[type=week], audio, video, iframe') && stops.at(-1) === el;
       window.wcag.presses = inside ? window.wcag.presses + 1 : 0;
       if (inside && window.wcag.presses < 12) return { inside };
       if (!el || el === document.body || stops.includes(el)) {
         // Back where it was: a trap if part of the page was never reached. A dialog holds focus on purpose.
-        const within = document.querySelector('[role=dialog]') || document;
-        const missed = [...within.querySelectorAll('a[href], button, input, select, textarea, summary, [tabindex]')].filter((other) => other.tabIndex >= 0
-          && !other.disabled && visible(other) && !stops.includes(other) && !other.closest('[inert]')
-          && !(other.type === 'radio' && stops.some((stop) => stop.type === 'radio' && stop.name === other.name)));
         const back = stops.indexOf(el);
-        return { ended: true, trapped: within === document && back > 0, missed: missed.map(name) };
+        return { ended: true, trapped: !document.querySelector('[role=dialog]') && back > 0, missed: window.wcag.missed().map(name) };
       }
       stops.push(el);
       const label = el.closest('label');
@@ -279,6 +303,7 @@ async function keyboardWalk(page) {
       };
     });
     if (stop.inside) continue;
+    if (dialogs) left = await page.evaluate(() => window.wcag.left());
     if (stop.ended) {
       if (stop.trapped) problems.push({ criterion: '2.1.2', what: `Tab goes round part of the page and never leaves, after ${i} presses` });
       else if (stop.missed.length) problems.push({ criterion: '2.1.2', what: `Tab never reaches ${stop.missed.slice(0, 5).join(', ')}` });
@@ -291,10 +316,10 @@ async function keyboardWalk(page) {
       measured.add(stop.look);
       const shot = () => page.screenshot({ clip: stop.clip, animations: 'disabled', caret: 'hide' });
       const focused = await shot();
-      await page.evaluate(() => { window.wcag.held = document.activeElement; window.wcag.held.blur(); });
+      await page.evaluate(() => { window.wcag.quiet = true; window.wcag.held = document.activeElement; window.wcag.held.blur(); });
       await settled(page);
       const plain = await shot();
-      await page.evaluate(() => window.wcag.held.focus({ preventScroll: true, focusVisible: true }));
+      await page.evaluate(() => { window.wcag.held.focus({ preventScroll: true, focusVisible: true }); window.wcag.quiet = false; });
       const { changed, strong } = await compare(page, focused, plain);
       if (changed < stop.edge / 2) problems.push({ criterion: '2.4.7', what: `no visible focus on ${stop.name}` });
       else if (strong < stop.edge / 2) problems.push({ criterion: '1.4.11', what: `faint focus ring on ${stop.name}` });
