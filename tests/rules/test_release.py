@@ -158,6 +158,12 @@ esac
         for right in ("packages: write", "id-token: write", "docker push"):
             self.assertNotIn(right, build)
 
+    def test_the_list_of_releases_is_checked_with_the_packages_of_the_app(self) -> None:
+        # v0.9.0 published nothing: the check imports the app, whose packages were installed only after it.
+        runs = [step.get("run", "") for step in yaml.safe_load(read(WORKFLOWS / "release.yml"))["jobs"]["verify"]["steps"]]
+        install = next(n for n, run in enumerate(runs) if "-r api/requirements-dev.txt" in run)
+        self.assertLess(install, next(n for n, run in enumerate(runs) if "supported_releases.py check" in run))
+
     def test_release_images_are_built_without_the_shared_cache(self) -> None:
         for name in ("api", "web"):
             settings = workflow_step("release.yml", "build", f"Build {name} image (local for Trivy scan)")["with"]
