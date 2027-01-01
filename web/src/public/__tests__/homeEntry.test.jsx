@@ -23,6 +23,7 @@ vi.mock('react-dom/client', async (importOriginal) => {
 let calls;
 let modules;
 let me;
+let confirmation;
 
 async function openHome(url) {
   history.replaceState(null, '', url);
@@ -36,13 +37,14 @@ async function openHome(url) {
 beforeEach(() => {
   calls = [];
   me = () => jsonResponse({ detail: 'Not authenticated' }, 401);
+  confirmation = () => jsonResponse({ ok: true, email: 'pat@example.com' });
   modules = () => jsonResponse({ enabled: ['utilities', 'citations', 'calendar', 'agendas'], features: {} });
   vi.stubGlobal('fetch', vi.fn(async (path, opts) => {
     const p = String(path);
     calls.push([p, opts?.body]);
     if (p === '/api/modules/public') return modules();
     if (p === '/api/me') return me();
-    if (p === '/api/email-verification/confirm') return jsonResponse({ ok: true, email: 'pat@example.com' });
+    if (p === '/api/email-verification/confirm') return confirmation();
     if (p === '/api/payments/verify-session') return jsonResponse({ paid: true, item_type: 'bill', item_id: 1 });
     if (p === '/api/calendar/programs/public') return jsonResponse([]);
     if (p === '/api/complaints/public-log') return jsonResponse({ items: [] });
@@ -104,6 +106,29 @@ describe('public entry page', () => {
     expect(await screen.findByText(/verified successfully/)).toBeInTheDocument();
     const sent = calls.find(([p]) => p === '/api/email-verification/confirm');
     expect(JSON.parse(sent[1])).toEqual({ token: 'abcdefghijklmnop1234' });
+  });
+
+  it.each([
+    ['confirmed', () => jsonResponse({ ok: true, email: 'pat@example.com' }), /verified successfully/],
+    ['refused', () => jsonResponse({ detail: 'This link has expired' }, 400), 'This link has expired'],
+  ])('keeps the focus while an email address is confirmed, then moves it to the answer (%s)', async (_, reply, text) => {
+    me = () => jsonResponse({ id: 5, username: 'pat', email: 'pat@example.com', role: 'applicant', permissions: [] });
+    let finish;
+    confirmation = () => new Promise((resolve) => { finish = () => resolve(reply()); });
+    await openHome('/#verify_email=abcdefghijklmnop1234');
+    const button = await screen.findByRole('button', { name: 'Confirm email address' });
+    button.focus();
+    fireEvent.click(button);
+    await waitFor(() => expect(button).toHaveAttribute('aria-disabled', 'true'));
+    expect(button).toBeEnabled(); // a browser takes the focus from a disabled button, which jsdom does not
+    expect(button).toHaveFocus();
+    fireEvent.click(button);
+    expect(calls.filter(([p]) => p === '/api/email-verification/confirm')).toHaveLength(1);
+    await act(async () => { finish(); });
+    const answer = await screen.findByText(text);
+    await waitFor(() => expect(document.activeElement).not.toBe(document.body));
+    expect(document.activeElement).toContainElement(answer);
+    expect(document.activeElement).not.toContainElement(screen.getByRole('contentinfo'));
   });
 
   it('keeps the email confirmation for after sign-in without putting its code in an address', async () => {

@@ -541,6 +541,31 @@ describe('staff actions', () => {
       await message('Permit not found');
       expect(screen.getByRole('button', { name: 'Confirm Property' })).toBeEnabled();
     });
+
+    it('keeps the focus on the button while it waits, and when it is refused', async () => {
+      let refuse;
+      await show({ ...issued, parcel_verified: false }, { [`PATCH ${PERMIT}`]: () => new Promise((_, reject) => { refuse = reject; }) });
+      const button = screen.getByRole('button', { name: 'Confirm Property' });
+      button.focus();
+      fireEvent.click(button);
+      await waitFor(() => blocked(button));
+      expect(button).toBeEnabled(); // a browser takes the focus from a disabled button, which jsdom does not
+      fireEvent.click(button);
+      expect(sentBodies(mockApi, 'PATCH', PERMIT)).toHaveLength(1);
+      refuse(fail(404, 'Permit not found'));
+      await message('Permit not found');
+      ready(button);
+      expect(button).toHaveFocus();
+    });
+
+    it('moves the focus to the heading above when the button goes', async () => {
+      await show({ ...issued, parcel_verified: false }, { [`PATCH ${PERMIT}`]: { ...issued, parcel_verified: true } });
+      const button = screen.getByRole('button', { name: 'Confirm Property' });
+      button.focus();
+      fireEvent.click(button);
+      await waitFor(() => expect(button).not.toBeInTheDocument());
+      await waitFor(() => expect(screen.getByRole('heading', { name: 'Property & Applicant' })).toHaveFocus());
+    });
   });
 
   describe('editing the details', () => {

@@ -17,6 +17,7 @@
 
 
 import { moneyText } from '../../../core/money.js';
+import BusyButton from '../../../core/BusyButton.jsx';
 import Tag from '../../../core/Tag.jsx';
 import { useState } from 'react';
 import { api, formatDate } from '../../../core/api.js';
@@ -52,14 +53,9 @@ function ParcelLine({ permit, isManager, onUpdated }: Omit<Filed, 'contractorChe
       {isManager && [...UNDECIDED_STATUSES, ...REVOCABLE_STATUSES, 'closed'].includes(permit.status) && !permit.parcel_verified && (
         <div>
           <span className="muted">Property not confirmed: the applicant cannot see its survey records.</span>{' '}
-          <button
-            type="button"
-            className="btn sm"
-            disabled={confirmingParcel}
-            onClick={confirmParcel}
-          >
+          <BusyButton className="btn sm" busy={confirmingParcel} onClick={confirmParcel}>
             {confirmingParcel ? 'Confirming…' : 'Confirm Property'}
-          </button>
+          </BusyButton>
         </div>
       )}
       {isManager && (permit.parcel_id || permit.property_address) && (

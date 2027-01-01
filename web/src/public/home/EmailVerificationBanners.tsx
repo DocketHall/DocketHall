@@ -16,6 +16,8 @@
  */
 
 import React from 'react';
+import BusyButton from '../../core/BusyButton.jsx';
+import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { keepForAfterSignIn } from './emailedCode.js';
 import type { EmailVerification } from './useEmailVerification.js';
 import type { AuthModalState, PublicUser } from '../types.js';
@@ -26,8 +28,9 @@ export default function EmailVerificationBanners({ verification, me, setAuthModa
   setAuthModal: (state: AuthModalState) => void;
 }) {
   const { verifyBanner, setVerifyBanner, verifyToken, setVerifyToken, verifyBusy, confirmEmail } = verification;
+  const keepRef = useKeepFocus(); // the question goes when it is answered
   return (
-    <>
+    <div ref={keepRef}>
       {verifyToken && me !== undefined && (
         <section
           aria-label="Confirm your email address"
@@ -40,9 +43,9 @@ export default function EmailVerificationBanners({ verification, me, setAuthModa
           </span>
           <span className="inline-group">
             {me ? (
-              <button type="button" className="btn sm primary" disabled={verifyBusy} onClick={confirmEmail}>
+              <BusyButton className="btn sm primary" busy={verifyBusy} onClick={confirmEmail}>
                 {verifyBusy ? 'Confirming…' : 'Confirm email address'}
-              </button>
+              </BusyButton>
             ) : (
               <button
                 type="button"
@@ -73,6 +76,6 @@ export default function EmailVerificationBanners({ verification, me, setAuthModa
           </button>
         </div>
       )}
-    </>
+    </div>
   );
 }
