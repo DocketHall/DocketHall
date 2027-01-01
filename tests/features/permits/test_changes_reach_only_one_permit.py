@@ -324,3 +324,26 @@ def test_each_contractor_and_document_is_found_by_its_own_number(admin_client):
         queries.delete_documents_of_file(conn, ids[1], "key-0")
         assert queries.delete_contractor(conn, ids[1])["license_number"] == numbers[1]
     assert (column("contractor_licenses", "id"), column("contractor_documents", "id")) == (ids[:1], files[:1])
+
+
+def test_an_account_is_offered_only_a_registration_that_no_account_has(admin_client):
+    from app.modules.permits.contractors import queries
+    from tests.support.accounts import make_user
+
+    _, free = (make_contractor(admin_client, email="Pat@example.com", business_name=f"Builder {n}") for n in range(2))
+    with pool.connection() as conn:
+        conn.execute("UPDATE contractor_licenses SET user_id = %s WHERE id <> %s", (make_user("applicant")["id"], free["id"]))
+        for look in (queries.unclaimed_contractor, queries.lock_unclaimed_contractor):
+            assert look(conn, "pat@example.com")["id"] == free["id"]
+        found = queries.active_contractors(conn, "Builder 1", limit=10, offset=0)
+    assert [row["id"] for row in found] == [free["id"]]
+
+
+def test_a_contractors_document_without_a_file_has_nothing_to_delete(admin_client):
+    from app.modules.permits.contractors.queries import lock_document_keys
+
+    contractor = make_contractor(admin_client)["id"]
+    for key in ("", "key"):
+        add_row("contractor_documents", contractor_id=contractor, filename="a.pdf", object_key=key, doc_category="License")
+    with pool.connection() as conn:
+        assert lock_document_keys(conn, contractor) == ["key"]

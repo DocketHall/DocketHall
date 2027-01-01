@@ -21,7 +21,7 @@ def reserve(hall, number, **fields) -> int:
 
 
 def register(program, number, **fields) -> int:
-    return add_row("program_registrations", program_id=program, registration_number=number, participant_name="Kim", **fields)
+    return add_row("program_registrations", program_id=program, registration_number=number, **{"participant_name": "Kim", **fields})
 
 
 @pytest.fixture()
@@ -41,11 +41,13 @@ def test_each_facility_is_found_by_its_own_number(halls):
     assert [call(queries.facility_name, n) for n in halls] == ["Hall 0", "Hall 1"]
     for find in (queries.active_facility, queries.lock_facility):
         assert [call(find, n)["name"] for n in halls] == ["Hall 0", "Hall 1"]
+    assert call(queries.active_facility, add_row("reservable_facilities", name="Closed", is_active=False)) is None
 
 
 def test_each_reservation_is_found_by_its_own_number(halls):
     made = [reserve(hall, f"RES-{n}", fee_cents=n * 100) for n, hall in enumerate(halls)]
     assert [call(queries.facility_of_reservation, n) for n in made] == halls
+    assert [call(queries.reservation_by_number, f"RES-{n}")["id"] for n in range(2)] == made
     assert [call(queries.lock_reservation, n)["reservation_number"] for n in made] == ["RES-0", "RES-1"]
     assert [call(queries.lock_unpaid, n) for n in made] == [0, 100]
     assert [call(queries.reservation_to_pay, n)["reference_number"] for n in made] == ["RES-0", "RES-1"]
@@ -60,6 +62,15 @@ def test_a_facility_counts_only_what_was_asked_for_there(halls):
     assert [[row["id"] for row in call(queries.pending_on, hall, DAY, 0)] for hall in halls] == [[waiting], []]
     assert call(queries.pending_on, halls[0], DAY, waiting) == []
     assert [[row["id"] for row in call(queries.reservations_on, hall, DAY, ["pending", "approved"])] for hall in halls] == [[waiting], [paid]]
+
+
+def test_only_a_request_that_waits_for_its_link_expires(halls):
+    past = {"confirm_expires_at": "2020-01-01"}
+    kept = [reserve(halls[0], "RES-0", status="pending", contact_verified=False, **past), reserve(halls[0], "RES-1", status="pending")]
+    reserve(halls[0], "RES-2", status="unconfirmed", **past)
+    call(queries.delete_expired_requests)
+    assert column("facility_reservations", "id") == kept
+    assert call(queries.count_pending_for_facility, halls[0]) == 1
 
 
 def test_one_device_is_counted_apart_from_the_others(halls):
@@ -100,6 +111,9 @@ def test_each_registration_is_found_by_its_own_number(programs):
     assert [call(program_queries.program_of_registration, n) for n in made] == programs
     assert [call(program_queries.lock_registration, n)["registration_number"] for n in made] == ["REG-0", "REG-1"]
     assert [call(program_queries.lock_unpaid, n) for n in made] == [0, 100]
+    settled = [register(programs[0], "REG-2", payment_status="paid"), register(programs[0], "REG-3", status="cancelled", contact_phone="555-0100")]
+    assert [call(program_queries.lock_unpaid, n) for n in settled] == [None, None]
+    assert call(program_queries.count_for_contact, programs[0], "", "555-0100") == 0
     assert [call(program_queries.registration_to_pay, n)["reference_number"] for n in made] == ["REG-0", "REG-1"]
 
 
@@ -142,5 +156,22 @@ def test_an_emailed_link_keeps_only_its_own_place(programs):
     for n in range(2):
         register(programs[1], f"REG-{n}", confirm_token_hash=f"hash-{n}", confirm_expires_at="2090-01-01")
     assert call(program_queries.confirm_by_token, programs[0], "hash-1", days_to_pay=5) is None
-    assert call(program_queries.confirm_by_token, programs[1], "hash-1", days_to_pay=5)["registration_number"] == "REG-1"
-    assert column("program_registrations", "contact_verified") == [False, True]
+    register(programs[1], "REG-2")
+    assert call(program_queries.confirm_by_token, programs[1], "", days_to_pay=5) is None
+    kept = call(program_queries.confirm_by_token, programs[1], "hash-1", days_to_pay=5)
+    assert (kept["registration_number"], kept["title"]) == ("REG-1", "Camp 1")
+    assert column("program_registrations", "contact_verified") == [False, True, False]
+
+
+def test_a_link_is_refused_only_to_a_participant_who_keeps_another_place(programs):
+    def asked(number, name="Kim", email="kim@example.com", **fields):
+        register(programs[0], number, participant_name=name, contact_email=email, **fields)
+
+    asked("REG-0", confirmed_at="2026-01-01")
+    asked("REG-1", confirm_token_hash="same")
+    asked("REG-2", confirm_token_hash="other name", name="Lou")
+    asked("REG-3", confirm_token_hash="other address", email="lou@example.com")
+    asked("REG-4", confirm_token_hash="used", confirmed_at="2026-01-01")
+    refused = [link for link in ("same", "other name", "other address", "used", "unknown") if call(program_queries.has_kept_another_place, programs[0], link)]
+    assert refused == ["same"]
+    assert not call(program_queries.has_kept_another_place, programs[1], "same")

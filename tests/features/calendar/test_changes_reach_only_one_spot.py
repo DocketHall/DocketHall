@@ -77,6 +77,7 @@ def test_each_order_is_found_by_its_own_number_link_and_device(city):
     assert [[row["id"] for row in rows] for rows in each(queries.bookings_of_order, orders)] == [[n] for n in city["bookings"]]
     assert [row["total_cents"] for row in each(queries.order_totals, orders)] == [0, 1]
     assert [row["order_id"] for row in each(queries.booking_with_payment, city["bookings"])] == orders
+    add_row("spot_bookings", order_id=orders[1], spot_id=city["spots"][0], starts_at=END, ends_at=datetime(2090, 7, 1, tzinfo=UTC), status="cancelled")
     assert call(queries.count_client_spots, "device 1") == 1
     assert [call(queries.count_household_spots, n, "home 1") for n in city["periods"]] == [0, 1]
     assert call(queries.count_household_spots, city["periods"][1], "home 0") == 0
@@ -117,6 +118,7 @@ def test_only_orders_of_that_period_wait_for_payment(city):
 
 
 def test_only_abandoned_orders_of_that_period_are_deleted(city):
+    assert call(queries.delete_abandoned_orders, city["periods"][1]) == []
     for order in city["orders"]:
         call(queries.set_order_state, order, status="cancelled", payment_status="unpaid")
     assert call(queries.delete_abandoned_orders, city["periods"][1]) == ["key-1"]
@@ -139,3 +141,31 @@ def test_deleting_a_group_or_a_map_or_a_period_leaves_the_others(city):
 def test_changing_the_maps_of_one_period_keeps_those_of_the_others(city):
     call(queries.set_period_maps, city["periods"][1], city["maps"])
     assert each(queries.maps_of_period, city["periods"]) == [city["maps"][:1], city["maps"]]
+
+
+def test_what_was_paid_for_is_not_deleted_with_what_was_abandoned(city):
+    abandoned, paid = city["orders"]
+    call(queries.set_order_state, abandoned, status="cancelled", payment_status="unpaid")
+    call(queries.set_order_state, paid, status="cancelled", payment_status="paid")
+    call(queries.delete_abandoned_bookings, map_id=city["maps"][1])
+    assert column("spot_bookings", "id") == city["bookings"]
+    assert call(queries.delete_abandoned_orders, city["periods"][1]) == []
+    assert not call(queries.period_has_live_orders, city["periods"][1])
+    assert call(queries.forget_attachments) == ["key-0"]
+    assert call(queries.forget_attachments) == []
+    assert column("spot_orders", "attachment_key") == ["", "key-1"]
+
+
+def test_maps_and_periods_that_are_not_in_use_are_not_shown(city):
+    for table in ("spot_maps", "spot_periods"):
+        sql(f"UPDATE {table} SET is_active = FALSE WHERE name LIKE '%% 0'")
+    add_row("spot_periods", name="Over", sales_open_at="2020-01-01", starts_at="2020-02-01", ends_at="2020-03-01")
+    assert [row["name"] for row in call(queries.active_maps)] == ["Map 1"]
+    assert [row["name"] for row in call(queries.public_periods, 10, 0)] == ["Season 1"]
+
+
+def test_an_emailed_link_opens_an_order_only_while_it_is_held(city):
+    sql("UPDATE spot_orders SET confirm_token_hash = '' WHERE id = %s", city["orders"][0])
+    assert call(queries.order_by_token, "") is None
+    call(queries.set_order_state, city["orders"][1], status="cancelled", payment_status="unpaid")
+    assert call(queries.order_by_token, "hash-1") is None

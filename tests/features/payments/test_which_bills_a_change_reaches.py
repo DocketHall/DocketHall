@@ -485,3 +485,13 @@ def test_a_card_payment_is_credited_to_its_own_bill_and_describes_that_one(admin
         assert BILL_PAYMENTS.record_payment(conn, bill["id"], "cs_test_1", 10000) == bill["id"]
         described = [BILL_PAYMENTS.describe(conn, asked["id"]) for asked in (other, bill)]
     assert [(item.reference, item.status) for item in described] == [(other["reference_number"], "unpaid"), (bill["reference_number"], "paid")]
+
+
+def test_only_card_payments_for_what_was_asked_about_are_given(api_client):
+    from app.db import pool
+    from app.payments.bill_queries import card_payments
+
+    for kind in ("permit", "bill"):
+        sql("INSERT INTO stripe_processed_sessions (session_id, item_type, item_id) VALUES (%s, %s, 1)", f"cs_{kind}", kind)
+    with pool.connection() as conn:
+        assert [row["session_id"] for row in card_payments(conn, ["permit"])] == ["cs_permit"]
