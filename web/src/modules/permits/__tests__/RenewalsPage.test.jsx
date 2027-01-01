@@ -158,7 +158,7 @@ describe('generating renewal bills', () => {
       days_ahead: 60, default_license_fee: '120.00', default_compliance_fee: '80.00', default_contractor_fee: '90.00', send_emails: true,
     }]);
     await message('Generated 2 renewal bills and sent 1 notice');
-    expect(generate()).toHaveAttribute('aria-disabled', 'true');
+    await waitFor(() => expect(generate()).toHaveAttribute('aria-disabled', 'true')); // it says "Generating…" a moment longer
   });
 
   it('can bill the chosen window without sending email', async () => {
