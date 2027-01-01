@@ -6,6 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse } from '../../test/fetch.js';
 import { api, formatApiError, formatDate, formatDateOnly, formatLocalDate, formatMoney, formatTime, todayIso } from '../api.js';
+import { fieldFromLoc } from '../http.js';
 
 describe('core/api helpers', () => {
   beforeEach(() => {
@@ -52,6 +53,50 @@ describe('request bodies', () => {
     expect(typeof opts.body).toBe('string');
     expect(JSON.parse(opts.body)).toEqual({ a: 1, b: 'two' });
   });
+
+  it.each([
+    ['a form', () => new FormData()], ['a file', () => new Blob(['x'])], ['text', () => '{"a":1}'],
+  ])('sends %s as it is', async (_, made) => {
+    fetchSpy = vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(jsonResponse({ ok: true }));
+    const body = made();
+    await api('/api/test', { method: 'POST', body, headers: { 'X-More': '1' } });
+    const [, opts] = fetchSpy.mock.calls[0];
+    expect(opts.body).toBe(body);
+    // The server takes a change only with the first; the browser itself says what type a form is.
+    expect(opts.headers).toEqual({ 'X-Requested-With': 'fetch', 'X-More': '1', ...(body instanceof FormData ? {} : { 'Content-Type': 'application/json' }) });
+  });
+});
+
+describe('refusals', () => {
+  const refused = (status, detail) => vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+    detail === undefined ? new Response('<html>', { status }) : new Response(JSON.stringify({ detail }), { status }),
+  );
+  afterEach(() => vi.restoreAllMocks());
+
+  it('say that a file is too large when the web server turned it away', async () => {
+    refused(413);
+    await expect(api('/api/test')).rejects.toMatchObject({ message: 'The file is too large.', status: 413 });
+  });
+
+  it('say something when there is no reason', async () => {
+    refused(500);
+    await expect(api('/api/test')).rejects.toMatchObject({ message: 'Request failed', status: 500 });
+  });
+
+  it('keep the fields that were refused', async () => {
+    const detail = [{ loc: ['body', 'title'], msg: 'Field required' }];
+    refused(422, detail);
+    await expect(api('/api/test')).rejects.toMatchObject({ message: 'Title: this is required', detail });
+  });
+});
+
+describe('the field that an error is about', () => {
+  it.each([
+    [['body', 'title'], 'title'], [['query', 'q'], 'q'], [['body', 'body'], 'body'], [['body', 'items', 0, 'label'], 'label'],
+    [['title'], 'title'], [['body'], ''], [[], ''], [undefined, ''],
+  ])('is the last name of %j', (loc, field) => {
+    expect(fieldFromLoc(loc)).toBe(field);
+  });
 });
 
 describe('formatApiError', () => {
@@ -65,6 +110,10 @@ describe('formatApiError', () => {
     ] })).toBe('Longitude: must be 180 or less; Reporter name: use 200 characters or fewer; Please enter a valid email address');
     expect(formatApiError({ detail: [{ loc: ['body', 'late_penalty_pct'], msg: 'Input should be less than or equal to 100' }] }))
       .toBe('Late penalty percent: must be 100 or less');
+    expect(formatApiError({ detail: [{ loc: ['body', 'a'], msg: 'String should have at least 1 character' }, { loc: ['body', 'b'], msg: 'String should have at least 8 characters' }] }))
+      .toBe('A: this is required; B: enter at least 8 characters');
+    expect(formatApiError({ detail: { message: 'Too late' } })).toBe('Too late');
+    expect(formatApiError({ detail: ['One', { odd: 1 }, 'One', 'Two'] })).toBe('One; Two');
     expect(formatApiError({ detail: 'Nope' })).toBe('Nope');
     expect(formatApiError({ detail: [{ odd: 1 }] }, 'Failed')).toBe('Failed');
     expect(formatApiError({}, 'Failed')).toBe('Failed');
