@@ -4,7 +4,7 @@
 
 ## Testing: GitHub runs it
 
-Run `./scripts/install-hooks.sh` once. The hook runs the quick checks (security guard, Ruff, `mypy`, web lint and types) before each commit, and no tests. CI runs the full lint, type checks, tests and build on every pull request.
+Run `./scripts/install-hooks.sh` once. Before each commit, a hook runs the quick checks (security guard, Ruff, `mypy`, web lint and types). Before a push that changes `api/`, `web/` or `tests/`, another runs the quick rules tests on the commits being pushed; fix what it refuses. CI runs the full lint, type checks, tests and build on every pull request.
 
 After pushing, check the pull request's checks and fix what fails. A branch with no pull request is not tested.
 
