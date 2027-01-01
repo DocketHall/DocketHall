@@ -21,7 +21,7 @@ from app.db import pool
 from app.migrations import Folded, Migration
 from tests.support.backup import download_archive, rebuild, restore, rows
 from tests.support.catalog import read_catalog
-from tests.support.migrations import LAST_BEFORE_1_0, next_version
+from tests.support.migrations import next_version
 from tests.support.payments import ok, sql
 
 SLUG, SCHEMA = "upgrade", "tenant_upgrade"
@@ -57,11 +57,12 @@ def _release(monkeypatch, *shared, **of_modules):
         monkeypatch.setattr(module, "migrations", (*module.migrations, added))
 
 
-def test_a_new_city_records_its_tables_and_every_migration(city):
+def test_a_new_city_records_its_tables_and_every_migration_that_is_or_was(city):
     modules = registry.get_all_registered_modules()
     assert _recorded() == {
         "0000", *(f"{m.id}:0000" for m in modules),
         *(m.version for m in (*migrations.MIGRATIONS, *registry.module_migrations())),
+        *(version for f in (*migrations.FOLDED, *registry.folded_migrations()) for version in f.versions),
     }
 
 
@@ -231,21 +232,6 @@ def test_an_older_backup_fills_a_column_that_has_been_taken_away_since(admin_cli
         sql("ALTER TABLE city_notices DROP COLUMN pinned_on, ADD COLUMN is_pinned BOOLEAN NOT NULL DEFAULT FALSE")
 
 
-def test_a_city_from_before_1_0_gets_later_migrations(city, monkeypatch):
-    """It has the numbers recorded of migrations that are part of the tables now. A used number would be passed over."""
-    for name, last in LAST_BEFORE_1_0.items():
-        for number in range(1, last + 1):
-            version = f"{number:04}" if name == "shared" else f"{name}:{number:04}"
-            _query("INSERT INTO schema_migrations (version, name) VALUES (%s, 'before 1.0')", version)
-    _release(
-        monkeypatch, Migration(next_version(), "nickname", "ALTER TABLE users ADD COLUMN nickname TEXT NOT NULL DEFAULT 'none'"),
-        permits=Migration(next_version("permits"), "color", "ALTER TABLE permits ADD COLUMN color TEXT NOT NULL DEFAULT 'red'"),
-    )
-    _start()
-    assert _query("SELECT nickname FROM users") == [("none",)]
-    assert {"0006", "permits:0008"} <= _recorded()
-
-
 def test_a_column_added_since_a_backup_takes_its_default(admin_client):
     sql("INSERT INTO city_notices (title, is_pinned) VALUES ('Kept', TRUE)")
     archive = download_archive(admin_client)
@@ -319,3 +305,31 @@ def test_an_archive_that_lacks_what_was_folded_is_refused_and_changes_nothing(ad
     # Made before the app had the module: its tables start as in a new city.
     without = [row for row in recorded if not row["version"].startswith("gallery:")]
     ok(restore(admin_client, rebuild(archive, tables={"schema_migrations": without})))
+
+
+@pytest.mark.parametrize("lacks", ["0005", "permits:0007"])
+def test_a_city_that_lacks_what_was_folded_before_the_first_release_is_refused(city, monkeypatch, lacks):
+    monkeypatch.setenv("MULTI_TENANT", "true")
+    sql("INSERT INTO platform_tenants (slug, schema_name, display_name, status) VALUES (%s, %s, 'Older', 'active')", SLUG, SCHEMA)
+    upgrade_check.refuse_earlier_version()
+    _query("DELETE FROM schema_migrations WHERE version = %s", lacks)
+    before = _recorded()
+    with pytest.raises(RuntimeError, match="City upgrade: This database was made by an earlier version"):
+        upgrade_check.refuse_earlier_version()
+    assert upgrade_check.main() == upgrade_check.PROBLEMS_FOUND
+    with pytest.raises(RuntimeError, match="made by an earlier version"):
+        _start()
+    assert _recorded() == before
+
+
+@pytest.mark.parametrize("lacks", ["0005", "permits:0007"])
+def test_an_archive_that_lacks_what_was_folded_before_the_first_release_is_refused(admin_client, lacks):
+    archive = download_archive(admin_client, include_users=False)  # so that the administrator stays signed in
+    sql("UPDATE site_settings SET city_title = 'After the backup'")
+    recorded = [row for row in rows(archive, "schema_migrations") if row["version"] != lacks]
+    res = restore(admin_client, rebuild(archive, tables={"schema_migrations": recorded}))
+    assert res.status_code == 400
+    assert "This archive was made by an earlier version" in res.json()["detail"]
+    assert sql("SELECT city_title FROM site_settings") == ("After the backup",)
+    ok(restore(admin_client, archive))
+    assert sql("SELECT city_title FROM site_settings") == ("",)

@@ -133,13 +133,17 @@ def _lost_or_changed(listed: dict, app: dict) -> Iterator[str]:
 def _wrongly_folded(listed: dict, app: dict, may_upgrade: list[dict]) -> Iterator[str]:
     """``may_upgrade`` are the releases from which cities may upgrade directly."""
     had_it = {(r["version"], name, v) for r in listed["releases"] for name, vs in r["migrations"].items() for v in vs}
+    released = {(name, v) for _, name, v in had_it}
     for name, version, last in ((name, v, last) for name, vs in app["folded"].items() for v, last in vs.items()):
         what = f"{name} {version} is folded"
         if version in app["migrations"][name]:
             yield f"{what} and still a migration"
-        if (last, name, version) not in had_it:
+        if last is None:  # before the first release
+            if (name, version) in released:
+                yield f"{what} without a last release, but a listed release has it as a migration. Name the last one"
+        elif (last, name, version) not in had_it:
             yield f"{what}, but {last} is not a listed release that has it as a migration"
-        if not listed["oldest_direct"]:
+        if last is not None and not listed["oldest_direct"]:
             yield f"{what}, so oldest_direct must name the oldest release that has it"
         for r in may_upgrade:
             # Where the module was not there yet, its tables are made as they are now.

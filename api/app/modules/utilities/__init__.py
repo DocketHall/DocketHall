@@ -19,6 +19,7 @@ from ...registry.payable import BilledAccounts, BillKind
 from ...payments.sample import add_sample
 from ...registry.module_parts import BackupTable, Billing, PublicCard, PublicSite
 from ...registry import CivicModule
+from ...schema_changes.migration import Folded
 from . import balances, billing, routes, schema, statement_pdfs, tools
 from .address_records import ADDRESS_RECORDS
 
@@ -74,6 +75,7 @@ MODULE = CivicModule(
     routers=[routes.router],
     tables=schema.TABLES,
     add_defaults=schema.add_defaults,
+    folded=(Folded(("0001", "0002", "0003"), None),),
     backup_tables=BACKUP_TABLES,
     permissions=[
         {"key": "utilities.manage", "label": "Manage Utility Accounts & Billing Statements"},

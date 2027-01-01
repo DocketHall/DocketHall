@@ -50,27 +50,26 @@ CREATE TABLE storage_removals (
 );
 """
 
-FROM_EARLIER_VERSION = (
-    "This database was made by an earlier version of DocketHall that this version cannot update. Nothing was changed. "
-    "Set the city up again with an empty database, or keep using the earlier version."
-)
+FROM_EARLIER_VERSION = {
+    "database": (
+        "This database was made by an earlier version of DocketHall that this version cannot update. Nothing was changed. "
+        "Set the city up again with an empty database, or keep using the earlier version."
+    ),
+    "archive": "This archive was made by an earlier version of DocketHall that this version cannot restore. Nothing was changed.",
+}
 
-TOO_OLD = (
+_TOO_OLD = (
     "This {what} is too old for this version of DocketHall to use directly. Nothing was changed. "
     "{first} release {release} first, then upgrade to this version."
 )
 
 
-# Changes to the shared tables. Never change one that has been released: add another.
-#
-# The migrations from before 1.0 were put into ``TABLES`` and deleted. Cities of that time have their numbers recorded and
-# would pass over a new one with a number that was used, so the numbers go on: the next here is "0006". A module that had
-# migrations goes on after its own (tests/support/migrations.py lists them, and a test holds each list to it).
+# Changes to the shared tables. Never change one that has been released: add another, numbered after those in ``FOLDED``.
 MIGRATIONS: tuple[Migration, ...] = ()
 
 
 # Folded migrations of the shared tables, oldest first. Never take one out.
-FOLDED: tuple[Folded, ...] = ()
+FOLDED: tuple[Folded, ...] = (Folded(("0001", "0002", "0003", "0004", "0005"), None),)
 
 
 def _tables_version(version: str) -> str:
@@ -79,8 +78,8 @@ def _tables_version(version: str) -> str:
     return f"{module_id}{colon}{TABLES_VERSION}"
 
 
-def release_to_install_first(recorded: set[str], folded_of_modules: Iterable[Folded] = ()) -> str | None:
-    """The release that must come before this one where only these versions are recorded, or None.
+def why_too_old(what: str, recorded: set[str], folded_of_modules: Iterable[Folded] = ()) -> str | None:
+    """Why this version cannot use a "database" or an "archive" where only these versions are recorded, or None.
 
     Tables that are not there yet are made as they are now, so nothing is missing from those.
     """
@@ -89,8 +88,14 @@ def release_to_install_first(recorded: set[str], folded_of_modules: Iterable[Fol
         for folded in (*FOLDED, *folded_of_modules)
         if any(v not in recorded and _tables_version(v) in recorded for v in folded.versions)
     ]
+    if not needed:
+        return None
+    releases = [release for release in needed if release]
+    if len(releases) < len(needed):
+        return FROM_EARLIER_VERSION[what]
     # A later one may itself refuse what lacks the oldest.
-    return min(needed, key=lambda release: [int(part) for part in release.removeprefix("v").split(".")], default=None)
+    first = min(releases, key=lambda release: [int(part) for part in release.removeprefix("v").split(".")])
+    return _TOO_OLD.format(what=what, first="Install" if what == "database" else "Restore it into", release=first)
 
 
 def recorded_versions(conn: Conn) -> set[str]:
@@ -121,10 +126,8 @@ def is_from_earlier_version(conn: Conn) -> bool:
 def refusal(conn: Conn, folded_of_modules: Iterable[Folded] = ()) -> str | None:
     """Why this version cannot update the current city's database, or None if it can."""
     if is_from_earlier_version(conn):
-        return FROM_EARLIER_VERSION
-    if release := release_to_install_first(recorded_versions(conn), folded_of_modules):
-        return TOO_OLD.format(what="database", first="Install", release=release)
-    return None
+        return FROM_EARLIER_VERSION["database"]
+    return why_too_old("database", recorded_versions(conn), folded_of_modules)
 
 
 def apply_migrations(conn: Conn, of_modules: Iterable[Migration] = ()) -> list[str]:
