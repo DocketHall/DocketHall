@@ -284,6 +284,7 @@ describe('votes and unsaved notes', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Everyone Present' }));
     expect(screen.getByLabelText(/^Attendance/)).toHaveValue('Present: Lee, Patel, Ruiz. Absent: none.');
     expect(screen.queryByRole('button', { name: 'Everyone Present' })).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/^Attendance/)).toHaveFocus();
     fill(/^Attendance/, 'Present: Lee, Patel. Absent: Ruiz.');
     fireEvent.click(screen.getByRole('button', { name: 'All Ayes: item 1' }));
     const first = within(card('1. Item 1'));
@@ -344,6 +345,18 @@ describe('votes and unsaved notes', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent('Too long');
       await pause();
       expect(field()).toHaveFocus();
+    });
+
+    it.each([/Save Attendance/, 'Auto-Generate Draft Minutes'])('leaves the clerk at the refusal of a press on %s, and does not send it again', async (name) => {
+      routes['PATCH /api/agendas/10'] = () => { throw new Error('Too long'); };
+      await show();
+      fill(/^Attendance/, 'Present: Lee');
+      fireEvent.click(screen.getByRole('button', { name }));
+      await waitFor(() => expect(screen.getByRole('alert')).toHaveFocus());
+      await pause();
+      await pause();
+      expect(screen.getByRole('alert')).toHaveFocus();
+      expect(sent('PATCH')).toHaveLength(1);
     });
 
     it('takes the clerk to the refusal of a pressed Save, also after one that came by itself', async () => {

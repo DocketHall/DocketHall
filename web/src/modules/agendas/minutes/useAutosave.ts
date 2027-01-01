@@ -31,6 +31,8 @@ const midWord = (fields: object) => Object.values(fields).some((v) => typeof v =
 export default function useAutosave<T extends FieldValues>(form: AppForm<T>, enabled: boolean) {
   const typed = JSON.stringify(useWatch({ control: form.control }));
   const refused = useRef('');
+  /** What a press on Save sent, until it is known whether it was refused. */
+  const pressed = useRef('');
   /** The last error came without a press, so it leaves the focus alone. */
   const [byItself, setByItself] = useState(false);
 
@@ -39,15 +41,24 @@ export default function useAutosave<T extends FieldValues>(form: AppForm<T>, ena
     const sent = JSON.stringify(form.changes());
     setByItself(alone);
     await form.submit();
-    return JSON.stringify(form.changes()) !== sent;
+    const saved = JSON.stringify(form.changes()) !== sent;
+    refused.current = saved ? '' : sent;
+    return saved;
   };
 
   const run = useEffectEvent(async () => {
     const changed = form.changes();
     const key = JSON.stringify(changed);
     if (!enabled || form.busy || !Object.keys(changed).length || refused.current === key) return;
-    refused.current = await save(true) ? '' : key;
+    await save(true);
   });
+
+  // Sent again, it would take away the message that the person is reading, and the focus with it.
+  useEffect(() => {
+    if (!form.error || !pressed.current) return;
+    refused.current = pressed.current;
+    pressed.current = '';
+  }, [form.error]);
 
   const runAfterPause = useEffectEvent(() => { if (!midWord(form.changes())) void run(); });
 
@@ -74,7 +85,10 @@ export default function useAutosave<T extends FieldValues>(form: AppForm<T>, ena
       if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setLeft((n) => n + 1);
     },
     /** For the form: a press on Save. */
-    onSubmitCapture: () => setByItself(false),
+    onSubmitCapture: () => {
+      pressed.current = JSON.stringify(form.changes());
+      setByItself(false);
+    },
     /** Say what went wrong with something else that a button of the form does. */
     fail: (error: unknown) => {
       setByItself(false);
