@@ -1,13 +1,17 @@
 import { test, expect } from '@playwright/test';
 import { CHECKS, prepare, runChecks, USE_CHECKS, useChecks } from '../a11y/checks.js';
 import { saveEvidence } from '../a11y/evidence.js';
-import { FAULTS, FAULTS_IN_USE, GOOD, GOOD_IN_USE } from '../a11y/faults.js';
+import { ALSO_GOOD, ALSO_GOOD_IN_USE, FAULTS, FAULTS_IN_USE, GOOD, GOOD_IN_USE } from '../a11y/faults.js';
 
 /** The checks are only worth something if they fail when they should. */
 test.describe('WCAG checks find planted faults', () => {
   const show = async (page, html) => {
     await prepare(page.context());
     await page.route('**/planted-fault', (route) => route.fulfill({ contentType: 'text/html', body: html }));
+    await page.route('**/planted-late.js', async (route) => {
+      await new Promise((done) => { setTimeout(done, 800); });
+      await route.fulfill({ contentType: 'text/javascript', body: '' });
+    });
     await page.goto('/planted-fault');
   };
 
@@ -20,6 +24,13 @@ test.describe('WCAG checks find planted faults', () => {
     await show(page, GOOD_IN_USE);
     expect(await useChecks(page)).toEqual([]);
   });
+
+  for (const [name, html, check] of [...ALSO_GOOD.map((g) => [...g, runChecks]), ...ALSO_GOOD_IN_USE.map((g) => [...g, useChecks])]) {
+    test(`passes: ${name}`, async ({ page }) => {
+      await show(page, html);
+      expect(await check(page)).toEqual([]);
+    });
+  }
 
   for (const [fault, check] of [...FAULTS.map((f) => [f, runChecks]), ...FAULTS_IN_USE.map((f) => [f, useChecks])]) {
     test(`${fault.criterion} ${fault.name}`, async ({ page }) => {

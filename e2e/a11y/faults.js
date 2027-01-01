@@ -11,6 +11,31 @@ const picker = (style) => `<style>.pick { display: inline-block; padding: 8px; p
 
 export const GOOD = page({ main: `${picker('.pick:focus-within { outline: 3px solid #1d4ed8 }')}` + '<img alt="A heron" src="data:,"><fieldset><legend>Size</legend><label><input type="radio" name="s"> Small</label></fieldset>' });
 
+/** A dialog that is open from the start and takes the focus back when it is lost. */
+const modal = (more = '') => `<div id="m" role="dialog" aria-modal="true" aria-label="Sign in"><button type="button" id="first">Cancel</button><button type="button" id="last" class="last">Go</button></div>${more}<script>
+  const [m, first, last] = ['m', 'first', 'last'].map((id) => document.getElementById(id));
+  first.focus();
+  let at = first;
+  m.addEventListener('focusin', (e) => { at = e.target; });
+  m.addEventListener('focusout', () => { requestAnimationFrame(() => { if (document.activeElement === document.body) at.focus(); }); });
+  m.onkeydown = (e) => { if (e.key === 'Tab') { e.preventDefault(); (document.activeElement === first ? last : first).focus(); } };
+</script>`;
+/** A panel beside the page that closes when Tab leaves it. */
+const panel = (more = '') => `<div id="panel" role="dialog" aria-label="PDFs"><button type="button" id="one">Agenda</button><button type="button">Packet</button><button type="button">Notice</button></div><button type="button">After</button><script>
+  const panel = document.getElementById('panel');
+  document.getElementById('one').focus();
+  panel.addEventListener('focusout', (e) => { if (e.relatedTarget && !panel.contains(e.relatedTarget)) panel.remove(); });
+  ${more}
+</script>`;
+const forScreenReaders = '<div style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%)"><button type="button" tabindex="-1" aria-label="Dismiss"></button></div>';
+
+/** Right as well, though each was once taken for a fault. */
+export const ALSO_GOOD = [
+  ['a dialog that takes the focus back', page({ main: modal() })],
+  ['a panel that closes when Tab leaves it', page({ main: panel() })],
+  ['a button for screen readers only, beside another', page({ main: `<button type="button">Menu</button>${forScreenReaders}${forScreenReaders}` })],
+];
+
 export const FAULTS = [
   { criterion: '1.1.1', name: 'picture without alt text', html: page({ main: '<img src="data:image/svg+xml,<svg xmlns=\'http://www.w3.org/2000/svg\' width=\'40\' height=\'40\'/>">' }) },
   { criterion: '1.3.1', name: 'skipped heading level', html: page({ main: '<h4>Deep</h4>' }) },
@@ -28,6 +53,8 @@ export const FAULTS = [
   { criterion: '2.4.1', name: 'skip link that goes nowhere', html: page().replace('href="#main"', 'href="#nowhere"') },
   { criterion: '2.4.2', name: 'no title', html: page({ title: '' }) },
   { criterion: '2.4.7', name: 'no focus ring', html: page({ main: '<button class="none">None</button><style>.none:focus-visible { outline: none }</style>' }) },
+  { criterion: '2.4.7', name: 'no focus ring in a dialog that takes the focus back', html: page({ main: modal('<style>.last:focus-visible { outline: none }</style>') }) },
+  { criterion: '2.1.2', name: 'panel that closes before Tab reached all of it', html: page({ main: panel("document.getElementById('one').onkeydown = (e) => { if (e.key === 'Tab') panel.remove(); };") }) },
   { criterion: '2.4.7', name: 'hidden file picker whose label shows no focus', html: page({ main: picker('') }) },
   { criterion: '2.4.7', name: 'invisible stop', html: page({ header: '<a href="/x" aria-label="Hidden home" style="display: inline-flex"></a>' }) },
   { criterion: '2.4.11', name: 'focus under a fixed bar', html: page({ main: '<button style="position: fixed; bottom: 10px">Under</button>', end: '<div style="position: fixed; bottom: 0; left: 0; right: 0; height: 80px; background: #eee; z-index: 9">Bar</div>' }) },
@@ -62,6 +89,17 @@ const says = (words) => `p.setAttribute('aria-invalid', 'true'); told.textConten
 
 export const GOOD_IN_USE = page({ main: dialog('inner.focus();') + form(says('Enter the parcel number from your tax bill.')) });
 
+/** What React keeps beside an element: that it handles the start of a drag. */
+const dragStart = (id) => `<script>document.getElementById('${id}').__reactProps$x = { onDragStart() {} };</script>`;
+const late = (then) => dialog(`import('/planted-late.js').then(() => { ${then} })`).replace('d.hidden = false;', '') + '<button type="button">Another</button>';
+
+/** Right as well, though each was once taken for a fault. */
+export const ALSO_GOOD_IN_USE = [
+  ['a dialog whose code is fetched first', page({ main: late('d.hidden = false; inner.focus();') })],
+  ['a button and a link that only listen for a drag', page({ main: `<button type="button" id="b">Menu</button><a href="#main" id="a">Bill</a>${dragStart('b')}${dragStart('a')}` })],
+  ['a part of the page that React draws on the body', page({ main: '<script>document.body._reactListeningx = true; document.body.addEventListener("touchmove", () => {}, { passive: true });</script>' })],
+];
+
 /** Faults that only show when the page is used. */
 export const FAULTS_IN_USE = [
   { criterion: '1.4.13', name: 'tip that goes away when pointed at', html: page({ main: '<style>.tip { position: absolute; top: 300px; left: 300px; display: none } .has:hover + .tip { display: block }</style><button type="button" class="has">Fee</button><span class="tip">What it costs</span>' }) },
@@ -69,6 +107,9 @@ export const FAULTS_IN_USE = [
   { criterion: '2.2.2', name: 'text that changes by itself', html: page({ main: '<p id="n">0</p><script>setInterval(() => { document.getElementById("n").textContent += "1"; }, 60000)</script>' }) },
   { criterion: '2.3.1', name: 'blinks fast', html: page({ main: '<style>@keyframes blink { 50% { opacity: 0 } } .b { animation: blink .1s 20 }</style><p class="b">Alarm</p>' }) },
   { criterion: '2.4.3', name: 'dialog that does not take the focus', html: page({ main: dialog('') }) },
+  { criterion: '2.4.3', name: 'dialog whose code is fetched first, and that does not take the focus', html: page({ main: late('d.hidden = false;') }) },
+  { criterion: '2.5.1', name: 'page that follows fingers', html: page({ main: '<script>document.addEventListener("touchmove", () => {});</script>' }) },
+  { criterion: '2.5.7', name: 'link that has to be dragged to its place', html: page({ main: `<a href="#main" id="a">Roads</a><p ondrop="1" id="p">Order</p>${dragStart('a')}` }).replace('<button type="button">Save</button>', '') },
   { criterion: '2.5.1', name: 'has to be drawn', html: page({ main: '<div onpointermove="1">Signature</div>' }).replace('<button type="button">Save</button>', '') },
   { criterion: '2.5.2', name: 'acts as soon as it is pressed', html: page({ main: '<button type="button" onmousedown="location.hash = \'gone\'">Pay</button>' }) },
   { criterion: '2.5.7', name: 'can only be dragged', html: page({ main: '<ul><li draggable="true">Roads</li></ul>' }) },
