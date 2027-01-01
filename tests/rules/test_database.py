@@ -89,11 +89,13 @@ class DatabaseTests(unittest.TestCase):
     def test_migration_versions_are_unique_and_ordered(self):
         from app.migrations import FOLDED, MIGRATIONS
         from app.modules import find_modules
+        from tests.support.migrations import numbers
 
-        for folded, migrations in ((FOLDED, MIGRATIONS), *((m.folded, m.migrations) for m in find_modules())):
-            # The numbers go on after those that were folded: a used one must never come back.
+        for name, folded, migrations in (("shared", FOLDED, MIGRATIONS), *((m.id, m.folded, m.migrations) for m in find_modules())):
+            # The numbers go on after those that were folded or used before 1.0. A city that has a number recorded passes
+            # over a new migration with it, so its tables would lack that change.
             versions = [*(v for f in folded for v in f.versions), *(m.version for m in migrations)]
-            self.assertEqual(versions, [f"{n:04}" for n in range(1, len(versions) + 1)])
+            self.assertEqual(versions, numbers(len(versions), name), name)
 
     def test_the_oldest_release_that_is_needed_comes_first(self):
         from app.migrations import Folded, release_to_install_first

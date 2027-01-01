@@ -67,7 +67,7 @@ The pilot city keeps its records when it moves to `1.0.0`. Its branch has no rul
 
 ## How old a version can be upgraded
 
-A city can upgrade directly to a new release from any release of the **two years** before it. The same limit applies to restoring a backup. The two years count from the first release that a real city runs; nothing older is supported.
+A city can upgrade directly to a new release from any release of the **two years** before it. The same limit applies to restoring a backup. The two years count from the first release that a real city runs; nothing older is supported. Version 1.0 starts from tables without migrations: a database or backup from before it must already have every migration of that time, which nothing checks.
 
 - **Older than that:** upgrade first to a release that still accepts the old version, then to the new one. The server's updater does this by itself: it installs the newest signed release that accepts the installed one, waits until every stack runs it, and goes on from there. The refusal names the release for those who upgrade by hand. Restore an old backup the same way: into a release that accepts it, then upgrade. Keep every signed `v*` tag and its images, because a city may need one for this.
 - **Refused, not damaged:** a release that is too new for a database or a backup says so and changes nothing.
@@ -95,7 +95,7 @@ Bring the entry and files of a patch release made on a `release/*` branch to `ma
 
 Folding moves the changes of old migrations into the starting tables, in one pull request:
 
-1. Choose migrations that every release of the last two years has, from `0001` on without gaps, in the shared list or a module's.
+1. Choose migrations that every release of the last two years has, from the first on without gaps, in the shared list or a module's.
 2. Write what they did into `TABLES`, and into `add_defaults` if they changed first rows. Change the hash in `tests/rules/schema_baseline.txt`; no other change may touch it.
 3. Delete them, and add `Folded(("0001", "0002"), "v2.9.0")` to `FOLDED` in `migrations.py`, or to `folded` of the module, with the last release that still has them as migrations. Later migrations keep their numbers.
 4. Set `oldest_direct` to the oldest release that has them all. It must be the first of its branch, such as `v2.1.0`, because a server on a later release does not contain a patch such as `v2.1.3`. Delete the folders in `tests/releases/` of older releases, but keep their entries.

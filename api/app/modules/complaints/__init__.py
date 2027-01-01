@@ -20,7 +20,6 @@ from ...registry.module_parts import (
 )
 from ...registry import CivicModule
 from . import parts, routes, schema, tools
-from .migrations import MIGRATIONS
 from .queries import CODE_CASES
 from .retention import delete_old_complaints
 
@@ -117,7 +116,6 @@ MODULE = CivicModule(
     },
     routers=[routes.router],
     tables=schema.TABLES,
-    migrations=MIGRATIONS,
     table_links=(TableLink("complaints", "code_section_id", "code_sections"),),
     add_demo_data=schema.add_demo_data,
     backup_tables=BACKUP_TABLES,

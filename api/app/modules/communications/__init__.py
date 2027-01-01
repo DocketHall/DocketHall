@@ -25,7 +25,6 @@ from .blog import schema as blog_schema
 from .blog.sample import add_sample
 from .directory import schema as directory_schema
 from .forms import schema as forms_schema
-from .migrations import MIGRATIONS
 from .notices import schema as notices_schema
 from .pages import schema as pages_schema
 from ...registry import CivicModule
@@ -173,7 +172,6 @@ MODULE = CivicModule(
     },
     routers=[notices.router, directory.router, pages.router, forms.router, blog.router, newsletters.router],
     tables="".join(part.TABLES for part in (notices_schema, directory_schema, pages_schema, forms_schema, blog_schema)),
-    migrations=MIGRATIONS,
     add_demo_data=_add_demo_data,
     backup_tables=BACKUP_TABLES,
     permissions=[

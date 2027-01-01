@@ -52,7 +52,7 @@ def _item_has_every_word(terms: list[str], minutes: str) -> str:
 
 
 # The text of an uploaded packet can be as long as a book, so it is never read for a search: these use an index.
-# The first has the minutes only once they are approved (see migrations.py). The second is as in schema.py.
+# The first has the minutes only once they are approved (see schema.py, which has an index for each).
 _PUBLIC_TEXT = "found.public_search"
 _ALL_TEXT = (
     "to_tsvector('english', coalesce(found.title, '') || ' ' || coalesce(found.body, '') || ' ' || "

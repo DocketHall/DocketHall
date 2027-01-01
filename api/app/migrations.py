@@ -30,9 +30,7 @@ import logging
 from psycopg.errors import UndefinedColumn, UndefinedTable
 
 from .schema_changes.migration import TABLES_VERSION, Folded, Migration, folded_of_module as folded_of_module, of_module as of_module, version_of as version_of
-from .payments.migrations import BillParts
 from .db.rows import Conn, returned_row
-from .schema_changes.text_to_dates import TextToDates
 
 logger = logging.getLogger(__name__)
 
@@ -63,54 +61,12 @@ TOO_OLD = (
 )
 
 
-# Changes to the shared tables, numbered from "0001". Never change one that has been released: add another.
-MIGRATIONS: tuple[Migration, ...] = (
-    Migration(
-        version="0001",
-        name="personal_access_tokens",
-        up="""
-        CREATE TABLE IF NOT EXISTS personal_access_tokens (
-            id           BIGSERIAL PRIMARY KEY,
-            user_id      BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-            name         TEXT NOT NULL,
-            token_prefix TEXT NOT NULL,
-            token_hash   TEXT NOT NULL UNIQUE,
-            scopes       JSONB NOT NULL DEFAULT '[]'::jsonb,
-            access_mode  TEXT NOT NULL DEFAULT 'read'
-                CONSTRAINT personal_access_tokens_access_mode_allowed CHECK (access_mode IN ('read', 'read_write')),
-            expires_at   TIMESTAMPTZ NOT NULL,
-            last_used_at TIMESTAMPTZ,
-            last_used_ip TEXT NOT NULL DEFAULT '',
-            created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
-            revoked_at   TIMESTAMPTZ
-        );
-        CREATE INDEX IF NOT EXISTS personal_access_tokens_user_id_idx ON personal_access_tokens (user_id);
-        """,
-    ),
-    TextToDates(
-        version="0002",
-        name="bill_due_dates",
-        columns=(("municipal_bills", "due_date"),),
-    ),
-    BillParts(version="0003", name="bills_by_type"),
-    Migration(
-        version="0004",
-        name="proofs_of_residency",
-        up="""
-        ALTER TABLE address_verifications
-            ADD CONSTRAINT address_verifications_proof_kind_allowed CHECK (proof_kind IN ('utility_bill', 'lease', 'tax_statement', 'photo_id', 'other'));
-        """,
-    ),
-    Migration(
-        version="0005",
-        name="daily_jobs_by_date",
-        # A job that ran today, before the upgrade, does not run again today.
-        up="""
-        ALTER TABLE core_job_runs ADD COLUMN run_on DATE, ADD COLUMN tries INTEGER NOT NULL DEFAULT 0;
-        UPDATE core_job_runs SET run_on = last_run_at::date, tries = 1;
-        """,
-    ),
-)
+# Changes to the shared tables. Never change one that has been released: add another.
+#
+# The migrations from before 1.0 were put into ``TABLES`` and deleted. Cities of that time have their numbers recorded and
+# would pass over a new one with a number that was used, so the numbers go on: the next here is "0006". A module that had
+# migrations goes on after its own (tests/support/migrations.py lists them, and a test holds each list to it).
+MIGRATIONS: tuple[Migration, ...] = ()
 
 
 # Folded migrations of the shared tables, oldest first. Never take one out.

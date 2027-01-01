@@ -16,14 +16,11 @@
 
 """A permit points to its parcel, found once from the number or address that the applicant typed."""
 import pytest
-from app.db import pool
-from app.modules.permits.migrations import MIGRATIONS
 
 from tests.support.payments import make_permit, ok, sql
 from tests.support.questions import agree
 
 PARCELS = "/api/permits/parcels"
-CHANGE = next(change for change in MIGRATIONS if change.name == "parcel_and_paid_fee_references")
 
 
 def add_parcel(admin, number, address="") -> int:
@@ -82,20 +79,3 @@ def test_a_permit_outlives_its_parcel(admin_client, permit):
     made = permit("D-1")
     ok(agree(admin_client, "DELETE", f"{PARCELS}/{parcel}"))
     assert sql("SELECT property_id, parcel_id FROM permits WHERE id = %s", made["id"]) == (None, "D-1")
-
-
-def test_an_upgrade_links_permits_and_drops_payments_of_fees_that_are_gone(admin_client, permit):
-    parcel, made = add_parcel(admin_client, "E-1"), permit("E-1")
-    with pool.connection() as conn:
-        conn.execute("ALTER TABLE permits DROP COLUMN property_id")
-        conn.execute("ALTER TABLE permit_fee_entries DROP CONSTRAINT permit_fee_entries_paid_fee_id_fkey")
-        conn.execute("DROP INDEX permit_fee_entries_paid_fee_idx")
-        add = "INSERT INTO permit_fee_entries (permit_id, entry_type, description, paid_fee_id) VALUES (%s, %s, 'x', %s) RETURNING id"
-        fee = conn.execute(add, (made["id"], "fee", None)).fetchone()[0]
-        kept, lost = (conn.execute(add, (made["id"], "payment", of)).fetchone()[0] for of in (fee, 999999999))
-        for _ in range(2):  # a restore does it once more
-            CHANGE.apply(conn)
-        assert conn.execute("SELECT property_id FROM permits WHERE id = %s", (made["id"],)).fetchone()[0] == parcel
-        paid = dict(conn.execute("SELECT id, paid_fee_id FROM permit_fee_entries WHERE id = ANY(%s)", ([kept, lost],)).fetchall())
-        assert paid == {kept: fee, lost: None}
-        conn.rollback()

@@ -109,7 +109,14 @@ CREATE TABLE permit_types (
     as_built_approver_role     TEXT NOT NULL DEFAULT 'city_engineer'
         CONSTRAINT permit_types_as_built_approver_role_allowed CHECK (as_built_approver_role IN (
             'building_inspector', 'city_engineer', 'zoning_admin', 'clerk'
-        ))
+        )),
+    decision_days              INTEGER
+        CONSTRAINT permit_types_decision_days_allowed CHECK (decision_days BETWEEN 1 AND 730),
+    decision_days_extended     INTEGER
+        CONSTRAINT permit_types_decision_days_extended_allowed CHECK (
+            decision_days_extended IS NULL
+            OR (decision_days IS NOT NULL AND decision_days_extended > decision_days AND decision_days_extended <= 730)
+        )
 );
 CREATE UNIQUE INDEX permit_types_name_any_case_uniq ON permit_types (LOWER(name)) WHERE name <> '';
 
@@ -118,7 +125,11 @@ CREATE TABLE permit_uses (
     permit_type_id    BIGINT NOT NULL REFERENCES permit_types(id) ON DELETE CASCADE,
     name              TEXT NOT NULL,
     description       TEXT NOT NULL DEFAULT '',
-    fee_amount        TEXT NOT NULL DEFAULT '',
+    -- Empty when the city works it out.
+    fee_amount_cents  BIGINT
+        CONSTRAINT permit_uses_fee_amount_cents_check CHECK (fee_amount_cents >= 0),
+    fee_is_yearly     BOOLEAN NOT NULL DEFAULT FALSE,
+    fee_formula       TEXT NOT NULL DEFAULT '',
     fee_note          TEXT NOT NULL DEFAULT '',
     requires_plans    BOOLEAN NOT NULL DEFAULT FALSE,
     requires_coi      BOOLEAN NOT NULL DEFAULT FALSE,
@@ -168,7 +179,8 @@ CREATE TABLE contractor_licenses (
     insurance_carrier    TEXT NOT NULL DEFAULT '',
     insurance_policy_no  TEXT NOT NULL DEFAULT '',
     insurance_expires_at DATE,
-    bond_amount          TEXT NOT NULL DEFAULT '',
+    bond_amount_cents    BIGINT
+        CONSTRAINT contractor_licenses_bond_amount_cents_check CHECK (bond_amount_cents >= 0),
     bond_expires_at      DATE,
     status               TEXT NOT NULL DEFAULT 'active'
         CONSTRAINT contractor_licenses_status_allowed CHECK (status IN (
@@ -209,14 +221,16 @@ CREATE TABLE permits (
     contractor_name        TEXT NOT NULL DEFAULT '',
     contractor_license     TEXT NOT NULL DEFAULT '',
     project_description    TEXT NOT NULL DEFAULT '',
-    estimated_value        TEXT NOT NULL DEFAULT '',
+    estimated_value_cents  BIGINT
+        CONSTRAINT permits_estimated_value_cents_check CHECK (estimated_value_cents >= 0),
     accepted_terms         BOOLEAN NOT NULL DEFAULT FALSE,
     status                 TEXT NOT NULL DEFAULT 'submitted'
         CONSTRAINT permits_status_allowed CHECK (status IN (
             'draft', 'submitted', 'under_review', 'needs_info', 'approved', 'issued', 'denied', 'closed', 'revoked',
             'withdrawn', 'expired', 'cancelled'
         )),
-    fee_amount             TEXT NOT NULL DEFAULT '',
+    fee_amount_cents       BIGINT
+        CONSTRAINT permits_fee_amount_cents_check CHECK (fee_amount_cents >= 0),
     payment_status         TEXT NOT NULL DEFAULT 'unpaid'
         CONSTRAINT permits_payment_status_allowed CHECK (payment_status IN ('unpaid', 'paid', 'waived', 'refunded')),
     review_notes           TEXT NOT NULL DEFAULT '',
@@ -249,6 +263,11 @@ CREATE TABLE permits (
     verify_code                 TEXT NOT NULL DEFAULT replace(gen_random_uuid()::text, '-', ''),
     revocation_reason           TEXT NOT NULL DEFAULT '',
     revoked_from_status         TEXT NOT NULL DEFAULT ''
+        CONSTRAINT permits_revoked_from_status_allowed CHECK (revoked_from_status IN (
+            '', 'draft', 'submitted', 'under_review', 'needs_info', 'approved', 'issued', 'denied',
+            'closed', 'withdrawn', 'revoked', 'expired', 'cancelled'
+        )),
+    property_id                 BIGINT REFERENCES permit_parcels(id) ON DELETE SET NULL DEFERRABLE
 );
 CREATE INDEX permits_user_idx ON permits (applicant_user_id, created_at DESC);
 CREATE INDEX permits_status_idx ON permits (status, created_at DESC);
@@ -256,6 +275,7 @@ CREATE INDEX permits_contractor_idx ON permits (contractor_id);
 CREATE INDEX permits_renewed_from_idx ON permits (renewed_from_id) WHERE renewed_from_id IS NOT NULL;
 CREATE INDEX permits_permit_type_idx ON permits (permit_type_id) WHERE permit_type_id IS NOT NULL;
 CREATE INDEX permits_permit_use_idx ON permits (permit_use_id) WHERE permit_use_id IS NOT NULL;
+CREATE INDEX permits_property_idx ON permits (property_id);
 -- Numbers are looked up ignoring case.
 CREATE INDEX permits_number_upper_idx ON permits (UPPER(permit_number));
 CREATE UNIQUE INDEX permits_verify_code_uniq ON permits (verify_code);
@@ -332,7 +352,7 @@ CREATE TABLE permit_inspections (
     id               BIGSERIAL PRIMARY KEY,
     permit_id        BIGINT NOT NULL REFERENCES permits(id) ON DELETE CASCADE,
     inspection_type  TEXT NOT NULL,
-    scheduled_date   TEXT NOT NULL DEFAULT '',
+    scheduled_date   DATE,
     requested_window TEXT NOT NULL DEFAULT '',
     inspector        TEXT NOT NULL DEFAULT '',
     result           TEXT NOT NULL DEFAULT 'scheduled'
@@ -414,7 +434,7 @@ CREATE TABLE permit_fee_entries (
     status           TEXT NOT NULL DEFAULT 'unpaid'
         CONSTRAINT permit_fee_entries_status_allowed CHECK (status IN ('unpaid', 'paid', 'waived')),
     invoice_ref      TEXT NOT NULL DEFAULT '',
-    paid_fee_id      BIGINT,
+    paid_fee_id      BIGINT REFERENCES permit_fee_entries(id) ON DELETE SET NULL DEFERRABLE,
     paid_at          TIMESTAMPTZ,
     created_at       TIMESTAMPTZ NOT NULL DEFAULT now(),
     CONSTRAINT permit_fee_entries_entry_type_allowed CHECK (entry_type IN (
@@ -423,6 +443,7 @@ CREATE TABLE permit_fee_entries (
     CONSTRAINT permit_fee_entries_amount_cents_not_negative CHECK (entry_type = 'adjustment' OR amount_cents >= 0)
 );
 CREATE INDEX permit_fee_entries_permit_idx ON permit_fee_entries (permit_id, id);
+CREATE INDEX permit_fee_entries_paid_fee_idx ON permit_fee_entries (paid_fee_id);
 
 CREATE TABLE recurring_compliance_programs (
     id                   BIGSERIAL PRIMARY KEY,

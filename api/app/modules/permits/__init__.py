@@ -23,7 +23,6 @@ from . import all_routes, licensing_tools, pages, schema, tools
 from .review import ai_review_routes
 from .parcels.address_records import ADDRESS_RECORDS
 from .reports.operational import run_daily_compliance_digest
-from .migrations import MIGRATIONS
 from .fees.online_payments import PERMIT_PAYMENTS
 from .fees.reconciliation import PERMIT_FEE_LINES
 from .renewals.renewing import run_recurring_renewals
@@ -228,7 +227,6 @@ MODULE = CivicModule(
     },
     routers=[all_routes.router, ai_review_routes.router],
     tables=schema.TABLES,
-    migrations=MIGRATIONS,
     add_defaults=schema.add_defaults,
     add_demo_data=schema.add_demo_data,
     backup_tables=BACKUP_TABLES,

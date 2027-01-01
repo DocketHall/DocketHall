@@ -19,7 +19,6 @@ from ...registry import CivicModule
 from ...text.search_words import REFERENCE
 from . import parts, routes, schema, tools
 from .adoption import CODE_ADOPTION
-from .migrations import MIGRATIONS
 from .queries import CODE_CITATIONS
 from .sample import add_sample
 from .stored_pdfs import STORED_PDFS
@@ -61,7 +60,6 @@ MODULE = CivicModule(
     tables=schema.TABLES,
     add_defaults=schema.add_defaults,
     backup_tables=BACKUP_TABLES,
-    migrations=MIGRATIONS,
     permissions=[
         {"key": "codification.manage", "label": "Manage City Code Chapters, Sections & Amendments"},
     ],

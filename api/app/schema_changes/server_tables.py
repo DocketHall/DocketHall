@@ -53,7 +53,6 @@ MIGRATIONS: tuple[Migration, ...] = (
             hit_at     DOUBLE PRECISION NOT NULL,
             expires_at DOUBLE PRECISION
         );
-        ALTER TABLE public.rate_limit_hits ADD COLUMN IF NOT EXISTS expires_at DOUBLE PRECISION;
         CREATE INDEX IF NOT EXISTS rate_limit_hits_lookup_idx
             ON public.rate_limit_hits (rule_key, client_ip, hit_at);
 
@@ -64,7 +63,6 @@ MIGRATIONS: tuple[Migration, ...] = (
             updated_at   DOUBLE PRECISION NOT NULL DEFAULT 0,
             expires_at   DOUBLE PRECISION
         );
-        ALTER TABLE public.login_lockout_state ADD COLUMN IF NOT EXISTS expires_at DOUBLE PRECISION;
 
         CREATE TABLE IF NOT EXISTS public.revoked_platform_tokens (
             token_hash  TEXT PRIMARY KEY,
