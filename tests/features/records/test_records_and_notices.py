@@ -516,7 +516,7 @@ class RecordsAndNoticesTests(unittest.TestCase):
 
         now = datetime.now(UTC)
         conn = _FakeConn([[]])  # repository_files query
-        rows = [row(id=1, doc_number="REC-1", category="Resolution", title="Overflow Row", counterparty="", effective_date=None, expiration_date=date(2026, 12, 31), renewal_notice_days=999999999, status="active", tags="", notes="", is_public=False, created_by="admin", created_at=now, updated_at=now, auto_unpublish_on_expire=False)]
+        rows = [row(id=1, doc_number="REC-1", category="Resolution", title="Overflow Row", counterparty="", effective_date=None, expiration_date=date.today() + timedelta(days=30), renewal_notice_days=999999999, status="active", tags="", notes="", is_public=False, created_by="admin", created_at=now, updated_at=now, auto_unpublish_on_expire=False)]
         out = documents.record_answers(conn, rows)
         self.assertEqual(len(out), 1)
         self.assertEqual(out[0]["expiry_flag"], "expiring_soon")
