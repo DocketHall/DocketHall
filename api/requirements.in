@@ -1,4 +1,4 @@
-fastapi>=0.168.5,<1
+fastapi>=0.170.3,<1
 uvicorn[standard]>=0.58.0,<1
 psycopg[binary,pool]>=3.3.11,<4
 pypdf>=7.4.1,<8
@@ -6,7 +6,7 @@ PyMuPDF>=1.28.2,<2
 reportlab>=5.2.0,<6
 openpyxl>=3.1.5,<4
 pillow>=13.0,<14
-boto3>=1.45.8,<2
+boto3>=1.45.10,<2
 python-multipart>=0.0.37,<0.1
 weasyprint>=70.0,<71
 cryptography>=51.0.1,<52
