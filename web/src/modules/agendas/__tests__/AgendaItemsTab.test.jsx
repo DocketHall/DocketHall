@@ -51,6 +51,13 @@ describe('item names, order and errors', () => {
     }
   });
 
+  it('gives each item a heading, one level below that of its section', () => {
+    render(<AgendaItemsTab agenda={{ id: 7, items: [{ ...item(1, 1, 'Minutes'), section: 'Consent' }, item(2, 2, 'Budget report')] }} agendasList={[]} configuredBodies={[]} configuredSections={['Consent']} onAgendaUpdated={vi.fn()} />);
+    expect(screen.getByRole('heading', { level: 2, name: 'Consent' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 3, name: '1. Minutes' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: '2. Budget report' })).toBeInTheDocument();
+  });
+
   it('keeps focus on the reorder button at the edge and announces the new position', async () => {
     mockApi.mockResolvedValue({ id: 7, items: [item(2, 1, 'Budget report'), item(1, 2, 'Minutes')] });
     render(<Harness />);

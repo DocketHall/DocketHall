@@ -453,6 +453,12 @@ describe('running an agenda from its page', () => {
       expect(sentBodies(mockApi, 'PATCH', PAGE)).toEqual([{ status: 'In-Progress Agendas' }]);
     });
 
+    it('has its actions in a group of that name', async () => {
+      await show(admin);
+      const action = more('Take Off the Website');
+      expect(screen.getByRole('group', { name: 'Published Meeting' })).toContainElement(action);
+    });
+
     it('is not offered to others for that', async () => {
       await show({ permissions: ['agendas.manage'] });
       fireEvent.click(button('More Actions'));

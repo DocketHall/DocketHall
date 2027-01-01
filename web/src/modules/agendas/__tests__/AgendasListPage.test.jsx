@@ -339,8 +339,8 @@ describe('agenda actions', () => {
       await start(MET, { ...MET, minutes: null });
       expect(screen.queryByRole('option', { name: /Hearing/ })).not.toBeInTheDocument();
       fill('Governing Body (required)', 'Planning Board');
-      await waitFor(() => expect(screen.getByLabelText('Start With')).toHaveValue('last'));
-      fill('Start With', '5');
+      await waitFor(() => expect(screen.getByLabelText('Start the Agenda With')).toHaveValue('last'));
+      fill('Start the Agenda With', '5');
       expect(screen.queryByLabelText('Call to Order')).not.toBeInTheDocument();
       fireEvent.click(button('Create Agenda'));
       await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('#agendas/12'));
@@ -354,13 +354,13 @@ describe('agenda actions', () => {
       name('Special');
       fill('Meeting Time', '17:15');
       fill('Governing Body (required)', 'Planning Board');
-      await waitFor(() => expect(screen.getByLabelText('Start With')).toHaveValue('last'));
-      fill('Start With', '5');
+      await waitFor(() => expect(screen.getByLabelText('Start the Agenda With')).toHaveValue('last'));
+      fill('Start the Agenda With', '5');
       expect(screen.getByLabelText('Meeting Name (required)')).toHaveValue('Special');
       expect(screen.getByLabelText('Meeting Time')).toHaveValue('17:15');
       fill('Meeting Time', '');
       expect(screen.getByLabelText('Meeting Time')).toHaveValue('');
-      fill('Start With', '5');
+      fill('Start the Agenda With', '5');
       expect(screen.getByLabelText('Meeting Time')).toHaveValue('19:30');
     });
 

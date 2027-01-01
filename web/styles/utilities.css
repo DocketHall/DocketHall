@@ -17,6 +17,7 @@
 
 /* Shared layout & spacing utilities */
 .flex { display: flex; }
+.inline { display: inline; }
 .inline-flex { display: inline-flex; }
 .flex-wrap { flex-wrap: wrap; }
 .justify-between { justify-content: space-between; }

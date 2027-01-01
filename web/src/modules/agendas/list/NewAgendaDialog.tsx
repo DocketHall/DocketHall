@@ -131,7 +131,7 @@ export default function NewAgendaDialog({ bodies, templates, agendas, onClose, o
           {loadErr && <LoadError message={loadErr} onRetry={reload} />}
           {(Boolean(found?.items.length) || usable.length > 0) && (
             <div className="field gap-below">
-              <label htmlFor="agenda-template">Start With</label>
+              <label htmlFor="agenda-template">Start the Agenda With</label>
               <select id="agenda-template" value={source} onChange={(e) => startWith(e.target.value)}>
                 {found && found.items.length > 0 && <option value={LAST}>Items from the last meeting</option>}
                 {usable.map((t) => <option key={t.id} value={String(t.id)}>Template: {t.name} ({t.item_count} items)</option>)}

@@ -197,7 +197,7 @@ function NextStepPanel({ next, permit, within, onUpdated, onOpenFees, onOpenTab 
       <DecideBy permit={permit} within={within} onUpdated={onUpdated} onChange={() => onOpenTab('planning')} />
       <div className="between wraps">
         <div>
-          <strong>Next step:</strong> {nextStepText(next, permit, clear)}
+          <strong>Next step</strong>: {nextStepText(next, permit, clear)}
           {['approve', 'issue', 'waiting'].includes(next.kind) && (permit.applicant_email
             ? ' The applicant is emailed when you go on.'
             : ' No email address was given, so tell the applicant yourself.')}
