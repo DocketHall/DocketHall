@@ -22,7 +22,7 @@ Run `./scripts/deploy.sh` again to redeploy; it keeps your data.
 3. Push and open a pull request.
 4. Let CI run the lint, type checks, tests and build, then fix what fails. A branch with no pull request is not tested.
 
-One check, `planted-bugs-in-changes`, makes small mistakes in the lines of `api/app` that you changed and fails if no test notices one in the code for money, sign-in or who sees what. Elsewhere it only warns. Add a test that does, or, where the mistake would make no difference to anyone, mark the line `# harmless: <reason>`. [`tests/README.md`](tests/README.md#planted-bugs) says more.
+One check, `planted-bugs-in-changes`, makes small mistakes in the lines of `api/app` that you changed and fails if no test notices one in the code for money, sign-in or who sees what, or a query anywhere that loses its `id = %s`. Elsewhere it only warns. Add a test that does, or, where the mistake would make no difference to anyone, mark the line `# harmless: <reason>`. [`tests/README.md`](tests/README.md#planted-bugs) says more.
 
 Run `./scripts/install-hooks.sh` once to turn on the pre-commit hook. It runs the security guard, Ruff, `mypy`, and the web app's lint and type check. It runs no tests: CI does, on every pull request.
 

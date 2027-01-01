@@ -310,7 +310,7 @@ jobs:
     if: github.event_name == 'pull_request'
     uses: ./.github/workflows/planted-bugs-on-changes.yml
 
-  # For a change that touches no code for money, sign-in or who sees what. No required check waits for it.
+  # For a change that touches no code for money, sign-in or who sees what, and no query for one record. No required check waits for it.
   planted-bugs-report:
     needs: planted-bugs
     if: needs.planted-bugs.outputs.left-to-report != '0'
