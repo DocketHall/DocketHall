@@ -22,6 +22,7 @@ from ....audit import record_audit
 from ....db import pool
 from ....refusals import Conflict, NotFound, Refusal
 from ....values.field_errors import field_error
+from ....values.dates import date_text
 from ....values.money import format_cents
 from ....payments.payment_receipts import email_payment_receipt
 from ..activity import log_activity
@@ -29,10 +30,12 @@ from ..models import FEE_CATEGORIES, FEE_ENTRY_TYPES, FEE_ITEM_STATUSES, FeeEntr
 from .totals import (
     compute_permit_ledger_cents,
     ensure_quoted_fee_entry,
+    escrow_over_released,
     owed_on_fee_line,
     sync_permit_fee_totals,
 )
 from .questions import (
+    ask_before_charging_escrow,
     ask_before_overpaying,
     ask_before_refunding,
     ask_before_replacing_quote,
@@ -52,8 +55,9 @@ from ..status.changes import maybe_auto_issue_permit
 from ....db.rows import Conn, returned_row
 from ....text.words import in_sentence, words_for
 
-# A finished permit takes no new charges. Money received, money returned and waivers are still recorded on it.
-_SETTLING_ENTRY_TYPES = ("payment", "refund", "escrow_refund", "waiver")
+# A finished permit takes no new fees. Money received, money returned and waivers are still recorded on it, and so are
+# consultants' invoices: they often come after the decision, for work that was done before it.
+_SETTLING_ENTRY_TYPES = ("payment", "refund", "escrow_refund", "escrow_charge", "waiver")
 
 
 def lock_mutable_permit(conn: Conn, permit_id: int, *, settles: bool = False) -> None:
@@ -85,7 +89,8 @@ def _read_new_entry(body: FeeEntryIn) -> _NewEntry:
     if cat not in FEE_CATEGORIES:
         raise Refusal("Invalid fee category")
     # A payment, refund, or waiver has already happened, whatever status the client sent.
-    forced_status = {"payment": "paid", "refund": "paid", "waiver": "waived"}.get(etype)
+    # A cost has no status of its own: the totals say what of it the escrow covers.
+    forced_status = {"payment": "paid", "refund": "paid", "waiver": "waived", "escrow_charge": "unpaid"}.get(etype)
     item_status = forced_status or body.status.strip().lower() or "unpaid"
     if item_status not in FEE_ITEM_STATUSES:
         raise Refusal("Invalid fee item status")
@@ -105,9 +110,9 @@ def _insert_entry(conn: Conn, permit_id: int, entry: _NewEntry, body: FeeEntryIn
     status = "unpaid" if entry.entry_type == "fee" and entry.status == "paid" else entry.status
     return returned_row(conn.execute(
         "INSERT INTO permit_fee_entries "
-        "(permit_id, entry_type, category, description, amount_cents, status, invoice_ref, "
+        "(permit_id, entry_type, category, description, amount_cents, status, invoice_ref, invoice_date, "
         " payment_method, reference_number, recorded_by, notes, paid_at) "
-        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, CASE WHEN %s = 'paid' THEN now() ELSE NULL END) "
+        "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, CASE WHEN %s = 'paid' THEN now() ELSE NULL END) "
         "RETURNING id",
         (
             permit_id,
@@ -117,6 +122,7 @@ def _insert_entry(conn: Conn, permit_id: int, entry: _NewEntry, body: FeeEntryIn
             entry.cents,
             status,
             body.invoice_ref.strip(),
+            date_text(body.invoice_date, field="invoice_date") or None,
             body.payment_method,
             body.reference_number.strip(),
             username,
@@ -127,14 +133,15 @@ def _insert_entry(conn: Conn, permit_id: int, entry: _NewEntry, body: FeeEntryIn
 
 
 def require_escrow_covers_releases(conn: Conn, permit_id: int) -> None:
-    """No more escrow is given back than was deposited. The caller's transaction is undone when it would be."""
+    """No more escrow is given back than was deposited and not charged. The caller's transaction is undone when it would be."""
     rows = conn.execute(
-        "SELECT entry_type, amount_cents, status FROM permit_fee_entries WHERE permit_id = %s", (permit_id,)
+        "SELECT entry_type, amount_cents, status FROM permit_fee_entries WHERE permit_id = %s ORDER BY id", (permit_id,)
     ).fetchall()
-    totals = compute_permit_ledger_cents(rows)
-    over = totals["escrow_refunded_cents"] - totals["escrow_deposited_cents"]
+    over = escrow_over_released(rows)
     if over > 0:
-        raise Refusal(f"Escrow releases would be {format_cents(over)} more than was deposited.")
+        charged = any(r["entry_type"] == "escrow_charge" for r in rows)
+        than = "is left after the consultant costs" if charged else "was deposited"
+        raise Refusal(f"Escrow releases would be {format_cents(over)} more than {than}.")
 
 
 def pay_fee_line(
@@ -143,11 +150,11 @@ def pay_fee_line(
     """Record what was paid toward one unpaid fee line, and mark the line paid when that covers it."""
     rows = conn.execute(
         "SELECT id, entry_type, category, description, amount_cents, status, paid_fee_id "
-        "FROM permit_fee_entries WHERE permit_id = %s",
+        "FROM permit_fee_entries WHERE permit_id = %s ORDER BY id",
         (permit_id,),
     ).fetchall()
     line = next(r for r in rows if r["id"] == fee_id)
-    owed = owed_on_fee_line(rows, line, compute_permit_ledger_cents(rows)["balance_due_cents"])
+    owed = owed_on_fee_line(rows, line, compute_permit_ledger_cents(rows))
     if owed <= 0:
         raise Refusal("Nothing is owed on this fee")
     if cents > owed:
@@ -175,7 +182,7 @@ def send_receipt(conn: Conn, permit_id: int, cents: int, method: str) -> str:
 def _announce_entry(
     conn: Conn, permit: dict, entry: _NewEntry, username: str, request: Request | None
 ) -> None:
-    """Tell the permit's staff, and ask the applicant to pay a new fee that leaves a balance."""
+    """Tell the permit's staff, and ask the applicant to pay a new fee or cost that leaves a balance."""
     notify_permit_staff(
         "permits_activity",
         permit,
@@ -185,9 +192,13 @@ def _announce_entry(
         request=request,
         conn=conn,
     )
-    if entry.entry_type == "fee":
+    summary = permit["fee_summary"]
+    # A cost is billed when the escrow does not cover it, and is otherwise only reported.
+    billed = entry.entry_type == "escrow_charge" and summary["escrow_shortfall_due_cents"] > 0 and summary["balance_due_cents"] > 0
+    if entry.entry_type == "fee" or billed:
         ask_for_payment(conn, permit)
-    tell_applicant_of_credit(conn, permit, entry.entry_type, entry.cents)
+    if not billed:
+        tell_applicant_of_credit(conn, permit, entry.entry_type, entry.cents)
 
 
 def ask_for_payment(conn: Conn, permit: dict) -> None:
@@ -205,8 +216,13 @@ def _ask_before_adding(conn: Conn, permit_id: int, entry: _NewEntry) -> None:
         ask_before_overpaying(conn, permit_id, cents)
     if etype == "waiver":
         ask_before_waiving(conn, permit_id, cents)
+    if etype == "escrow_charge":
+        ask_before_charging_escrow(conn, permit_id, cents)
     if etype in ("refund", "escrow_refund"):
         permit = get_permit_or_404(conn, permit_id)
+        unpaid_costs = permit["fee_summary"]["escrow_shortfall_due_cents"]
+        if etype == "escrow_refund" and unpaid_costs > 0:
+            raise Refusal(f"Escrow can be released once the unpaid consultant costs of {format_cents(unpaid_costs)} are paid or waived.")
         received = permit["fee_summary"]["payments_cents"]
         if etype == "refund" and cents > received:
             raise Refusal(f"Refund is more than the {format_cents(received)} received")

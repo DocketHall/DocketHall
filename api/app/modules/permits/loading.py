@@ -79,8 +79,9 @@ def _fee_summary(r: Row, f_entries: list[dict]) -> dict:
     fee_summary = permit_fee_totals(r, f_entries)
     escrow_required = int(r["escrow_required_cents"] or 0)
     fee_summary["escrow_required_cents"] = escrow_required
-    # Counts deposits, not the balance held, so releasing escrow does not ask for it again.
-    escrow_due = max(0, escrow_required - fee_summary["escrow_deposited_cents"])
+    # Counts deposits, not the balance held, so releasing escrow does not ask for it again. Consultant costs that the
+    # applicant owes directly are in the balance, so the deposit that would have paid them is not asked for as well.
+    escrow_due = max(0, escrow_required - fee_summary["escrow_deposited_cents"] - fee_summary["escrow_shortfall_cents"])
     fee_summary["escrow_due_cents"] = 0 if r["status"] in UNPAYABLE_PERMIT_STATUSES else escrow_due
     return fee_summary
 
@@ -202,10 +203,9 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
         f_entries = fees.get(r["id"], [])
         fee_on_bill = on_bills.get(r["id"])
         fee_summary = _fee_summary(r, f_entries)
-        unpaid_cents = fee_summary["balance_due_cents"] + fee_summary["not_collected_cents"]
         for entry in f_entries:
             unpaid_fee = entry["entry_type"] == "fee" and entry["status"] == "unpaid"
-            entry["owed_cents"] = owed_on_fee_line(f_entries, entry, unpaid_cents) if unpaid_fee else 0
+            entry["owed_cents"] = owed_on_fee_line(f_entries, entry, fee_summary) if unpaid_fee else 0
         checklist = _document_checklist(r, documents, checklists.get(r["permit_use_id"], []), insured)
         inspections = insp_by_permit.get(r["id"], [])
         for visit in inspections:
@@ -224,7 +224,7 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
             "workflow_steps": wf_by_permit.get(r["id"], []),
             "inspections": inspections,
             "certificate_of_occupancy": certificate_state(
-                r["status"], inspections, r["certificate_override_at"], inspections_on=inspections_on
+                r["status"], inspections, r["certificate_override_at"], fee_summary, inspections_on=inspections_on
             ),
             "closing_inspection_issues": closing_issues(inspections) if inspections_on and include_internal else [],
             "certificate_name": f"Certificate of {'Occupancy' if r['permit_use_id'] in occupancy else 'Completion'}",

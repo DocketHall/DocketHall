@@ -16,6 +16,7 @@
 """Whether a permit has a certificate of occupancy. The certificate routes and every permit sent to a screen ask here."""
 
 from ....saving.ask_first import ask_first
+from ....values.money import format_cents
 
 
 def latest_inspections(inspections: list[dict]) -> list[dict]:
@@ -44,14 +45,29 @@ def has_certificate_status(status: str) -> bool:
     return status in ("issued", "closed")
 
 
-def certificate_state(status: str, inspections: list[dict], override_at: object, *, inspections_on: bool) -> str:
+def unpaid_costs(status: str, fee_summary: dict[str, int]) -> str:
+    """Why consultant costs hold back the certificate of an open permit, or "". No reason goes past this: waive them instead.
+
+    Closing already waits for them, so the certificate of a closed permit is not taken back for an invoice that comes late.
+    """
+    due = fee_summary["escrow_shortfall_due_cents"]
+    if status != "issued" or due <= 0:
+        return ""
+    return f"Consultant costs of {format_cents(due)} are unpaid. The certificate is available once they are paid."
+
+
+def certificate_state(
+    status: str, inspections: list[dict], override_at: object, fee_summary: dict[str, int], *, inspections_on: bool,
+) -> str:
     """What the screens may offer. "passed": the inspections support it. "override": staff issued it with a reason.
-    "needs_reason": staff can issue it with a reason, and until then nobody can open it. "": there is none."""
+    "needs_reason": staff can issue it with a reason, and until then nobody can open it. "costs_unpaid": the inspections
+    are settled, and consultant costs are not. "": there is none."""
     if not inspections_on or not has_certificate_status(status):
         return ""
+    state = "override" if override_at else "needs_reason"
     if not missing_pass(inspections):
-        return "passed"
-    return "override" if override_at else "needs_reason"
+        state = "passed"
+    return "costs_unpaid" if state != "needs_reason" and unpaid_costs(status, fee_summary) else state
 
 
 def ask_to_issue_certificate(what: str, because: list[str]) -> str:

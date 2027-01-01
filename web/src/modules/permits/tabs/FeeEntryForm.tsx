@@ -33,7 +33,13 @@ import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
 const MOVES_MONEY = ['payment', 'refund', 'escrow_deposit', 'escrow_refund'];
 
-const BLANK = { entry_type: 'fee', category: 'consultant', description: '', amount_dollars: '', payment_method: 'check', reference_number: '' };
+/** Entries that say whose work they are for. */
+const HAS_CATEGORY = ['fee', 'escrow_charge'];
+
+const BLANK = {
+  entry_type: 'fee', category: 'consultant', description: '', amount_dollars: '', payment_method: 'check', reference_number: '',
+  invoice_ref: '', invoice_date: '',
+};
 
 /** What is still owed toward this kind of payment, ready to be changed. */
 function owedFor(type: string, { fee_summary }: PermitDetail) {
@@ -41,7 +47,7 @@ function owedFor(type: string, { fee_summary }: PermitDetail) {
   return Number(owed || 0) > 0 ? centsToAmount(Number(owed)) : '';
 }
 
-/** Adds one fee, payment, refund, escrow movement or waiver to the ledger. */
+/** Adds one fee, payment, refund, escrow movement, consultant cost or waiver to the ledger. */
 export default function FeeEntryForm({ permit, paymentAsked = 0, onUpdated }: {
   permit: PermitDetail; paymentAsked?: number; onUpdated: (permit: PermitDetail) => void;
 }) {
@@ -51,14 +57,15 @@ export default function FeeEntryForm({ permit, paymentAsked = 0, onUpdated }: {
     values: blank,
     record: permit.id,
     blankAfter: true,
-    send: (values) => api<PermitDetailOut>(`/api/permits/${permit.id}/fees`, {
+    send: ({ invoice_ref, invoice_date, ...values }) => api<PermitDetailOut>(`/api/permits/${permit.id}/fees`, {
       method: 'POST',
       body: {
         ...values,
-        category: values.entry_type === 'fee' ? values.category : 'other',
+        category: HAS_CATEGORY.includes(values.entry_type) ? values.category : 'other',
         description: values.description.trim(),
         payment_method: MOVES_MONEY.includes(values.entry_type) ? values.payment_method : '',
-        reference_number: values.reference_number.trim(),
+        reference_number: values.entry_type === 'escrow_charge' ? '' : values.reference_number.trim(),
+        ...(values.entry_type === 'escrow_charge' && { invoice_ref: invoice_ref.trim(), invoice_date }),
       },
     }),
     done: (updated, { entry_type, category, payment_method }) => {
@@ -93,14 +100,14 @@ export default function FeeEntryForm({ permit, paymentAsked = 0, onUpdated }: {
       <div className="field field-grow">
         <label htmlFor={`fee-entry-type-${permit.id}`}>Entry Type</label>
         <select id={`fee-entry-type-${permit.id}`} {...form.register('entry_type', { onChange: (e) => form.set('amount_dollars', owedFor(e.target.value, permit)) })}>
-          <WordOptions kind="fee_entry" only={['fee', 'payment', 'refund', 'escrow_deposit', 'escrow_refund', 'waiver']} />
+          <WordOptions kind="fee_entry" only={['fee', 'payment', 'refund', 'escrow_deposit', 'escrow_charge', 'escrow_refund', 'waiver']} />
         </select>
       </div>
-      {feeType === 'fee' && (
+      {HAS_CATEGORY.includes(feeType) && (
         <div className="field field-grow">
           <label htmlFor={`fee-cat-${permit.id}`}>Category</label>
           <select id={`fee-cat-${permit.id}`} {...form.register('category')}>
-            <WordOptions kind="fee_category" />
+            <WordOptions kind="fee_category" only={feeType === 'fee' ? undefined : ['engineer', 'planner', 'consultant', 'admin', 'other']} />
           </select>
         </div>
       )}
@@ -118,10 +125,21 @@ export default function FeeEntryForm({ permit, paymentAsked = 0, onUpdated }: {
           </select>
         </div>
       )}
-      <div className="field field-grow">
-        <label htmlFor={`fee-ref-${permit.id}`}>Ref / Check #</label>
-        <input id={`fee-ref-${permit.id}`} placeholder="Ref #" {...form.register('reference_number')} />
-      </div>
+      {feeType === 'escrow_charge' ? (
+        <>
+          <Field label="Invoice #">
+            <input id={`fee-invoice-${permit.id}`} {...form.register('invoice_ref')} />
+          </Field>
+          <Field label="Invoice Date">
+            <input id={`fee-invoice-date-${permit.id}`} type="date" {...form.register('invoice_date')} />
+          </Field>
+        </>
+      ) : (
+        <div className="field field-grow">
+          <label htmlFor={`fee-ref-${permit.id}`}>Ref / Check #</label>
+          <input id={`fee-ref-${permit.id}`} placeholder="Ref #" {...form.register('reference_number')} />
+        </div>
+      )}
       <BusyButton type="submit" className="btn sm primary" busy={form.busy}>+ Add Fee / Entry</BusyButton>
     </Form>
   );

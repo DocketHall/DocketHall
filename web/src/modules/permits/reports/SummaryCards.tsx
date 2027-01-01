@@ -48,6 +48,7 @@ export default function SummaryCards({ data, onNavigate }: { data: PermitReportS
             {formatCents(rv.balance_due_cents)}
           </div>
           <div className="muted figure-detail">Escrow Held: {formatCents(rv.escrow_held_cents)}</div>
+          {(rv.escrow_charged_cents || 0) > 0 && <div className="muted figure-detail">Consultant Costs: {formatCents(rv.escrow_charged_cents)}</div>}
           {(rv.not_collected_cents || 0) > 0 && <div className="muted figure-detail">Not Collected: {formatCents(rv.not_collected_cents)}</div>}
         </div>
       </div>

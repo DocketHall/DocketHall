@@ -75,6 +75,7 @@ class FeeEntryOut(Answer):
     category: FeeCategory
     status: FeeItemStatus
     invoice_ref: str
+    invoice_date: str | None
     paid_fee_id: int | None
     paid_at: str | None
     created_at: str
@@ -98,6 +99,9 @@ class FeeSummaryOut(Answer):
     escrow_deposited_cents: int
     escrow_refunded_cents: int
     escrow_held_cents: int
+    escrow_charged_cents: int
+    escrow_shortfall_cents: int
+    escrow_shortfall_due_cents: int
     not_collected_cents: int
     escrow_required_cents: int
     escrow_due_cents: int
@@ -870,6 +874,9 @@ class RevenueOut(Answer):
     escrow_deposited_cents: int
     escrow_refunded_cents: int
     escrow_held_cents: int
+    escrow_charged_cents: int
+    escrow_shortfall_cents: int
+    escrow_shortfall_due_cents: int
     not_collected_cents: int
 
 

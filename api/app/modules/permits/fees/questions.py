@@ -37,6 +37,23 @@ def ask_before_overpaying(conn: Conn, permit_id: int, cents: int) -> None:
     ask_about_overpayment(f"permit {permit['permit_number']}", cents, _still_owed(permit))
 
 
+def ask_before_charging_escrow(conn: Conn, permit_id: int, cents: int) -> None:
+    """Ask before a consultant's cost goes past the escrow: the applicant is billed for the rest at once."""
+    permit = get_permit_or_404(conn, permit_id)
+    held = permit["fee_summary"]["escrow_held_cents"]
+    if cents <= held:
+        return
+    ask_first(
+        "charge_past_escrow",
+        f"Charge {format_cents(cents)} to permit {permit['permit_number']}?",
+        because=[
+            f"The city holds {format_cents(held)} in escrow. The other {format_cents(cents - held)} is added to what the applicant owes.",
+            who_is_told(conn, [resolve_applicant_email(conn, permit)]),
+        ],
+        button="Charge cost",
+    )
+
+
 def ask_before_waiving(conn: Conn, permit_id: int, cents: int, fee: str = "") -> None:
     """Ask before some of a permit's fees are forgiven. More than is owed is refused: the rest would silently take off the next fee."""
     permit = get_permit_or_404(conn, permit_id)

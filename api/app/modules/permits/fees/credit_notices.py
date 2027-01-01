@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Emails that tell an applicant about a refund, a waiver or an escrow change on their permit."""
+"""Emails that tell an applicant about a refund, a waiver, or an escrow change or cost on their permit."""
 from __future__ import annotations
 
 from ....messages.mail import send_direct_email
@@ -29,6 +29,7 @@ _CREDITS = {
     "waiver": ("Fee Waived", "The city waived {amount} of the fees", "fee waiver"),
     "escrow_deposit": ("Escrow Deposit Received", "The city received an escrow deposit of {amount}", "escrow deposit"),
     "escrow_refund": ("Escrow Released", "The city released {amount} of the escrow deposit", "escrow release"),
+    "escrow_charge": ("Consultant Cost Charged to Escrow", "The city charged {amount} of consultant costs to the escrow deposit", "consultant cost"),
 }
 
 

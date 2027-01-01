@@ -217,10 +217,15 @@ def send_permit_payment_request(
         return False
     pnum = permit.get("permit_number") or f"#{permit.get('id')}"
     amt_label = _amount_due(permit)
+    about = (
+        f"your permit application {pnum} ({permit.get('permit_type_name', '')} — {permit.get('permit_use_name', '')}) "
+        f"for {permit.get('property_address', '')}."
+    )
+    costs = permit["fee_summary"]["escrow_shortfall_due_cents"]
     lines = [
-        f"A fee of {amt_label} has been assessed for your permit application {pnum} "
-        f"({permit.get('permit_type_name', '')} — {permit.get('permit_use_name', '')}) "
-        f"for {permit.get('property_address', '')}.",
+        f"{amt_label} is due for {about}" if costs else f"A fee of {amt_label} has been assessed for {about}",
+        *([f"This includes {format_cents(costs)} of consultant costs that the escrow deposit does not cover. "
+           "The city gives out the certificate, closes the permit and releases escrow once they are paid."] if costs else []),
         *_payment_instruction_lines(pay_ctx),
     ]
     return send_direct_email(

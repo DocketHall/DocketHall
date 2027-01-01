@@ -88,6 +88,8 @@ def _once_issued(permit: dict, inspections_on: bool) -> str:
         return "An inspection did not pass. Make the corrections, then ask for a new one on the Inspections tab."
     if any(visit["result"] == "scheduled" for visit in latest):
         return "An inspection is still to be made. Its day is on the Inspections tab."
+    if permit["certificate_of_occupancy"] == "costs_unpaid":
+        return f"Pay the {format_cents(permit['fee_summary']['balance_due_cents'])} that is due. The city then closes the permit."
     if latest and permit["certificate_of_occupancy"] == "passed":
         return "Every inspection has passed. The city closes the permit."
     return "Do the work, and ask for its inspections on the Inspections tab."

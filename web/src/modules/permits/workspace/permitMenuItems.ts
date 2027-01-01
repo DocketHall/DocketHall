@@ -71,8 +71,8 @@ export function permitMenuItems({ permit, inspectionsEnabled = true, isManager, 
     {
       key: 'co',
       label: permit.certificate_name === 'Certificate of Completion' ? 'Certificate of Completion PDF' : 'Certificate of Occupancy PDF',
-      // Without a pass or a reason given, only a manager can get it, by giving the reason.
-      hidden: !inspectionsEnabled || !permit.certificate_of_occupancy || (!isManager && permit.certificate_of_occupancy === 'needs_reason'),
+      // Without a pass or a reason given, only a manager can get it, by giving the reason. Nobody can while consultant costs are unpaid.
+      hidden: !inspectionsEnabled || ['', 'costs_unpaid'].includes(permit.certificate_of_occupancy || '') || (!isManager && permit.certificate_of_occupancy === 'needs_reason'),
       onClick: async () => {
         if (permit.certificate_of_occupancy === 'needs_reason') {
           try {

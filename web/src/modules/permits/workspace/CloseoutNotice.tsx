@@ -24,7 +24,7 @@ import { useToast } from '../../../core/toast.jsx';
 import type { PermitDetail } from '../detailTypes.js';
 import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
-/** What a certificate does not wait for, but staff should know before they give one out. */
+/** What staff should know before they give out a certificate or close. */
 function openAtCertificate(permit: PermitDetail) {
   const missing = permit.missing_documents || [];
   const balance = Number(permit.fee_summary?.balance_due_cents || 0);
@@ -43,13 +43,16 @@ export default function CloseoutNotice({ permit, inspectionsEnabled = true, onUp
   const escrowBalance = Number(permit.fee_summary?.escrow_held_cents || 0) / 100;
   if (!inspectionsEnabled || permit.closing_inspection_issues?.length) return null;
   const open = openAtCertificate(permit);
+  const unpaidCosts = permit.certificate_of_occupancy === 'costs_unpaid' ? Number(permit.fee_summary?.escrow_shortfall_due_cents || 0) : 0;
   return (
     <div
       className="notice success between"
     >
       <div>
         <strong>{open ? 'All Inspections Passed:' : 'All Inspections Passed — Ready for Closeout:'}</strong>{' '}
-        Download the {permit.certificate_name || 'Certificate of Occupancy'} PDF or close this permit.
+        {unpaidCosts > 0
+          ? `The ${permit.certificate_name || 'Certificate of Occupancy'} waits until the unpaid consultant costs of ${formatMoney(unpaidCosts / 100)} are paid.`
+          : `Download the ${permit.certificate_name || 'Certificate of Occupancy'} PDF or close this permit.`}
         {open && <strong> {open}</strong>}
         {escrowBalance > 0 && (
           <span> (Note: {formatMoney(escrowBalance)} remaining in escrow.)</span>

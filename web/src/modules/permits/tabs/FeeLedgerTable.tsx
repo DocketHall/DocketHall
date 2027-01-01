@@ -72,6 +72,16 @@ function AdjustFee({ permit, fee, onUpdated, onClose }: {
   );
 }
 
+/** How money came or went, or the invoice that a consultant's cost is from. */
+function methodOrInvoice(fe: FeeEntry) {
+  return [
+    fe.payment_method && inWords('payment_method', fe.payment_method),
+    fe.reference_number,
+    fe.invoice_ref && `Invoice ${fe.invoice_ref}`,
+    fe.invoice_date && formatDate(fe.invoice_date),
+  ].filter(Boolean).join(' · ') || '—';
+}
+
 /** The itemized entries, where staff adjust, waive or remove them. */
 export default function FeeLedgerTable({ permit, entries, isManager, onUpdated }: {
   permit: PermitDetail; entries: FeeEntry[]; isManager?: boolean; onUpdated: (permit: PermitDetail) => void;
@@ -127,7 +137,7 @@ export default function FeeLedgerTable({ permit, entries, isManager, onUpdated }
                 <td>{formatDate(fe.created_at)}</td>
                 <td>
                   <Tag>{inWords('fee_entry', fe.entry_type)}</Tag>
-                  {fe.entry_type === 'fee' && fe.category && (
+                  {['fee', 'escrow_charge'].includes(fe.entry_type) && fe.category && (
                     <Tag className="gap-left">
                       {inWords('fee_category', fe.category)}
                     </Tag>
@@ -148,7 +158,7 @@ export default function FeeLedgerTable({ permit, entries, isManager, onUpdated }
                     <StatusBadge kind="payment_status" status={fe.status || 'unpaid'} />
                   ) : '—'}
                 </td>
-                <td className="muted">{[fe.payment_method && inWords('payment_method', fe.payment_method), fe.reference_number].filter(Boolean).join(' · ') || '—'}</td>
+                <td className="muted">{methodOrInvoice(fe)}</td>
                 <td className="amount-cell">{formatCents(fe.amount_cents)}</td>
                 {isManager && (
                   <td>

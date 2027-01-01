@@ -122,20 +122,68 @@ def remove_quoted_fee_entry(conn: Conn, permit_id: int) -> None:
     )
 
 
-def _sum_ledger(entries) -> Counter[str]:
-    """Cents by entry type. A waived fee line also counts as a waiver."""
+def _add_to_sums(totals: Counter[str], item) -> None:
+    """Add an entry to the cents by entry type. A waived fee line also counts as a waiver."""
+    etype = item["entry_type"] or ""
+    amt = int(item["amount_cents"] or 0)
+    totals[etype] += amt
+    if etype == "fee" and (item["status"] or "") == "waived":
+        totals["waiver"] += amt
+
+
+def _fee_balance(totals: Counter[str], uncovered: int) -> dict[str, int]:
+    """What is charged, paid and owed: the fees, and the consultant costs that the escrow did not cover."""
+    fees_assessed = max(0, totals["fee"] + totals["adjustment"])
+    charged = fees_assessed + uncovered
+    waivers = min(totals["waiver"], charged)  # a charge lowered since cannot have more than all of it waived
+    net_payments = max(0, totals["payment"] - totals["refund"])
+    balance_due = max(0, charged - waivers - net_payments)
+    return {
+        "fees_assessed_cents": fees_assessed,
+        "waivers_cents": waivers,
+        "payments_cents": net_payments,
+        "refunds_cents": totals["refund"],
+        "balance_due_cents": balance_due,
+        "overpaid_cents": max(0, net_payments - (charged - waivers)),
+        "escrow_shortfall_cents": uncovered,
+        # Payments count toward the fees first, so the costs are what stays unpaid.
+        "escrow_shortfall_due_cents": min(uncovered, balance_due),
+    }
+
+
+def _add_up(entries) -> tuple[Counter[str], int, int]:
+    """Cents by entry type, the escrow that is left, and the consultant costs that it did not cover.
+
+    Entries come in the order they were recorded. A cost takes what escrow is held that day, and the applicant owes the
+    rest like a fee. A later deposit first covers what is still unpaid of that, and the remainder is held: costs that
+    were paid as a balance are not taken from it again. What is left is below zero when more was given back than was there.
+    """
     totals: Counter[str] = Counter()
+    left = uncovered = 0
     for item in entries:
-        etype = item["entry_type"] or ""
-        amt = int(item["amount_cents"] or 0)
-        totals[etype] += amt
-        if etype == "fee" and (item["status"] or "") == "waived":
-            totals["waiver"] += amt
-    return totals
+        _add_to_sums(totals, item)
+        etype, cents = item["entry_type"], int(item["amount_cents"] or 0)
+        if etype == "escrow_deposit":
+            late = min(cents, _fee_balance(totals, uncovered)["escrow_shortfall_due_cents"])
+            uncovered -= late
+            left += cents - late
+        elif etype == "escrow_refund":
+            left -= cents
+        elif etype == "escrow_charge":
+            covered = min(cents, max(0, left))
+            left -= covered
+            uncovered += cents - covered
+    return totals, left, uncovered
 
 
-def owed_on_fee_line(entries, line, balance_cents: int) -> int:
-    """Cents still owed on one fee line: what was not paid toward it, and never more than the permit's balance."""
+def escrow_over_released(entries) -> int:
+    """The cents of escrow given back beyond what was deposited and not charged for costs."""
+    return max(0, -_add_up(entries)[1])
+
+
+def owed_on_fee_line(entries, line, summary: dict[str, int]) -> int:
+    """Cents still owed on one fee line: what was not paid toward it, and never more than is owed on the permit's fees."""
+    balance_cents = summary["balance_due_cents"] + summary.get("not_collected_cents", 0) - summary["escrow_shortfall_due_cents"]
     paid = sum(int(e["amount_cents"] or 0) for e in entries if e["paid_fee_id"] == line["id"])
     return max(0, min(balance_cents, int(line["amount_cents"]) - paid))
 
@@ -161,27 +209,17 @@ def reopen_paid_fees(conn: Conn, permit_id: int) -> None:
 def compute_permit_ledger_cents(entries) -> dict[str, int]:
     """Compute permit fee, adjustment, waiver, payment, refund, and escrow totals in integer cents.
 
-    Each entry is a dict or a database row with entry_type, amount_cents and status. Money received is
-    only what payment entries record.
+    Each entry is a dict or a database row with entry_type, amount_cents and status, in the order they were recorded.
+    Money received is only what payment entries record. `fees_assessed_cents` is the city's fees: the consultant costs
+    that the applicant owes beside them are `escrow_shortfall_cents`, and the balance has both.
     """
-    totals = _sum_ledger(entries)
-    refunds = totals["refund"]
-    escrow_dep, escrow_ref = totals["escrow_deposit"], totals["escrow_refund"]
-
-    fees_assessed = max(0, totals["fee"] + totals["adjustment"])
-    waivers = min(totals["waiver"], fees_assessed)  # a fee lowered since cannot have more than all of it waived
-    net_payments = max(0, totals["payment"] - refunds)
-    balance_due = max(0, fees_assessed - waivers - net_payments)
+    totals, left, uncovered = _add_up(entries)
     return {
-        "fees_assessed_cents": fees_assessed,
-        "waivers_cents": waivers,
-        "payments_cents": net_payments,
-        "refunds_cents": refunds,
-        "balance_due_cents": balance_due,
-        "overpaid_cents": max(0, net_payments - (fees_assessed - waivers)),
-        "escrow_deposited_cents": escrow_dep,
-        "escrow_refunded_cents": escrow_ref,
-        "escrow_held_cents": max(0, escrow_dep - escrow_ref),
+        **_fee_balance(totals, uncovered),
+        "escrow_deposited_cents": totals["escrow_deposit"],
+        "escrow_refunded_cents": totals["escrow_refund"],
+        "escrow_charged_cents": totals["escrow_charge"],
+        "escrow_held_cents": max(0, left),
     }
 
 
@@ -198,7 +236,7 @@ def with_quoted_fee(entries: list, quoted_cents: int | None, payment_status: str
     if not quoted_cents:
         return entries
     status = "waived" if payment_status == "waived" else "unpaid"
-    return [*entries, {"entry_type": "fee", "amount_cents": quoted_cents, "status": status}]
+    return [{"entry_type": "fee", "amount_cents": quoted_cents, "status": status}, *entries]
 
 
 def permit_fee_totals(permit: Row | dict, entries: list) -> dict[str, int]:
@@ -239,7 +277,7 @@ def fee_totals_by_permit(conn: Conn, permits: list[Row]) -> dict[int, dict[str, 
     """`permit_fee_totals` of each of these permits, by ID."""
     entries: dict[int, list] = {p["id"]: [] for p in permits}
     for entry in conn.execute(
-        "SELECT permit_id, entry_type, amount_cents, status FROM permit_fee_entries WHERE permit_id = ANY(%s)",
+        "SELECT permit_id, entry_type, amount_cents, status FROM permit_fee_entries WHERE permit_id = ANY(%s) ORDER BY id",
         (list(entries),),
     ).fetchall():
         entries[entry["permit_id"]].append(entry)
@@ -348,7 +386,7 @@ def override_assessed_fee(conn: Conn, permit_id: int, status: str, target: int, 
 
 def sync_permit_fee_totals(conn: Conn, permit_id: int) -> None:
     rows = conn.execute(
-        "SELECT entry_type, amount_cents, status FROM permit_fee_entries WHERE permit_id = %s",
+        "SELECT entry_type, amount_cents, status FROM permit_fee_entries WHERE permit_id = %s ORDER BY id",
         (permit_id,),
     ).fetchall()
     if not rows:
@@ -362,9 +400,10 @@ def sync_permit_fee_totals(conn: Conn, permit_id: int) -> None:
     waivers = summary["waivers_cents"]
     payments = summary["payments_cents"]
     bal = summary["balance_due_cents"]
-    if fees > 0:
+    if fees + summary["escrow_shortfall_cents"] > 0:
         pay_status = "paid" if (bal <= 0 and payments > 0) else ("waived" if (bal <= 0 and waivers > 0) else "unpaid")
-        if pay_status == "paid":
+        # The fees can be paid while consultant costs are not.
+        if bal <= summary["escrow_shortfall_due_cents"] and payments > 0:
             conn.execute(
                 "UPDATE permit_fee_entries SET status = 'paid', paid_at = COALESCE(paid_at, now()) "
                 "WHERE permit_id = %s AND entry_type = 'fee' AND status = 'unpaid'",

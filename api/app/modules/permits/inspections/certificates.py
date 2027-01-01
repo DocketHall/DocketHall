@@ -32,7 +32,7 @@ from ....pdf_accessibility.status import other_format_html
 from ....db.rows import Conn
 from ..activity import log_activity
 from . import queries
-from .certificate_rule import ask_to_issue_certificate, has_certificate_status, latest_inspections, missing_pass
+from .certificate_rule import ask_to_issue_certificate, has_certificate_status, latest_inspections, missing_pass, unpaid_costs
 from ..status.holds import unfinished_business
 from .visits import require_inspections_enabled
 from .visit_rules import APPLICANT_NOTE
@@ -60,6 +60,8 @@ _OVERRIDE_TEXT = (
 def _require_issued(permit: dict) -> None:
     if not has_certificate_status(permit["status"]):
         raise Refusal("Certificate of Occupancy / Completion is only available after a permit is Issued or Closed.")
+    if unpaid := unpaid_costs(permit["status"], permit["fee_summary"]):
+        raise Refusal(unpaid)
 
 
 @router.post("/{permit_id}/certificate-of-occupancy", response_model=PermitDetailOut, response_model_exclude_unset=True)

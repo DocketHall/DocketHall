@@ -73,9 +73,10 @@ def _balance(permit: dict) -> list[Hold]:
     summary = permit["fee_summary"]
     # A denied permit's unpaid fees are due again once it is closed instead.
     due = summary["balance_due_cents"] + summary["not_collected_cents"]
-    bill = permit["fee_on_bill"]
+    costs, bill = summary["escrow_shortfall_due_cents"], permit["fee_on_bill"]
+    of_it = f", of which {format_cents(costs)} is consultant costs that the escrow does not cover" if costs else ""
     return (
-        [Hold(f"A balance of {format_cents(due)} is unpaid.", "fees")] * (due > 0)
+        [Hold(f"A balance of {format_cents(due)} is unpaid{of_it}.", "fees")] * (due > 0)
         + ([Hold(bill["text"], "fees")] if bill and bill["owed_cents"] else [])
     )
 

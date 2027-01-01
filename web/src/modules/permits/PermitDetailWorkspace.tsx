@@ -89,7 +89,7 @@ export default function PermitDetailWorkspace({ permit, me, isManager = false, i
   const readyForCloseout = (
     isManager
     && permit.status === 'issued'
-    && permit.certificate_of_occupancy === 'passed'
+    && ['passed', 'costs_unpaid'].includes(permit.certificate_of_occupancy)
   );
 
   return (

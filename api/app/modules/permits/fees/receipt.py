@@ -63,7 +63,7 @@ def get_permit_receipt_pdf(
             [
                 day_in_words(e.get("created_at"), tz) or "Not recorded",
                 words_for("fee_entry", e["entry_type"]),
-                e["description"],
+                e["description"] + (f" (invoice {e['invoice_ref']})" if e["invoice_ref"] else ""),
                 " / ".join(x for x in (words_for("payment_method", e.get("payment_method")), e.get("reference_number")) if x) or "None",
                 format_cents(e['amount_cents']),
             ]
@@ -76,6 +76,7 @@ def get_permit_receipt_pdf(
     sum_rows = [
         ("Total Fees Assessed", format_cents(summary.get('fees_assessed_cents', 0))),
         ("Waivers / Credits", format_cents(summary.get('waivers_cents', 0))),
+        *([("Consultant Costs Above Escrow", format_cents(summary['escrow_shortfall_cents']))] if summary["escrow_shortfall_cents"] else []),
         ("Payments Received", format_cents(summary.get('payments_cents', 0))),
         ("Balance Due", format_cents(summary.get('balance_due_cents', 0))),
         *([("Not Collected", format_cents(summary['not_collected_cents']))] if summary["not_collected_cents"] else []),
@@ -83,6 +84,7 @@ def get_permit_receipt_pdf(
         ("Escrow Still Due", format_cents(summary.get('escrow_due_cents', 0))),
         ("Escrow Deposited", format_cents(summary.get('escrow_deposited_cents', 0))),
         ("Escrow Refunded / Released", format_cents(summary.get('escrow_refunded_cents', 0))),
+        *([("Consultant Costs Charged", format_cents(summary['escrow_charged_cents']))] if summary["escrow_charged_cents"] else []),
         ("Current Escrow Held", format_cents(summary.get('escrow_held_cents', 0))),
     ]
     body = (
