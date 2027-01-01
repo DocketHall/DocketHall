@@ -584,6 +584,8 @@ describe('PDF accessibility staff actions', () => {
       expect(screen.queryByRole('button', { name: /Approve & Publish/ })).not.toBeInTheDocument();
       press('Convert the PDF Again');
       expect(await screen.findByText('Raw conversion text')).toBeInTheDocument();
+      // The form has it a moment later. Saving before that is refused, as the page is still empty.
+      await waitFor(() => expect(screen.getByLabelText('Web page content (HTML)')).toHaveValue(CONVERSION.html));
       window.confirm.mockReturnValueOnce(false);
       press('Replace Saved Version');
       await settle();

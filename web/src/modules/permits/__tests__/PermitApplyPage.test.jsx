@@ -399,7 +399,7 @@ describe('filling in an application', () => {
     it('shows every answer and file on a page of its own before anything is sent', async () => {
       await start();
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Check Your Answers');
-      expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+      await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveFocus());
       expect(screen.getByText('4. Check & Submit').closest('li')).toHaveAttribute('aria-current', 'step');
       expect(screen.getAllByText('Done')).toHaveLength(2);
       expect(screen.getByText('Documents missing')).toBeInTheDocument();

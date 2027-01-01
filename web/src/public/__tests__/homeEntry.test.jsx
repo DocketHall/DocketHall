@@ -121,7 +121,7 @@ describe('public entry page', () => {
     fireEvent.click(button);
     await waitFor(() => expect(button).toHaveAttribute('aria-disabled', 'true'));
     expect(button).toBeEnabled(); // a browser takes the focus from a disabled button, which jsdom does not
-    expect(button).toHaveFocus();
+    expect(document.activeElement).toBe(button);
     fireEvent.click(button);
     expect(calls.filter(([p]) => p === '/api/email-verification/confirm')).toHaveLength(1);
     await act(async () => { finish(); });
