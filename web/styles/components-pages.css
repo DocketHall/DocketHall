@@ -118,6 +118,8 @@
 .category-chip[aria-pressed="true"]::before { content: '\2713' / ''; }
 /* Room to tap each checkbox when several are stacked. */
 label:has(> input[type="checkbox"]), label:has(> input[type="radio"]) { min-height: 24px; }
+/* Beside a long label on a phone they would be squeezed to a few pixels. */
+:where(input[type="checkbox"], input[type="radio"]) { flex-shrink: 0; }
 /* One height for text boxes, drop-downs and date fields, so that neighbours in a row line up. */
 :where(select, input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="range"]):not([type="color"])) { min-height: 38px; }
 input[type="file"], input[type="range"], input[type="color"] { min-height: 24px; }
