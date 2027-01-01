@@ -24,6 +24,7 @@ import AgendaPdfMenu from './AgendaPdfMenu.jsx';
 import CategorySelect from './CategorySelect.jsx';
 import { isAgendaFinalized } from '../backlog/agendaRules.js';
 import type { ComponentProps, RefObject } from 'react';
+import type { AgendaDetailOut } from '../../../core/apiTypes/index.js';
 
 type MenuProps = ComponentProps<typeof AgendaMoreActions> & ComponentProps<typeof AgendaPdfMenu>;
 
@@ -35,7 +36,7 @@ interface OwnProps extends MenuProps {
 /** Title, state, and the two menus: PDFs, and everything else. */
 export default function AgendaDetailHeader({
   me = null, agenda, setAgenda, headingRef, catNames, configuredCategories,
-  loadAll, setSaveMsg, runOnce, askConfirm, onNavigate, handleStandalonePdfUpload,
+  say, fail, runOnce, askConfirm, onNavigate, handleStandalonePdfUpload,
 }: OwnProps) {
   const final = isAgendaFinalized(agenda, configuredCategories);
   return (
@@ -47,7 +48,7 @@ export default function AgendaDetailHeader({
             value={agenda.title}
             required
             title="Click to edit meeting name"
-            onSave={async (next, was) => setAgenda(await api(`/api/agendas/${agenda.id}`, {
+            onSave={async (next, was) => setAgenda(await api<AgendaDetailOut>(`/api/agendas/${agenda.id}`, {
               method: 'PATCH', body: JSON.stringify({ title: next }), opened: { title: was },
             }))}
           />
@@ -59,13 +60,14 @@ export default function AgendaDetailHeader({
       </div>
       <div className="actions">
         <CategorySelect agenda={agenda} final={final} catNames={catNames} configuredCategories={configuredCategories} setAgenda={setAgenda} runOnce={runOnce} />
-        <AgendaPdfMenu me={me} agenda={agenda} loadAll={loadAll} setSaveMsg={setSaveMsg} handleStandalonePdfUpload={handleStandalonePdfUpload} />
+        <AgendaPdfMenu me={me} agenda={agenda} say={say} handleStandalonePdfUpload={handleStandalonePdfUpload} />
         <AgendaMoreActions
           me={me}
           agenda={agenda}
           setAgenda={setAgenda}
           configuredCategories={configuredCategories}
-          setSaveMsg={setSaveMsg}
+          say={say}
+          fail={fail}
           runOnce={runOnce}
           askConfirm={askConfirm}
           onNavigate={onNavigate}

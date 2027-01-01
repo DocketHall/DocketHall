@@ -84,7 +84,7 @@ def test_changes_are_off_in_the_demo(applicant_client, contractor, monkeypatch, 
 
 
 def test_uploads_are_limited(applicant_client, contractor, monkeypatch):
-    from app.modules.permits import contractor_self_routes
+    from app.modules.permits.contractors import self_routes as contractor_self_routes
 
     assert 0 < contractor_self_routes.MAX_SELF_CONTRACTOR_DOCS <= 50
     monkeypatch.setattr(contractor_self_routes, "MAX_SELF_CONTRACTOR_DOCS", 1)
@@ -165,7 +165,7 @@ def test_reminders_wait_until_staff_have_reviewed_the_registration(admin_client,
 
 
 REVIEWED = {"license_type": "Plumber", "license_expires_at": "2099-01-01", "insurance_carrier": "Acme", "insurance_policy_no": "P-1",
-            "insurance_expires_at": "2099-01-01", "bond_amount": "$5,000", "bond_expires_at": "2099-01-01"}
+            "insurance_expires_at": "2099-01-01", "bond_amount": "$5,000.00", "bond_expires_at": "2099-01-01"}
 
 
 @pytest.mark.parametrize(("field", "value"), [*REVIEWED.items(), ("phone", "555-010-0100"), ("contact_name", "Lee"), ("address", "1 Elm St")])

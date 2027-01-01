@@ -19,17 +19,18 @@ from __future__ import annotations
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 import secrets
-from typing import Literal
 
-from fastapi import HTTPException, Request
+from fastapi import Request
 from psycopg.types.json import Jsonb
 
 from ..audit import mark_request_auth_note
 from ..db import pool
 from ..env import settings as env_settings
-from ..rows import Conn, Row, returned_row
+from ..db.rows import Conn, Row, returned_row
+from ..refusals import Conflict, NotAllowed, Refusal
 from .config import _must_change_password, session_token_hash
 from .roles import ROLE_PRESET_PERMISSIONS, effective_permissions, has_permission
+from .values import AccessMode
 
 TOKEN_PREFIX = "dh_pat_"  # noqa: S105 - token format prefix, not a secret
 TOKEN_USE_PERMISSION = "tokens.use"  # noqa: S105 - permission key, not a secret
@@ -39,7 +40,6 @@ MAX_ACTIVE_TOKENS_PER_USER = 10
 DEFAULT_EXPIRY_DAYS = 90
 MAX_EXPIRY_DAYS = 365
 READ_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
-AccessMode = Literal["read", "read_write"]
 
 
 def tokens_enabled() -> bool:
@@ -121,17 +121,14 @@ def validate_token_scopes(user: dict, requested_scopes: list[str]) -> list[str]:
     """Require at least one valid, concrete permission the user currently holds."""
     cleaned = sorted({str(s).strip() for s in requested_scopes if str(s).strip()})
     if not cleaned:
-        raise HTTPException(status_code=400, detail="Choose at least one permission scope for this token.")
+        raise Refusal("Choose at least one permission scope for this token.")
     if "*" in cleaned:
-        raise HTTPException(status_code=400, detail="Wildcard (*) scope is not allowed on personal access tokens.")
+        raise Refusal("Wildcard (*) scope is not allowed on personal access tokens.")
     allowed = {entry["key"] for entry in available_scopes_for(user)}
     invalid = [s for s in cleaned if s not in allowed]
     if invalid:
         label = "scope" if len(invalid) == 1 else "scopes"
-        raise HTTPException(
-            status_code=400,
-            detail=f"You do not hold the requested permission {label}: {', '.join(invalid)}",
-        )
+        raise Refusal(f"You do not hold the requested permission {label}: {', '.join(invalid)}")
     return cleaned
 
 
@@ -249,9 +246,8 @@ def create_token(
     """Insert a new PAT and return ``(serialized_token, raw_token)``."""
     user_id = user["id"]
     if count_active_tokens(conn, user_id) >= MAX_ACTIVE_TOKENS_PER_USER:
-        raise HTTPException(
-            status_code=409,
-            detail=f"You can have up to {MAX_ACTIVE_TOKENS_PER_USER} active personal access tokens. Revoke one to create another.",
+        raise Conflict(
+            f"You can have up to {MAX_ACTIVE_TOKENS_PER_USER} active personal access tokens. Revoke one to create another.",
         )
     raw_token, display_prefix, token_hash = generate_token()
     expires_at = datetime.now(UTC) + timedelta(days=expires_in_days)
@@ -316,9 +312,9 @@ def authenticate_token(
     if not row:
         return None
     if _must_change_password(row["username"], bool(row["is_default_password"])):
-        raise HTTPException(status_code=403, detail="Choose your own password before using a personal access token.")
+        raise NotAllowed("Choose your own password before using a personal access token.")
     if enforce_http_method and row["access_mode"] == "read" and request.method not in READ_METHODS:
-        raise HTTPException(status_code=403, detail="This personal access token is read-only.")
+        raise NotAllowed("This personal access token is read-only.")
     explicit = list(row["permissions"]) if row["permissions"] else []
     user_effective = effective_permissions(row["role"], explicit)
     if not has_permission({"permissions": user_effective}, TOKEN_USE_PERMISSION):

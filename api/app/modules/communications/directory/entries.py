@@ -19,15 +19,16 @@ An entry's request has the same field names as its table has columns.
 """
 
 from datetime import date
-from fastapi import HTTPException, Response
+from fastapi import Response
 from pydantic import BaseModel
 
 from ....audit import record_audit
 from ....auth.config import require_not_demo_mode
-from ....web_addresses import web_address
-from ....dates import parse_optional_date, require_order
-from ....announcements import ask_to_make_public
-from ....ask_first import ask_to_delete
+from ....refusals import NotFound, Refusal
+from ....values.web_addresses import web_address
+from ....values.dates import parse_optional_date, require_order
+from ....subscriptions.announcements import ask_to_make_public
+from ....saving.ask_first import ask_to_delete
 from . import shown
 from .models import (
     BoardMemberIn, BoardMemberPatch, ContactIn, ContactPatch, FaqIn, FaqPatch, LocationIn, LocationPatch,
@@ -35,10 +36,10 @@ from .models import (
 )
 from . import queries
 from ....db import pool
-from ....field_errors import field_error
-from ....paging import cut_pages
+from ....values.field_errors import field_error
+from ....answers.paging import cut_pages
 from ....registry import is_feature_enabled
-from ....rows import Row
+from ....db.rows import Row
 
 
 def _typed(body: BaseModel) -> dict:
@@ -48,7 +49,7 @@ def _typed(body: BaseModel) -> dict:
 
 def _found(row: Row | None, missing: str) -> Row:
     if not row:
-        raise HTTPException(status_code=404, detail=missing)
+        raise NotFound(missing)
     return row
 
 
@@ -85,7 +86,7 @@ def add_contact(body: ContactIn, user: dict) -> dict:
     values = _typed(body)
     with pool.connection() as conn:
         contact = shown.contact(queries.insert_contact(conn, values))
-    record_audit(user["username"], "directory.contact_create", "city_directory_entries", contact["id"], contact["name"])
+        record_audit(user["username"], "directory.contact_create", "city_directory_entries", contact["id"], contact["name"], conn=conn)
     return contact
 
 
@@ -94,15 +95,16 @@ def change_contact(contact_id: int, body: ContactPatch, user: dict) -> dict:
     changes = _typed(body)
     with pool.connection() as conn:
         contact = shown.contact(_found(queries.update_contact(conn, contact_id, changes), "Directory contact not found"))
-    record_audit(user["username"], "directory.contact_update", "city_directory_entries", contact_id, f"Updated contact #{contact_id}")
+        record_audit(user["username"], "directory.contact_update", "city_directory_entries", contact_id, f"Updated contact #{contact_id}", conn=conn)
     return contact
 
 
-def remove_contact(contact_id: int) -> str:
+def remove_contact(contact_id: int, actor: str) -> str:
     """Returns the name."""
     with pool.connection() as conn:
         name = _found(queries.delete_contact(conn, contact_id), "Directory contact not found")["name"]
         ask_to_delete(f"the contact “{name}”")
+        record_audit(actor, "directory.contact_delete", "city_directory_entries", contact_id, f"Deleted contact #{contact_id}: {name}", conn=conn)
     return name
 
 
@@ -112,7 +114,7 @@ def remove_contact(contact_id: int) -> str:
 def _require_answer(is_public: bool, answer: str) -> None:
     """Refuse to show residents a question with nothing under it."""
     if is_public and not answer.strip():
-        raise HTTPException(status_code=400, detail="Write an answer, or uncheck Visible on Public Portal")
+        raise Refusal("Write an answer, or uncheck Visible on Public Portal")
 
 
 def faqs() -> list[dict]:
@@ -130,7 +132,7 @@ def add_faq(body: FaqIn, user: dict) -> dict:
         if added["is_public"]:  # asked last, about what can be saved
             ask_to_make_public(f"the question “{added['question']}”")
         faq = shown.faq(added)
-    record_audit(user["username"], "directory.faq_create", "city_faqs", faq["id"], faq["question"][:80])
+        record_audit(user["username"], "directory.faq_create", "city_faqs", faq["id"], faq["question"][:80], conn=conn)
     return faq
 
 
@@ -145,14 +147,15 @@ def change_faq(faq_id: int, body: FaqPatch, user: dict) -> dict:
         if row["is_public"] and stored and not stored["is_public"]:
             ask_to_make_public(f"the question “{row['question']}”")
         faq = shown.faq(row)
-    record_audit(user["username"], "directory.faq_update", "city_faqs", faq_id, f"Updated FAQ #{faq_id}")
+        record_audit(user["username"], "directory.faq_update", "city_faqs", faq_id, f"Updated FAQ #{faq_id}", conn=conn)
     return faq
 
 
-def remove_faq(faq_id: int) -> None:
+def remove_faq(faq_id: int, actor: str) -> None:
     with pool.connection() as conn:
         faq = _found(queries.delete_faq(conn, faq_id), "FAQ not found")
         ask_to_delete(f"the question “{faq['question']}”")
+        record_audit(actor, "directory.faq_delete", "city_faqs", faq_id, f"Deleted FAQ #{faq_id}: {faq['question']}", conn=conn)
 
 
 # ------------------------------------------------------------------ community resources
@@ -163,26 +166,31 @@ def resources() -> list[dict]:
         return [shown.resource(r) for r in queries.all_resources(conn)]
 
 
-def add_resource(body: ResourceIn) -> dict:
+def add_resource(body: ResourceIn, actor: str) -> dict:
     values = _typed(body)
     values["category"] = values["category"] or "Local Business"
     values["website_url"] = web_address(body.website_url, "website_url")
     with pool.connection() as conn:
-        return shown.resource(queries.insert_resource(conn, values))
+        result = shown.resource(queries.insert_resource(conn, values))
+        record_audit(actor, "directory.resource_create", "city_community_resources", result["id"], result["name"], conn=conn)
+        return result
 
 
-def change_resource(resource_id: int, body: ResourcePatch) -> dict:
+def change_resource(resource_id: int, body: ResourcePatch, actor: str) -> dict:
     website = {} if body.website_url is None else {"website_url": web_address(body.website_url, "website_url")}
     changes = {**_typed(body), **website}
     with pool.connection() as conn:
-        return shown.resource(_found(queries.update_resource(conn, resource_id, changes), "Community resource not found"))
+        result = shown.resource(_found(queries.update_resource(conn, resource_id, changes), "Community resource not found"))
+        record_audit(actor, "directory.resource_update", "city_community_resources", resource_id, f"Updated resource #{resource_id}", conn=conn)
+        return result
 
 
-def remove_resource(resource_id: int) -> str:
+def remove_resource(resource_id: int, actor: str) -> str:
     """Returns the name."""
     with pool.connection() as conn:
         name = _found(queries.delete_resource(conn, resource_id), "Community resource not found")["name"]
         ask_to_delete(f"the resource “{name}”")
+        record_audit(actor, "directory.resource_delete", "city_community_resources", resource_id, f"Deleted resource #{resource_id}: {name}", conn=conn)
     return name
 
 
@@ -214,15 +222,17 @@ def _check_holder(seat: dict | Row) -> None:
         raise field_error("Enter the member's name, or mark the seat as vacant", "member_name")
 
 
-def add_seat(body: BoardMemberIn) -> dict:
+def add_seat(body: BoardMemberIn, actor: str) -> dict:
     values = {**_typed(body), **_term(body)}
     _check_holder(values)
     _check_term(values["term_start"], values["term_end"])
     with pool.connection() as conn:
-        return shown.seat(queries.insert_seat(conn, values))
+        result = shown.seat(queries.insert_seat(conn, values))
+        record_audit(actor, "directory.board_create", "city_board_members", result["id"], f"{result['board_name']}: {result['seat_name'] or result['member_name']}", conn=conn)
+        return result
 
 
-def change_seat(seat_id: int, body: BoardMemberPatch) -> dict:
+def change_seat(seat_id: int, body: BoardMemberPatch, actor: str) -> dict:
     changes = {**_typed(body), **_term(body)}
     with pool.connection() as conn:
         row = _found(queries.update_seat(conn, seat_id, changes), "Board member not found")
@@ -231,13 +241,16 @@ def change_seat(seat_id: int, body: BoardMemberPatch) -> dict:
             _check_holder(row)
         if {"term_start", "term_end"} & changes.keys():
             _check_term(row["term_start"], row["term_end"])
-        return shown.seat(row)
+        result = shown.seat(row)
+        record_audit(actor, "directory.board_update", "city_board_members", seat_id, f"Updated board seat #{seat_id}", conn=conn)
+        return result
 
 
-def remove_seat(seat_id: int) -> None:
+def remove_seat(seat_id: int, actor: str) -> None:
     with pool.connection() as conn:
         seat = _found(queries.delete_seat(conn, seat_id), "Board member not found")
         ask_to_delete(f"{seat['member_name'] or seat['seat_name'] or 'a seat'} from {seat['board_name']}")
+        record_audit(actor, "directory.board_delete", "city_board_members", seat_id, f"Deleted board seat #{seat_id}", conn=conn)
 
 
 # ------------------------------------------------------------------ parks, buildings and other places
@@ -248,26 +261,31 @@ def locations() -> list[dict]:
         return [shown.location(r) for r in queries.all_locations(conn)]
 
 
-def add_location(body: LocationIn) -> dict:
+def add_location(body: LocationIn, actor: str) -> dict:
     values = _typed(body)
     values["category"] = values["category"] or "Park & Trail"
     values["website_url"] = web_address(body.website_url, "website_url")
     with pool.connection() as conn:
-        return shown.location(queries.insert_location(conn, values))
+        result = shown.location(queries.insert_location(conn, values))
+        record_audit(actor, "directory.location_create", "city_locations", result["id"], f"Added location: {result['name']}", conn=conn)
+        return result
 
 
-def change_location(location_id: int, body: LocationPatch) -> dict:
+def change_location(location_id: int, body: LocationPatch, actor: str) -> dict:
     """Coordinates sent as null are cleared; other nulls leave a field as it is."""
     website = {} if body.website_url is None else {"website_url": web_address(body.website_url, "website_url")}
     coordinates = {field: getattr(body, field) for field in ("latitude", "longitude") if field in body.model_fields_set}
     changes = {**_typed(body), **website, **coordinates}
     with pool.connection() as conn:
-        return shown.location(_found(queries.update_location(conn, location_id, changes), "Location not found"))
+        result = shown.location(_found(queries.update_location(conn, location_id, changes), "Location not found"))
+        record_audit(actor, "directory.location_update", "city_locations", location_id, f"Updated location #{location_id}", conn=conn)
+        return result
 
 
-def remove_location(location_id: int) -> str:
+def remove_location(location_id: int, actor: str) -> str:
     """Returns the name."""
     with pool.connection() as conn:
         name = _found(queries.delete_location(conn, location_id), "Location not found")["name"]
         ask_to_delete(f"the location “{name}”")
+        record_audit(actor, "directory.location_delete", "city_locations", location_id, f"Deleted location #{location_id}: {name}", conn=conn)
     return name

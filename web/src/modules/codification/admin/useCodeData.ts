@@ -16,85 +16,32 @@
  */
 
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { useAssistantChanges } from '../../../core/assistantChanges.js';
-import { api } from '../../../core/api.js';
-import { collectChapterSectionIds } from './bulkBatches.js';
-import type { Dispatch, SetStateAction } from 'react';
+import { useEffect, useState } from 'react';
+import { listOf, useSettled } from '../../../core/loaded.js';
+import { useApi } from '../../../core/useApi.js';
 import type { ShowToast } from '../../../core/toast.jsx';
-import type { CodeChapter } from '../types.js';
-
-/**
- * The code's chapters and the search over them. After each load, the chapter choices and the
- * selection that name something no longer there are corrected through the setters passed in.
- */
-interface CodeDataOptions {
-  showToast: ShowToast;
-  setNewSecChapId: Dispatch<SetStateAction<string>>;
-  setBulkMoveChapId: Dispatch<SetStateAction<string>>;
-  setSelectedIds: Dispatch<SetStateAction<Set<number>>>;
-}
+import type { CodeAdminOut } from '../../../core/apiTypes/index.js';
 
 export type CodeData = ReturnType<typeof useCodeData>;
 
-export function useCodeData({ showToast, setNewSecChapId, setBulkMoveChapId, setSelectedIds }: CodeDataOptions) {
-  const [allChapters, setAllChapters] = useState<CodeChapter[]>([]);
-  const [searchChapters, setSearchChapters] = useState<CodeChapter[] | null>(null); // null when there is no search
-  const [loading, setLoading] = useState(true);
-  const [loadErr, setLoadErr] = useState('');
+/** The code's chapters and the search over them. */
+export function useCodeData(showToast: ShowToast) {
   const [search, setSearch] = useState('');
+  const q = useSettled(search.trim(), 150);
 
-  // The search narrows only the table; every other list on the page uses the whole code
-  const chapters = searchChapters ?? allChapters;
-  const loadSeqRef = useRef(0);
-  const searchSeqRef = useRef(0);
+  const all = useApi<CodeAdminOut>('/api/codification/admin?q=', { fallback: 'The City Code could not be loaded.' });
+  // Without a search this is the same address, so nothing is asked twice.
+  const found = useApi<CodeAdminOut>(`/api/codification/admin?q=${encodeURIComponent(q)}`, { keep: true });
 
-  const loadAll = useCallback(async () => {
-    const seq = ++loadSeqRef.current;
-    try {
-      const data = await api('/api/codification/admin?q=');
-      if (seq !== loadSeqRef.current) return;
-      const chaps: CodeChapter[] = Array.isArray(data.chapters) ? data.chapters : [];
-      setAllChapters(chaps);
-      setLoadErr('');
-      setNewSecChapId(prev => (prev && chaps.some(c => String(c.id) === prev) ? prev : (chaps[0] ? String(chaps[0].id) : '')));
-      setBulkMoveChapId(prev => (prev && chaps.some(c => String(c.id) === prev) ? prev : (chaps[0] ? String(chaps[0].id) : '')));
-      const ids = new Set(chaps.flatMap(collectChapterSectionIds));
-      setSelectedIds((prev) => (Array.from(prev).every((id) => ids.has(id)) ? prev : new Set(Array.from(prev).filter((id) => ids.has(id)))));
-    } catch (err) {
-      // api() rejects with an Error.
-      if (seq === loadSeqRef.current) setLoadErr((err as Error).message || 'The City Code could not be loaded.');
-    } finally {
-      if (seq === loadSeqRef.current) setLoading(false);
-    }
-  }, [setNewSecChapId, setBulkMoveChapId, setSelectedIds]);
-
-  const runSearch = useCallback(async () => {
-    const seq = ++searchSeqRef.current;
-    if (!search.trim()) {
-      setSearchChapters(null);
-      return;
-    }
-    try {
-      const data = await api(`/api/codification/admin?q=${encodeURIComponent(search)}`);
-      if (seq === searchSeqRef.current) setSearchChapters(Array.isArray(data.chapters) ? data.chapters : []);
-    } catch (err) {
-      if (seq === searchSeqRef.current) showToast((err as Error).message, 'error');
-    }
-  }, [search, showToast]);
-
-  const loadCode = useCallback(() => Promise.all([loadAll(), runSearch()]), [loadAll, runSearch]);
-
+  const searchErr = q ? found.error : '';
   useEffect(() => {
-    loadAll();
-  }, [loadAll]);
+    if (searchErr) showToast(searchErr, 'error');
+  }, [searchErr, showToast]);
 
-  useEffect(() => {
-    const t = setTimeout(runSearch, search ? 150 : 0);
-    return () => clearTimeout(t);
-  }, [runSearch, search]);
-
-  useAssistantChanges(loadCode);
-
-  return { allChapters, chapters, loading, loadErr, search, setSearch, loadCode };
+  return {
+    allChapters: listOf(all.data?.chapters),
+    // The search narrows only the table; every other list on the page uses the whole code
+    chapters: listOf((found.data ?? all.data)?.chapters),
+    loading: all.loading, asking: all.asking, loadErr: all.error, retry: all.reload, search, setSearch,
+  };
 }

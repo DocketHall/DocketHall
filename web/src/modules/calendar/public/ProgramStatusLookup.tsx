@@ -21,13 +21,13 @@ import StatusLookup from '../../../core/StatusLookup.jsx';
 import LookupFee from './LookupFee.jsx';
 import { holdText } from './programRegistrationText.js';
 import type { StatusLookupState } from '../../../core/useStatusLookup.js';
-import type { PublicRegistration } from '../types.js';
+import type { RegistrationLookupOut } from '../../../core/apiTypes/index.js';
 
 export default function ProgramStatusLookup({ lookup, canPay, paying, startPayment }: {
-  lookup: StatusLookupState<PublicRegistration>;
-  canPay: (registration: PublicRegistration) => boolean;
+  lookup: StatusLookupState<RegistrationLookupOut>;
+  canPay: (registration: RegistrationLookupOut) => boolean;
   paying: boolean;
-  startPayment: (registration: PublicRegistration) => void;
+  startPayment: (registration: RegistrationLookupOut) => void;
 }) {
   return (
     <div className="divided column-narrow">

@@ -23,7 +23,7 @@ import { ToastProvider } from '../../../core/toast.jsx';
 import PermitsReportsPage from '../PermitsReportsPage.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const REPORTS = '/api/permits/reports';
 const ASSESSOR = `${REPORTS}/assessor?date_field=issued&start_date=&end_date=&status=all`;
@@ -71,7 +71,7 @@ const serve = (routes) => serveApi(mockApi, {
   [ASSESSOR]: { rows: [assessorRow], count: 1, total_project_value: 8500 },
   [INSPECTOR]: { rows: [inspectorRow], count: 1 },
   ...routes,
-}, { fallback: { rows: [] } });
+}, { fallback: {} });
 const show = async (props) => {
   render(<ToastProvider><PermitsReportsPage {...props} /></ToastProvider>);
   await screen.findByRole('heading', { name: 'Reports & Revenue' });

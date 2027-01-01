@@ -16,60 +16,41 @@
  */
 
 import { useCallback, useState } from 'react';
-import { useAssistantChanges } from '../../../core/assistantChanges.js';
-import { useLoad } from '../../../core/useLoad.js';
-import { api } from '../../../core/api.js';
+import { listOf, together } from '../../../core/loaded.js';
+import { useApi, useRows } from '../../../core/useApi.js';
 import { useFeature } from '../../../core/features.js';
-import { fetchAllPages } from '../../../core/fetchAllPages.js';
-import type { Agenda, AgendaCategory, AgendaSummary, BacklogItem } from '../types.js';
+import { categoriesOf } from '../backlog/agendaRules.js';
+import type { BacklogItem, UpdateAgenda } from '../types.js';
+import type { AgendaDetailOut, AgendaOut, AgendaPreferencesOut, BacklogItemOut } from '../../../core/apiTypes/index.js';
+
+const SAID = { fallback: 'The agenda could not be loaded.' };
 
 /** The agenda on screen, with the preferences, agenda list and backlog matches it needs. */
 export default function useAgendaDetail(agendaId: number) {
-  const [agenda, setAgenda] = useState<Agenda | null>(null);
-  const [agendasList, setAgendasList] = useState<AgendaSummary[]>([]);
-  const [configuredBodies, setConfiguredBodies] = useState<string[]>([]);
-  const [configuredSections, setConfiguredSections] = useState<string[]>([]);
-  const [configuredCategories, setConfiguredCategories] = useState([
-    { name: 'In-Progress Agendas', warn_on_leave: false },
-    { name: 'Finalized Agendas', warn_on_leave: true },
-  ]);
-  const [defaultMeetingTime, setDefaultMeetingTime] = useState('');
-  const [postingNoticeHours, setPostingNoticeHours] = useState(72);
-  const [backlogMatches, setBacklogMatches] = useState<BacklogItem[]>([]);
   const backlogOn = useFeature('agendas', 'backlog');
-  const [popupDismissed, setPopupDismissed] = useState(false);
+  const agenda = useApi<AgendaDetailOut>(`/api/agendas/${agendaId}`, SAID);
+  const prefs = useApi<AgendaPreferencesOut>('/api/agendas/preferences', SAID);
+  const agendas = useRows<AgendaOut>('/api/agendas', SAID);
+  const backlog = useRows<BacklogItemOut>(backlogOn ? `/api/agendas/backlog/for-agenda/${agendaId}` : null, SAID);
+  const { error: loadError, reload } = together(agenda, prefs, agendas, backlog);
+  const loaded = Boolean(prefs.data && agendas.data && (backlog.data || !backlogOn));
 
-  const loadAll = useCallback(async () => {
-    const [ag, prefs, allAgs, forAgendaBacklog] = await Promise.all([
-      api(`/api/agendas/${agendaId}`),
-      api('/api/agendas/preferences'),
-      fetchAllPages('/api/agendas', { firstPageBare: true }),
-      backlogOn ? fetchAllPages(`/api/agendas/backlog/for-agenda/${agendaId}`, { firstPageBare: true }) : Promise.resolve([]),
-    ]);
-    setDefaultMeetingTime(prefs.meeting_time || '');
-    setPostingNoticeHours(Number(prefs.posting_notice_hours ?? 72));
-    setConfiguredBodies(Array.isArray(prefs.bodies) ? prefs.bodies : []);
-    setConfiguredSections(Array.isArray(prefs.sections) ? prefs.sections : []);
-    setConfiguredCategories(
-      Array.isArray(prefs.categories) && prefs.categories.length
-        ? prefs.categories.map((c: AgendaCategory) => ({ name: c.name, warn_on_leave: !!c.warn_on_leave }))
-        : [
-            { name: 'In-Progress Agendas', warn_on_leave: false },
-            { name: 'Finalized Agendas', warn_on_leave: true },
-          ],
-    );
-    setAgendasList(Array.isArray(allAgs) ? allAgs : []);
-    setBacklogMatches(Array.isArray(forAgendaBacklog) ? forAgendaBacklog : []);
-    setPopupDismissed(false);
-    setAgenda(ag);
-  }, [agendaId, backlogOn]);
+  const { change } = agenda;
+  const setAgenda = useCallback<UpdateAgenda>((next) => change(typeof next === 'function' ? next : () => next), [change]);
 
-  const { loading, loadError, reload } = useLoad(loadAll, 'The agenda could not be loaded.');
-  useAssistantChanges(loadAll);
+  const backlogMatches = listOf(backlog.data);
+  // Other matches than the ones that were dismissed are shown again.
+  const [dismissed, setDismissed] = useState<BacklogItem[] | null>(null);
 
   return {
-    agenda, setAgenda, loading, loadError, reload, agendasList, configuredBodies, configuredSections,
-    configuredCategories, defaultMeetingTime, postingNoticeHours, backlogMatches,
-    popupDismissed, setPopupDismissed, loadAll,
+    agenda: (loaded && agenda.data) || null, setAgenda, loadError, reload,
+    agendasList: listOf(agendas.data),
+    configuredBodies: listOf(prefs.data?.bodies),
+    configuredSections: listOf(prefs.data?.sections),
+    configuredCategories: categoriesOf(prefs.data),
+    defaultMeetingTime: prefs.data?.meeting_time || '',
+    postingNoticeHours: Number(prefs.data?.posting_notice_hours ?? 72),
+    backlogMatches: dismissed === backlogMatches ? [] : backlogMatches,
+    dismissBacklog: () => setDismissed(backlogMatches),
   };
 }

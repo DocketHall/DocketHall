@@ -16,12 +16,13 @@
 """Finding cases: the public log book, a resident's own complaints, the staff queue and the assistant's answers."""
 from __future__ import annotations
 
-from fastapi import HTTPException, Request
+from fastapi import Request
 
 from ...auth.roles import has_permission
-from ...civic_time import city_today
+from ...refusals import NotFound
+from ...values.civic_time import city_today
 from ...db import pool
-from ...rows import Conn, Row
+from ...db.rows import Conn, Row
 from . import queries, work_order_queries
 from .case_view import (
     adds_files_as,
@@ -75,7 +76,7 @@ def _read_public_case(number: str) -> dict | None:
 def public_case(number: str, request: Request) -> dict:
     case = CASE_NUMBERS.find(number, request, _read_public_case)
     if not case:
-        raise HTTPException(status_code=404, detail=f"Complaint '{number.strip().upper()}' not found")
+        raise NotFound(f"Complaint '{number.strip().upper()}' not found")
     return case
 
 

@@ -16,66 +16,47 @@
  */
 
 import { api } from '../../../core/api.js';
+import { useOpenRecord } from '../../../core/address.js';
 import { useDetailFromUrl } from '../../../core/useDetailFromUrl.js';
-import { caseToForm } from './caseForms.js';
-import type { useToast } from '../../../core/toast.jsx';
 import type { useCaseSelection } from './useCaseSelection.js';
-import type { Complaint, Thrown } from '../types.js';
+import type { Complaint } from '../types.js';
+import type { StaffComplaintOut } from '../../../core/apiTypes/index.js';
 
-/** Open and close cases, keeping the URL in step. */
-export function useCaseNavigation({ selection, resetCaseDrafts, tab, setTab, queue, initialId, showToast, pushAppUrl }: {
+/** Open the case in the address. `openCase` and `closeCase` change the address, or ask first when something is unsaved. */
+export function useCaseNavigation({ selection, queue }: {
   selection: ReturnType<typeof useCaseSelection>;
-  resetCaseDrafts: () => void;
-  tab: string;
-  setTab: (tab: string, options?: { skipUrl?: boolean }) => void;
   queue: { items: Complaint[]; loaded: boolean; error: string };
-  initialId: number | null;
-  showToast: ReturnType<typeof useToast>;
-  pushAppUrl: (url: string) => void;
 }) {
-  const { selected, setSelected, setEdit, selectedIdRef } = selection;
+  const { selected, setSelected, selectedIdRef } = selection;
   const { items } = queue;
 
-  function openCase(c: Complaint, pushUrl = true) {
-    if (selectedIdRef.current !== c.id) {
-      resetCaseDrafts();
-      selectedIdRef.current = c.id;
-      setSelected(c);
-      const form = caseToForm(c);
-      setEdit({ base: form, form });
-    }
-    if (tab !== 'queue') setTab('queue', { skipUrl: true });
-    const target = `/app/complaints-manage/${c.id}`;
-    if (pushUrl && location.pathname !== target) pushAppUrl(target);
+  const [openId, openRecord] = useOpenRecord('complaints-manage');
+
+  function show(c: Complaint | null) {
+    if (c && selectedIdRef.current === c.id) return;
+    selectedIdRef.current = c?.id ?? null;
+    setSelected(c);
   }
 
-  function closeCase(pushUrl = true) {
-    selectedIdRef.current = null;
-    setSelected(null);
-    setEdit(null);
-    resetCaseDrafts();
-    if (pushUrl && location.pathname !== '/app/complaints-manage') pushAppUrl('/app/complaints-manage');
-  }
-
-  const fetchCase = (id: number) => api<Complaint>(`/api/complaints/${id}`);
+  const fetchCase = (id: number) => api<StaffComplaintOut>(`/api/complaints/${id}`);
 
   const opened = useDetailFromUrl({
-    initialId,
+    id: openId,
     selectedId: selected?.id,
     items,
     ready: queue.loaded || Boolean(queue.error),
-    onOpen: (c: Complaint) => openCase(c, false),
-    onClose: () => closeCase(false),
+    onOpen: show,
+    onClose: () => show(null),
     fetchOne: fetchCase,
   });
 
-  async function openById(id: number) {
-    try {
-      openCase(items.find((x) => x.id === id) || await fetchCase(id));
-    } catch (err) {
-      showToast((err as Thrown).message || 'That complaint could not be opened', 'error');
-    }
-  }
-
-  return { openCase, closeCase, openById, opened };
+  return {
+    opened,
+    openCase: (id: number) => openRecord(id),
+    closeCase: () => openRecord(null),
+    /** After a case was logged. */
+    showCreated: (c: Complaint) => { show(c); openRecord(c.id, { saved: true }); },
+    /** After the open case was deleted. */
+    leaveDeleted: () => openRecord(null, { saved: true }),
+  };
 }

@@ -24,10 +24,10 @@ import secrets
 
 from psycopg import sql
 
-from ...notification_items import Bell
-from ...search_words import each_word
-from ...rows import Conn, Row, require_row, returned_row
-from ...writes import NOW, insert_row, update_row
+from ...registry.notification_items import Bell
+from ...text.search_words import each_word
+from ...db.rows import Conn, Row, require_row, returned_row
+from ...saving.writes import NOW, insert_row, update_row
 
 FACILITY_COLS = "id, name, description, daily_fee, hourly_fee, hour_rounding, deposit_amount, capacity, rules, is_active, sort_order"
 RESERVATION_COLS = (

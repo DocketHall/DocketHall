@@ -18,6 +18,7 @@
 import { useCallback, useState } from 'react';
 import { api } from '../../../core/api.js';
 import type { Agenda, UpdateAgenda } from '../types.js';
+import type { StaffLiveBoardOut } from '../../../core/apiTypes/index.js';
 
 /** What a change to the public board sends. */
 export interface LiveBoardPatch {
@@ -32,7 +33,7 @@ export default function useBroadcast(agenda: Agenda, onAgendaUpdated?: UpdateAge
 
   const syncLiveBoard = useCallback(async (patch: LiveBoardPatch) => {
     try {
-      const live = await api(`/api/agendas/${agenda.id}/live-board`, {
+      const live = await api<StaffLiveBoardOut>(`/api/agendas/${agenda.id}/live-board`, {
         method: 'PATCH',
         body: JSON.stringify(patch),
       });

@@ -2,10 +2,10 @@
 from datetime import date
 
 import pytest
-from fastapi import HTTPException
 
-from app.civic_time import clock_in_words
 from app.modules.reservations import booking_fees
+from app.refusals import Refusal
+from app.values.civic_time import clock_in_words
 from tests.support.payments import ok, sql
 
 URL = "/api/calendar"
@@ -62,7 +62,7 @@ def test_an_hourly_price_says_that_it_is_for_an_hour(typed, stored):
 
 
 def test_a_price_that_names_no_hour_is_refused():
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(Refusal) as refused:
         _hall(hourly="$10 + $5")
     assert refused.value.detail[0]["loc"] == ["body", "hourly_fee"]
     assert "per hour" in refused.value.detail[0]["msg"]

@@ -15,6 +15,25 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import type {
+  AiDisabledOut,
+  AiSettingsOut,
+  AiStatusOut,
+  AvailableScopeOut,
+  EmailConfigOut,
+  GoogleConfigOut,
+  MailchimpImportResultOut,
+  O365ConfigOut,
+  OutboxMessageOut,
+  PrintMailConfigOut,
+  RecentDeliveryOut,
+  StaffTopicOut,
+  StaffWebhookOut,
+  StripeSettingsOut,
+  SubscriberDataOut,
+  SubscriberOut,
+} from '../../core/apiTypes/index.js';
+
 /** The saved settings of each integration, as the server sends them (api/app/integrations/). */
 
 /** The line under a form that says how the last action went. */
@@ -27,227 +46,44 @@ export interface StatusLine {
  * `/api/integrations/email`. Under managed hosting, a city's own administrator is sent only the first
  * group of fields, with `managed`.
  */
-export interface EmailConfig {
-  provider: string;
-  managed?: true;
-  enabled: boolean;
-  configured: boolean;
-  has_password: boolean;
-  smtp_host?: string;
-  smtp_port?: number;
-  smtp_username?: string;
-  sender_email?: string;
-  password_masked?: string;
-  validated_at?: string | null;
-  last_status?: string;
-  updated_by?: string;
-  updated_at?: string | null;
-}
+export type EmailConfig = EmailConfigOut;
 
 /** `/api/integrations/google-cloud`, with the same shorter answer under managed hosting. */
-export interface GoogleConfig {
-  provider: string;
-  managed?: true;
-  enabled: boolean;
-  has_api_key: boolean;
-  project_id?: string;
-  api_key_masked?: string;
-  validated_at?: string | null;
-  last_status?: string;
-  updated_by?: string;
-  updated_at?: string | null;
-}
+export type GoogleConfig = GoogleConfigOut;
 
 /** What every answer about the assistant's settings holds (`DELETE /api/ai/config` sends no more). */
-export interface AiKeys {
-  configured: boolean;
-  gemini_configured: boolean;
-  meta_configured: boolean;
-  model: string;
-  /** The origin of the key of the chosen model. */
-  source: AiKeySource;
-}
-
-export type AiKeySource = 'integrations' | 'env' | 'none';
+export type AiKeys = AiDisabledOut;
 
 /** `PUT /api/ai/config`. */
-export interface AiSaved extends AiKeys {
-  gemini_source: AiKeySource;
-  meta_source: AiKeySource;
-  daily_spend_limit_usd: number;
-  external_search_urls: string[];
-}
+export type AiSaved = AiSettingsOut;
 
 /** `/api/ai/status`. */
-export interface AiStatus extends AiSaved {
-  enabled: boolean;
-  can_configure: boolean;
-  allowed_tools_count: number;
-  available_models: string[];
-  today_spend_usd: number;
-  today_requests: number;
-  /** Null when there is no daily limit. */
-  budget_remaining_usd: number | null;
-}
+export type AiStatus = AiStatusOut;
 
-/** The settings as the screen holds them: the status, brought up to date by later answers. */
-export type AiConfig = AiKeys & Partial<Omit<AiStatus, keyof AiKeys>>;
-
-export interface O365Config {
-  enabled: boolean;
-  tenant_id: string;
-  client_id: string;
-  allowed_domains: string;
-  auto_provision: boolean;
-  default_role: string;
-  has_client_secret: boolean;
-  redirect_uri: string;
-}
+export type O365Config = O365ConfigOut;
 
 /** `/api/integrations/print-mail`, with the same shorter answer under managed hosting. */
-export interface PrintMailConfig {
-  provider: string;
-  managed?: true;
-  enabled: boolean;
-  has_api_key: boolean;
-  vendor?: MailVendor;
-  api_url?: string;
-  from_name?: string;
-  from_address_line1?: string;
-  from_city?: string;
-  from_state?: string;
-  from_zip?: string;
-  address_placement?: string;
-  color?: boolean;
-  api_key_masked?: string;
-  has_webhook_secret?: boolean;
-  webhook_secret_masked?: string;
-  last_status?: string;
-  updated_by?: string;
-  updated_at?: string | null;
-}
+export type PrintMailConfig = PrintMailConfigOut;
 
 export type MailVendor = 'lob' | 'postgrid' | 'custom_webhook';
 
 /** `/api/payments/admin/stripe`. */
-export interface StripeConfig {
-  provider: string;
-  enabled: boolean;
-  has_secret_key: boolean;
-  secret_key_masked: string;
-  publishable_key: string;
-  has_webhook_secret: boolean;
-  webhook_secret_masked: string;
-  currency: string;
-  external_payment_url: string;
-  validated_at: string | null;
-  last_status: string;
-  updated_by: string;
-  updated_at: string | null;
-}
+export type StripeConfig = StripeSettingsOut;
 
-export interface SubscriptionTopic {
-  id: string;
-  module_id: string;
-  label: string;
-  description: string;
-}
+export type SubscriptionTopic = StaffTopicOut;
 
-export interface Subscriber {
-  id: number;
-  email: string;
-  topic: string;
-  topic_label: string;
-  is_active: boolean;
-  /** They asked to stop. Neither active nor unsubscribed: the emailed link was never opened. */
-  unsubscribed: boolean;
-  created_at: string;
-}
+export type Subscriber = SubscriberOut;
 
 /** `/api/subscriptions`. */
-export interface SubscriberData {
-  topics: SubscriptionTopic[];
-  counts: Record<string, number>;
-  subscribers: Subscriber[];
-  total: number;
-  user_count?: number;
-}
+export type SubscriberData = SubscriberDataOut;
 
 /** `POST /api/communications/newsletters/import-csv`. */
-export interface MailchimpImportResult {
-  dry_run: boolean;
-  topic: string;
-  valid: number;
-  new: number;
-  already_subscribed: number;
-  skipped_status: number;
-  invalid: number;
-}
+export type MailchimpImportResult = MailchimpImportResultOut;
 
-export interface Webhook {
-  id: number;
-  name: string;
-  target_url: string;
-  has_secret: boolean;
-  secret_preview: string;
-  events: string[];
-  enabled: boolean;
-  created_by: string;
-  created_at: string;
-  updated_at: string;
-}
+export type Webhook = StaffWebhookOut;
 
-/** A new webhook: the only answer that holds the signing secret. */
-export interface CreatedWebhook extends Webhook {
-  signing_secret: string;
-}
+export type WebhookDelivery = RecentDeliveryOut;
 
-export interface WebhookDelivery {
-  id: number;
-  webhook_id: number;
-  /** Empty in the answer to a test delivery. */
-  webhook_name: string;
-  event_type: string;
-  payload: Record<string, unknown>;
-  status_code: number | null;
-  response_body: string;
-  success: boolean;
-  /** Empty when nothing went wrong. */
-  error_message: string;
-  delivered_at: string;
-}
+export type WebhookEvent = AvailableScopeOut;
 
-export interface WebhookEvent {
-  key: string;
-  label: string;
-}
-
-/** `/api/integrations/webhooks`. Under managed hosting the lists are empty and only counted. */
-export interface WebhookOverview {
-  managed?: true;
-  webhook_count?: number;
-  events: WebhookEvent[];
-  webhooks: Webhook[];
-  recent_deliveries: WebhookDelivery[];
-}
-
-export interface OutboxMessage {
-  id: number;
-  kind: 'email' | 'sms' | 'webhook';
-  subject: string;
-  recipient: string;
-  status: 'pending' | 'failed';
-  attempts: number;
-  last_error: string;
-  created_at: string;
-  /** Null once no further attempt will be made. */
-  next_attempt_at: string | null;
-  can_retry: boolean;
-}
-
-/** `/api/integrations/outbox`. */
-export interface Outbox {
-  waiting: number;
-  failed: number;
-  messages: OutboxMessage[];
-}
+export type OutboxMessage = OutboxMessageOut;

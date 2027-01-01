@@ -15,24 +15,27 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { useState } from 'react';
 import { startCheckout } from '../../../public/startCheckout.js';
 import { useStatusLookup } from '../../../core/useStatusLookup.js';
 import type { ReservationLookup } from '../types.js';
+import type { ReservationLookupOut } from '../../../core/apiTypes/index.js';
 
-/** Looking up a reservation by number, and paying its fee. `busy` is shared with the request form. */
-export function useReservationLookup(setBusy: (busy: boolean) => void) {
-  const lookup = useStatusLookup<ReservationLookup>('/api/calendar/reservations/public-lookup', 'reservation_number');
+/** Looking up a reservation by number, and paying its fee. */
+export function useReservationLookup() {
+  const lookup = useStatusLookup<ReservationLookupOut>('/api/calendar/reservations/public-lookup', 'reservation_number');
+  const [paying, setPaying] = useState(false);
 
   async function payFee(found: ReservationLookup) {
-    setBusy(true);
+    setPaying(true);
     lookup.setError(null);
     try {
       await startCheckout('reservation', found.id, found.reservation_number);
     } catch (err) {
       lookup.setError(err);
-      setBusy(false);
+      setPaying(false);
     }
   }
 
-  return { ...lookup, payFee };
+  return { lookup, paying, payFee };
 }

@@ -22,7 +22,6 @@ import { EMAIL_LENGTH } from '../../core/contactLimits.js';
 
 /** The name, email and title fields of the Add User form. */
 export default function NewUserFields({ form }: { form: NewUserForm }) {
-  const { firstName, setFirstName, lastName, setLastName, email, setEmail, title, setTitle } = form;
   return (
     <>
       <Field label="Email" required>
@@ -30,38 +29,20 @@ export default function NewUserFields({ form }: { form: NewUserForm }) {
           id="new-email"
           type="email" maxLength={EMAIL_LENGTH} autoComplete="email"
           placeholder="e.g. jsmith@city.gov"
-          value={email}
-          onChange={(e) => setEmail(e.target.value)}
+          {...form.register('email')}
         />
       </Field>
       <div className="field">
         <label htmlFor="new-first-name">First Name (optional)</label>
-        <input
-          id="new-first-name"
-          maxLength={100}
-          placeholder="e.g. Jane"
-          value={firstName}
-          onChange={(e) => setFirstName(e.target.value)}
-        />
+        <input id="new-first-name" maxLength={100} placeholder="e.g. Jane" {...form.register('first_name')} />
       </div>
       <div className="field">
         <label htmlFor="new-last-name">Last Name (optional)</label>
-        <input
-          id="new-last-name"
-          maxLength={100}
-          placeholder="e.g. Smith"
-          value={lastName}
-          onChange={(e) => setLastName(e.target.value)}
-        />
+        <input id="new-last-name" maxLength={100} placeholder="e.g. Smith" {...form.register('last_name')} />
       </div>
       <div className="field">
         <label htmlFor="new-title">Department / Title (optional)</label>
-        <input
-          id="new-title"
-          placeholder="e.g. City Engineer, Planning"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-        />
+        <input id="new-title" placeholder="e.g. City Engineer, Planning" {...form.register('title')} />
       </div>
     </>
   );

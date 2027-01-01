@@ -18,12 +18,12 @@ from __future__ import annotations
 
 from datetime import date
 
-from fastapi import HTTPException
 
-from ...civic_time import city_now, clock_in_words
-from ...dates import in_words
-from ...field_errors import field_error
-from ...rows import Conn
+from ...refusals import Conflict, Refusal, TooMany
+from ...values.civic_time import city_now, clock_in_words
+from ...values.dates import in_words
+from ...values.field_errors import field_error
+from ...db.rows import Conn
 from . import queries
 from .city_use import gathering_during, when_text
 
@@ -38,10 +38,10 @@ def parse_hhmm_minutes(raw: str, label: str) -> int:
     clean = (raw or "").strip()
     parts = clean.split(":")
     if len(parts) != 2 or not parts[0].isdigit() or not parts[1].isdigit():
-        raise HTTPException(status_code=400, detail=f"{label} must be HH:MM")
+        raise Refusal(f"{label} must be HH:MM")
     h, m = int(parts[0]), int(parts[1])
     if not (0 <= h <= 23 and 0 <= m <= 59):
-        raise HTTPException(status_code=400, detail=f"{label} must be a valid 24-hour time")
+        raise Refusal(f"{label} must be a valid 24-hour time")
     return h * 60 + m
 
 
@@ -121,18 +121,19 @@ def require_slot_available(
     A full queue does not turn away somebody we know (`known`), so strangers cannot close a facility to residents.
     """
     if not known and queries.count_pending_for_facility(conn, facility_id) >= MAX_PENDING_PER_FACILITY:
-        raise HTTPException(status_code=429, detail="Too many pending reservation requests for this facility; sign in with a confirmed email address, or try again later")
+        raise TooMany(
+            "Too many pending reservation requests for this facility; sign in with a confirmed email address, or try again later",
+        )
     if queries.count_pending_from(conn, email.strip(), phone.strip()) >= MAX_PENDING_PER_REQUESTER:
-        raise HTTPException(status_code=429, detail="You already have the maximum number of pending reservation requests")
+        raise TooMany("You already have the maximum number of pending reservation requests")
     if client_key:
         waiting = queries.count_pending_from_client(conn, facility_id, client_key)
         if waiting["here"] >= MAX_PENDING_PER_CLIENT or waiting["anywhere"] >= MAX_PENDING_PER_CLIENT_ANYWHERE:
-            raise HTTPException(
-                status_code=429,
-                detail="Many facility requests from your internet connection are already waiting. Please try again later or contact city hall.",
+            raise TooMany(
+                "Many facility requests from your internet connection are already waiting. Please try again later or contact city hall.",
             )
     conflict = find_reservation_conflict(
         conn, facility_id, ev_date, rental_mode, start_time, end_time, include_pending=True, include_number=staff
     )
     if conflict:
-        raise HTTPException(status_code=409, detail=f"{facility_name} {conflict[1]}")
+        raise Conflict(f"{facility_name} {conflict[1]}")

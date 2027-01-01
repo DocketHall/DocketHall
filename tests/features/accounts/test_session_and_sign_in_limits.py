@@ -54,7 +54,7 @@ def _register(api_app, **extra):
 
 @pytest.fixture()
 def outbox(monkeypatch):
-    from app import mail
+    from app.messages import mail
 
     sent = []
     monkeypatch.setenv("APP_BASE_URL", "http://localhost:8080")
@@ -67,7 +67,7 @@ def _token(body):
 
 @pytest.fixture()
 def rate_limits(monkeypatch):
-    from app import rate_limit
+    from app.limits import rate_limit
 
     monkeypatch.setattr(rate_limit, "is_rate_limiting_enabled", lambda: True)
     rate_limit.rate_limiter.reset()
@@ -281,18 +281,18 @@ def test_sso_auto_provisioning_needs_a_domain_list(admin_client):
 
 
 def test_platform_token_with_non_ascii_characters_is_refused(monkeypatch):
-    from app import tenancy
-    from fastapi import HTTPException
+    from app.refusals import Refusal
+    from app.tenancy import hosted_cities
 
     monkeypatch.setenv("PLATFORM_ADMIN_TOKEN", "expected")
-    with pytest.raises(HTTPException) as exc:
-        tenancy._require_platform_token("caf\u00e9")
+    with pytest.raises(Refusal) as exc:
+        hosted_cities._require_platform_token("caf\u00e9")
     assert exc.value.status_code == 403
 
 
 @pytest.mark.parametrize("address", ["https://city.example.gov", "http://localhost:8080", ""])
 def test_the_public_development_key_is_used_only_when_asked_for(monkeypatch, address):
-    from app import crypto
+    from app.credentials import crypto
 
     for var in ("SECRETS_ENCRYPTION_KEY", "SECRETS_ENCRYPTION_KEY_FILE", "SESSION_SECRET", "SESSION_SECRET_FILE",
                 "DOCKETHALL_TEST_PG", "DEMO_MODE", "ENVIRONMENT", "MANAGED_HOSTING", "ALLOW_DEV_ENCRYPTION_KEY"):

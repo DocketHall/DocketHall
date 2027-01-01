@@ -21,7 +21,7 @@ Each checks the request and the permission, and records staff changes. The rules
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import Response
 
-from ....audit import record_audit
+from ....audit import record_event
 from ....auth.config import require_not_demo_mode
 from ....auth.sessions import current_user, in_person, require_permission
 from .answers import ClosedFormOut, FormReceiptOut, PublicFormOut
@@ -29,7 +29,8 @@ from ....registry import require_public_card_enabled
 from . import answering, definitions, submissions
 from .models import FormIn, FormPatch, FormSubmitIn, SubmissionPatch
 from ....pdf.file_names import named_for_title
-from ....words import in_sentence
+from ....answers import DeletedOut
+from .staff_answers import StaffFormOut, FormSubmissionOut, SavedSubmissionOut
 
 router = APIRouter(prefix="/api/forms", tags=["forms"])
 
@@ -61,34 +62,33 @@ def submit_public_form(form_id: int, body: FormSubmitIn, request: Request):
     return answering.submit(form_id, body, in_person(current_user(request)), request=request)
 
 
-@router.get("")
+@router.get("", response_model=list[StaffFormOut], response_model_exclude_unset=True)
 def list_all_forms(_: dict = Depends(require_permission("forms.manage"))):
     return definitions.all_forms()
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, response_model=StaffFormOut, response_model_exclude_unset=True)
 def create_form(body: FormIn, user: dict = Depends(require_permission("forms.manage"))):
     require_not_demo_mode("Creating forms")
-    form = definitions.create(body, user["username"])
-    record_audit(user["username"], "form.create", "city_forms", form["id"], f"Created form '{form['title']}'")
-    return form
+    # audit-exempt: definitions.create calls record_audit()
+    return definitions.create(body, user["username"])
 
 
-@router.patch("/{form_id}")
+@router.patch("/{form_id}", response_model=StaffFormOut, response_model_exclude_unset=True)
 def update_form(form_id: int, body: FormPatch, user: dict = Depends(require_permission("forms.manage"))):
     # audit-exempt: definitions.update calls record_audit()
     return definitions.update(form_id, body, user)
 
 
-@router.delete("/{form_id}")
+@router.delete("/{form_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_form(form_id: int, user: dict = Depends(require_permission("forms.manage"))):
     require_not_demo_mode("Deleting forms")
-    title = definitions.delete(form_id)
-    record_audit(user["username"], "form.delete", "city_forms", form_id, f"Deleted form #{form_id}: {title}")
+    # audit-exempt: delete calls record_audit()
+    definitions.delete(form_id, user["username"])
     return {"deleted": True, "id": form_id}
 
 
-@router.get("/{form_id}/submissions")
+@router.get("/{form_id}/submissions", response_model=list[FormSubmissionOut], response_model_exclude_unset=True)
 def list_form_submissions(
     response: Response,
     form_id: int,
@@ -99,23 +99,22 @@ def list_form_submissions(
     return submissions.page_of(form_id, response, limit, offset)
 
 
-@router.patch("/submissions/{sub_id}")
+@router.patch("/submissions/{sub_id}", response_model=SavedSubmissionOut, response_model_exclude_unset=True)
 def update_submission(sub_id: int, body: SubmissionPatch, user: dict = Depends(require_permission("forms.manage"))):
     require_not_demo_mode("Updating form submissions")
-    changed = submissions.update(sub_id, body)
-    record_audit(user["username"], "form.submission_update", "city_form_submissions", str(sub_id), f"Updated submission #{sub_id} ({in_sentence('form_response_status', changed['status'])})")
-    return changed
+    # audit-exempt: update calls record_audit()
+    return submissions.update(sub_id, body, user["username"])
 
 
-@router.get("/{form_id}/submissions.csv")
+@router.get("/{form_id}/submissions.csv", response_class=Response)
 def export_submissions_csv(form_id: int, user: dict = Depends(require_permission("forms.manage"))):
     return submissions.as_csv(form_id, user["username"])
 
 
-@router.get("/submissions/{sub_id}/pdf")
+@router.get("/submissions/{sub_id}/pdf", response_class=Response)
 def get_submission_pdf(sub_id: int, user: dict = Depends(require_permission("forms.manage"))):
     content, title = submissions.as_pdf(sub_id)
-    record_audit(
+    record_event(
         user["username"],
         "form.submission_pdf",
         "city_form_submissions",

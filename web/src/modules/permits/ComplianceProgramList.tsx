@@ -36,13 +36,13 @@ const canIssueAnyway = (p: ComplianceProgram, me: Viewer) => isAdministrator(me)
 
 interface RowHandlers {
   me?: Viewer;
-  load: () => Promise<unknown>;
+  reload: () => Promise<unknown>;
   onRecord: (program: ComplianceProgram) => void;
   onEdit: (program: ComplianceProgram) => void;
   onIssueAnyway: (program: ComplianceProgram) => void;
 }
 
-function ComplianceProgramRow({ p, me, load, onRecord, onEdit, onIssueAnyway }: RowHandlers & { p: ComplianceProgram }) {
+function ComplianceProgramRow({ p, me, reload, onRecord, onEdit, onIssueAnyway }: RowHandlers & { p: ComplianceProgram }) {
   return (
     <tr>
       <td>
@@ -108,7 +108,7 @@ function ComplianceProgramRow({ p, me, load, onRecord, onEdit, onIssueAnyway }: 
             aria-label={`Delete compliance program for ${p.property_address}`}
             onClick={async () => {
               await api(`/api/permits/compliance-programs/${p.id}`, { method: 'DELETE' });
-              await load();
+              await reload();
             }}
           >
             Delete
@@ -129,7 +129,7 @@ interface ComplianceProgramListProps extends RowHandlers {
 }
 
 export default function ComplianceProgramList({
-  items, me, filter, setFilter, loading, loadError, load, onRecord, onEdit, onIssueAnyway,
+  items, me, filter, setFilter, loading, loadError, reload, onRecord, onEdit, onIssueAnyway,
 }: ComplianceProgramListProps) {
   return (
     <div className="card">
@@ -158,7 +158,7 @@ export default function ComplianceProgramList({
       </div>
 
       {loadError ? (
-        <LoadError message={loadError} onRetry={load} />
+        <LoadError message={loadError} onRetry={reload} />
       ) : loading ? (
         <p role="status" className="muted">Loading…</p>
       ) : items.length === 0 ? (
@@ -177,7 +177,7 @@ export default function ComplianceProgramList({
           </thead>
           <tbody>
             {items.map((p) => (
-              <ComplianceProgramRow key={p.id} p={p} me={me} load={load} onRecord={onRecord} onEdit={onEdit} onIssueAnyway={onIssueAnyway} />
+              <ComplianceProgramRow key={p.id} p={p} me={me} reload={reload} onRecord={onRecord} onEdit={onEdit} onIssueAnyway={onIssueAnyway} />
             ))}
           </tbody>
         </DataTable>

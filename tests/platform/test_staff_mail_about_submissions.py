@@ -98,12 +98,12 @@ def test_two_submissions_send_two_emails(public):
 
 @pytest.mark.parametrize("shared", ["true", "false"])
 def test_a_flood_from_one_visitor_does_not_hide_the_next_visitor(public, monkeypatch, shared):
-    from app.rate_limit import rate_limiter
+    from app.limits.rate_limit import rate_limiter
 
     monkeypatch.setenv("SHARED_RATE_LIMIT", shared)
     limit_visitors(monkeypatch)
     rate_limiter.reset()
-    monkeypatch.setattr("app.public_limits._STAFF_MAILS_PER_KIND", 7)
+    monkeypatch.setattr("app.limits.public_limits._STAFF_MAILS_PER_KIND", 7)
     waiting, counts = public.waiting(), []
     for address, times in (("198.51.100.7", 6), ("198.51.100.8", 1), ("198.51.100.9", 1), ("198.51.100.10", 1)):
         from_address(monkeypatch, address)

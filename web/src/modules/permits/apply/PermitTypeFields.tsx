@@ -15,17 +15,17 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
 import Field from '../../../core/Field.jsx';
 import { documentChecklist } from './missingDocuments.js';
 import type { Catalog, PermitType, PermitUse } from '../detailTypes.js';
-import type { ApplicationForm } from './useApplicationFields.js';
+import type { Application, ApplicationForm } from './application.js';
 import type { Labels } from './applicationLabels.js';
 
-export function TypeAndUseSelects({ catalog, form, labels, availableUses }: {
-  catalog: Catalog; form: ApplicationForm; labels: Labels; availableUses: PermitUse[];
+export function TypeAndUseSelects({ catalog, form, answers, labels, availableUses }: {
+  catalog: Catalog; form: ApplicationForm; answers: Application; labels: Labels; availableUses: PermitUse[];
 }) {
-  const { typeId, useId, setTypeId, setUseId } = form;
+  // These follow their values, as their choices can arrive later.
+  const { permit_type_id: typeId, permit_use_id: useId } = answers;
   return (
     <>
       <Field label={labels.permit_type_id} required>
@@ -35,9 +35,9 @@ export function TypeAndUseSelects({ catalog, form, labels, availableUses }: {
           value={typeId}
           onChange={(e) => {
             const nextType = e.target.value;
-            setTypeId(nextType);
+            form.set('permit_type_id', nextType);
             const typeUses = (catalog.uses || []).filter(u => String(u.permit_type_id) === nextType);
-            setUseId(typeUses.length === 1 ? String(typeUses[0].id) : '');
+            form.set('permit_use_id', typeUses.length === 1 ? String(typeUses[0].id) : '');
           }}
         >
           <option value="">Choose a permit type…</option>
@@ -47,7 +47,7 @@ export function TypeAndUseSelects({ catalog, form, labels, availableUses }: {
         </select>
       </Field>
       <Field label={labels.permit_use_id} required>
-        <select id="permit-use-sel" name="permit_use_id" value={useId} disabled={!typeId} onChange={(e) => setUseId(e.target.value)}>
+        <select id="permit-use-sel" name="permit_use_id" value={useId} disabled={!typeId} onChange={(e) => form.set('permit_use_id', e.target.value)}>
           <option value="">{typeId ? 'Choose what the permit is for…' : 'Choose a permit type first'}</option>
           {availableUses.map(u => (
             <option key={u.id} value={u.id}>{u.name}{u.charged_cents == null && u.fee_text ? ` (${u.fee_text})` : ''}</option>

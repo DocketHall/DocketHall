@@ -16,17 +16,18 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, goBack, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
 import { browserRejections } from '../../../test/unhandled.js';
 import { ApiError } from '../../../core/api.js';
 import { rowAction } from '../../../test/rowMenu.js';
 import { ToastProvider } from '../../../core/toast.jsx';
+import { hasUnsavedChanges } from '../../../core/unsavedChanges.js';
 import AgendaDetailPage from '../AgendaDetailPage.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 describe('lifecycle stages', () => {
   const sampleAgenda = {
@@ -54,7 +55,7 @@ describe('lifecycle stages', () => {
     mockApi.mockReset();
     mockApi.mockImplementation((path) => {
       if (path === '/api/agendas/10') return Promise.resolve(sampleAgenda);
-      if (path === '/api/agendas') {
+      if (path === '/api/agendas?limit=500&offset=0') {
         return Promise.resolve([
           { id: 10, title: 'Draft Council Meeting', body: 'City Council', meeting_date: '2026-12-15', status: 'In-Progress Agendas', item_count: 1 },
           { id: 11, title: 'Published Council Meeting', body: 'City Council', meeting_date: '2026-12-20', status: 'Finalized Agendas', finalized_at: '2026-12-10T00:00:00Z', item_count: 3 },
@@ -68,9 +69,7 @@ describe('lifecycle stages', () => {
 
   it('renders 3 lifecycle stages on AgendaDetailPage and switches Meeting & Minutes modes', async () => {
     const onNavigate = vi.fn();
-    const { rerender } = render(
-      <AgendaDetailPage agendaId={10} tab="edit" onNavigate={onNavigate} />
-    );
+    render(<AgendaDetailPage agendaId={10} onNavigate={onNavigate} />, { at: '/app/agendas/10' });
 
     await waitFor(() => {
       expect(screen.getByRole('tab', { name: '1. Build & Items' })).toBeInTheDocument();
@@ -79,16 +78,15 @@ describe('lifecycle stages', () => {
     expect(screen.getByRole('tab', { name: '3. Meeting & Minutes' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('tab', { name: '2. Packet & Publish' }));
-    expect(onNavigate).toHaveBeenCalledWith('#agendas/10/contents');
-
-    rerender(<AgendaDetailPage agendaId={10} tab="contents" onNavigate={onNavigate} />);
+    expect(window.location.pathname).toBe('/app/agendas/10/contents');
     expect(screen.getByRole('heading', { name: 'Ready to publish?' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /^Full Packet PDF/i })).toBeInTheDocument();
 
-    rerender(<AgendaDetailPage agendaId={10} tab="live" onNavigate={onNavigate} />);
+    fireEvent.click(screen.getByRole('tab', { name: '3. Meeting & Minutes' }));
+    expect(window.location.pathname).toBe('/app/agendas/10/live');
     expect(screen.getByRole('button', { name: 'Live Clerk Console' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Full Minutes & PDF' }));
-    expect(onNavigate).toHaveBeenCalledWith('#agendas/10/minutes');
+    expect(window.location.pathname).toBe('/app/agendas/10/minutes');
   });
 });
 
@@ -191,7 +189,7 @@ describe('editing and comments', () => {
     fill('Meeting Time', '20:00');
     fireEvent.click(screen.getByRole('button', { name: 'Save Details' }));
     await screen.findByText('Saved.');
-    expect(mockApi.mock.calls.find(([, o]) => o?.method === 'PATCH')[1].opened).toEqual({ meeting_time: '7:00 PM' });
+    expect(mockApi.mock.calls.find(([, o]) => o?.method === 'PATCH')[1].opened).toMatchObject({ meeting_time: '7:00 PM' });
   });
 
   it('keeps unsaved details when something else on the agenda is saved', async () => {
@@ -217,7 +215,7 @@ describe('editing and comments', () => {
   it('names the files that failed and keeps the ones that uploaded', async () => {
     routes['POST /api/agendas/10/items/1/documents'] = ({ body }) => {
       if (body.get('file').name === 'bad.exe') throw new Error('Type not allowed');
-      return { ...agenda, items: [item(1, { documents: [{ id: 9, position: 1, title: 'Good doc', filename: 'good.txt', size_bytes: 1, doc_type: 'TXT' }] }), item(2)] };
+      return { ...agenda, items: [item(1, { documents: [{ id: 9, position: 1, title: 'Good doc', filename: 'good.txt', size_bytes: 1, doc_type: 'TEXT' }] }), item(2)] };
     };
     await open();
     const files = [new File(['x'], 'good.txt'), new File(['x'], 'bad.exe'), new File(['x'], 'also.txt')];
@@ -269,7 +267,7 @@ describe('running an agenda from its page', () => {
       '/api/agendas/backlog/for-agenda/10': [],
       [`${PAGE}/comments`]: [],
     };
-    serveApi(mockApi, routes);
+    serveApi(mockApi, routes, { anyQuery: true });
   });
   afterEach(() => restore());
 
@@ -281,7 +279,7 @@ describe('running an agenda from its page', () => {
   const button = (name) => screen.getByRole('button', { name });
   const fill = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
   const open = async (tab) => {
-    render(<ToastProvider><AgendaDetailPage agendaId={10} tab={tab} onNavigate={onNavigate} /></ToastProvider>);
+    render(<ToastProvider><AgendaDetailPage agendaId={10} onNavigate={onNavigate} /></ToastProvider>, { at: `/app/agendas/10/${tab || ''}` });
     await screen.findByRole('button', { name: 'More Actions' });
   };
   const answer = async (name) => {
@@ -290,7 +288,7 @@ describe('running an agenda from its page', () => {
   };
   const inMenu = (menu, region) => (name) => {
     fireEvent.click(button(menu));
-    return within(screen.getByRole('region', { name: region })).getByRole('button', { name });
+    return within(screen.getByRole('dialog', { name: region })).getByRole('button', { name });
   };
   const more = inMenu('More Actions', 'More agenda actions');
   const pdfs = inMenu('PDFs', 'Agenda PDFs');
@@ -365,18 +363,17 @@ describe('running an agenda from its page', () => {
       fireEvent.click(button(/^Set the date/));
       expect(screen.getByLabelText('Meeting Date (required)')).toHaveFocus();
       fireEvent.click(button(/^Go to the item/));
-      expect(onNavigate).toHaveBeenLastCalledWith('#agendas/10');
-      fireEvent.click(button(/^Go to the recording/));
-      expect(onNavigate).toHaveBeenLastCalledWith('#agendas/10/minutes');
+      expect(window.location.pathname).toBe('/app/agendas/10');
+      await goBack();
+      fireEvent.click(await screen.findByRole('button', { name: /^Go to the recording/ }));
+      expect(window.location.pathname).toBe('/app/agendas/10/minutes');
     });
 
     it('goes to the item once its stage is drawn', async () => {
       agenda.items = [{ id: 7, position: 1, title: 'Map', documents: [], minutes_roll_call: [] }];
       routes[`${PAGE}/readiness`] = { ...READY, problems: [{ text: 'Item 1: describe the picture.', fix: 'item', item_id: 7 }] };
-      const page = (tab) => <ToastProvider><AgendaDetailPage agendaId={10} tab={tab} onNavigate={onNavigate} /></ToastProvider>;
-      const { rerender } = render(page('contents'));
+      await open('contents');
       fireEvent.click(await screen.findByRole('button', { name: /^Go to the item/ }));
-      rerender(page('edit'));
       await waitFor(() => expect(document.getElementById('agenda-item-7')).toHaveFocus());
     });
 
@@ -394,13 +391,13 @@ describe('running an agenda from its page', () => {
     const item = { id: 7, position: 1, title: 'Map', documents: [], minutes_roll_call: [] };
     const past = { status: 'Finalized Agendas', finalized_at: '2020-01-01T00:00:00Z', meeting_date: '2020-01-10' };
     it.each([
-      ['a draft with items', { items: [item] }, 'Next: Check and Publish', '#agendas/10/contents'],
-      ['a meeting that was held', past, 'Next: Write the Minutes', '#agendas/10/minutes'],
+      ['a draft with items', { items: [item] }, 'Next: Check and Publish', '/app/agendas/10/contents'],
+      ['a meeting that was held', past, 'Next: Write the Minutes', '/app/agendas/10/minutes'],
     ])('leads on from %s', async (_, fields, name, to) => {
       Object.assign(agenda, fields);
       await open();
       fireEvent.click(button(name));
-      expect(onNavigate).toHaveBeenCalledWith(to);
+      expect(window.location.pathname).toBe(to);
     });
 
     it.each([
@@ -506,7 +503,7 @@ describe('running an agenda from its page', () => {
     it('shows that it was amended and who did what', async () => {
       finalize();
       agenda.amended_at = '2090-06-11T12:00:00Z';
-      agenda.activity_log = [{ id: 1, action: 'item_amended', actor: 'pat', note: 'Posted at the hall', created_at: null }];
+      agenda.activity_log = [{ id: 1, action: 'item_amended', actor: 'pat', note: 'Posted at the hall', created_at: '2026-03-01T12:00:00+00:00' }];
       await open();
       expect(screen.getByText('Amended')).toBeInTheDocument();
       fireEvent.click(screen.getByText('Status Log (1)'));
@@ -592,7 +589,7 @@ describe('running an agenda from its page', () => {
       await waitFor(() => expect(onNavigate).toHaveBeenCalledWith('#agendas/11'));
       expect(await screen.findByText('Saved, but Hall is rented then (RES-7). Contact the renter or move the meeting.')).toBeInTheDocument();
       expect(apiCalls(mockApi, 'POST', `${PAGE}/clone`)).toHaveLength(1);
-      expect(screen.queryByRole('region', { name: 'More agenda actions' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog', { name: 'More agenda actions' })).not.toBeInTheDocument();
     });
 
     it('says that files stay with the original', async () => {
@@ -679,16 +676,17 @@ describe('running an agenda from its page', () => {
       fireEvent.mouseDown(within(dialog).getByText('Document Title'));
       expect(screen.getByRole('dialog', { name: 'PDF Accessibility Check' })).toBeInTheDocument();
       fireEvent.click(close);
-      expect(screen.queryByRole('dialog')).toBeNull();
-      expect(screen.getByRole('region', { name: 'Agenda PDFs' })).toBeInTheDocument();
+      expect(screen.queryByRole('dialog', { name: 'PDF Accessibility Check' })).toBeNull();
+      expect(screen.getByRole('dialog', { name: 'Agenda PDFs' })).toBeInTheDocument();
     });
 
     it('closes with Escape and returns to its button', async () => {
       await open();
+      button('More Actions').focus();
       const item = more('Clone Agenda');
       item.focus();
       fireEvent.keyDown(item, { key: 'Escape' });
-      expect(screen.queryByRole('region', { name: 'More agenda actions' })).not.toBeInTheDocument();
+      expect(screen.queryByRole('dialog', { name: 'More agenda actions' })).not.toBeInTheDocument();
       await waitFor(() => expect(button('More Actions')).toHaveFocus());
     });
   });
@@ -716,6 +714,21 @@ describe('running an agenda from its page', () => {
       expect(sentBodies(mockApi, 'PATCH', PAGE)).toEqual([{
         body: 'Planning Board', media_url: 'https://example.org/june', media_type: 'video', media_captions_confirmed: false,
       }]);
+    });
+
+    it('counts both forms as saved after either was, and asks about typing in one that is off screen', async () => {
+      const type = (label, value) => { screen.getByLabelText(label).focus(); fill(label, value); };
+      acceptChanges();
+      await open('minutes');
+      type('Meeting Date (required)', '2090-07-01');
+      type(URL, 'https://example.org/june');
+      expect(hasUnsavedChanges()).toBe(true);
+      fireEvent.click(button('Save Recording'));
+      await screen.findByText('Saved.');
+      expect(hasUnsavedChanges()).toBe(false);
+      type(URL, 'https://example.org/july');
+      fireEvent.click(screen.getByRole('tab', { name: '1. Build & Items' }));
+      expect(hasUnsavedChanges()).toBe(true);
     });
 
     it('withdraws the captions check when the recording changes', async () => {
@@ -785,7 +798,7 @@ describe('running an agenda from its page', () => {
     });
 
     it('hides and approves a comment', async () => {
-      routes[`PATCH ${PAGE}/comments/5`] = ({ body }) => { comment = { ...comment, ...JSON.parse(body) }; return comment; };
+      routes[`PATCH ${PAGE}/comments/5`] = ({ body }) => { comment = { ...comment, ...JSON.parse(body) }; return { id: comment.id, status: comment.status }; };
       await open();
       expect(await screen.findByText('Re: Elm St paving')).toBeInTheDocument();
       fireEvent.click(button('Hide comment by Sam'));

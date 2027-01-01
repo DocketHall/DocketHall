@@ -17,10 +17,12 @@
 
 
 import { withTold } from '../../../core/mailStatus.js';
-import React from 'react';
+import { useState } from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import { api, formatMoney } from '../../../core/api.js';
-import type { PermitDetail, ShowToast } from '../detailTypes.js';
+import { useToast } from '../../../core/toast.jsx';
+import type { PermitDetail } from '../detailTypes.js';
+import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
 /** What a certificate does not wait for, but staff should know before they give one out. */
 function openAtCertificate(permit: PermitDetail) {
@@ -33,9 +35,11 @@ function openAtCertificate(permit: PermitDetail) {
 }
 
 /** Shown once every inspection of an issued permit has passed, the final one included. */
-export default function CloseoutNotice({ permit, inspectionsEnabled = true, busy, setBusy, onUpdated, showToast }: {
-  permit: PermitDetail; inspectionsEnabled?: boolean; busy: boolean; setBusy: (busy: boolean) => void; onUpdated: (permit: PermitDetail) => void; showToast: ShowToast;
+export default function CloseoutNotice({ permit, inspectionsEnabled = true, onUpdated }: {
+  permit: PermitDetail; inspectionsEnabled?: boolean; onUpdated: (permit: PermitDetail) => void;
 }) {
+  const showToast = useToast();
+  const [busy, setBusy] = useState(false);
   const escrowBalance = Number(permit.fee_summary?.escrow_held_cents || 0) / 100;
   if (!inspectionsEnabled || permit.closing_inspection_issues?.length) return null;
   const open = openAtCertificate(permit);
@@ -58,7 +62,7 @@ export default function CloseoutNotice({ permit, inspectionsEnabled = true, busy
         onClick={async () => {
           setBusy(true);
           try {
-            const updated = await api<PermitDetail>(`/api/permits/${permit.id}`, {
+            const updated = await api<PermitDetailOut>(`/api/permits/${permit.id}`, {
               method: 'PATCH',
               body: JSON.stringify({ status: 'closed' }),
             });

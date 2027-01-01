@@ -21,18 +21,6 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 
 
-@pytest.fixture
-def one_connection(api_client, monkeypatch):
-    """The busiest moment there can be: every other connection is taken."""
-    from app import db
-
-    before = db._raw_pool.min_size, db._raw_pool.max_size
-    monkeypatch.setattr(db._raw_pool, "timeout", 3)
-    db._raw_pool.resize(1, 1)
-    yield
-    db._raw_pool.resize(*before)
-
-
 @pytest.mark.parametrize("path", [
     "/api/calendar/public", "/api/public/search?q=water", "/api/public/transparency", "/api/public/performance",
     "/api/permits/public/catalog", "/api/calendar/facilities/public", "/api/calendar/spots/public",

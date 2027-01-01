@@ -16,21 +16,28 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
+import { useWatch } from 'react-hook-form';
 import { publicFetch } from '../../core/publicFetch.js';
-import type { ChangeEvent, FormEvent } from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
+import Form from '../../core/Form.jsx';
 import FormError from '../../core/FormError.jsx';
+import { NOT_SENT, useAppForm } from '../../core/form.js';
 import { remainingCents } from '../../core/billPayments.js';
 import { formatCents } from '../../core/money.js';
 import ContactHint from '../../core/ContactHint.jsx';
-import { loadKnownContact, useLateContact, fillBlanks, saveKnownContact } from '../../core/contactPrefill.js';
+import { loadKnownContact, saveKnownContact, useLateContact } from '../../core/contactPrefill.js';
 import { ApiError, validationError } from '../../core/http.js';
 import type { PublicBill } from './types.js';
 import { EMAIL_LENGTH, PHONE_LENGTH } from '../../core/contactLimits.js';
+import type { PublicBillOut } from '../../core/apiTypes/index.js';
 
 /** What the person says, by the name of its field. */
 type Answers = Record<'reason' | 'contact_email' | 'contact_phone', string>;
+
+const trimmed = ({ reason, contact_email, contact_phone }: Answers): Answers => ({
+  reason: reason.trim(), contact_email: contact_email.trim(), contact_phone: contact_phone.trim(),
+});
 
 /** One answer, with a way back to its field. */
 function Answer({ label, value, onChange = undefined }: { label: string; value: string; onChange?: () => void }) {
@@ -60,64 +67,50 @@ export default function ContestCitation({ bill, verify, me = null, onClose, onCo
   onClose: () => void;
   onContested: (bill: PublicBill) => void;
 }) {
-  const [answers, setAnswers] = useState<Answers>(() => {
-    const { email, phone } = loadKnownContact(me);
-    return { reason: '', contact_email: email, contact_phone: phone };
-  });
-  useLateContact(me, ({ email, phone }) => setAnswers((typed) => fillBlanks(typed, { contact_email: email, contact_phone: phone })));
+  const [known] = useState(() => loadKnownContact(me));
   // `field` is the answer to change, when the form is opened again for one.
   const [{ step, field }, setView] = useState({ step: 'form', field: '' });
-  const [error, setError] = useState<unknown>(null);
-  const [sending, setSending] = useState(false);
+  const form = useAppForm({
+    values: { reason: '', contact_email: known.email, contact_phone: known.phone },
+    // The first press only shows the answers to check.
+    send: async (values) => {
+      const answers = trimmed(values);
+      if (!answers.reason) throw validationError([{ loc: ['body', 'reason'], msg: 'Say why you are contesting the citation' }]);
+      if (step === 'form') {
+        setView({ step: 'check', field: '' });
+        return NOT_SENT;
+      }
+      try {
+        return await publicFetch<PublicBillOut>('/api/payments/public/bills/contest', {
+          body: { reference_number: bill.reference_number, verify, ...answers }, fallback: 'Your request could not be sent.',
+        });
+      } catch (err) {
+        // A refused answer is marked on its field.
+        if (err instanceof ApiError && Array.isArray(err.detail)) setView({ step: 'form', field: '' });
+        throw err;
+      }
+    },
+    done: (updated, values) => {
+      const answers = trimmed(values);
+      saveKnownContact({ email: answers.contact_email, phone: answers.contact_phone });
+      onContested(updated);
+    },
+  });
+  useLateContact(me, ({ email, phone }) => form.prefill({ contact_email: email, contact_phone: phone }));
+  const [reason, email, phone] = useWatch({ control: form.control, name: ['reason', 'contact_email', 'contact_phone'] });
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const formRef = useRef<HTMLFormElement>(null);
 
   // FormError moves focus itself when an answer was refused.
-  const hasError = Boolean(error);
+  const hasError = Boolean(form.error);
   useEffect(() => {
     if (hasError) return;
-    const control = field && formRef.current?.elements.namedItem(field);
+    const control = field && headingRef.current?.closest('form')?.elements.namedItem(field);
     (control instanceof HTMLElement ? control : headingRef.current)?.focus();
   }, [step, field, hasError]);
 
-  const set = (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const { name, value } = e.target;
-    setAnswers((prev) => ({ ...prev, [name]: value }));
-  };
-  const trimmed: Answers = {
-    reason: answers.reason.trim(),
-    contact_email: answers.contact_email.trim(),
-    contact_phone: answers.contact_phone.trim(),
-  };
-
   const change = (name: keyof Answers) => () => {
-    setError(null);
+    form.setError(null);
     setView({ step: 'form', field: name });
-  };
-
-  const check = (e: FormEvent) => {
-    e.preventDefault();
-    const problem = trimmed.reason ? null : validationError([{ loc: ['body', 'reason'], msg: 'Say why you are contesting the citation' }]);
-    setError(problem);
-    if (!problem) setView({ step: 'check', field: '' });
-  };
-
-  const send = async () => {
-    if (sending) return;
-    setSending(true);
-    setError(null);
-    try {
-      const data = await publicFetch('/api/payments/public/bills/contest', {
-        body: { reference_number: bill.reference_number, verify, ...trimmed }, fallback: 'Your request could not be sent.',
-      });
-      saveKnownContact({ email: trimmed.contact_email, phone: trimmed.contact_phone });
-      onContested(data);
-    } catch (err) {
-      // A refused answer is marked on its field.
-      if (err instanceof ApiError && Array.isArray(err.detail)) setView({ step: 'form', field: '' });
-      setError(err);
-      setSending(false);
-    }
   };
 
   if (step === 'check') {
@@ -128,42 +121,41 @@ export default function ContestCitation({ bill, verify, me = null, onClose, onCo
         <dl className="contest-answers">
           <Answer label="Citation" value={`${bill.reference_number}${bill.description ? `, ${bill.description}` : ''}`} />
           <Answer label="Amount owed" value={`${formatCents(remainingCents(bill))}`} />
-          <Answer label="Reason" value={trimmed.reason} onChange={change('reason')} />
-          <Answer label="Email" value={trimmed.contact_email} onChange={change('contact_email')} />
-          <Answer label="Phone" value={trimmed.contact_phone} onChange={change('contact_phone')} />
+          <Answer label="Reason" value={reason.trim()} onChange={change('reason')} />
+          <Answer label="Email" value={email.trim()} onChange={change('contact_email')} />
+          <Answer label="Phone" value={phone.trim()} onChange={change('contact_phone')} />
         </dl>
-        <FormError error={error} />
+        <FormError error={form.error} />
         <div className="form-actions">
-          <BusyButton type="button" className="btn primary" busy={sending} onClick={send}>{sending ? 'Sending…' : 'Send Request'}</BusyButton>
-          <BusyButton type="button" className="btn" busy={sending} onClick={onClose}>Cancel</BusyButton>
+          <BusyButton type="button" className="btn primary" busy={form.busy} onClick={() => form.submit()}>{form.busy ? 'Sending…' : 'Send Request'}</BusyButton>
+          <BusyButton type="button" className="btn" busy={form.busy} onClick={onClose}>Cancel</BusyButton>
         </div>
       </div>
     );
   }
 
   return (
-    <form ref={formRef} className="form-stack" onSubmit={check}>
+    <Form of={form} className="form-stack">
       <h2 ref={headingRef} tabIndex={-1}>Contest Citation {bill.reference_number}</h2>
       <Field label="Reason for Contest / Hearing Request" hint="Say why you are contesting this citation, or that you want a formal hearing." required>
-        <textarea name="reason" maxLength={2000} value={answers.reason} onChange={set} />
+        <textarea maxLength={2000} {...form.register('reason')} />
       </Field>
       <fieldset className="form-section">
         <legend>How can the city reach you?</legend>
         <ContactHint />
         <div className="field-row">
           <Field label="Email">
-            <input name="contact_email" type="email" autoComplete="email" maxLength={EMAIL_LENGTH} value={answers.contact_email} onChange={set} />
+            <input type="email" autoComplete="email" maxLength={EMAIL_LENGTH} {...form.register('contact_email')} />
           </Field>
           <Field label="Phone">
-            <input name="contact_phone" type="tel" autoComplete="tel" maxLength={PHONE_LENGTH} value={answers.contact_phone} onChange={set} />
+            <input type="tel" autoComplete="tel" maxLength={PHONE_LENGTH} {...form.register('contact_phone')} />
           </Field>
         </div>
       </fieldset>
-      <FormError error={error} />
       <div className="form-actions">
         <BusyButton type="submit" className="btn primary" busy={false}>Continue</BusyButton>
         <button type="button" className="btn" onClick={onClose}>Cancel</button>
       </div>
-    </form>
+    </Form>
   );
 }

@@ -17,10 +17,10 @@
 
 import { formatMoney } from '../../../core/api.js';
 import type { LedgerConfig } from './constants.js';
-import type { LedgerReport } from './usePermitReports.js';
+import type { LedgerReportOut } from '../../../core/apiTypes/index.js';
 
 export default function LedgerFoot({ cfg, doliData, leadCols, totalCols }: {
-  cfg: LedgerConfig; doliData: LedgerReport; leadCols: number; totalCols: number;
+  cfg: LedgerConfig; doliData: LedgerReportOut; leadCols: number; totalCols: number;
 }) {
   return (
     <tfoot>

@@ -19,11 +19,11 @@ import hmac
 import logging
 import secrets
 import time as _time
-from fastapi import HTTPException
 
 from .. import tenancy
 from ..db import raw_connection
 from ..env import constant_time_equal, is_managed_hosting, read_env_or_file, settings as env_settings
+from ..refusals import NotSignedIn
 from .config import SESSION_MAX_LIFETIME, SESSION_TTL, session_token_hash
 from .passwords import _DUMMY_HASH, verify_password
 from .two_factor import verify_totp_step
@@ -80,7 +80,7 @@ def check_platform_password(password: str) -> bool:
 
 def raise_platform_totp(problem: str) -> None:
     required = problem.endswith("required")
-    raise HTTPException(status_code=401, detail=problem, headers={"X-TOTP-Required": "true"} if required else None)
+    raise NotSignedIn(problem, headers={"X-TOTP-Required": "true"} if required else None)
 
 
 _PROCESS_FALLBACK_SIGNING_SECRET = secrets.token_hex(32)
@@ -121,7 +121,7 @@ def platform_signing_key() -> bytes:
 
 def issue_platform_token(tenant_slug: str | None = None, auth_time: int | None = None) -> str:
     """Sign a platform-support token. `auth_time` is when the password was last confirmed."""
-    slug = (tenant_slug or tenancy.get_current_tenant_slug() or "default").strip().lower()
+    slug = (tenant_slug or tenancy.get_current_tenant_slug()).strip().lower()
     now = int(_time.time())
     started = now if auth_time is None else int(auth_time)
     exp = min(now + int(SESSION_TTL.total_seconds()), started + int(SESSION_MAX_LIFETIME.total_seconds()))
@@ -152,7 +152,7 @@ def verify_platform_token(token: str, expected_tenant_slug: str | None = None) -
     parts = token.split(".")
     if len(parts) != 6 or parts[0] != "ps":
         return False
-    current_slug = (expected_tenant_slug or tenancy.get_current_tenant_slug() or "default").strip().lower()
+    current_slug = (expected_tenant_slug or tenancy.get_current_tenant_slug()).strip().lower()
     if not constant_time_equal(parts[1], current_slug):
         return False
     try:
@@ -180,19 +180,9 @@ def verify_platform_token(token: str, expected_tenant_slug: str | None = None) -
     return True
 
 
-# Kept in the public schema for the whole server.
-SHARED_SCHEMA = """
-CREATE TABLE IF NOT EXISTS public.revoked_platform_tokens (
-    token_hash  TEXT PRIMARY KEY,
-    expires_at  TIMESTAMPTZ NOT NULL
-);
-"""
-
-
-def ensure_shared_schema() -> None:
-    """Make the table of revoked tokens, and forget those that have expired."""
+def forget_expired_tokens() -> None:
+    """A token that has expired is refused anyway."""
     with raw_connection() as conn:
-        conn.execute(SHARED_SCHEMA)
         conn.execute("DELETE FROM public.revoked_platform_tokens WHERE expires_at < now()")
 
 

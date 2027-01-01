@@ -15,10 +15,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import { useLoaded } from './loaded.js';
 import { publicFetch } from './publicFetch.js';
 import type { KeyboardEvent, MouseEvent } from 'react';
 import { latToWorldY, lonToWorldX, tilesAround, worldXToLon, worldYToLat } from './mapTiles.js';
+import type { BrandingOut } from './apiTypes/index.js';
 
 // The size of .map-picker-tiles in area-services.css.
 const WIDTH = 720;
@@ -30,7 +32,7 @@ interface Point { lat: number; lon: number }
 
 /** The middle of the city, asked of OpenStreetMap by the city's name. */
 async function cityCentre(): Promise<Point | null> {
-  const branding = await publicFetch('/api/branding');
+  const branding = await publicFetch<BrandingOut>('/api/branding');
   const city = String(branding?.city_title || '').trim();
   if (!city) return null;
   const found = await (await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(city)}`)).json();
@@ -43,16 +45,10 @@ async function cityCentre(): Promise<Point | null> {
  * moves the map that way. The arrow keys move it in small steps and Enter chooses the middle.
  */
 export default function PointPicker({ point, onPick }: { point: Point | null; onPick: (point: Point) => void }) {
-  const [centre, setCentre] = useState<Point | null>(point);
-  const [failed, setFailed] = useState(false);
   const [zoom, setZoom] = useState(15);
-  const shown = point || centre;
-
-  const looking = !shown && !failed;
-  useEffect(() => {
-    if (!looking) return;
-    cityCentre().then((found) => (found ? setCentre(found) : setFailed(true))).catch(() => setFailed(true));
-  }, [looking]);
+  const centre = useLoaded('one', point ? null : 'the middle of the city', cityCentre);
+  const shown = point || centre.data;
+  const failed = centre.error || centre.data === null;
 
   if (!shown) {
     return (

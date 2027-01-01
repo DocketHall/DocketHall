@@ -15,97 +15,94 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { type Dispatch, type FormEventHandler, type Ref, type SetStateAction } from 'react';
+import React from 'react';
 import Field from '../../../core/Field.jsx';
 import Tag from '../../../core/Tag.jsx';
 import type { CityPage } from '../types.js';
-import type { PageDraft } from './PagesManagePage.jsx';
+import { useOpenRow, useRowForm } from '../rowForm.js';
 import DataTable from '../../../core/DataTable.jsx';
 import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import CreatePanel from '../../../core/CreatePanel.jsx';
-import RichTextEditor from '../../../core/RichTextEditor.jsx';
+import { scrollBehavior } from '../../../core/a11y.js';
+import { formPayload } from '../../../core/formFields.js';
+import RichTextField from '../RichTextField.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
-import FormError from '../../../core/FormError.jsx';
+import Form from '../../../core/Form.jsx';
 import RowActions from '../../../core/RowActions.jsx';
 
-interface InfoPagesTabProps {
-  editPageId: number | null;
-  pages: CityPage[];
-  pageHeadingRef: Ref<HTMLHeadingElement>;
-  savePage: FormEventHandler<HTMLFormElement>;
-  pageError: unknown;
-  pageForm: PageDraft;
-  setPageForm: Dispatch<SetStateAction<PageDraft>>;
-  busy: boolean;
-  setEditPageId: (id: number | null) => void;
-  EMPTY_PAGE: PageDraft;
-  openPage: (page: CityPage) => void;
-  loadAll: () => unknown;
-}
+/** A page as its form holds it: the order is text while it is typed. */
+type PageDraft = Omit<CityPage, 'id' | 'slug' | 'sort_order'> & { sort_order: number | string };
 
-export default function InfoPagesTab({
-  editPageId,
-  pages,
-  pageHeadingRef,
-  savePage,
-  pageError,
-  pageForm,
-  setPageForm,
-  busy,
-  setEditPageId,
-  EMPTY_PAGE,
-  openPage,
-  loadAll,
-}: InfoPagesTabProps) {
+const EMPTY_PAGE: PageDraft = {
+  title: '',
+  category: 'City Services',
+  summary: '',
+  body: '',
+  sort_order: 0,
+  is_public: true,
+};
+
+const payloadOf = (values: PageDraft) => {
+  const payload = formPayload(EMPTY_PAGE, values);
+  return { ...payload, category: payload.category || EMPTY_PAGE.category };
+};
+
+const toTop = () => window.scrollTo?.({ top: 0, behavior: scrollBehavior() });
+
+export default function InfoPagesTab({ pages }: { pages: CityPage[] }) {
+  const { row, open, close, headingRef } = useOpenRow('page', pages, toTop);
+  const form = useRowForm({
+    path: '/api/pages', area: '/api/pages', blank: EMPTY_PAGE, row, payloadOf, added: 'Page created', updated: 'Page updated', onClose: close,
+  });
   return (
     <>
-      <CreatePanel label="+ Add Page" editing={Boolean(editPageId)} savedCount={pages.length}>
+      <CreatePanel label="+ Add Page" editing={Boolean(row)} savedCount={pages.length}>
         <div className="card">
-          <h2 ref={pageHeadingRef} tabIndex={-1}>{editPageId ? 'Edit Info Page' : 'Create City Info Page'}</h2>
-          <form onSubmit={savePage}>
-            <FormError error={pageError} fields={{ title: 'pg-title', category: 'pg-cat', sort_order: 'pg-sort', summary: 'pg-sum', body: 'pg-body' }} />
+          <h2 ref={headingRef} tabIndex={-1}>{row ? 'Edit Info Page' : 'Create City Info Page'}</h2>
+          <Form of={form} fields={{ body: 'pg-body' }}>
             <div className="row gap-below">
               <Field label="Page Title" className="field-main" required>
-                <input id="pg-title" placeholder="e.g. Trash & Recycling, Water Billing" value={pageForm.title} onChange={(e) => { const { value } = e.target; setPageForm((f) => ({ ...f, title: value })); }} />
+                <input id="pg-title" placeholder="e.g. Trash & Recycling, Water Billing" {...form.register('title')} />
               </Field>
               <div className="field field-sm">
                 <label htmlFor="pg-cat">Category</label>
-                <input id="pg-cat" placeholder="e.g. City Services, Utilities" value={pageForm.category} onChange={(e) => { const { value } = e.target; setPageForm((f) => ({ ...f, category: value })); }} />
+                <input id="pg-cat" placeholder="e.g. City Services, Utilities" {...form.register('category')} />
               </div>
               <div className="field input-xs">
                 <label htmlFor="pg-sort">Order</label>
-                <input id="pg-sort" type="number" value={pageForm.sort_order} onChange={(e) => { const { value } = e.target; setPageForm((f) => ({ ...f, sort_order: value })); }} />
+                <input id="pg-sort" type="number" {...form.register('sort_order')} />
               </div>
             </div>
             <div className="field gap-below">
               <label htmlFor="pg-sum">Short Summary</label>
-              <input id="pg-sum" value={pageForm.summary} onChange={(e) => { const { value } = e.target; setPageForm((f) => ({ ...f, summary: value })); }} />
+              <input id="pg-sum" {...form.register('summary')} />
             </div>
             <div className="gap-below">
-              <RichTextEditor
+              <RichTextField
+                form={form}
+                name="body"
                 id="pg-body"
                 label="Page Content (Rich Custom Formatting)"
                 rows={8}
-                value={pageForm.body}
-                onChange={(next: string) => setPageForm((f) => ({ ...f, body: next }))}
                 helpText="Supports headings, bold/italic, bullet/numbered lists, callout quotes, links, and dividers."
               />
             </div>
             <label className="check-option gap-below">
-              <input type="checkbox" className="keep-size" checked={pageForm.is_public} onChange={(e) => { const { checked } = e.target; setPageForm((f) => ({ ...f, is_public: checked })); }} />
+              <input type="checkbox" className="keep-size" {...form.register('is_public')} />
               <span>Published on Public Portal</span>
             </label>
             <div className="actions">
-              <BusyButton type="submit" className="btn primary" busy={busy}>
-                {busy ? 'Saving…' : (editPageId ? 'Save Page' : 'Publish Page')}
+              <BusyButton type="submit" className="btn primary" busy={form.busy}>
+                {form.busy ? 'Saving…' : (row ? 'Save Page' : 'Publish Page')}
               </BusyButton>
-              {editPageId && (
-                <button type="button" className="btn" onClick={() => { setEditPageId(null); setPageForm({ ...EMPTY_PAGE }); }}>
+              {row && (
+                <button type="button" className="btn" onClick={close}>
                   Cancel
                 </button>
               )}
             </div>
-          </form>
+          </Form>
         </div>
       </CreatePanel>
 
@@ -127,14 +124,14 @@ export default function InfoPagesTab({
                 <td><Tag tone={p.is_public ? 'ok' : 'danger'}>{p.is_public ? 'Public' : 'Hidden'}</Tag></td>
                 <td>
                   <RowActions label={`More actions for page ${p.title}`}>
-                    <button type="button" className="btn sm" aria-label={`Edit page ${p.title}`} onClick={() => openPage(p)}>Edit</button>
+                    <button type="button" className="btn sm" aria-label={`Edit page ${p.title}`} onClick={() => open(p)}>Edit</button>
                     <button
                       type="button"
                       className="btn sm danger"
                       aria-label={`Delete page ${p.title}`}
                       onClick={async () => {
                         await api(`/api/pages/${p.id}`, { method: 'DELETE' });
-                        await loadAll();
+                        await refresh('/api/pages');
                       }}
                     >
                       Delete

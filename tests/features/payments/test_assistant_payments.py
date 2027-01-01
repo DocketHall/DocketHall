@@ -16,7 +16,7 @@
 
 import pytest
 
-from app.words import in_sentence
+from app.text.words import in_sentence
 from tests.support.payments import account, make_account, make_bill, ok, sql
 
 

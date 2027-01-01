@@ -19,11 +19,11 @@ A final agenda keeps its items, their sections and their order, because the publ
 wording can still be corrected, which marks the agenda as amended. Only an administrator reopens it, or changes
 minutes that are approved.
 """
-from fastapi import HTTPException
 from psycopg import sql
 
 from ...auth.sessions import is_full_admin
-from ...rows import Conn, Row
+from ...db.rows import Conn, Row
+from ...refusals import NotAllowed, NotFound, Refusal
 
 # What people who do not manage agendas may see. Both name the agendas table "a".
 AGENDA_IS_FINALIZED = "(a.finalized_at IS NOT NULL OR STARTS_WITH(LOWER(a.status), 'finalized'))"
@@ -83,9 +83,9 @@ def require_agenda_not_finalized(
     """Raise 404 if agenda does not exist, or 400 if it is finalized. Locks the agenda row."""
     agenda = conn.execute("SELECT status, finalized_at FROM agendas WHERE id = %s FOR UPDATE", (agenda_id,)).fetchone()
     if not agenda:
-        raise HTTPException(status_code=404, detail=not_found_detail)
+        raise NotFound(not_found_detail)
     if is_final(conn, agenda):
-        raise HTTPException(status_code=400, detail=conflict_detail)
+        raise Refusal(conflict_detail)
 
 
 def minutes_locked(agenda: Row | dict, user: dict) -> bool:
@@ -95,7 +95,7 @@ def minutes_locked(agenda: Row | dict, user: dict) -> bool:
 
 def require_minutes_unlocked(agenda: Row | dict, user: dict, change: str = "modify") -> None:
     if minutes_locked(agenda, user):
-        raise HTTPException(status_code=403, detail=f"Only an administrator can {change} approved minutes")
+        raise NotAllowed(f"Only an administrator can {change} approved minutes")
 
 
 def require_minutes_editable(conn: Conn, agenda_id: int, user: dict) -> None:

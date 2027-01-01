@@ -16,35 +16,46 @@
  */
 
 import React, { Suspense, lazy } from 'react';
+import { useWatch } from 'react-hook-form';
 import BusyButton from '../../core/BusyButton.jsx';
 import ErrorBoundary, { PartMissing } from '../../core/ErrorBoundary.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import CloseDialogButton from '../../core/CloseDialogButton.jsx';
 import ModalHeader from '../../core/ModalHeader.jsx';
-import type { HomeTextEditor } from './useHomeTextEditor.js';
+import { api } from '../../core/api.js';
+import Form from '../../core/Form.jsx';
+import { useAppForm } from '../../core/form.js';
+import type { AppForm } from '../../core/form.js';
+import { changedFields } from '../../core/formFields.js';
+import type { SavedBrandingOut } from '../../core/apiTypes/index.js';
 import type { PublicBranding } from '../types.js';
 
 const RichTextEditor = lazy(() => import('../../core/RichTextEditor.jsx'));
 
-function HomeBlogSettings({ editor }: { editor: HomeTextEditor }) {
-  const {
-    homeBlogEnabledDraft, setHomeBlogEnabledDraft, homeBlogCountDraft, setHomeBlogCountDraft,
-    homeBlogStyleDraft, setHomeBlogStyleDraft, homeBlogPositionDraft, setHomeBlogPositionDraft,
-    homeBlogHeadingDraft, setHomeBlogHeadingDraft,
-  } = editor;
+const formOf = (branding: PublicBranding) => ({
+  home_heading: branding.home_heading || '',
+  home_intro_body: branding.home_intro_body || '',
+  home_blog_enabled: branding.home_blog_enabled !== false,
+  home_blog_count: String(Number(branding.home_blog_count) || 3),
+  home_blog_style: branding.home_blog_style === 'full' ? 'full' : 'cards',
+  home_blog_position: branding.home_blog_position === 'above_services' ? 'above_services' : 'below_services',
+  home_blog_heading: branding.home_blog_heading || '',
+});
+
+function HomeBlogSettings({ form }: { form: AppForm<ReturnType<typeof formOf>> }) {
+  const shown = useWatch({ control: form.control, name: 'home_blog_enabled' });
   return (
     <div className="box-pad surface gap-below">
-      <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', marginBottom: homeBlogEnabledDraft ? '.65rem' : 0, cursor: 'pointer', fontWeight: 600 }}>
+      <label style={{ display: 'flex', alignItems: 'center', gap: '.5rem', marginBottom: shown ? '.65rem' : 0, cursor: 'pointer', fontWeight: 600 }}>
         <input
           type="checkbox"
           className="fit-width"
-          checked={homeBlogEnabledDraft}
-          onChange={(e) => setHomeBlogEnabledDraft(e.target.checked)}
+          {...form.register('home_blog_enabled')}
         />
         <span>Show recent blog entries on main page</span>
       </label>
-      {homeBlogEnabledDraft && (
+      {shown && (
         <div className="row">
           <div className="field input-sm">
             <label htmlFor="home-edit-blog-count">Entries (1–20)</label>
@@ -53,16 +64,14 @@ function HomeBlogSettings({ editor }: { editor: HomeTextEditor }) {
               type="number"
               min={1}
               max={20}
-              value={homeBlogCountDraft}
-              onChange={(e) => setHomeBlogCountDraft(e.target.value)}
+              {...form.register('home_blog_count')}
             />
           </div>
           <div className="field field-sm">
             <label htmlFor="home-edit-blog-style">Display Style</label>
             <select
               id="home-edit-blog-style"
-              value={homeBlogStyleDraft}
-              onChange={(e) => setHomeBlogStyleDraft(e.target.value)}
+              {...form.register('home_blog_style')}
             >
               <option value="cards">Summary Cards</option>
               <option value="full">Full Blog Entries</option>
@@ -72,8 +81,7 @@ function HomeBlogSettings({ editor }: { editor: HomeTextEditor }) {
             <label htmlFor="home-edit-blog-pos">Placement</label>
             <select
               id="home-edit-blog-pos"
-              value={homeBlogPositionDraft}
-              onChange={(e) => setHomeBlogPositionDraft(e.target.value)}
+              {...form.register('home_blog_position')}
             >
               <option value="below_services">Below Services</option>
               <option value="above_services">Above Services</option>
@@ -84,8 +92,7 @@ function HomeBlogSettings({ editor }: { editor: HomeTextEditor }) {
             <input
               id="home-edit-blog-heading"
               placeholder="Latest from the Blog"
-              value={homeBlogHeadingDraft}
-              onChange={(e) => setHomeBlogHeadingDraft(e.target.value)}
+              {...form.register('home_blog_heading')}
             />
           </div>
         </div>
@@ -94,28 +101,46 @@ function HomeBlogSettings({ editor }: { editor: HomeTextEditor }) {
   );
 }
 
-export default function HomeTextDialog({ editor, branding }: { editor: HomeTextEditor; branding: PublicBranding }) {
-  const {
-    setHomeEditOpen, homeHeadingDraft, setHomeHeadingDraft, homeIntroDraft, setHomeIntroDraft,
-    homeEditBusy, homeEditErr, saveHomeText,
-  } = editor;
+export default function HomeTextDialog({ branding, setBranding, onClose }: {
+  branding: PublicBranding;
+  setBranding: (branding: PublicBranding) => void;
+  onClose: () => void;
+}) {
+  const form = useAppForm({
+    values: formOf(branding),
+    send: (values, { opened: { home_heading, home_intro_body, home_blog_heading } }) => {
+      const payload = {
+        ...values,
+        home_heading: values.home_heading.trim(),
+        home_intro_body: values.home_intro_body.trim(),
+        home_blog_count: Math.max(1, Math.min(20, Number(values.home_blog_count) || 3)),
+        home_blog_heading: values.home_blog_heading.trim(),
+      };
+      const opened = { home_heading, home_intro_body, home_blog_heading };
+      return api<SavedBrandingOut>('/api/branding/home-text', { method: 'PUT', body: JSON.stringify(changedFields(payload, opened)), opened });
+    },
+    done: (saved) => {
+      setBranding(saved);
+      onClose();
+    },
+  });
+  const intro = useWatch({ control: form.control, name: 'home_intro_body' });
   return (
     <ModalDialog
       ariaLabelledBy="home-edit-modal-title"
-      onClose={() => setHomeEditOpen(false)}
-      busy={homeEditBusy}
+      onClose={onClose}
+      busy={form.busy}
       className="modal-backdrop"
     >
       <div className="modal-card md">
         <ModalHeader id="home-edit-modal-title">Edit Public Portal Custom Page Text</ModalHeader>
-        <form onSubmit={saveHomeText}>
+        <Form of={form}>
           <div className="field gap-below">
             <label htmlFor="home-edit-heading">Portal Welcome Heading (blank uses default)</label>
             <input
               id="home-edit-heading"
               placeholder={branding.city_title?.trim() ? `Welcome to ${branding.city_title.trim()}` : 'City Services & Community Hub'}
-              value={homeHeadingDraft}
-              onChange={(e) => setHomeHeadingDraft(e.target.value)}
+              {...form.register('home_heading')}
             />
           </div>
           <div className="gap-below">
@@ -126,21 +151,20 @@ export default function HomeTextDialog({ editor, branding }: { editor: HomeTextE
                   label="Custom Page Text (supports headings, bold, text colors, lists, callouts, and links)"
                   rows={7}
                   placeholder="Add custom announcements, City Hall welcome text, office hours, or helpful links..."
-                  value={homeIntroDraft}
-                  onChange={setHomeIntroDraft}
+                  value={intro}
+                  onChange={(next: string) => form.set('home_intro_body', next)}
                 />
               </Suspense>
             </ErrorBoundary>
           </div>
-          <HomeBlogSettings editor={editor} />
-          {homeEditErr && <div className="error-msg gap-below" role="alert">{homeEditErr}</div>}
+          <HomeBlogSettings form={form} />
           <div className="actions">
-            <BusyButton type="submit" className="btn primary" busy={homeEditBusy}>
-              {homeEditBusy ? 'Saving…' : 'Save'}
+            <BusyButton type="submit" className="btn primary" busy={form.busy}>
+              {form.busy ? 'Saving…' : 'Save'}
             </BusyButton>
             <CloseDialogButton />
           </div>
-        </form>
+        </Form>
       </div>
     </ModalDialog>
   );

@@ -41,10 +41,11 @@ def test_the_server_reads_a_typed_amount_only_in_money_py():
     """Taking the commas out by hand reads "1,23" as 123 dollars."""
     pattern = r"""replace\((["'])[,$]\1, ?(["'])\2\)"""
     readings = "modules/utilities/imports.py"  # `_num_field`: meter readings, not money
+    upgrade = "modules/permits/migrations.py"  # the first number in a project value that said more, as the reports counted it
     # fee_formulas.py reads numbers of hours too, and takes a comma only between thousands.
-    copies = _places(API, (".py",), pattern, {"money.py", "fee_formulas.py"})
-    assert [c for c in copies if not c.startswith(readings)] == [], "Use a reader in app/money.py"
-    assert len(copies) <= 1
+    copies = _places(API, (".py",), pattern, {"values/money.py", "values/fee_formulas.py"})
+    assert [c for c in copies if not c.startswith((readings, upgrade))] == [], "Use a reader in app/values/money.py"
+    assert len(copies) <= 2
 
 
 def test_the_browser_reads_a_typed_amount_only_in_money_ts():
@@ -61,29 +62,28 @@ def test_an_amount_is_typed_in_a_field_that_keeps_what_was_typed():
 
 @pytest.mark.parametrize("pattern", ["amount_dollars: float", "amount: float = Body"])
 def test_no_request_takes_dollars_as_a_binary_number(pattern):
-    assert _places(API, (".py",), re.escape(pattern), set()) == [], "Use TypedCents from app/bounded_types.py"
+    assert _places(API, (".py",), re.escape(pattern), set()) == [], "Use TypedCents from app/values/bounded_types.py"
 
 
 def test_a_payment_page_is_opened_only_with_an_amount_in_cents():
     """Reading the amount out of a text left it off for "$100 + $50 deposit" and took a part payment off twice."""
-    assert _places(API, (".py",), r"cpteller\.com\"", {"payment_links.py"}) == [], "Use build_external_payment_url()"
+    assert _places(API, (".py",), r"cpteller\.com\"", {"payments/payment_links.py"}) == [], "Use build_external_payment_url()"
     assert _places(WEB, (".ts", ".tsx"), r"cpteller\.com'", {"core/paymentUrl.ts"}) == [], "Use buildPaymentUrl()"
 
 
 def test_only_catalog_price_reads_what_an_application_costs():
     """An application, a renewal and a renewal bill are all priced by value_fees.catalog_price, from the rules of catalog_fees."""
     readers = [
-        path.name for path in sorted((REPO / "api" / "app" / "modules" / "permits").glob("*.py"))
+        path.name for path in sorted((REPO / "api" / "app" / "modules" / "permits").rglob("*.py"))
         if re.search(r"""(_row|kind|item)\["(base_fee_cents|upfront_fee_cents|pricing_mode)"\]""", path.read_text(encoding="utf-8"))
     ]
-    assert readers == ["applications.py", "catalog_fees.py"]  # applications.py asks for a value when the type is priced by it
+    assert readers == ["applying.py", "catalog_fees.py"]  # applying.py asks for a value when the type is priced by it
 
 
-def test_a_permit_reads_its_quoted_fee_in_one_way():
+def test_only_migrations_read_an_old_fee_text():
     """`parse_fee_cents` adds up a description, so "$150 + $100/hr" was shown and charged as $250."""
-    permits = REPO / "api" / "app" / "modules" / "permits"
-    readers = [path.name for path in sorted(permits.glob("*.py")) if "parse_fee_cents(" in path.read_text(encoding="utf-8")]
-    assert readers == ["loading.py"], "Use quoted_fee_cents() from permits/fees.py"  # it only asks whether a listing names money
+    readers = [path.relative_to(API).as_posix() for path in sorted(API.rglob("*.py")) if "parse_fee_cents(" in path.read_text(encoding="utf-8")]
+    assert readers == ["modules/reservations/booking_fees.py", "modules/reservations/migrations.py", "values/money.py"]
 
 
 def test_dollars_are_written_in_one_place():
@@ -92,7 +92,7 @@ def test_dollars_are_written_in_one_place():
     web = re.compile(r"currency: 'USD'|minimumFractionDigits: 2|/ 100\)\.toFixed\(2\)|\$\$\{[^}]*toFixed\(2\)")
     copies = [str(p.relative_to(API)) for p in sorted(API.rglob("*.py")) if python.search(p.read_text(encoding="utf-8"))]
     copies += [str(p.relative_to(WEB)) for p in sorted(WEB.rglob("*.ts*")) if "__tests__" not in p.parts and web.search(p.read_text(encoding="utf-8"))]
-    assert copies == ["money.py", "core/money.ts"], "Use format_cents() or format_dollars(); in the browser formatCents() or formatMoney()"
+    assert copies == ["values/money.py", "core/money.ts"], "Use format_cents() or format_dollars(); in the browser formatCents() or formatMoney()"
 
 
 def test_whether_a_permit_is_paid_is_said_in_one_place():
@@ -101,8 +101,8 @@ def test_whether_a_permit_is_paid_is_said_in_one_place():
 
 
 @pytest.mark.parametrize(("rule", "pattern", "owner"), [
-    ("LateFeeRule.fee_on()", r"\(self\.percent|late_penalty_pct.* / ", "payable.py"),
-    ("surcharge_at_rate()", r"\*.*surcharge_rate", "modules/permits/doli_ledger.py"),
+    ("LateFeeRule.fee_on()", r"percent_of\(.*\.percent\)|late_penalty_pct.* / ", "registry/payable.py"),
+    ("surcharge_at_rate()", r"(\*|_share\(|percent_of\().*surcharge_rate", "modules/permits/reports/doli_ledger.py"),
     ("IS_OPEN", r"payment_status IN \('unpaid', ?'partial'\)", "payments/bill_status.py"),
 ])
 def test_a_fee_rule_has_no_second_copy(rule, pattern, owner):

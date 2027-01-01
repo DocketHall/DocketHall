@@ -25,13 +25,13 @@ import uuid
 from unittest.mock import MagicMock, patch
 
 from app import registry
-from app.crypto import encrypt_secret
+from app.credentials.crypto import encrypt_secret
 from app.db import pool
 from app.payments import bills as bills_mod
 
+from tests.support.payments import bill_row
 from tests.support.questions import agree
 from tests.support.paths import REPO
-from app.payments.bills import _BILL_COLS
 from tests.support.rows import row
 from tests.support.payments import post_bill
 
@@ -53,9 +53,7 @@ def _create_account(client, number: str, **over) -> dict:
 
 def _balance(number: str) -> float:
     with pool.connection() as conn:
-        return float(
-            conn.execute("SELECT previous_balance FROM utility_accounts WHERE account_number = %s", (number,)).fetchone()[0]
-        )
+        return conn.execute("SELECT previous_balance_cents FROM utility_accounts WHERE account_number = %s", (number,)).fetchone()[0] / 100
 
 REPO_ROOT = REPO
 
@@ -338,7 +336,7 @@ class UtilityAccountsTests(unittest.TestCase):
         if str(API_ROOT) not in sys.path:
             pass
         from app.modules.utilities import accounts as utility_accounts, mailing as utility_mailing
-        from fastapi import HTTPException
+        from app.refusals import Refusal
 
         # 1) apply_for_utility_account blocks non-staff when utilities public card is disabled
         body = utility_accounts.AccountApplicationIn(
@@ -350,7 +348,7 @@ class UtilityAccountsTests(unittest.TestCase):
             patch.object(utility_accounts, "require_not_demo_mode"),
             patch.object(utility_accounts, "is_public_card_enabled", return_value=False),
         ):
-            with self.assertRaises(HTTPException) as ctx:
+            with self.assertRaises(Refusal) as ctx:
                 utility_accounts.apply_for_utility_account(body, user=applicant)
             self.assertEqual(ctx.exception.status_code, 404)
 
@@ -371,7 +369,7 @@ class UtilityAccountsTests(unittest.TestCase):
             patch.object(utility_accounts, "require_not_demo_mode"),
             patch.object(utility_accounts, "pool", fake_pool),
         ):
-            with self.assertRaises(HTTPException) as ctx:
+            with self.assertRaises(Refusal) as ctx:
                 utility_accounts.delete_utility_account(7, user=staff)
             self.assertEqual(ctx.exception.status_code, 409)
 
@@ -386,17 +384,16 @@ class UtilityAccountsTests(unittest.TestCase):
                 res = MagicMock()
                 if "FROM core_integrations" in qs:
                     res.fetchall.return_value = [row(provider="print_mail", enabled=True, api_key=saved_key, config={"vendor": "lob"})]
-                elif "FROM municipal_bills" in qs:
-                    columns = dict.fromkeys(_BILL_COLS.split(", "))
-                    res.fetchall.return_value = [row(**{
-                        **columns, "id": 10, "reference_number": "UTIL-1", "bill_type": "utility",
+                elif "FROM municipal_bills" in qs and "FROM utility_accounts" not in qs:
+                    res.fetchall.return_value = [bill_row(**{
+                        "id": 10, "reference_number": "UTIL-1", "bill_type": "utility",
                         "account_number": "1001", "payer_name": "Jane", "amount_due": "$50.00", "payment_status": "unpaid",
                         "statement_meta": {
                             "mailing_address_line1": "1 Main", "mailing_city": "Oak",
                             "mailing_state": "MN", "mailing_zip": "55000",
                         },
                     })]
-                elif "mail_status = 'sending'" in qs:
+                elif "INSERT INTO utility_statements" in qs:
                     res.fetchone.return_value = None  # already claimed by another worker
                 else:
                     res.fetchone.return_value = None
@@ -409,7 +406,7 @@ class UtilityAccountsTests(unittest.TestCase):
             dev_key,
             patch.object(utility_mailing, "pool", fake_pool2),
             patch.object(utility_mailing, "_send_letter_to_print_mail_api", send_mock),
-            patch.object(utility_mailing, "record_audit"),
+            patch.object(utility_mailing, "record_event"),
             patch.object(utility_mailing, "ask_first"),
         ):
             out = utility_mailing.mail_utility_batch("BATCH-1", user=staff)

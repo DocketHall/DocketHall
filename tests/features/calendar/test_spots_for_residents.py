@@ -17,7 +17,7 @@
 
 import pytest
 
-from app import stripe_api
+from app.payments import stripe_api
 from tests.support.accounts import make_user, sign_in, token_browser
 from tests.support.payments import deliver, event, held as held_money, ok, sql
 from tests.support.questions import agree

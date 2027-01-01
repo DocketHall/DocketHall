@@ -15,51 +15,43 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useState } from 'react';
+import React from 'react';
+import { useWatch } from 'react-hook-form';
 import LoadError from '../../core/LoadError.jsx';
-import { useLoad } from '../../core/useLoad.js';
-import { publicFetch } from '../../core/publicFetch.js';
+import { listOf } from '../../core/loaded.js';
+import { usePublicApi } from '../../core/usePublicApi.js';
 import { PUBLIC_TABS } from '../../core/siteParts.js';
-import type { BrandingForm, SetField, SetForm } from './types.js';
+import type { PrefsForm } from './types.js';
+import type { PublicModulesOut } from '../../core/apiTypes/index.js';
 
 const SERVICE_CARDS = [
   ...PUBLIC_TABS.map((tab) => [tab.card || tab.id, tab.label]),
   ['transparency', 'City Transparency Snapshot & Performance Dashboard'],
 ];
 
-interface HomeServiceCardsProps {
-  form: BrandingForm;
-  setForm: SetForm;
-  setField: SetField;
-}
-
 /** Which service cards and tabs the public home page shows. */
-export default function HomeServiceCards({ form, setForm, setField }: HomeServiceCardsProps) {
-  const [pages, setPages] = useState<[string, string][]>([]);
+export default function HomeServiceCards({ form }: { form: PrefsForm }) {
+  const hidden = useWatch({ control: form.control, name: 'home_hidden_cards' });
   // Only what modules add; the cards above are always listed.
-  const loadPages = useCallback(async () => {
-    const d: { pages?: { id: string; label: string }[] } = await publicFetch('/api/modules/public');
-    setPages((d.pages || []).map((page): [string, string] => [page.id, page.label]));
-  }, []);
-  const { loadError, reload } = useLoad(loadPages);
-  const cards = [...SERVICE_CARDS, ...pages];
+  const { data, error, reload } = usePublicApi<PublicModulesOut>('/api/modules/public');
+  const cards = [...SERVICE_CARDS, ...listOf(data?.pages).map((page) => [page.id, page.label])];
   return (
     <>
-    {loadError && <LoadError what="The cards that modules add" onRetry={reload} />}
+    {error && <LoadError what="The cards that modules add" onRetry={reload} />}
     <div className="cluster-between gap-below">
       <h2 className="subheading flush-top flush">Public Home Page Service Cards</h2>
       <div className="cluster">
         <button
           type="button"
           className="btn sm"
-          onClick={() => setField('home_hidden_cards', [])}
+          onClick={() => form.set('home_hidden_cards', [])}
         >
           Check All
         </button>
         <button
           type="button"
           className="btn sm"
-          onClick={() => setField('home_hidden_cards', cards.map(([id]) => id))}
+          onClick={() => form.set('home_hidden_cards', cards.map(([id]) => id))}
         >
           Uncheck All
         </button>
@@ -70,7 +62,7 @@ export default function HomeServiceCards({ form, setForm, setField }: HomeServic
     </p>
     <div className="card-grid gap-below">
       {cards.map(([id, label]) => {
-        const isVisible = !form.home_hidden_cards.includes(id);
+        const isVisible = !hidden.includes(id);
         return (
           <label key={id} className="check-option">
             <input
@@ -78,11 +70,8 @@ export default function HomeServiceCards({ form, setForm, setField }: HomeServic
               className="keep-size"
               checked={isVisible}
               onChange={(e) => {
-                const checked = e.target.checked;
-                setForm((prev) => {
-                  const others = prev.home_hidden_cards.filter((c) => c !== id);
-                  return { ...prev, home_hidden_cards: checked ? others : [...others, id] };
-                });
+                const others = hidden.filter((c) => c !== id);
+                form.set('home_hidden_cards', e.target.checked ? others : [...others, id]);
               }}
             />
             <span>{label}</span>

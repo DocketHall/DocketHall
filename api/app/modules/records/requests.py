@@ -14,36 +14,39 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Requests for public records: when one is due, who is told, and what its status allows."""
+from typing import get_args
 from datetime import date, timedelta
 import secrets
 import uuid
 
-from fastapi import HTTPException, Request, Response
+from fastapi import Request, Response
 
-from ... import mail
-from ...file_use import remove_unused_files
-from ...told import was_told, who_is_told
-from ...ask_first import ask_first, ask_to_delete
+from ...messages import mail
+from ...refusals import NotFound, Refusal
+from ...registry.file_use import remove_unused_files
+from ...messages.told import was_told, who_is_told
+from ...saving.ask_first import ask_first, ask_to_delete
 from ...auth.sessions import current_user
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
-from ...civic_time import city_timezone, city_today
-from ...csv_utils import MOST_ROWS, Downloaded, csv_download, rows_that_fit
+from ...values.civic_time import city_timezone, city_today
+from ...answers.csv_utils import MOST_ROWS, Downloaded, csv_download, rows_that_fit
 from ...db import pool
-from ...field_errors import field_error
-from ...money import require_plain_amount
-from ...public_limits import may_email_staff
-from ...receipts import send_receipt
-from ...rows import Conn, Row
+from ...values.field_errors import field_error
+from ...values.money import format_cents, require_plain_amount
+from ...limits.public_limits import may_email_staff
+from ...messages.receipts import send_receipt
+from ...db.rows import Conn, Row
 from ...site_settings.contact import city_hall
 from ...sla import get_sla_target_days
 from .queries import change_request, delete_request_row, insert_request, lock_request, matching_requests, number_request
 from .models import FoiaRequestIn, FoiaRequestPatch
-from ...dates import day_text, in_words, parse_optional_date
+from ...values.dates import day_text, in_words, parse_optional_date
 from .links import request_link
-from ...words import in_sentence, words_for, counted
+from ...text.words import in_sentence, words_for, counted
+from .values import FoiaStatus
 
-FOIA_STATUSES = ("submitted", "in_review", "ready", "fulfilled", "denied")
+FOIA_STATUSES = get_args(FoiaStatus)
 
 
 def request_answer(r: Row) -> dict:
@@ -59,7 +62,7 @@ def request_answer(r: Row) -> dict:
         "status": r["status"],
         "due_date": day_text(r["due_date"]),
         "assigned_to": r["assigned_to"],
-        "fee_estimate": r["fee_estimate"],
+        "fee_estimate": format_cents(r["fee_estimate_cents"]),
         "response_notes": r["response_notes"],
         "fulfillment_filename": r["fulfillment_filename"] or "",
         "fulfilled_at": r["fulfilled_at"].isoformat() if r["fulfilled_at"] else None,
@@ -92,7 +95,7 @@ def submit_request(body: FoiaRequestIn, request: Request) -> dict:
         })
         # The random part keeps others from guessing the number, which is all it takes to look a request up.
         full = number_request(conn, req_id, f"PRR-{today.year}-{req_id:04d}-{secrets.token_hex(6).upper()}")
-        if may_email_staff(request, "records_foia"):
+        if may_email_staff(conn, request, "records_foia"):
             mail.send_notification_email(
                 "records_foia",
                 f"New FOIA Request {full['request_number']}: {subj}",
@@ -194,25 +197,26 @@ def edit_foia_request(req_id: int, body: FoiaRequestPatch, user: dict) -> dict:
     require_not_demo_mode("Updating FOIA requests")
     norm_status = body.status.strip().lower() if body.status is not None else None
     if norm_status is not None and norm_status not in FOIA_STATUSES:
-        raise HTTPException(status_code=400, detail="Invalid FOIA request status")
+        raise Refusal("Invalid FOIA request status")
     # An empty date takes the date away.
     due = {} if body.due_date is None else {"due_date": parse_optional_date(body.due_date, field="due_date")}
-    if body.fee_estimate is not None:
-        require_plain_amount(body.fee_estimate, "fee_estimate")
+    # An empty one takes the estimate away.
+    fee = {} if body.fee_estimate is None else {
+        "fee_estimate_cents": require_plain_amount(body.fee_estimate, "fee_estimate") if body.fee_estimate.strip() else None
+    }
     changes = {
         "status": norm_status,
         "assigned_to": body.assigned_to.strip() if body.assigned_to is not None else None,
-        "fee_estimate": body.fee_estimate.strip() if body.fee_estimate is not None else None,
         "response_notes": body.response_notes.strip() if body.response_notes is not None else None,
     }
     with pool.connection() as conn, conn.transaction():
         locked = lock_request(conn, req_id)
         if not locked:
-            raise HTTPException(status_code=404, detail="Records request not found")
+            raise NotFound("Records request not found")
         if due:
             _require_due_after_received(conn, due["due_date"], locked)
         prev_status = (locked["status"] or "").strip().lower()
-        row = change_request(conn, req_id, {**{name: value for name, value in changes.items() if value is not None}, **due})
+        row = change_request(conn, req_id, {**{name: value for name, value in changes.items() if value is not None}, **due, **fee})
         if norm_status is not None or body.response_notes is not None:
             _require_answer(row)
         told = ""
@@ -220,7 +224,7 @@ def edit_foia_request(req_id: int, body: FoiaRequestPatch, user: dict) -> dict:
             if norm_status == "denied":
                 _ask_to_deny(conn, row)
             told = email_requester(row, conn=conn)
-    record_audit(user["username"], "records.foia_update", "public_records_requests", req_id, f"Updated {row['request_number']} -> {in_sentence('records_request_status', row['status'])}")
+        record_audit(user["username"], "records.foia_update", "public_records_requests", req_id, f"Updated {row['request_number']} -> {in_sentence('records_request_status', row['status'])}", conn=conn)
     return {**request_answer(row), "told": told}
 
 
@@ -244,11 +248,11 @@ def remove_request(req_id: int, user: dict) -> None:
     with pool.connection() as conn:
         row = delete_request_row(conn, req_id)
         if not row:
-            raise HTTPException(status_code=404, detail="Records request not found")
+            raise NotFound("Records request not found")
         ask_to_delete(f"records request {row['request_number']}", because=[
             "Its answer file is deleted too." if row["fulfillment_object_key"] else "",
             "" if row["status"] in ("fulfilled", "denied") else
             f"It is not answered yet, and an answer is due by {in_words(row['due_date'])}. The requester is not told.",
         ])
+        record_audit(user["username"], "records.foia_delete", "public_records_requests", req_id, f"Deleted {row['request_number']}", conn=conn)
     remove_unused_files([row["fulfillment_object_key"]])
-    record_audit(user["username"], "records.foia_delete", "public_records_requests", req_id, f"Deleted {row['request_number']}")

@@ -15,9 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useMemo, useState } from 'react';
-import { useAssistantChanges } from '../../core/assistantChanges.js';
-import { useLoad } from '../../core/useLoad.js';
+import React, { useMemo, useState } from 'react';
+import { listOf } from '../../core/loaded.js';
+import { useRows } from '../../core/useApi.js';
 import Tag from '../../core/Tag.jsx';
 import { formatTime, formatDateOnly, formatDate } from '../../core/api.js';
 import DataTable from '../../core/DataTable.jsx';
@@ -27,10 +27,9 @@ import SearchForm from '../../core/SearchForm.jsx';
 import RowActions from '../../core/RowActions.jsx';
 import { useFeature } from '../../core/features.js';
 import { hasPermission } from '../../core/roles.js';
-import { fetchAllPages } from '../../core/fetchAllPages.js';
 import type { UserPayload } from '../../core/types.js';
-import type { AgendaSummary } from './types.js';
 import { SEARCH_LENGTH, hasEveryWord } from '../../core/searchWords.js';
+import type { AgendaOut } from '../../core/apiTypes/index.js';
 
 interface FinalizedAgendasPageProps {
   me?: UserPayload | null;
@@ -39,19 +38,10 @@ interface FinalizedAgendasPageProps {
 
 export default function FinalizedAgendasPage({ me, onNavigate }: FinalizedAgendasPageProps) {
   const proposalsOn = useFeature('agendas', 'council_submissions');
-  const [agendas, setAgendas] = useState<AgendaSummary[]>([]);
+  const { data, error, reload } = useRows<AgendaOut>('/api/agendas/council', { fallback: 'Agendas could not be loaded.' });
+  const agendas = listOf(data);
   const [search, setSearch] = useState('');
   const [bodyFilter, setBodyFilter] = useState('');
-  const [loaded, setLoaded] = useState(false);
-
-  const loadData = useCallback(async () => {
-    const ags = await fetchAllPages('/api/agendas/council', { firstPageBare: true });
-    setAgendas(Array.isArray(ags) ? ags : []);
-    setLoaded(true);
-  }, []);
-
-  const { loading, loadError, reload } = useLoad(loadData, 'Agendas could not be loaded.');
-  useAssistantChanges(loadData);
 
   const bodies = useMemo(() => {
     const s = new Set<string>();
@@ -109,8 +99,9 @@ export default function FinalizedAgendasPage({ me, onNavigate }: FinalizedAgenda
             <tr><th scope="col">Meeting</th><th scope="col">Body</th><th scope="col">Date</th><th scope="col">Time</th><th scope="col">Items</th><th scope="col">Packet &amp; Minutes</th></tr>
           </thead>
           <tbody>
-            {!loaded ? (
-              <tr><td colSpan={6} className="muted">{loadError ? <LoadError message={loadError} busy={loading} onRetry={reload} /> : <span role="status">Loading…</span>}</td></tr>
+            {error && <tr><td colSpan={6} className="muted"><LoadError message={error} onRetry={reload} /></td></tr>}
+            {!data ? (
+              !error && <tr><td colSpan={6} className="muted"><span role="status">Loading…</span></td></tr>
             ) : !filtered.length ? (
               <tr><td colSpan={6} className="muted">No published agendas match your filter.</td></tr>
             ) : filtered.map(a => (

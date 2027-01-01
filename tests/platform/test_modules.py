@@ -23,8 +23,8 @@ import unittest
 from unittest.mock import MagicMock, patch
 
 from app import registry as registry_mod
-from app import module_switches, registry_routes
-from fastapi import HTTPException
+from app.refusals import Refusal
+from app.registry import module_switches, routes as registry_routes
 
 
 class ModulesTests(unittest.TestCase):
@@ -35,7 +35,7 @@ class ModulesTests(unittest.TestCase):
                 registry_mod.get_hidden_home_cards,
                 registry_mod.get_all_module_features,
             ):
-                with self.assertRaises(HTTPException) as ctx:
+                with self.assertRaises(Refusal) as ctx:
                     fn()
                 self.assertEqual(ctx.exception.status_code, 503)
 

@@ -2,15 +2,20 @@ import React, { useState } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
+import { permitLine } from '../../../test/permitLine.js';
 import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import { PERMIT_PREFILL_STORAGE_KEY } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import { ToastProvider } from '../../../core/toast.jsx';
 import { hasUnsavedChanges } from '../../../core/unsavedChanges.js';
+import MyPermitsPage from '../MyPermitsPage.jsx';
 import PermitDetailWorkspace from '../PermitDetailWorkspace.jsx';
 import { backTo, goTo, itHasAnAddress } from '../../../test/editAddress.js';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+/** What is loaded is drawn a tick after it arrives. */
+const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 10); }); });
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../TermTip.jsx', () => ({
   default: ({ term }) => <span>{term}</span>,
 }));
@@ -46,12 +51,27 @@ beforeEach(() => {
 describe('online payment', () => {
   it('is shown on the applicant pay button and refreshed after an online payment', async () => {
     const paid = { ...permit, fee_summary: { fees_assessed_cents: 12000, balance_due_cents: 0 } };
-    serve({ 'GET /api/payments/config': { enabled: true }, 'GET /api/permits/42': paid });
-    const onUpdated = vi.fn();
-    render(<PermitDetailWorkspace permit={permit} onUpdated={onUpdated} onBack={vi.fn()} />);
+    serve({ 'GET /api/payments/config': { enabled: true }, 'GET /api/permits/mine': [permitLine(permit)], 'GET /api/permits/42': permit });
+    render(<MyPermitsPage onNavigate={vi.fn()} />, { at: '/app/my-permits/42' });
     expect(await screen.findByRole('button', { name: 'Pay Fee Online ($40.00)' })).toBeInTheDocument();
-    act(() => { window.dispatchEvent(new CustomEvent('dockethall:payment-verified')); });
-    await waitFor(() => expect(onUpdated).toHaveBeenCalledWith(paid));
+    serve({ 'GET /api/payments/config': { enabled: true }, 'GET /api/permits/mine': [permitLine(paid)], 'GET /api/permits/42': paid });
+    await act(async () => { await refresh(); }); // the app shell does this once the payment is confirmed
+    await waitFor(() => expect(screen.queryByRole('button', { name: /^Pay Fee Online/ })).toBeNull());
+    expect(screen.getByRole('heading', { name: /PRM-2026-0042/ })).toBeInTheDocument();
+  });
+});
+
+describe('what is left', () => {
+  it('is asked again after the permit changes', async () => {
+    const waiting = { ...permit, parcel_id: 'P-1', parcel_verified: false };
+    serve({ 'GET /api/permits/42/next': { target: 'approved', left: [] }, 'PATCH /api/permits/42': { ...waiting, parcel_verified: true } });
+    const onUpdated = vi.fn();
+    render(<PermitDetailWorkspace permit={waiting} isManager onUpdated={onUpdated} onBack={vi.fn()} />);
+    await settle();
+    expect(callsTo('/api/permits/42/next', 'GET')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm Property' }));
+    await waitFor(() => expect(onUpdated).toHaveBeenCalled());
+    await waitFor(() => expect(callsTo('/api/permits/42/next', 'GET')).toHaveLength(2));
   });
 });
 
@@ -62,7 +82,7 @@ describe('other ways to pay', () => {
       'GET /api/permits/public/catalog': { settings: { payment_instructions: ' Mail checks to 1 Elm St. ' } },
     });
     render(<PermitDetailWorkspace permit={p} onUpdated={vi.fn()} onBack={vi.fn()} />);
-    await act(async () => {});
+    await settle();
   };
 
   it('are shown beside the card payment button, which can fail', async () => {
@@ -90,19 +110,19 @@ describe('permit workspace', () => {
     expect(screen.getByLabelText('Payment Status')).toHaveValue('paid');
     rerender(show({ ...permit, id: 43, review_notes: 'Other permit' }));
     expect(screen.getByLabelText('Review Notes (visible to applicant)')).toHaveValue('Other permit');
-    await act(async () => {});
+    await settle();
   });
 
   it('counts an edit as unsaved wherever it was made, and nothing before that', async () => {
     window.history.replaceState(null, '', '/app/permits/42');
     render(show(permit));
-    await act(async () => {});
+    await settle();
     expect(hasUnsavedChanges()).toBe(false);
     fireEvent.change(screen.getByLabelText('Review Notes (visible to applicant)'), { target: { value: 'Typed' } });
     expect(hasUnsavedChanges()).toBe(true);
     fireEvent.click(screen.getByRole('tab', { name: /Fees/ }));
     expect(hasUnsavedChanges('/app/users')).toBe(true);
-    await act(async () => {});
+    await settle();
   });
 
   it('shows a status and a payment status that staff cannot choose, while the permit has them', async () => {
@@ -112,7 +132,7 @@ describe('permit workspace', () => {
     rerender(show({ ...permit, id: 43 }));
     expect(screen.queryByRole('option', { name: 'Revoked' })).not.toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'Refunded' })).not.toBeInTheDocument();
-    await act(async () => {});
+    await settle();
   });
 
   it('lets staff record an application as withdrawn', async () => {
@@ -121,7 +141,7 @@ describe('permit workspace', () => {
     cleanup();
     render(show({ ...permit, status: 'denied' }));
     expect(screen.queryByRole('option', { name: 'Withdrawn' })).not.toBeInTheDocument();
-    await act(async () => {});
+    await settle();
   });
 
   it('offers Paid only while the permit is already paid', async () => {
@@ -131,7 +151,7 @@ describe('permit workspace', () => {
     rerender(show({ ...permit, id: 43, payment_status: 'paid' }));
     expect(screen.getByRole('option', { name: 'Paid' })).toBeInTheDocument();
     expect(screen.getByLabelText('Payment Status')).toHaveValue('paid');
-    await act(async () => {});
+    await settle();
   });
 
   it('sends only the fields that were changed', async () => {
@@ -156,7 +176,7 @@ describe('permit workspace', () => {
     fireEvent.click(screen.getByRole('button', { name: /Checklist/ }));
     expect(screen.getByLabelText('Status of Ties')).toBeInTheDocument();
     expect(screen.getByLabelText('Result of Framing')).toBeInTheDocument();
-    await act(async () => {});
+    await settle();
   });
 
   it('offers a refund, not removal, for a recorded payment', async () => {
@@ -165,7 +185,7 @@ describe('permit workspace', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Fees/ }));
     expect(screen.queryByRole('button', { name: 'Remove ledger entry Check' })).toBeNull();
     expect(screen.getByRole('option', { name: 'Refund / Correction' })).toBeInTheDocument();
-    await act(async () => {});
+    await settle();
   });
 
   it('reports the documents that failed to upload', async () => {
@@ -275,7 +295,7 @@ describe('staff actions', () => {
   const show = async (initial, routes = {}, isManager = true) => {
     serve({ '/api/permits/staff-users': staff, ...routes });
     render(<ToastProvider><Page initial={initial} isManager={isManager} /></ToastProvider>);
-    await act(async () => {});
+    await settle();
   };
   const patched = (from) => (o) => ({ ...from, ...JSON.parse(o.body) });
   const message = (text) => waitFor(() => expect(document.getElementById('toast-container')).toHaveTextContent(text));
@@ -319,6 +339,20 @@ describe('staff actions', () => {
       expect(screen.getByLabelText(/^Optional Message/)).toHaveValue('Check the driveway');
       expect(screen.getByRole('checkbox', { name: 'City Engineer (pat)' })).toBeChecked();
     });
+  });
+
+  it('keeps a review request that is closed, and drops it on Cancel', async () => {
+    await show(permit);
+    const message = () => screen.getByLabelText(/^Optional Message/);
+    click('Request Review');
+    type(/^Optional Message/, 'Look');
+    click('Close');
+    expect(screen.queryByLabelText(/^Optional Message/)).toBeNull();
+    click('Request Review');
+    expect(message()).toHaveValue('Look');
+    click('Cancel');
+    click('Request Review');
+    expect(message()).toHaveValue('');
   });
 
   describe('a decision that something holds back', () => {
@@ -770,7 +804,7 @@ describe('staff actions', () => {
 describe('across the workspace', () => {
   const show = async (p, props = {}) => {
     render(<ToastProvider><PermitDetailWorkspace permit={p} isManager onUpdated={vi.fn()} onBack={vi.fn()} {...props} /></ToastProvider>);
-    await act(async () => {});
+    await settle();
   };
   const click = (name) => fireEvent.click(screen.getByRole('button', { name }));
   const tab = (name) => fireEvent.click(screen.getByRole('tab', { name }));
@@ -785,6 +819,17 @@ describe('across the workspace', () => {
     click('More permit actions');
     expect(screen.getByRole('menuitem', { name: '+ Create Follow-Up Permit' })).toBeInTheDocument();
     expect(screen.queryByRole('menuitem', { name: 'Certificate of Occupancy PDF' })).toBeNull();
+  });
+
+  it('says nothing about a missing inspection while permit inspections are off', async () => {
+    const built = { ...permit, status: 'issued', permit_kind: 'construction', inspections: [] };
+    await show(built);
+    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'closed' } });
+    expect(screen.getByText(/No inspection was ever recorded/)).toBeInTheDocument();
+    cleanup();
+    await show(built, { inspectionsEnabled: false });
+    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'closed' } });
+    expect(screen.queryByText(/No inspection was ever recorded/)).toBeNull();
   });
 
   it('keeps unsaved edits and the review request while another tab is open', async () => {
@@ -844,13 +889,13 @@ describe('accessible versions of the permit PDFs', () => {
 
   it('offers the applicant every PDF they can open', async () => {
     render(<PermitDetailWorkspace permit={{ ...permit, status: 'issued', certificate_of_occupancy: 'override' }} onUpdated={vi.fn()} onBack={vi.fn()} />);
-    await act(async () => {});
+    await settle();
     expect(choices()).toEqual(['Permit summary', 'Receipt or fee statement', 'Certificate of Occupancy']);
   });
 
   it('leaves out a certificate there is none of yet', async () => {
     render(<PermitDetailWorkspace permit={{ ...permit, status: 'issued', certificate_of_occupancy: 'needs_reason' }} onUpdated={vi.fn()} onBack={vi.fn()} />);
-    await act(async () => {});
+    await settle();
     expect(choices()).toEqual(['Permit summary', 'Receipt or fee statement']);
   });
 });
@@ -859,7 +904,7 @@ describe('Record Payment on the next step', () => {
   it('opens the fee form on a payment, and only that time', async () => {
     const owing = { ...permit, status: 'approved', fee_summary: { fees_assessed_cents: 12000, balance_due_cents: 4000 } };
     render(<PermitDetailWorkspace permit={owing} isManager onUpdated={vi.fn()} onBack={vi.fn()} />);
-    await act(async () => {});
+    await settle();
     fireEvent.click(screen.getByRole('button', { name: 'Record Payment' }));
     expect(screen.getByLabelText('Entry Type')).toHaveValue('payment');
     expect(document.activeElement).toBe(screen.getByLabelText('Amount ($) (required)'));
@@ -872,14 +917,14 @@ describe('Record Payment on the next step', () => {
     fireEvent.click(screen.getByRole('tab', { name: /Documents/ }));
     fireEvent.click(screen.getByRole('tab', { name: /Fees/ }));
     expect(screen.getByLabelText('Entry Type')).toHaveValue('fee');
-    await act(async () => {});
+    await settle();
   });
 });
 
 describe('a review request', () => {
   it.each([['submitted', 1], ['approved', 1], ['closed', 0], ['denied', 0], ['withdrawn', 0]])('is offered on a %s permit: %i', async (status, offered) => {
     render(<PermitDetailWorkspace permit={{ ...permit, status }} isManager onUpdated={vi.fn()} onBack={vi.fn()} />);
-    await act(async () => {});
+    await settle();
     expect(screen.queryAllByRole('button', { name: 'Request Review' })).toHaveLength(offered);
   });
 });
@@ -888,7 +933,7 @@ describe('the address of the details being edited', () => {
   const base = '/app/permits-review/42';
   const show = async () => {
     render(<PermitDetailWorkspace permit={permit} isManager onUpdated={vi.fn()} onBack={vi.fn()} />);
-    await act(async () => {});
+    await settle();
   };
   const press = () => fireEvent.click(screen.getByRole('button', { name: 'Edit Details' }));
   afterEach(() => goTo('/'));

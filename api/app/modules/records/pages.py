@@ -16,12 +16,13 @@
 
 """What records add to the shared pages: search, transparency figures, the bell and My Account."""
 
-from ...dates import day_text
-from ...module_parts import AccountPage
-from ...notification_items import ActionItem, Bell, snippet, table_exists
+from ...values.dates import day_text
+from ...registry.module_parts import AccountPage
+from ...values.money import format_cents
+from ...registry.notification_items import ActionItem, Bell, snippet, table_exists
 from ...registry import is_feature_enabled
-from ...rows import Conn, returned_row
-from ...search_words import each_word
+from ...db.rows import Conn, returned_row
+from ...text.search_words import each_word
 from .links import request_link
 from .queries import PUBLIC_RECORDS
 
@@ -98,7 +99,7 @@ def account_requests(page: AccountPage) -> list[dict]:
         return []
     rr_rows = page.conn.execute(
         "SELECT id, request_number, subject, department, status, due_date, "
-        "fee_estimate, fulfillment_filename, created_at, updated_at "
+        "fee_estimate_cents, fulfillment_filename, created_at, updated_at "
         "FROM public_records_requests WHERE LOWER(requester_email) = LOWER(%s) "
         "ORDER BY id DESC LIMIT %s OFFSET %s",
         (page.email, page.limit, page.offset),
@@ -111,7 +112,7 @@ def account_requests(page: AccountPage) -> list[dict]:
             "department": r["department"],
             "status": r["status"],
             "due_date": day_text(r["due_date"]),
-            "fee_estimate": r["fee_estimate"] or "",
+            "fee_estimate": format_cents(r["fee_estimate_cents"]),
             "fulfillment_filename": r["fulfillment_filename"] or "",
             "created_at": r["created_at"].isoformat() if r["created_at"] else None,
             "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,

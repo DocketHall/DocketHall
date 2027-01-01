@@ -20,9 +20,9 @@ import Tag from '../../../core/Tag.jsx';
 import { formatSize, formatDateOnly } from '../../../core/api.js';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
 import type { UserPayload } from '../../../core/types.js';
-import type { RepositoryRecord } from '../types.js';
+import type { PublicRecord } from '../types.js';
 
-export default function RecordCard({ me = null, r, updatingIds }: { me?: UserPayload | null; r: RepositoryRecord; updatingIds: Set<number> }) {
+export default function RecordCard({ me = null, r, updatingIds }: { me?: UserPayload | null; r: PublicRecord; updatingIds: Set<number> }) {
   return (
     <article
       className="card stack flush"
@@ -39,17 +39,12 @@ export default function RecordCard({ me = null, r, updatingIds }: { me?: UserPay
             <strong>Counterparty:</strong> {r.counterparty}
           </p>
         )}
-        {r.notes && (
-          <p className="muted small-text flush">
-            {r.notes}
-          </p>
-        )}
       </div>
       {(r.files || []).length === 0 ? (
         <p className="muted small-text flush">No file is available online. Contact City Hall for a copy.</p>
       ) : (
         <div className="link-list card-actions">
-          {r.files!.map((f) => (
+          {r.files.map((f) => (
             <div key={f.id} className="cluster-center">
               {f.web_page_url && (
                 <a href={f.web_page_url} target="_blank" rel="noreferrer" className="tap-link">

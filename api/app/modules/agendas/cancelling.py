@@ -18,20 +18,22 @@
 The agenda stays on the website, marked as cancelled, because people look for it there. Comments and speaker sign-up
 close, and subscribers are told both times.
 """
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 
-from ...announcements import who_is_emailed
-from ...ask_first import ask_first
+from ...refusals import Conflict, NotFound
+from ...subscriptions.announcements import who_is_emailed
+from ...saving.ask_first import ask_first
 from ...audit import record_audit
-from ...civic_time import city_today
+from ...values.civic_time import city_today
 from ...db import pool
-from ...rows import Conn, Row
-from ...writes import NOW
+from ...db.rows import Conn, Row
+from ...saving.writes import NOW
 from . import queries
 from .finality import is_council_finalized
 from .helpers import get_staff_user, log_agenda_event
 from .publishing import TOPIC, tell_of_change
 from .services import loaded_agenda
+from .staff_answers import AgendaDetailOut
 
 router = APIRouter()
 
@@ -39,20 +41,22 @@ router = APIRouter()
 def _lock_coming_meeting(conn: Conn, agenda_id: int) -> Row:
     agenda = queries.lock_agenda(conn, agenda_id)
     if not agenda:
-        raise HTTPException(status_code=404, detail="Agenda not found")
+        raise NotFound("Agenda not found")
     if not is_council_finalized(conn, agenda_id):
-        raise HTTPException(status_code=409, detail="Residents have not been told of this meeting, because its agenda is not published. Delete the agenda instead.")
+        raise Conflict(
+            "Residents have not been told of this meeting, because its agenda is not published. Delete the agenda instead.",
+        )
     if agenda["meeting_date"] and agenda["meeting_date"] < city_today(conn):
-        raise HTTPException(status_code=409, detail="The day of this meeting has passed.")
+        raise Conflict("The day of this meeting has passed.")
     return agenda
 
 
-@router.post("/{agenda_id}/cancel")
+@router.post("/{agenda_id}/cancel", response_model=AgendaDetailOut, response_model_exclude_unset=True)
 def cancel_meeting(agenda_id: int, user: dict = Depends(get_staff_user)):
     with pool.connection() as conn, conn.transaction():
         agenda = _lock_coming_meeting(conn, agenda_id)
         if agenda["cancelled_at"] is not None:
-            raise HTTPException(status_code=409, detail="This meeting is already cancelled.")
+            raise Conflict("This meeting is already cancelled.")
         reason = ask_first(
             "cancel-meeting", f'Cancel the meeting "{agenda["title"]}"?', button="Cancel Meeting", danger=True,
             because=[
@@ -69,12 +73,12 @@ def cancel_meeting(agenda_id: int, user: dict = Depends(get_staff_user)):
         return loaded_agenda(conn, agenda_id)
 
 
-@router.post("/{agenda_id}/uncancel")
+@router.post("/{agenda_id}/uncancel", response_model=AgendaDetailOut, response_model_exclude_unset=True)
 def uncancel_meeting(agenda_id: int, user: dict = Depends(get_staff_user)):
     with pool.connection() as conn, conn.transaction():
         agenda = _lock_coming_meeting(conn, agenda_id)
         if agenda["cancelled_at"] is None:
-            raise HTTPException(status_code=409, detail="This meeting is not cancelled.")
+            raise Conflict("This meeting is not cancelled.")
         ask_first(
             "uncancel-meeting", f'Hold the meeting "{agenda["title"]}" after all?', button="Hold the Meeting",
             because=["The city's website no longer says that it is cancelled.", who_is_emailed(conn, TOPIC)],

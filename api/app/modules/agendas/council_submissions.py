@@ -19,27 +19,30 @@ Their attachments are in ``submission_documents``, and accepting or declining th
 """
 from datetime import date
 
-from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel, Field
 
-from ...file_use import remove_unused_files
-from ...bounded_types import RequiredText, TypedDay
-from ...ask_first import ask_to_delete, goes_too
+from ...refusals import NotAllowed, NotFound, Refusal, TooMany
+from ...registry.file_use import remove_unused_files
+from ...values.bounded_types import RequiredText, TypedDay
+from ...saving.ask_first import ask_to_delete, goes_too
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
 from ...auth.sessions import db_user_id
-from ...civic_time import city_today
+from ...values.civic_time import city_today
 from ...db import pool
-from ...field_errors import field_error
-from ...mail import send_direct_email, send_notification_email
-from ...paging import Limit, Offset, cut_page
-from ...rows import Conn, returned_row
+from ...values.field_errors import field_error
+from ...messages.mail import send_direct_email, send_notification_email
+from ...answers.paging import Limit, Offset, cut_page
+from ...db.rows import Conn
+from . import submission_queries
 from .helpers import get_council_or_staff_user
 from .member_names import account_name
 from .queries import insert_submission, own_submissions, submissions_to_review, update_submission
 from .submission_rules import agendas_open_to_proposals, require_target_agenda_available
-from ...words import counted
+from ...text.words import counted
+from .staff_answers import CouncilSubmissionOut, CouncilSubmissionDetailOut, CouncilTargetAgendaOut, SubmissionStatusOut
 
 
 router = APIRouter()
@@ -67,7 +70,7 @@ class CouncilSubmissionPatch(BaseModel):
     target_note: str | None = Field(default=None, max_length=1000)
 
 
-@router.get("/council/targets")
+@router.get("/council/targets", response_model=list[CouncilTargetAgendaOut], response_model_exclude_unset=True)
 def list_council_target_agendas(_: dict = Depends(get_council_or_staff_user)):
     """Return minimal info (id, title, body, meeting_date) for the agendas that a proposal may ask for."""
     with pool.connection() as conn:
@@ -83,7 +86,7 @@ def list_council_target_agendas(_: dict = Depends(get_council_or_staff_user)):
     ]
 
 
-@router.get("/council/submissions")
+@router.get("/council/submissions", response_model=list[CouncilSubmissionDetailOut], response_model_exclude_unset=True)
 def list_council_submissions(
     response: Response, limit: Limit = 200, offset: Offset = 0, mine: bool = False,
     user: dict = Depends(get_council_or_staff_user),
@@ -98,14 +101,7 @@ def list_council_submissions(
         sub_ids = [r["id"] for r in rows]
         docs_by_sub: dict[int, list[dict]] = {sid: [] for sid in sub_ids}
         if sub_ids:
-            doc_rows = conn.execute(
-                "SELECT id, submission_id, title, filename, size_bytes, approval_status, review_note, "
-                "       uploaded_username, created_at "
-                "FROM council_submission_documents "
-                "WHERE submission_id = ANY(%s) ORDER BY id ASC",
-                (sub_ids,),
-            ).fetchall()
-            for dr in doc_rows:
+            for dr in submission_queries.documents_of_submissions(conn, sub_ids):
                 docs_by_sub[dr["submission_id"]].append({
                     "id": dr["id"],
                     "title": dr["title"],
@@ -154,7 +150,9 @@ def _require_coming_date(conn: Conn, day: date | None) -> None:
         raise field_error("The requested meeting date has passed. Choose today or a later day.", "target_date")
 
 
-@router.post("/council/submissions", status_code=201)
+@router.post(
+    "/council/submissions", status_code=201, response_model=CouncilSubmissionOut, response_model_exclude_unset=True,
+)
 def create_council_submission(
     body: CouncilSubmissionIn,
     user: dict = Depends(get_council_or_staff_user),
@@ -162,12 +160,8 @@ def create_council_submission(
     """Submit a pending agenda item from a council member."""
     title = body.title.strip()
     with pool.connection() as conn, conn.transaction():
-        pending_cnt = returned_row(conn.execute(
-            "SELECT COUNT(*) FROM council_submissions WHERE submitted_by = %s AND status = 'pending'",
-            (user["id"],),
-        ))[0]
-        if int(pending_cnt or 0) >= _MAX_PENDING_SUBMISSIONS_PER_USER:
-            raise HTTPException(status_code=429, detail="Pending council submission limit reached")
+        if submission_queries.count_pending_submissions(conn, user["id"]) >= _MAX_PENDING_SUBMISSIONS_PER_USER:
+            raise TooMany("Pending council submission limit reached")
         if body.target_agenda_id is not None:
             require_target_agenda_available(conn, body.target_agenda_id)
         _require_coming_date(conn, body.target_date)
@@ -186,8 +180,7 @@ def create_council_submission(
         }, "id, created_at")
         proposer_email = (user.get("email") or "").strip()
         if not proposer_email and user.get("id"):
-            erow = conn.execute("SELECT email FROM users WHERE id = %s", (user["id"],)).fetchone()
-            proposer_email = (erow["email"] or "").strip() if erow else ""
+            proposer_email = submission_queries.account_email(conn, user["id"]).strip()
         send_notification_email(
             "agendas_council_submission",
             f"New Council Submission: {title}",
@@ -221,7 +214,7 @@ def create_council_submission(
     }
 
 
-@router.patch("/council/submissions/{sub_id}")
+@router.patch("/council/submissions/{sub_id}", response_model=CouncilSubmissionOut, response_model_exclude_unset=True)
 def update_council_submission(
     sub_id: int,
     body: CouncilSubmissionPatch,
@@ -230,18 +223,13 @@ def update_council_submission(
     """Edit a pending council submission before it is accepted onto an agenda. Omitted fields are kept."""
     sent = body.model_fields_set if body.title is not None else body.model_fields_set - {"title"}
     with pool.connection() as conn, conn.transaction():
-        sub = conn.execute(
-            "SELECT submitted_by, status, title, description, section, recommended_motion, fiscal_impact, "
-            "       target_agenda_id, target_date, target_note "
-            "FROM council_submissions WHERE id = %s FOR UPDATE",
-            (sub_id,),
-        ).fetchone()
+        sub = submission_queries.lock_submission_to_edit(conn, sub_id)
         if not sub:
-            raise HTTPException(status_code=404, detail="Submission not found")
+            raise NotFound("Submission not found")
         if not has_permission(user, "agendas.manage") and sub["submitted_by"] != user["id"]:
-            raise HTTPException(status_code=403, detail="You may only edit your own submissions")
+            raise NotAllowed("You may only edit your own submissions")
         if sub["status"] != "pending":
-            raise HTTPException(status_code=400, detail="Only pending submissions can be edited")
+            raise Refusal("Only pending submissions can be edited")
         fields = (
             "title", "description", "section", "recommended_motion", "fiscal_impact",
             "target_agenda_id", "target_date", "target_note",
@@ -265,30 +253,21 @@ def update_council_submission(
     }
 
 
-@router.delete("/council/submissions/{sub_id}")
+@router.delete("/council/submissions/{sub_id}", response_model=SubmissionStatusOut, response_model_exclude_unset=True)
 def delete_council_submission(sub_id: int, user: dict = Depends(get_council_or_staff_user)):
     """Delete a pending council submission and its object storage attachments."""
     require_not_demo_mode("Deleting council submissions")
     with pool.connection() as conn, conn.transaction():
-        sub = conn.execute(
-            "SELECT submitted_by, status, title FROM council_submissions WHERE id = %s FOR UPDATE",
-            (sub_id,),
-        ).fetchone()
+        sub = submission_queries.lock_submission_to_remove(conn, sub_id)
         if not sub:
-            raise HTTPException(status_code=404, detail="Submission not found")
+            raise NotFound("Submission not found")
         if not has_permission(user, "agendas.manage") and sub["submitted_by"] != user["id"]:
-            raise HTTPException(status_code=403, detail="You may only delete your own submissions")
+            raise NotAllowed("You may only delete your own submissions")
         if sub["status"] != "pending":
-            raise HTTPException(status_code=400, detail="Only pending submissions can be deleted")
-        keys = [
-            r["object_key"]
-            for r in conn.execute(
-                "SELECT object_key FROM council_submission_documents WHERE submission_id = %s",
-                (sub_id,),
-            ).fetchall()
-        ]
+            raise Refusal("Only pending submissions can be deleted")
+        keys = submission_queries.submission_file_keys(conn, sub_id)
         ask_to_delete(f"the proposal “{sub['title']}”", because=[goes_too((len(keys), "file"))])
-        conn.execute("DELETE FROM council_submissions WHERE id = %s", (sub_id,))
+        submission_queries.delete_submission(conn, sub_id)
         record_audit(
             user["username"],
             "council_submission.deleted",

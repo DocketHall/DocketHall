@@ -15,18 +15,56 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { IMAGE_FILE_RE } from './constants.js';
+import { useState } from 'react';
+import type { ChangeEvent } from 'react';
+import { useWatch } from 'react-hook-form';
+import { checkPdfFileBeforeUpload } from '../../../../core/a11y.js';
+import { isOfficeFile } from '../../../../core/fileProblems.js';
+import type { AppForm } from '../../../../core/form.js';
+import { officeWarning } from '../../../../core/warnPdf.js';
+import { EMPTY_FORM, IMAGE_FILE_RE, noticeToForm } from './constants.js';
 import RequiredMark from '../../../../core/RequiredMark.jsx';
-import type { NoticesVm } from './useNoticeEditing.js';
+import type { Notice, NoticeFormValues } from '../../types.js';
 import FileInput from '../../../../core/FileInput.jsx';
 
-export default function NoticeAttachmentFields({ vm }: { vm: NoticesVm }) {
-  const { form, setForm, fileInputKey, handleFileChosen, pdfWarn, attachFile, storedFile, baseForm, editingId } = vm;
-  const hasPicture = attachFile
-    ? IMAGE_FILE_RE.test(attachFile.name)
-    : IMAGE_FILE_RE.test(storedFile) && form.attachment_url === baseForm.attachment_url;
+/** What is wrong with a file that is not accessible, in the words of the check. '' when it passed. */
+async function warningFor(file: File) {
+  const check = await checkPdfFileBeforeUpload(file);
+  if (!check || check.compliant) return '';
+  if (isOfficeFile(file.name)) return officeWarning(file, check);
+  const textCheck = (check.checks || []).find((c: { id?: string; status?: string }) => c.id === 'text');
+  return textCheck?.status === 'fail'
+    ? 'WCAG 2.1 AA Warning: This PDF has no selectable text layer (scanned image). Run OCR before publishing.'
+    : `WCAG 2.1 AA Warning: Uploaded PDF scored ${check.score}% (${check.summary}). Check Title, Language, and Tagged PDF settings.`;
+}
+
+interface NoticeAttachmentFieldsProps {
+  form: AppForm<NoticeFormValues>;
+  /** The post as it is saved, or null for a new one. */
+  notice: Notice | null;
+}
+
+export default function NoticeAttachmentFields({ form, notice }: NoticeAttachmentFieldsProps) {
+  const [pdfWarn, setPdfWarn] = useState('');
+  const [file, url, alt, published] = useWatch({ control: form.control, name: ['file', 'attachment_url', 'attachment_alt', 'is_published'] });
+  const saved = notice ? noticeToForm(notice) : EMPTY_FORM;
+
+  async function handleFileChosen(e: ChangeEvent<HTMLInputElement>) {
+    const chosen = e.target.files?.[0] || null;
+    form.set('file', chosen);
+    setPdfWarn('');
+    if (!chosen) return;
+    // The saved description is of the old picture.
+    if (saved.attachment_alt && form.getValues('attachment_alt') === saved.attachment_alt) form.set('attachment_alt', '');
+    const warning = await warningFor(chosen);
+    if (form.getValues('file') === chosen) setPdfWarn(warning);
+  }
+
+  const hasPicture = file
+    ? IMAGE_FILE_RE.test(file.name)
+    : IMAGE_FILE_RE.test(notice?.attachment_filename || '') && url === saved.attachment_url;
   // The server refuses to publish, or to add a picture to a live post, without a description.
-  const needsDescription = hasPicture && form.is_published && (Boolean(attachFile) || !editingId || !baseForm.is_published);
+  const needsDescription = hasPicture && published && (Boolean(file) || !notice || !saved.is_published);
   return (
     <div className="row gap-below">
       <div className="field field-md">
@@ -34,8 +72,7 @@ export default function NoticeAttachmentFields({ vm }: { vm: NoticesVm }) {
         <input
           id="notice-contact"
           placeholder="e.g. clerk@city.gov or City Hall dropbox"
-          value={form.contact_info}
-          onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, contact_info: value })); }}
+          {...form.register('contact_info')}
         />
       </div>
       <div className="field field-md">
@@ -43,12 +80,10 @@ export default function NoticeAttachmentFields({ vm }: { vm: NoticesVm }) {
         <input
           id="notice-url"
           placeholder="https://... or upload below"
-          value={form.attachment_url}
-          onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, attachment_url: value })); }}
+          {...form.register('attachment_url')}
         />
         <label htmlFor="notice-file">Upload notice attachment</label>
         <FileInput
-          key={fileInputKey}
           id="notice-file"
           kind="notice_file"
           className="help-text"
@@ -60,7 +95,7 @@ export default function NoticeAttachmentFields({ vm }: { vm: NoticesVm }) {
           </div>
         )}
       </div>
-      {(hasPicture || form.attachment_alt) && (
+      {(hasPicture || alt) && (
         <div className="field full-basis">
           <label htmlFor="notice-alt">Image description{needsDescription && <RequiredMark />}</label>
           <input
@@ -68,8 +103,7 @@ export default function NoticeAttachmentFields({ vm }: { vm: NoticesVm }) {
             required={needsDescription}
             maxLength={2000}
             placeholder="What the attached picture shows, for people who cannot see it"
-            value={form.attachment_alt}
-            onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, attachment_alt: value })); }}
+            {...form.register('attachment_alt')}
           />
         </div>
       )}
@@ -78,8 +112,7 @@ export default function NoticeAttachmentFields({ vm }: { vm: NoticesVm }) {
         <input
           id="notice-deadline"
           type="date"
-          value={form.deadline_at}
-          onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, deadline_at: value })); }}
+          {...form.register('deadline_at')}
         />
       </div>
       <div className="field field-sm">
@@ -87,8 +120,7 @@ export default function NoticeAttachmentFields({ vm }: { vm: NoticesVm }) {
         <input
           id="notice-expires"
           type="date"
-          value={form.expires_at}
-          onChange={(e) => { const { value } = e.target; setForm((f) => ({ ...f, expires_at: value })); }}
+          {...form.register('expires_at')}
         />
       </div>
     </div>

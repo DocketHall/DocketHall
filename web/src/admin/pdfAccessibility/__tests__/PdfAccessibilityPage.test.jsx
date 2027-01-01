@@ -19,6 +19,7 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { openedHeader } from '../../../core/openedText.js';
+import { hasUnsavedChanges } from '../../../core/unsavedChanges.js';
 import { jsonResponse } from '../../../test/fetch.js';
 import PdfAccessibilityPage from '../PdfAccessibilityPage.jsx';
 
@@ -86,7 +87,7 @@ describe('opened while another scan runs', () => {
     const { unmount } = render(<PdfAccessibilityPage canManageSettings />);
     await pass(100_000);
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
-    await pass(10_000);
+    await pass(10_001); // the answer is drawn a tick after it arrives
     expect(screen.getByRole('alert')).toHaveTextContent('PDF compliance checker is busy');
     expect(screen.queryByText(/^Another scan is running/)).not.toBeInTheDocument();
     expect(scans()).toBe(12);
@@ -607,6 +608,32 @@ describe('PDF accessibility staff actions', () => {
       expect((await screen.findByTitle('Saved web version')).getAttribute('srcdoc')).toContain('Corrected by hand');
     });
 
+    it('refuses a page without text, and keeps the editor open', async () => {
+      await openPage({ [`GET ${SAVED}`]: saved() });
+      await open();
+      press('Edit');
+      type('Web page content (HTML)', '');
+      press('Replace Saved Version');
+      await waitFor(() => expect(screen.getByLabelText('Web page content (HTML)')).toHaveAttribute('aria-invalid', 'true'));
+      expect(changes()).toEqual([]);
+    });
+
+    it('keeps the checks and the way it is published while the text is looked at', async () => {
+      await openPage({ [`GET ${SAVED}`]: saved(), [`PUT ${SAVED}`]: saved() });
+      await open();
+      tick();
+      fireEvent.click(screen.getByLabelText('Keep both public'));
+      type(/^Technical or legal reason/, 'Signed original required');
+      press('Edit');
+      press('Back to Saved Version');
+      expect(await screen.findByLabelText(/Numbers, dates/)).toBeChecked();
+      press('Edit');
+      press('Replace Saved Version');
+      expect(await screen.findByLabelText(/Numbers, dates/)).not.toBeChecked();
+      expect(screen.getByLabelText('Keep both public')).toBeChecked();
+      expect(screen.getByLabelText(/^Technical or legal reason/)).toHaveValue('Signed original required');
+    });
+
     it('asks before edits are lost, however the editor is left', async () => {
       await openPage({ [`GET ${SAVED}`]: saved() });
       await open();
@@ -806,6 +833,22 @@ describe('PDF accessibility staff actions', () => {
       await pick();
       expect(screen.queryByRole('alert')).not.toBeInTheDocument();
       expect(screen.getByText(/found no problems/)).toBeInTheDocument();
+    });
+
+    it('keeps the file and what was found while another tab is shown', async () => {
+      await openUpload({ [CHECK]: { compliant: false, summary: 'Non-Compliant', is_tagged: false } });
+      press('Fix Metadata / OCR Only');
+      expect(await screen.findByRole('alert')).toHaveTextContent('Select a PDF file first.');
+      expect(hasUnsavedChanges()).toBe(false);
+      await pick();
+      type(/^Document Title/, 'Fee list');
+      expect(hasUnsavedChanges()).toBe(true);
+      expect(hasUnsavedChanges('/app/pdf-accessibility')).toBe(false);
+      fireEvent.click(screen.getByRole('tab', { name: 'Stored Files' }));
+      expect(screen.queryByRole('heading', { name: 'Check a File' })).toBeNull();
+      fireEvent.click(screen.getByRole('tab', { name: 'Check a File' }));
+      expect(screen.getByLabelText(/^Document Title/)).toHaveValue('Fee list');
+      expect(screen.getByText(/This PDF is untagged/)).toBeInTheDocument();
     });
 
     it('does not offer an updated file when nothing was changed', async () => {

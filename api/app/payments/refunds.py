@@ -17,26 +17,28 @@
 
 from typing import Literal
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from ..ask_first import ask_first
+from ..refusals import Conflict, NotFound, Refusal
+from ..saving.ask_first import ask_first
 from ..audit import record_audit
 from ..auth.roles import has_permission
 from ..db import pool
-from ..money import format_cents, require_amount
-from ..payment_receipts import bill_name
-from ..told import who_is_told
+from ..values.money import format_cents, require_amount
+from ..messages.told import who_is_told
 from .account_balances import follow_bill, lock_utility_accounts
+from .bill_kinds import bill_name
 from .bill_fields import PaymentMethod
 from .carried_debt import give_back
 from .bill_status import GIVEN_UP_BILL_STATUSES, OPEN_BILL_STATUSES, open_status, unpaid_cents
 from . import bill_queries, stripe_queries
 from .transaction_queries import add_transaction, last_payment
 from .bills import bill_types_allowed_for, require_bill_type_permission, require_billing_staff, row_to_bill, apply_bill_payment
-from ..stripe_api import load_stripe_row
-from .models import BillOut, OkOut, UnappliedPaymentOut
-from ..words import in_sentence
+from .stripe_api import load_stripe_row
+from ..answers import OkOut
+from .models import BillOut, UnappliedPaymentOut
+from ..text.words import in_sentence
 
 
 router = APIRouter()
@@ -63,22 +65,22 @@ def record_bill_refund(
         lock_utility_accounts(conn, bill_id=bill_id)
         r = bill_queries.lock_bill(conn, bill_id)
         if not r:
-            raise HTTPException(status_code=404, detail="Bill not found")
+            raise NotFound("Bill not found")
         require_bill_type_permission(user, r["bill_type"])
         cur_status = (r["payment_status"] or "").strip().lower()
         if cur_status == "certified_to_tax":
-            raise HTTPException(status_code=409, detail="Cannot refund a bill certified to county property taxes")
+            raise Conflict("Cannot refund a bill certified to county property taxes")
         if cur_status == "rolled_over":
-            raise HTTPException(status_code=409, detail="Cannot refund a rolled-over bill")
+            raise Conflict("Cannot refund a rolled-over bill")
         due_cents = r["amount_due_cents"] or 0
         prev_paid = r["amount_paid_cents"] or 0
         if prev_paid <= 0:
-            raise HTTPException(status_code=400, detail="No recorded payments to refund")
+            raise Refusal("No recorded payments to refund")
         if refund_cents > prev_paid:
-            raise HTTPException(status_code=400, detail="Refund amount exceeds amount paid")
+            raise Refusal("Refund amount exceeds amount paid")
         new_paid = prev_paid - refund_cents
         if body.cancel_debt and new_paid > 0:
-            raise HTTPException(status_code=400, detail="Only a full refund can also cancel the bill")
+            raise Refusal("Only a full refund can also cancel the bill")
         if cur_status == "waived":
             next_status = "waived"
         elif body.cancel_debt:
@@ -104,7 +106,7 @@ def record_bill_refund(
         add_transaction(
             conn, bill_id, "refund", refund_cents, method=method, payment_ref=ref, username=user["username"], reason=reason
         )
-    record_audit(user["username"], "bill.refund_recorded", "municipal_bills", str(bill_id), f"{row['reference_number']}: -{format_cents(refund_cents)} via {method} ({reason or 'refund'}); bill is now {next_status}")
+        record_audit(user["username"], "bill.refund_recorded", "municipal_bills", str(bill_id), f"{row['reference_number']}: -{format_cents(refund_cents)} via {method} ({reason or 'refund'}); bill is now {next_status}", conn=conn)
     return row_to_bill(row, include_private=True)
 
 
@@ -115,25 +117,25 @@ def reopen_bill(bill_id: int, user: dict = Depends(require_billing_staff)):
         lock_utility_accounts(conn, bill_id=bill_id)
         r = bill_queries.lock_bill(conn, bill_id)
         if not r:
-            raise HTTPException(status_code=404, detail="Bill not found")
+            raise NotFound("Bill not found")
         require_bill_type_permission(user, r["bill_type"])
         cur_status = (r["payment_status"] or "").strip().lower()
         if cur_status not in ("paid", "waived", "refunded"):
-            raise HTTPException(status_code=409, detail=f"This bill cannot be reopened, because it is {in_sentence('bill_status', cur_status)}")
+            raise Conflict(f"This bill cannot be reopened, because it is {in_sentence('bill_status', cur_status)}")
         due_cents = r["amount_due_cents"] or 0
         paid_cents = r["amount_paid_cents"] or 0
         void_cents, last = 0, None
         if cur_status == "paid" and paid_cents > 0:
             last = last_payment(conn, bill_id)
             if last and last["payment_method"] == "stripe":
-                raise HTTPException(status_code=409, detail="This bill was paid online. Record a refund instead of reopening it.")
+                raise Conflict("This bill was paid online. Record a refund instead of reopening it.")
             if last and last["kind"] == "moved_in":
-                raise HTTPException(status_code=409, detail="This bill was paid on a later statement. Record a refund instead of reopening it.")
+                raise Conflict("This bill was paid on a later statement. Record a refund instead of reopening it.")
             # Bills settled before payments were recorded have no ledger entry to void.
             void_cents = min(last["amount_cents"], paid_cents) if last else paid_cents
             paid_cents -= void_cents
             if open_status(due_cents, paid_cents) == "paid":
-                raise HTTPException(status_code=409, detail="Earlier payments still cover this bill. Record a refund instead.")
+                raise Conflict("Earlier payments still cover this bill. Record a refund instead.")
         next_status = open_status(due_cents, paid_cents)
         undecided = r["dispute_status"] in ("dismissed", "waived")
         # A bill from before payments were kept has no amount paid, and stays without one.
@@ -213,19 +215,19 @@ def resolve_unapplied_payment(
     """Credit a held payment to a bill, or record how it was settled outside DocketHall."""
     note = body.note.strip()
     if body.action == "other" and not note:
-        raise HTTPException(status_code=400, detail="Enter a note explaining how this payment was handled")
+        raise Refusal("Enter a note explaining how this payment was handled")
     with pool.connection() as conn, conn.transaction():
         held = stripe_queries.lock_held_payment(conn, payment_id)
         if not held or not can_see_payment(user, held["item_type"], held["bill_type"]):
-            raise HTTPException(status_code=404, detail="Payment not found")
+            raise NotFound("Payment not found")
         if held["status"] != "open":
-            raise HTTPException(status_code=409, detail="This payment has already been handled")
+            raise Conflict("This payment has already been handled")
         if body.action == "apply_to_bill":
             if held["currency"] and held["currency"] != load_stripe_row(conn)["currency"]:
-                raise HTTPException(status_code=409, detail=f"This payment was made in {held['currency'].upper()}. Refund it in Stripe.")
+                raise Conflict(f"This payment was made in {held['currency'].upper()}. Refund it in Stripe.")
             bill = bill_queries.bill_with_reference(conn, body.reference_number.strip())
             if not bill:
-                raise HTTPException(status_code=404, detail="No bill has that reference number")
+                raise NotFound("No bill has that reference number")
             require_bill_type_permission(user, bill["bill_type"])
             _ask_to_settle(
                 f"Apply the online payment of {format_cents(held['amount_cents'])} to {bill_name(bill['bill_type'], bill['reference_number'])}?",
@@ -236,7 +238,7 @@ def resolve_unapplied_payment(
                 conn, bill["id"], held["amount_cents"], "stripe", held["session_id"], user["username"]
             )
             if not credited:  # deleted at the same moment
-                raise HTTPException(status_code=404, detail="No bill has that reference number")
+                raise NotFound("No bill has that reference number")
             note = f"Applied to {bill['reference_number']}. {note}".strip()
         else:
             _ask_to_settle(

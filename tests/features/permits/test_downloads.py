@@ -21,7 +21,7 @@ import re
 
 import pytest
 
-from tests.support.payments import make_permit, ok, sql, uid
+from tests.support.payments import make_permit, ok, set_on_bill, sql, uid
 from tests.support.permits import PDF, attach, pdf_text, permit_with_status
 from tests.support.questions import agree
 
@@ -47,7 +47,7 @@ def test_permit_reports_download_privately(admin_client, name):
 def test_permit_papers_download_privately_with_a_plain_name(admin_client, applicant_client, name):
     permit = permit_with_status(admin_client, applicant_client, "closed")
     sql("UPDATE permits SET permit_number = %s, planning_data = %s::jsonb WHERE id = %s", f'P "x"/{uid()}', json.dumps({
-        "abutting_owners": [{"name": "Alex"}], "public_hearing_date": "2099-01-12", "hearing_time": "18:30", "hearing_place": "Town Hall",
+        "abutting_owners": [{"name": "Alex", "address": "", "parcel_id": ""}], "public_hearing_date": "2099-01-12", "hearing_time": "18:30", "hearing_place": "Town Hall",
         "hearing_comments_to": "PO Box 1"}), permit["id"])
     ok(admin_client.post(f"/api/permits/{permit['id']}/inspections", json={"inspection_type": "Final", "result": "passed"}), 201)
     res = admin_client.get(f"/api/permits/{permit['id']}/{name}")
@@ -73,7 +73,7 @@ def test_compliance_certificates_download_privately(admin_client):
 
 def test_papers_point_to_the_citys_own_site(admin_client, applicant_client, monkeypatch):
     from app import tenancy
-    from app.modules.permits import permit_pdf
+    from app.modules.permits.documents import permit_pdf
 
     monkeypatch.setenv("APP_BASE_URL", "https://platform.example.com")
     for module in (tenancy, permit_pdf):
@@ -96,8 +96,8 @@ def test_violation_notices_download_privately(admin_client):
 
 
 def test_utility_files_download_privately(admin_client):
-    sql("INSERT INTO municipal_bills (reference_number, bill_type, amount_due_cents, statement_meta) "
-        "VALUES (%s, 'utility', 1000, '{\"batch_id\": \"B1\"}')", f"U-{uid()}")
+    set_on_bill(sql("INSERT INTO municipal_bills (reference_number, bill_type, amount_due_cents) "
+                    "VALUES (%s, 'utility', 1000) RETURNING id", f"U-{uid()}")[0], batch_id="B1")
     for path in ("csv-template", "batches/B1/statements.pdf", "tax-certification.csv", "tax-certification.pdf"):
         assert_private(admin_client.get(f"/api/utilities/{path}"))
 
@@ -114,7 +114,7 @@ def test_city_code_pdfs_are_not_guessed_at(admin_client, anon_client):
 def test_the_annual_fee_report_is_named_after_the_citys_current_year(admin_client, monkeypatch):
     from datetime import datetime
 
-    from app.modules.permits import doli_reports
+    from app.modules.permits.reports import doli as doli_reports
 
     monkeypatch.setattr(doli_reports, "city_now", lambda *_: datetime(2031, 1, 1))
     res = admin_client.get("/api/permits/reports/doli.csv")

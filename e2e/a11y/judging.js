@@ -1,5 +1,5 @@
 /**
- * Puts what nobody has judged yet before an AI judge, and keeps the answers. scripts/wcag-run.sh does all of it.
+ * Puts what nobody has judged yet before an AI judge, and keeps the answers. e2e/a11y/tools/wcag-run.sh does all of it.
  *
  *   node e2e/a11y/judging.js answers <file>             the saved answers this run may use, for A11Y_ANSWERS
  *   node e2e/a11y/judging.js bundle <results> <out>     one folder for each judge, and the key beside them

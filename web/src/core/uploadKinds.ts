@@ -19,25 +19,9 @@
 // `/api/branding`, because an administrator can change some of the sizes on the server.
 import { useSyncExternalStore } from 'react';
 import { useToast } from './toast.jsx';
+import type { UploadKindOut } from './apiTypes/index.js';
 
-interface SizeLimit {
-  max_bytes: number;
-  too_large: string;
-}
-
-export interface UploadKind extends SizeLimit {
-  accept: string;
-  /** "PDF, PNG or JPG" */
-  types: string;
-  /** "8 MB or smaller" */
-  size: string;
-  /** "Send a PDF, PNG or JPG file" */
-  wrong_type: string;
-  /** Endings that are not offered, but of which the server says what to send instead. */
-  not_offered?: string;
-  /** Files of these endings have a lower limit than the others. */
-  smaller?: (SizeLimit & { accept: string }) | null;
-}
+export type UploadKind = UploadKindOut;
 
 export type UploadKinds = Record<string, UploadKind>;
 

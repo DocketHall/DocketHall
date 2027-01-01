@@ -30,7 +30,7 @@ WEDNESDAY = "2026-03-11T18:00:00+00:00"
 def sent(monkeypatch):
     """The emails to applicants about their inspections."""
     mails = []
-    monkeypatch.setattr("app.modules.permits.inspections.send_direct_email", lambda to, subject, body, **_: mails.append(body) or 1)
+    monkeypatch.setattr("app.modules.permits.inspections.visits.send_direct_email", lambda to, subject, body, **_: mails.append(body) or 1)
     return mails
 
 
@@ -241,7 +241,7 @@ def test_a_visit_cannot_be_confirmed_until_it_has_a_date(admin_client, applicant
 
 
 def test_a_change_to_an_unconfirmed_visit_says_staff_have_not_confirmed_it():
-    from app.modules.permits.inspections import _change_notice
+    from app.modules.permits.inspections.visits import _change_notice
 
     before = {"result": "scheduled", "scheduled_date": "2026-03-13", "requested_window": ""}
     after = {**before, "scheduled_date": "2026-03-16", "inspection_type": "Framing", "awaiting_confirmation": True}
@@ -251,7 +251,7 @@ def test_a_change_to_an_unconfirmed_visit_says_staff_have_not_confirmed_it():
 
 def test_my_account_calls_an_unconfirmed_visit_requested(api_app, admin_client, applicant_client, permit):
     from app.db import pool
-    from app.module_parts import AccountPage
+    from app.registry.module_parts import AccountPage
     from app.modules.permits.pages import account_inspections
 
     for kind, result, awaiting in (("Asked", "scheduled", True), ("Seen", "failed", True), ("Set", "scheduled", False)):
@@ -265,7 +265,7 @@ def test_my_account_calls_an_unconfirmed_visit_requested(api_app, admin_client, 
 
 def test_my_account_lists_only_the_persons_own_permits_and_visits(admin_client, applicant_client, permit):
     from app.db import pool
-    from app.module_parts import AccountPage
+    from app.registry.module_parts import AccountPage
     from app.modules.permits.pages import account_inspections, account_permits
 
     other = make_permit(admin_client, admin_client)
@@ -296,7 +296,7 @@ def test_only_an_occupancy_certificate_also_says_completion(api_app, name, title
     from collections import defaultdict
 
     from app.db import pool
-    from app.modules.permits.certificates import _certificate_html
+    from app.modules.permits.inspections.certificates import _certificate_html
 
     permit = defaultdict(str, certificate_name=name, inspections=[])
     with pool.connection() as conn:
@@ -360,7 +360,7 @@ def test_a_reason_added_to_the_applicants_note_is_sent_without_the_note(admin_cl
     ("partial", False, "", "partial", "passed in part"),
 ])
 def test_the_state_of_a_visit_in_words(result, awaiting, day, state, words):
-    from app.modules.permits.visit_rules import state_words, visit_state
+    from app.modules.permits.inspections.visit_rules import state_words, visit_state
 
     visit = {"result": result, "awaiting_confirmation": awaiting, "scheduled_date": day}
     assert (visit_state(visit), state_words(visit)) == (state, words)

@@ -15,43 +15,24 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
-import type { FormEvent } from 'react';
+import React, { useState } from 'react';
 import { api } from '../api.js';
+import { refresh } from '../loaded.js';
+import { useApi } from '../useApi.js';
 import BusyButton from '../BusyButton.jsx';
 import Field from '../Field.jsx';
-import FormError from '../FormError.jsx';
+import Form from '../Form.jsx';
+import { useAppForm } from '../form.js';
+import type { AppForm } from '../form.js';
 import LoadError from '../LoadError.jsx';
 import Tag from '../Tag.jsx';
 import { useToast } from '../toast.jsx';
 import { formatDate } from '../format.js';
+import type { AccessTokenOut, AvailableScopeOut, MyTokensOut, NewAccessTokenOut } from '../apiTypes/index.js';
 
-interface TokenScope {
-  key: string;
-  label: string;
-}
+type TokenScope = AvailableScopeOut;
 
-interface TokenRecord {
-  id: number;
-  name: string;
-  token_prefix: string;
-  scopes: string[];
-  access_mode: 'read' | 'read_write';
-  status: 'active' | 'expired' | 'revoked';
-  created_at: string | null;
-  expires_at: string | null;
-  last_used_at: string | null;
-  last_used_ip: string;
-  revoked_at: string | null;
-}
-
-interface TokensResponse {
-  tokens: TokenRecord[];
-  available_scopes: TokenScope[];
-  max_tokens: number;
-  default_expiry_days: number;
-  max_expiry_days: number;
-}
+type TokenRecord = AccessTokenOut;
 
 const EXPIRY_OPTIONS = [
   { value: 7, label: '7 days' },
@@ -66,61 +47,28 @@ const STATUS_TONE: Record<TokenRecord['status'], 'ok' | 'warn' | 'neutral'> = {
   revoked: 'neutral',
 };
 
-interface TokenCreateFormProps {
-  availableScopes: TokenScope[];
+interface TokenValues {
   name: string;
-  setName: (value: string) => void;
-  accessMode: 'read' | 'read_write';
-  setAccessMode: (value: 'read' | 'read_write') => void;
-  expiresInDays: number;
-  setExpiresInDays: (value: number) => void;
-  selectedScopes: string[];
-  onToggleScope: (key: string) => void;
-  creating: boolean;
-  createError: unknown;
-  onSubmit: (e: FormEvent<HTMLFormElement>) => void;
+  access_mode: string;
+  expires_in_days: string;
+  scopes: string[];
 }
 
-function TokenCreateForm({
-  availableScopes,
-  name,
-  setName,
-  accessMode,
-  setAccessMode,
-  expiresInDays,
-  setExpiresInDays,
-  selectedScopes,
-  onToggleScope,
-  creating,
-  createError,
-  onSubmit,
-}: TokenCreateFormProps) {
+function TokenCreateForm({ availableScopes, form }: { availableScopes: TokenScope[]; form: AppForm<TokenValues> }) {
   return (
-    <form onSubmit={onSubmit} className="form-stack gap-above-sm">
+    <Form of={form} className="form-stack gap-above-sm">
       <div className="field-row">
         <Field label="Token name" required hint="Describe what app or script will use this token.">
-          <input
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            maxLength={80}
-            placeholder="e.g. Local CLI or MCP client"
-            required
-          />
+          <input {...form.register('name')} maxLength={80} placeholder="e.g. Local CLI or MCP client" />
         </Field>
         <Field label="Access mode" hint="Read-only tokens cannot make changes, even with manage scopes.">
-          <select
-            value={accessMode}
-            onChange={(e) => setAccessMode(e.target.value as 'read' | 'read_write')}
-          >
+          <select {...form.register('access_mode')}>
             <option value="read">Read-only (recommended)</option>
             <option value="read_write">Read and write</option>
           </select>
         </Field>
         <Field label="Expiration">
-          <select
-            value={expiresInDays}
-            onChange={(e) => setExpiresInDays(Number(e.target.value))}
-          >
+          <select {...form.register('expires_in_days')}>
             {EXPIRY_OPTIONS.map((opt) => (
               <option key={opt.value} value={opt.value}>{opt.label}</option>
             ))}
@@ -136,11 +84,7 @@ function TokenCreateForm({
           <div className="cluster">
             {availableScopes.map((scope) => (
               <label key={scope.key} className="cluster-center small-text">
-                <input
-                  type="checkbox"
-                  checked={selectedScopes.includes(scope.key)}
-                  onChange={() => onToggleScope(scope.key)}
-                />
+                <input type="checkbox" value={scope.key} {...form.register('scopes')} />
                 <span>{scope.label}</span>
               </label>
             ))}
@@ -148,13 +92,12 @@ function TokenCreateForm({
         )}
       </fieldset>
 
-      <FormError error={createError} />
       <div className="form-actions">
-        <BusyButton type="submit" className="btn primary" busy={creating}>
-          {creating ? 'Creating…' : 'Create Token'}
+        <BusyButton type="submit" className="btn primary" busy={form.busy}>
+          {form.busy ? 'Creating…' : 'Create Token'}
         </BusyButton>
       </div>
-    </form>
+    </Form>
   );
 }
 
@@ -217,77 +160,38 @@ function TokensTable({ tokens, busyId, onRevoke }: TokensTableProps) {
 
 export default function PersonalAccessTokensCard() {
   const showToast = useToast();
-  const [data, setData] = useState<TokensResponse | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
+  const { data, loading, error: loadError, reload } = useApi<MyTokensOut>('/api/my-account/tokens', { fallback: 'Could not load personal access tokens.' });
   const [showForm, setShowForm] = useState(false);
-  const [name, setName] = useState('');
-  const [accessMode, setAccessMode] = useState<'read' | 'read_write'>('read');
-  const [expiresInDays, setExpiresInDays] = useState(90);
-  const [selectedScopes, setSelectedScopes] = useState<string[]>([]);
-  const [creating, setCreating] = useState(false);
-  const [createError, setCreateError] = useState<unknown>(null);
   const [newSecret, setNewSecret] = useState<{ name: string; secret: string } | null>(null);
   const [busyId, setBusyId] = useState<number | 'all' | null>(null);
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setLoadError('');
-    try {
-      const res = await api<TokensResponse>('/api/my-account/tokens');
-      setData(res);
-      setExpiresInDays((prev) => prev || res.default_expiry_days || 90);
-    } catch (err) {
-      setLoadError(err instanceof Error ? err.message : 'Could not load personal access tokens.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  useEffect(() => {
-    void load();
-  }, [load]);
-
-  const toggleScope = (key: string) => {
-    setSelectedScopes((prev) => (prev.includes(key) ? prev.filter((s) => s !== key) : [...prev, key]));
-  };
-
-  const handleCreate = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setCreateError(null);
-    if (!name.trim()) {
-      setCreateError('Enter a name for this token.');
-      return;
-    }
-    if (selectedScopes.length === 0) {
-      setCreateError('Choose at least one permission scope.');
-      return;
-    }
-    setCreating(true);
-    try {
-      const res = await api<{ token: TokenRecord; secret: string }>('/api/my-account/tokens', {
+  // It starts with the time that was chosen for the token before.
+  const [expiry, setExpiry] = useState('90');
+  const form = useAppForm<TokenValues, NewAccessTokenOut>({
+    values: { name: '', access_mode: 'read', expires_in_days: expiry, scopes: [] },
+    blankAfter: true,
+    send: async ({ name, scopes, access_mode, expires_in_days }) => {
+      if (!name.trim()) throw new Error('Enter a name for this token.');
+      if (!scopes.length) throw new Error('Choose at least one permission scope.');
+      return api<NewAccessTokenOut>('/api/my-account/tokens', {
         method: 'POST',
-        body: { name: name.trim(), scopes: selectedScopes, access_mode: accessMode, expires_in_days: expiresInDays },
+        body: { name: name.trim(), scopes, access_mode, expires_in_days: Number(expires_in_days) },
       });
+    },
+    done: async (res, sent) => {
+      setExpiry(sent.expires_in_days);
       setNewSecret({ name: res.token.name, secret: res.secret });
-      setName('');
-      setAccessMode('read');
-      setSelectedScopes([]);
       setShowForm(false);
-      await load();
+      await refresh('/api/my-account/tokens');
       showToast('Personal access token created', 'ok');
-    } catch (err) {
-      setCreateError(err);
-    } finally {
-      setCreating(false);
-    }
-  };
+    },
+  });
 
   const handleRevoke = async (token: TokenRecord) => {
     setBusyId(token.id);
     try {
       await api(`/api/my-account/tokens/${token.id}`, { method: 'DELETE' });
-      await load();
+      await refresh('/api/my-account/tokens');
       showToast(`Revoked ${token.name}`, 'ok');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Could not revoke token.', 'error');
@@ -300,7 +204,7 @@ export default function PersonalAccessTokensCard() {
     setBusyId('all');
     try {
       await api('/api/my-account/tokens/revoke-all', { method: 'POST' });
-      await load();
+      await refresh('/api/my-account/tokens');
       showToast('All active tokens revoked', 'ok');
     } catch (err) {
       showToast(err instanceof Error ? err.message : 'Could not revoke tokens.', 'error');
@@ -338,7 +242,7 @@ export default function PersonalAccessTokensCard() {
               Revoke All
             </BusyButton>
           )}
-          <button type="button" className="btn sm primary" onClick={() => { setCreateError(null); setShowForm((prev) => !prev); }}>
+          <button type="button" className="btn sm primary" onClick={() => { form.setError(null); setShowForm((prev) => !prev); }}>
             {showForm ? 'Cancel' : 'Create Token'}
           </button>
         </div>
@@ -358,24 +262,9 @@ export default function PersonalAccessTokensCard() {
         </div>
       )}
 
-      {showForm && (
-        <TokenCreateForm
-          availableScopes={data?.available_scopes || []}
-          name={name}
-          setName={setName}
-          accessMode={accessMode}
-          setAccessMode={setAccessMode}
-          expiresInDays={expiresInDays}
-          setExpiresInDays={setExpiresInDays}
-          selectedScopes={selectedScopes}
-          onToggleScope={toggleScope}
-          creating={creating}
-          createError={createError}
-          onSubmit={(e) => void handleCreate(e)}
-        />
-      )}
+      {showForm && <TokenCreateForm availableScopes={data?.available_scopes || []} form={form} />}
 
-      {loadError && <LoadError message={loadError} onRetry={() => void load()} />}
+      {loadError && <LoadError message={loadError} onRetry={reload} />}
 
       {!loading && data && data.tokens.length === 0 && !showForm && (
         <p className="muted small-text gap-above-sm flush-bottom">You have no personal access tokens yet.</p>

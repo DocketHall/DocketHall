@@ -22,7 +22,11 @@ import BusyButton from '../../../core/BusyButton.jsx';
 import ErrorBoundary, { PartMissing } from '../../../core/ErrorBoundary.jsx';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import { formatDate } from '../../../core/api.js';
-import type { AiReview, AiState, CheckType } from './usePermitData.js';
+import { useAiReviews } from './useAiReviews.js';
+import type { CheckType } from './useAiReviews.js';
+import type { PermitDetail } from '../detailTypes.js';
+import type { AiStateOut, PermitReviewOut } from '../../../core/apiTypes/index.js';
+
 const MarkdownMessage = React.lazy(() => import('../../../core/MarkdownMessage.jsx'));
 
 const CHECKS: Record<CheckType, { run: string; done: string; unchanged: string; hint: string }> = {
@@ -41,7 +45,7 @@ const CHECKS: Record<CheckType, { run: string; done: string; unchanged: string; 
 };
 
 function CheckButton({ type, aiState, aiBusy, onRun }: {
-  type: CheckType; aiState: AiState; aiBusy: string; onRun: (type: CheckType) => void;
+  type: CheckType; aiState: AiStateOut; aiBusy: string; onRun: (type: CheckType) => void;
 }) {
   const text = CHECKS[type];
   const upToDate = aiState.up_to_date?.[type];
@@ -62,7 +66,7 @@ function CheckButton({ type, aiState, aiBusy, onRun }: {
   );
 }
 
-function Report({ rev }: { rev: AiReview }) {
+function Report({ rev }: { rev: PermitReviewOut }) {
   return (
     <div
       key={rev.id}
@@ -85,9 +89,10 @@ function Report({ rev }: { rev: AiReview }) {
   );
 }
 
-export default function AiReviewSection({ aiState, aiBusy, aiError, runAiEvaluation }: {
-  aiState: AiState; aiBusy: string; aiError?: string; runAiEvaluation: (type: CheckType) => void;
-}) {
+export default function AiReviewSection({ permit }: { permit: PermitDetail }) {
+  const { aiState, aiError, aiBusy, runCheck } = useAiReviews(permit);
+  const { checks, reviews } = aiState;
+  if (!aiState.enabled || (checks?.completeness === false && checks.code_check === false && !reviews.length)) return null;
   return (
     <div className="divided-section">
       <div className="between card-heading">
@@ -98,11 +103,11 @@ export default function AiReviewSection({ aiState, aiBusy, aiError, runAiEvaluat
           </div>
         </div>
         <div className="actions">
-          {aiState.checks?.completeness !== false && (
-            <CheckButton type="completeness" aiState={aiState} aiBusy={aiBusy} onRun={runAiEvaluation} />
+          {checks?.completeness !== false && (
+            <CheckButton type="completeness" aiState={aiState} aiBusy={aiBusy} onRun={runCheck} />
           )}
-          {aiState.checks?.code_check !== false && (
-            <CheckButton type="code_check" aiState={aiState} aiBusy={aiBusy} onRun={runAiEvaluation} />
+          {checks?.code_check !== false && (
+            <CheckButton type="code_check" aiState={aiState} aiBusy={aiBusy} onRun={runCheck} />
           )}
         </div>
       </div>
@@ -114,13 +119,13 @@ export default function AiReviewSection({ aiState, aiBusy, aiError, runAiEvaluat
           {aiError}
         </div>
       )}
-      {aiState.reviews.length === 0 ? (
+      {reviews.length === 0 ? (
         <div className="muted">
           No AI evaluations saved on this permit yet. Click a button above to run one.
         </div>
       ) : (
         <div className="list-grid gap-above-sm">
-          {aiState.reviews.map((rev) => <Report key={rev.id} rev={rev} />)}
+          {reviews.map((rev) => <Report key={rev.id} rev={rev} />)}
         </div>
       )}
     </div>

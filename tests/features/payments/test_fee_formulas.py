@@ -3,8 +3,8 @@ from fractions import Fraction
 
 import pytest
 
-from app.fee_formulas import FORMULA_LENGTH, FormulaError, Measure, read_formula, require_formula
-from app.money import MAX_ENTERED_CENTS, cents_or_zero, format_cents
+from app.values.fee_formulas import FORMULA_LENGTH, FormulaError, Measure, read_formula, require_formula
+from app.values.money import MAX_ENTERED_CENTS, cents_or_zero, format_cents
 
 HOURS = Measure("hours", "hour", ("hr", "hrs"), samples=(Fraction(1, 2), 1, 24))
 VALUE = Measure("value", "value", is_money=True, samples=(1, 1_000_000))

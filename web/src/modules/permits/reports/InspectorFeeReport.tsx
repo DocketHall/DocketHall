@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { useState } from 'react';
 import CsvLink from '../../../core/CsvLink.jsx';
 import LoadError from '../../../core/LoadError.jsx';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
@@ -22,10 +23,44 @@ import EmptyState from '../../../core/EmptyState.jsx';
 import { ledgerSummary } from './ledgerSummary.js';
 import LedgerSettings from './LedgerSettings.jsx';
 import LedgerTable from './LedgerTable.jsx';
-import type { PermitReports } from './usePermitReports.js';
+import { DEFAULT_LEDGER_CFG } from './constants.js';
+import type { LedgerConfig } from './constants.js';
+import { api } from '../../../core/api.js';
+import { todayIso } from '../../../core/cityTime.js';
+import { useAppForm } from '../../../core/form.js';
+import { refresh } from '../../../core/loaded.js';
+import { useToast } from '../../../core/toast.jsx';
+import { useApi } from '../../../core/useApi.js';
+import type { LedgerReportOut, LedgerSettingsOut } from '../../../core/apiTypes/index.js';
 
-export default function InspectorFeeReport({ vm }: { vm: PermitReports }) {
-  const { doliData, ledgerCfg, doliYear, setDoliYear, currentYear, doliQuarter, setDoliQuarter, showLedgerCfg, setShowLedgerCfg, editLedgerCfg, savingLedgerCfg, saveLedgerCfg, doliLoading, listErrors, loadDoli, ledgerCfgError } = vm;
+const DOLI = '/api/permits/reports/doli';
+
+/** The settings the last loaded report came with, so that they stay while another period is on its way. */
+function useLastConfig(loaded: LedgerConfig | undefined) {
+  const [last, setLast] = useState({ loaded, config: { ...DEFAULT_LEDGER_CFG, ...loaded } });
+  if (loaded && loaded !== last.loaded) setLast({ loaded, config: { ...DEFAULT_LEDGER_CFG, ...loaded } });
+  return last.config;
+}
+
+export default function InspectorFeeReport() {
+  const showToast = useToast();
+  const currentYear = Number(todayIso().slice(0, 4));
+  const [year, setYear] = useState(currentYear);
+  const [quarter, setQuarter] = useState(0);
+  const [showSettings, setShowSettings] = useState(false);
+  const period = `year=${year}${quarter === 0 ? '' : `&quarter=${quarter}`}`;
+  const { data, loading, error, reload } = useApi<LedgerReportOut>(`${DOLI}?${period}`);
+  const report = error ? undefined : data;
+  const config = useLastConfig(report?.config);
+  const form = useAppForm({
+    values: config,
+    send: (values) => api<LedgerSettingsOut>(`${DOLI}/config`, { method: 'PUT', body: values }),
+    done: async () => {
+      showToast('Report configuration saved', 'ok');
+      setShowSettings(false);
+      await refresh(DOLI);
+    },
+  });
   return (
     <div className="card report-card">
       <div className="between card-heading">
@@ -33,15 +68,15 @@ export default function InspectorFeeReport({ vm }: { vm: PermitReports }) {
           <h2>Building Inspector Permit &amp; Fee Report</h2>
           <p className="muted">
             Quarterly or annual issued-permit ledger
-            {ledgerSummary(doliData?.config || ledgerCfg)}
+            {ledgerSummary(config)}
           </p>
         </div>
         <div className="report-period">
           <label htmlFor="permit-report-year">Report Year</label>
           <select
             id="permit-report-year"
-            value={doliYear}
-            onChange={(e) => setDoliYear(Number(e.target.value))}
+            value={year}
+            onChange={(e) => setYear(Number(e.target.value))}
           >
             {Array.from({ length: 7 }, (_, i) => currentYear - 5 + i).map((yr) => (
               <option key={yr} value={yr}>{yr}</option>
@@ -50,8 +85,8 @@ export default function InspectorFeeReport({ vm }: { vm: PermitReports }) {
           <label htmlFor="permit-report-period">Report Period</label>
           <select
             id="permit-report-period"
-            value={doliQuarter}
-            onChange={(e) => setDoliQuarter(e.target.value)}
+            value={quarter}
+            onChange={(e) => setQuarter(Number(e.target.value))}
           >
             <option value="0">Annual (Full Year)</option>
             <option value="1">Q1 (Jan–Mar)</option>
@@ -62,20 +97,20 @@ export default function InspectorFeeReport({ vm }: { vm: PermitReports }) {
           <button
             type="button"
             className="btn sm"
-            aria-expanded={showLedgerCfg}
-            onClick={() => setShowLedgerCfg((v) => !v)}
+            aria-expanded={showSettings}
+            onClick={() => setShowSettings((v) => !v)}
           >
-            {showLedgerCfg ? 'Close Settings' : 'Configure'}
+            {showSettings ? 'Close Settings' : 'Configure'}
           </button>
           <CsvLink
             className="btn sm primary"
-            href={`/api/permits/reports/doli.csv?year=${Number(doliYear)}${Number(doliQuarter) > 0 ? `&quarter=${Number(doliQuarter)}` : ''}`}
+            href={`/api/permits/reports/doli.csv?${period}`}
           >
             Download CSV
           </CsvLink>
           <a
             className="btn sm"
-            href={`/api/permits/reports/doli.pdf?year=${Number(doliYear)}${Number(doliQuarter) > 0 ? `&quarter=${Number(doliQuarter)}` : ''}`}
+            href={`/api/permits/reports/doli.pdf?${period}`}
             target="_blank"
             rel="noreferrer"
           >
@@ -84,18 +119,18 @@ export default function InspectorFeeReport({ vm }: { vm: PermitReports }) {
         </div>
       </div>
 
-      {showLedgerCfg && (
-        <LedgerSettings ledgerCfg={ledgerCfg} editLedgerCfg={editLedgerCfg} savingLedgerCfg={savingLedgerCfg} saveLedgerCfg={saveLedgerCfg} ledgerCfgError={ledgerCfgError} />
+      {showSettings && (
+        <LedgerSettings form={form} />
       )}
 
-      {doliLoading ? (
+      {loading ? (
         <LoadingSkeleton variant="table" label="Loading Building Inspector Permit & Fee report…" />
-      ) : listErrors.doli ? (
-        <LoadError message={listErrors.doli} onRetry={() => loadDoli()} />
-      ) : !doliData || !doliData.rows.length ? (
-        <EmptyState>No issued permits found for {doliData?.period_label || `${doliYear}`}.</EmptyState>
+      ) : error ? (
+        <LoadError message={error} onRetry={reload} />
+      ) : !report || !report.rows.length ? (
+        <EmptyState>No issued permits found for {report?.period_label || `${year}`}.</EmptyState>
       ) : (
-        <LedgerTable doliData={doliData} ledgerCfg={ledgerCfg} />
+        <LedgerTable doliData={report} cfg={config} />
       )}
     </div>
   );

@@ -249,14 +249,14 @@ class ContractorsTests(unittest.TestCase):
             ContractorPatch(email="bad@example..com")
 
     def test_check_contractor_compliance_strips_pii_when_include_private_false(self):
-        from app.modules.permits.contractors import check_contractor_compliance
+        from app.modules.permits.contractors.licenses import check_contractor_compliance
 
         future = date.today() + timedelta(days=90)
         sample_row = row(
             id=7, license_number="LIC-100", business_name="Acme Builders", license_type="General",
             contact_name="Jane Doe", email="jane@acme.test", phone="555-0100", address="123 Main St",
             license_expires_at=future, insurance_carrier="Acme Ins", insurance_policy_no="POL-999",
-            insurance_expires_at=future, bond_amount="$50,000", bond_expires_at=future, status="active",
+            insurance_expires_at=future, bond_amount_cents=5_000_000, bond_expires_at=future, status="active",
             notes="Internal staff note", created_at=None, updated_at=None, coi_filename="coi.pdf",
             coi_content_type="application/pdf", coi_size_bytes=1234, coi_object_key="coi/key.pdf",
         )
@@ -287,8 +287,8 @@ class ContractorsTests(unittest.TestCase):
 
 
 def test_staff_can_revoke_a_contractor_and_restore_it(admin_client, monkeypatch):
-    from app import rate_limit
-    from app.modules.permits import reminder_routes
+    from app.limits import rate_limit
+    from app.modules.permits.renewals import reminder_routes
 
     monkeypatch.setattr(rate_limit, "is_rate_limiting_enabled", lambda: False)
     monkeypatch.setattr(reminder_routes, "send_direct_email", lambda *args, **kwargs: 1)
@@ -314,9 +314,9 @@ def test_staff_can_revoke_a_contractor_and_restore_it(admin_client, monkeypatch)
 
 
 def test_refuse_expired_insurance_rejects_expired_contractor(admin_client):
-    from fastapi import HTTPException
+    from app.refusals import Refusal
     from app.db import pool
-    from app.modules.permits.contractors import refuse_expired_insurance
+    from app.modules.permits.contractors.licenses import refuse_expired_insurance
 
     expired = admin_client.post(
         "/api/permits/contractors",
@@ -329,6 +329,6 @@ def test_refuse_expired_insurance_rejects_expired_contractor(admin_client):
     )
     assert expired.status_code == 201, expired.text
     with pool.connection() as conn:
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(Refusal) as exc:
             refuse_expired_insurance(conn, expired.json()["id"])
         assert exc.value.status_code == 400

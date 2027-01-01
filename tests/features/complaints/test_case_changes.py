@@ -21,8 +21,8 @@ import io
 import pytest
 from pypdf import PdfReader
 
-from app.dates import in_words
-from app.words import in_sentence
+from app.values.dates import in_words
+from app.text.words import in_sentence
 from tests.support.complaints import audits, file_complaint
 from tests.support.days import day
 from tests.support.modules import leave_out, switch_off

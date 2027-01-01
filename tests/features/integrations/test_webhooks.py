@@ -19,7 +19,6 @@ from __future__ import annotations
 
 import hashlib
 import hmac
-import importlib.util
 import json
 import os
 import threading
@@ -35,15 +34,6 @@ REPO_ROOT = REPO
 
 APP_ROOT = REPO_ROOT / "api" / "app"
 
-def _load_rate_limit_module():
-    path = APP_ROOT / "rate_limit.py"
-    spec = importlib.util.spec_from_file_location("app._rate_limit_r33", path)
-    mod = importlib.util.module_from_spec(spec)
-    assert spec and spec.loader
-    spec.loader.exec_module(mod)
-    return mod
-
-
 def test_outbound_webhooks_ssrf_blocked(admin_client):
     for bad_url in (
         "http://169.254.169.254/latest/meta-data",
@@ -58,7 +48,7 @@ def test_outbound_webhooks_ssrf_blocked(admin_client):
 
 
 def test_outbound_webhooks_crud_signing_and_dispatch(admin_client, applicant_client, anon_client, monkeypatch):
-    import app.external_search as ext_search
+    import app.other_sites.external_search as ext_search
     assert anon_client.get("/api/integrations/webhooks").status_code == 401
     assert applicant_client.get("/api/integrations/webhooks").status_code == 403
 
@@ -149,7 +139,8 @@ def test_outbound_webhooks_crud_signing_and_dispatch(admin_client, applicant_cli
 
 class WebhooksTests(unittest.TestCase):
     def test_webhook_rate_limit_rule_matches(self):
-        rl = _load_rate_limit_module()
+        from app.limits import rate_limit as rl
+
         match_create = rl.match_rate_limit_rule("POST", "/api/integrations/webhooks")
         self.assertIsNotNone(match_create)
         self.assertEqual(match_create[0], "/api/integrations/webhooks")
@@ -161,12 +152,12 @@ class WebhooksTests(unittest.TestCase):
         self.assertEqual(match_test[0], "/api/integrations/webhooks")
 
     def test_list_webhooks_redacts_in_managed_hosting(self):
-        from app.webhooks import list_webhooks
+        from app.messages.webhooks import list_webhooks
 
         mock_conn = MagicMock()
         mock_conn.__enter__.return_value = mock_conn
         mock_conn.execute.return_value.fetchone.return_value = (3,)
-        with patch("app.webhooks.is_managed_hosting", return_value=True), patch("app.webhooks.pool.connection", return_value=mock_conn):
+        with patch("app.messages.webhooks.is_managed_hosting", return_value=True), patch("app.messages.webhooks.pool.connection", return_value=mock_conn):
             res = list_webhooks({"username": "admin", "role": "admin"})
         self.assertTrue(res["managed"])
         self.assertEqual(res["webhook_count"], 3)
@@ -174,7 +165,7 @@ class WebhooksTests(unittest.TestCase):
         self.assertEqual(res["recent_deliveries"], [])
 
     def test_webhook_scheme_reenforced_and_payload_minimized(self):
-        from app.webhook_delivery import _minimize_delivery_payload, is_allowed_scheme
+        from app.messages.webhook_delivery import _minimize_delivery_payload, is_allowed_scheme
 
         with patch.dict(os.environ, {"ALLOW_INSECURE_HTTP_WEBHOOKS": "false"}, clear=False):
             self.assertFalse(is_allowed_scheme("http://hooks.example.com/ev"))

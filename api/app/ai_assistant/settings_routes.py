@@ -35,11 +35,12 @@ from .providers import (
     load_external_search_urls,
     load_provider_keys,
 )
+from .answers import AiDisabledOut, AiSettingsOut, AiStatusOut
 
 router = APIRouter(prefix="/api/ai", tags=["ai"])
 
 
-@router.get("/status")
+@router.get("/status", response_model=AiStatusOut, response_model_exclude_unset=True)
 def get_ai_status(user: dict = Depends(require_ai_user)):
     g_key, g_src, m_key, m_src, model, limit = load_provider_keys()
     active_key = m_key if is_muse_model(model) else g_key
@@ -68,7 +69,7 @@ def get_ai_status(user: dict = Depends(require_ai_user)):
     }
 
 
-@router.put("/config")
+@router.put("/config", response_model=AiSettingsOut, response_model_exclude_unset=True)
 def save_ai_config(
     body: AiConfigIn,
     user: dict = Depends(require_infra_admin),
@@ -80,7 +81,7 @@ def save_ai_config(
     return provider_settings.save_config(body, user["username"])
 
 
-@router.delete("/config")
+@router.delete("/config", response_model=AiDisabledOut, response_model_exclude_unset=True)
 def delete_ai_config(
     provider: Annotated[Literal["gemini", "meta"] | None, Query()] = None,
     user: dict = Depends(require_infra_admin),

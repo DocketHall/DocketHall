@@ -39,7 +39,7 @@ if not __package__:
     sys.modules[_package.__name__] = _package
     __package__ = f"{_package.__name__}.pdf"
 
-from ..words import counted
+from ..text.words import counted
 from .check_office import check_office_compliance
 from .check_report import (
     STAND_IN_ALT_RE,

@@ -22,7 +22,7 @@ import BusyButton from '../../../core/BusyButton.jsx';
 import ImportProblems from '../ImportProblems.jsx';
 import { PreviewTreeNode } from '../editor/PreviewTreeNode.jsx';
 import { sectionClashes } from './importHelpers.js';
-import type { ImportRun } from './useImportRun.js';
+import type { ImportPreview } from '../types.js';
 import type { PreviewEditing } from './usePreviewEditing.js';
 import { counted } from '../../../core/words.js';
 
@@ -44,36 +44,36 @@ function ClashList({ clashes }: { clashes: ReturnType<typeof sectionClashes> }) 
 
 /** The editable tree of what an import would add, before it is committed. */
 interface ImportPreviewPanelProps {
-  run: ImportRun;
+  tree: ImportPreview;
+  busy: boolean;
   editing: PreviewEditing;
   oneChapter: boolean;
   onCommit: () => void;
+  onDismiss: () => void;
 }
 
-export default function ImportPreviewPanel({ run, editing, oneChapter, onCommit }: ImportPreviewPanelProps) {
-  const { importPreview, setImportPreview, importBusy } = run;
+export default function ImportPreviewPanel({ tree, busy, editing, oneChapter, onCommit, onDismiss }: ImportPreviewPanelProps) {
   const { updatePreviewNodeField, flattenPreviewNode, removePreviewNode } = editing;
-  if (!importPreview) return null;
-  const clashes = sectionClashes(importPreview.chapters, oneChapter);
+  const clashes = sectionClashes(tree.chapters, oneChapter);
   const clashingPaths = new Set(clashes.flatMap((c) => c.paths));
   return (
     <div className="surface box-pad gap-above">
       <div className="between wraps-row">
         <strong>
-          Interactive Tree Preview: {counted(importPreview.files_processed, 'PDF')}, {counted(importPreview.total_nodes || importPreview.total_sections, 'node')}
-          {importPreview.ocr_files ? ` · OCR used on ${counted(importPreview.ocr_files, 'PDF')} (${counted(importPreview.ocr_pages, 'page')})` : ''}
+          Interactive Tree Preview: {counted(tree.files_processed, 'PDF')}, {counted(tree.total_nodes || tree.total_sections, 'node')}
+          {tree.ocr_files ? ` · OCR used on ${counted(tree.ocr_files, 'PDF')} (${counted(tree.ocr_pages, 'page')})` : ''}
         </strong>
         <div className="actions">
-          <BusyButton type="button" className="btn sm" busy={importBusy} onClick={() => setImportPreview(null)}>Dismiss</BusyButton>
-          <BusyButton type="button" className="btn sm primary" busy={importBusy} unavailable={clashes.length > 0} aria-describedby={clashes.length ? CLASH_ID : undefined} onClick={onCommit}>
-            {importBusy ? 'Saving…' : 'Commit Preview Into City Code'}
+          <BusyButton type="button" className="btn sm" busy={busy} onClick={onDismiss}>Dismiss</BusyButton>
+          <BusyButton type="button" className="btn sm primary" busy={busy} unavailable={clashes.length > 0} aria-describedby={clashes.length ? CLASH_ID : undefined} onClick={onCommit}>
+            {busy ? 'Saving…' : 'Commit Preview Into City Code'}
           </BusyButton>
         </div>
       </div>
-      <ImportProblems failed={importPreview.failed} warnings={importPreview.warnings} />
+      <ImportProblems failed={tree.failed} warnings={tree.warnings} />
       {clashes.length > 0 && <ClashList clashes={clashes} />}
       <div className="stack scroll-y">
-        {importPreview.chapters.map((ch, cIdx) => (
+        {tree.chapters.map((ch, cIdx) => (
           <div key={cIdx} className="panel box-pad">
             <div className="strong gap-below-sm">
               <Tag tone="ok" className="gap-right">{ch.code_prefix}</Tag>

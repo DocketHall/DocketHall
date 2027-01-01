@@ -20,7 +20,7 @@ import { render, screen } from '@testing-library/react';
 import { expect, it, vi } from 'vitest';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../../../core/toast.jsx', () => ({ useToast: () => vi.fn() }));
 vi.mock('../../../core/MyAccountPage.jsx', () => ({ default: () => <div>Start page</div> }));
 vi.mock('../../../core/ActionItemsPage.jsx', () => ({ default: () => <div>Start page</div> }));

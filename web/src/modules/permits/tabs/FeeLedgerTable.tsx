@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useState } from 'react';
+import { useState } from 'react';
 import StatusBadge from '../../../core/StatusBadge.jsx';
 import Tag from '../../../core/Tag.jsx';
 import { api, formatDate } from '../../../core/api.js';
@@ -24,33 +24,65 @@ import EmptyState from '../../../core/EmptyState.jsx';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
+import { useAppForm } from '../../../core/form.js';
 import { validationError } from '../../../core/http.js';
 import { centsToAmount, formatCents, readCents } from '../../../core/money.js';
 import RowActions from '../../../core/RowActions.jsx';
-import { useUnsavedChanges } from '../../../core/unsavedChanges.js';
 import { openInstead, useEditAddress } from '../../../core/useEditAddress.js';
 import MarkPaidForm from './MarkPaidForm.jsx';
 import type { FeeEntry, PermitDetail } from '../detailTypes.js';
 import { inWords } from '../../../core/words.js';
+import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
+
+/** A fee whose description and amount are being adjusted, in its row. */
+function AdjustFee({ permit, fee, onUpdated, onClose }: {
+  permit: PermitDetail; fee: FeeEntry; onUpdated: (permit: PermitDetail) => void; onClose: () => void;
+}) {
+  const showToast = useToast();
+  const form = useAppForm({
+    values: { description: fee.description, amount_dollars: centsToAmount(fee.amount_cents) },
+    record: fee.id,
+    send: async ({ description, amount_dollars }, { opened }) => {
+      const wrong = [
+        ...(description.trim() ? [] : [{ loc: ['body', 'description'], msg: 'Enter a description' }]),
+        ...(readCents(amount_dollars) ? [] : [{ loc: ['body', 'amount_dollars'], msg: 'Enter an amount above zero. To charge nothing, waive the fee.' }]),
+      ];
+      if (wrong.length) throw validationError(wrong);
+      return api<PermitDetailOut>(`/api/permits/${permit.id}/fees/${fee.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ description: description.trim(), amount_dollars }),
+        opened: { description: opened.description, amount_cents: readCents(opened.amount_dollars) },
+      });
+    },
+    done: (updated) => {
+      onClose();
+      onUpdated(updated);
+      showToast('Fee item updated', 'ok');
+    },
+  });
+  const name = fee.description || fee.id;
+  return (
+    <div className="row inline-row">
+      <FormError error={form.error} />
+      <input aria-label="Edit fee description" {...form.register('description')} />
+      <input aria-label="Edit fee amount" inputMode="decimal" {...form.register('amount_dollars')} />
+      <BusyButton type="button" className="btn sm primary" aria-label={`Save fee ${name}`} busy={form.busy} onClick={() => form.submit()}>Save</BusyButton>
+      <button type="button" className="btn sm" aria-label={`Cancel editing fee ${name}`} onClick={onClose}>Cancel</button>
+    </div>
+  );
+}
 
 /** The itemized entries, where staff adjust, waive or remove them. */
-export default function FeeLedgerTable({ permit, entries, isManager, busy, setBusy, onUpdated }: {
-  permit: PermitDetail; entries: FeeEntry[]; isManager?: boolean; busy: boolean; setBusy: (busy: boolean) => void; onUpdated: (permit: PermitDetail) => void;
+export default function FeeLedgerTable({ permit, entries, isManager, onUpdated }: {
+  permit: PermitDetail; entries: FeeEntry[]; isManager?: boolean; onUpdated: (permit: PermitDetail) => void;
 }) {
-  const [editError, setEditError] = useState<unknown>(null);
+  const [busy, setBusy] = useState(false);
   const [editingEntryId, setEditingEntryId] = useState<number | null>(null);
-  const [editAmt, setEditAmt] = useState('');
-  const [editDesc, setEditDesc] = useState('');
-  const [opened, setOpened] = useState<Partial<FeeEntry>>({});
   const [payingEntryId, setPayingEntryId] = useState<number | null>(null);
   const showToast = useToast();
   const startEdit = (fe: FeeEntry) => {
     setEditingEntryId(fe.id);
     setPayingEntryId(null);
-    setEditError(null);
-    setEditDesc(fe.description);
-    setOpened({ description: fe.description, amount_cents: fe.amount_cents });
-    setEditAmt(centsToAmount(fe.amount_cents));
   };
   const close = () => setEditingEntryId(null);
 
@@ -58,11 +90,6 @@ export default function FeeLedgerTable({ permit, entries, isManager, busy, setBu
     rows: isManager ? entries.filter((fe) => fe.entry_type === 'fee' && fe.status === 'unpaid') : [],
     editingId: editingEntryId, open: startEdit, close,
   });
-  // The rest of the permit keeps its drafts between its tabs. This row does not.
-  useUnsavedChanges(
-    editingEntryId !== null && (editDesc !== opened.description || editAmt !== centsToAmount(opened.amount_cents ?? 0)),
-    { discard: close },
-  );
 
   async function change(fee: FeeEntry, request: { method: string; body?: unknown }, done: string) {
     setBusy(true);
@@ -108,48 +135,12 @@ export default function FeeLedgerTable({ permit, entries, isManager, busy, setBu
                 </td>
                 <td>
                   {editingEntryId === fe.id ? (
-                    <div className="row inline-row">
-                      <FormError error={editError} />
-                      <input aria-label="Edit fee description" name="description" value={editDesc} onChange={(e) => setEditDesc(e.target.value)} />
-                      <input aria-label="Edit fee amount" name="amount_dollars" inputMode="decimal" value={editAmt} onChange={(e) => setEditAmt(e.target.value)} />
-                      <BusyButton
-                        type="button"
-                        className="btn sm primary"
-                        aria-label={`Save fee ${fe.description || fe.id}`}
-                        busy={busy}
-                        onClick={async () => {
-                          const wrong = [
-                            ...(editDesc.trim() ? [] : [{ loc: ['body', 'description'], msg: 'Enter a description' }]),
-                            ...(readCents(editAmt) ? [] : [{ loc: ['body', 'amount_dollars'], msg: 'Enter an amount above zero. To charge nothing, waive the fee.' }]),
-                          ];
-                          setEditError(wrong.length ? validationError(wrong) : null);
-                          if (wrong.length) return;
-                          setBusy(true);
-                          try {
-                            const updated = await api<PermitDetail>(`/api/permits/${permit.id}/fees/${fe.id}`, {
-                              method: 'PATCH',
-                              body: JSON.stringify({ description: editDesc.trim(), amount_dollars: editAmt }),
-                              opened,
-                            });
-                            setEditingEntryId(null);
-                            onUpdated(updated);
-                            showToast('Fee item updated', 'ok');
-                          } catch (err) {
-                            setEditError(err);
-                          } finally {
-                            setBusy(false);
-                          }
-                        }}
-                      >
-                        Save
-                      </BusyButton>
-                      <button type="button" className="btn sm" aria-label={`Cancel editing fee ${fe.description || fe.id}`} onClick={close}>Cancel</button>
-                    </div>
+                    <AdjustFee key={fe.id} permit={permit} fee={fe} onUpdated={onUpdated} onClose={close} />
                   ) : (
                     fe.description
                   )}
                   {payingEntryId === fe.id && fe.status === 'unpaid' && (
-                    <MarkPaidForm permit={permit} fee={fe} busy={busy} setBusy={setBusy} onUpdated={onUpdated} onClose={() => setPayingEntryId(null)} />
+                    <MarkPaidForm permit={permit} fee={fe} onUpdated={onUpdated} onClose={() => setPayingEntryId(null)} />
                   )}
                 </td>
                 <td>

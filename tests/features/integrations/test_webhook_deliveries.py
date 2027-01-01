@@ -31,13 +31,13 @@ URL = "/api/integrations/webhooks"
 @pytest.fixture()
 def public_addresses(monkeypatch):
     """Every web address is accepted, without looking its name up."""
-    monkeypatch.setattr("app.external_search.validate_public_url", lambda url, **_: url)
+    monkeypatch.setattr("app.other_sites.external_search.validate_public_url", lambda url, **_: url)
 
 
 @pytest.fixture()
 def at_once(monkeypatch):
     """Events are delivered before the call that caused them returns."""
-    from app import webhooks
+    from app.messages import webhooks
 
     original = webhooks.dispatch_webhook_event
 
@@ -85,7 +85,7 @@ def test_a_saved_http_address_is_not_called_once_http_is_forbidden(admin_client,
 
 
 def test_a_delivery_is_signed_together_with_its_time(admin_client, web_server, open_network):  # noqa: F811
-    from app.crypto import encrypt_secret
+    from app.credentials.crypto import encrypt_secret
 
     hook = make_hook(f"{web_server.address}/hook", encrypt_secret("signing-secret"))
     ok(admin_client.post(f"{URL}/{hook}/test"))
@@ -132,7 +132,7 @@ def test_only_the_latest_hundred_deliveries_of_each_webhook_are_kept(admin_clien
 
 
 def test_an_event_goes_only_to_webhooks_that_asked_for_it(api_client, web_server, open_network, at_once):  # noqa: F811
-    from app.webhooks import dispatch_webhook_event
+    from app.messages.webhooks import dispatch_webhook_event
 
     make_hook(f"{web_server.address}/all")
     make_hook(f"{web_server.address}/permits", events='["permit.created"]')
@@ -142,7 +142,7 @@ def test_an_event_goes_only_to_webhooks_that_asked_for_it(api_client, web_server
 
 
 def test_a_demo_site_delivers_nothing(api_client, web_server, open_network, at_once, monkeypatch):  # noqa: F811
-    from app.webhooks import dispatch_webhook_event
+    from app.messages.webhooks import dispatch_webhook_event
 
     make_hook(f"{web_server.address}/hook")
     monkeypatch.setenv("DEMO_MODE", "true")

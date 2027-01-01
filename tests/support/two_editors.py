@@ -65,7 +65,7 @@ def _website() -> dict[str, Editor]:
         "request for a readable file": Editor("pdf_remediation_requests", "/api/pdf/remediation-requests", "/api/pdf/remediation-requests/{id}", ("resolution_note",), also={"status": "in_progress"}),
         "accessibility settings": Editor("pdf_accessibility_settings", "/api/pdf/settings", "/api/pdf/settings", ("compliance_date", "contact_name"), "PUT", {"publish_policy": "strict"}),
         "deadline": Editor("core_sla_rules", "/api/sla/rules", "/api/sla/rules/{core_sla_rules.rule_key}", ("escalation_email", "target_days"), key="rule_key"),
-        "bill": Editor("municipal_bills", "/api/payments/bills", "/api/payments/bills/{id}", ("notes", "dispute_notes", "amount_due", "due_date")),
+        "bill": Editor("municipal_bills", "/api/payments/bills", "/api/payments/bills/{id}", ("notes", "amount_due", "due_date")),
         "late fees": Editor("billing_automation_settings", "/api/payments/automation-settings", "/api/payments/automation-settings", ("flat_fee", "grace_days"), "PUT", {
             "auto_late_fees_enabled": False, "grace_days": 10, "flat_fee": "$5.00", "percent_fee": 0, "delinquency_notice_days": 30, "send_emails": False}),
     }
@@ -199,7 +199,7 @@ AWKWARD = {
     "minutes_roll_call": [{"member": "Lee", "vote": "aye"}],
     "ordinance_presets": ["Noise", "Weeds"],
     "outside_rates": {"water_rate_per_unit": 12.0, "sewer_min_charge": 0.0, "water_tiers": [{"label": "", "up_to": 3000.0, "rate": 0.00005}], "fixed_charges": []},
-    "planning_data": {"zoning_district": "R-1", "abutting_owners": [{"name": "Lee", "address": None}]},
+    "planning_data": {"zoning_district": "R-1", "decision_days": None, "abutting_owners": [{"name": "Lee", "address": "", "parcel_id": ""}]},
     "required_fields": ["property_address"],
     "review_notes": ["Page 2 has a table."],
     "sections": ["Opening", "Consent"],
@@ -251,7 +251,7 @@ def opened(record: dict) -> dict[str, str]:
     """The header that a form sends which was opened with this record. The same as in `web/src/core/openedText.ts`."""
     from urllib.parse import quote
 
-    from app.two_editors import HEADER, _crc, _lines, mark
+    from app.saving.two_editors import HEADER, _crc, _lines, mark
 
     parts = {f"{whole}.{name}": part for whole, value in record.items() if isinstance(value, dict) for name, part in value.items()}
     parts |= {f"{name}#{_crc(line)}": part for name, value in (record | parts).items() if isinstance(value, list) for line, part in (_lines(value) or {}).items()}

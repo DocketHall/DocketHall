@@ -25,6 +25,7 @@ import { holdFocus } from '../../../core/holdFocus.js';
 import { isAgendaFinalized } from '../backlog/agendaRules.js';
 import TransferSelect from './TransferSelect.jsx';
 import type { Agenda, AgendaItem, AgendaSummary, TodoContext, UpdateAgenda } from '../types.js';
+import type { AgendaDetailOut } from '../../../core/apiTypes/index.js';
 
 interface ItemActionsProps {
   agenda: Agenda;
@@ -48,7 +49,7 @@ export default function ItemActions({ agenda, item, otherAgendas, onAgendaUpdate
     hidden: (item.revision_status || '') === status,
     onClick: async () => {
       const restore = holdFocus();
-      onAgendaUpdated(await api(url, { method: 'PATCH', body: JSON.stringify({ revision_status: status }) }));
+      onAgendaUpdated(await api<AgendaDetailOut>(url, { method: 'PATCH', body: JSON.stringify({ revision_status: status }) }));
       announce(`${item.title}: ${label}`);
       restore();
     },
@@ -104,7 +105,7 @@ export default function ItemActions({ agenda, item, otherAgendas, onAgendaUpdate
             danger: true,
             onClick: async () => {
               const restore = holdFocus();
-              onAgendaUpdated(await api(url, { method: 'DELETE' }));
+              onAgendaUpdated(await api<AgendaDetailOut>(url, { method: 'DELETE' }));
               announce(`Removed item ${item.title}`);
               restore();
             },

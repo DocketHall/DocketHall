@@ -24,16 +24,17 @@ from fastapi.responses import Response
 
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
-from ...paging import PAGE_SIZE, Limit, Offset, cut_page
+from ...answers.paging import PAGE_SIZE, Limit, Offset, cut_page
 from . import reinspections, violation_notices
 from .casework import edit_complaint
 from .models import ComplaintPatchIn, ReinspectionIn
 from ...pdf.file_names import named_for_title
+from .staff_answers import StaffComplaintOut, ReinspectionQueueOut
 
 router = APIRouter()
 
 
-@router.patch("/{complaint_id}")
+@router.patch("/{complaint_id}", response_model=StaffComplaintOut, response_model_exclude_unset=True)
 def update_complaint(
     complaint_id: int,
     body: ComplaintPatchIn,
@@ -43,7 +44,7 @@ def update_complaint(
     return edit_complaint(complaint_id, body, user)
 
 
-@router.get("/reinspections/queue")
+@router.get("/reinspections/queue", response_model=list[ReinspectionQueueOut], response_model_exclude_unset=True)
 def list_reinspection_queue(
     response: Response, limit: Limit = PAGE_SIZE, offset: Offset = 0,
     _: dict = Depends(require_permission("complaints.manage")),
@@ -52,7 +53,9 @@ def list_reinspection_queue(
     return cut_page(response, reinspections.waiting_cases(limit + 1, offset), limit, offset)
 
 
-@router.post("/{complaint_id}/reinspections", status_code=201)
+@router.post(
+    "/{complaint_id}/reinspections", status_code=201, response_model=StaffComplaintOut, response_model_exclude_unset=True,
+)
 def add_reinspection(
     complaint_id: int,
     body: ReinspectionIn,
@@ -62,7 +65,10 @@ def add_reinspection(
     return reinspections.add_visit(complaint_id, body, user)
 
 
-@router.delete("/{complaint_id}/reinspections/{reinsp_id}", dependencies=[Depends(require_permission("complaints.delete"))])
+@router.delete(
+    "/{complaint_id}/reinspections/{reinsp_id}", dependencies=[Depends(require_permission("complaints.delete"))],
+    response_model=StaffComplaintOut, response_model_exclude_unset=True,
+)
 def delete_reinspection(
     complaint_id: int,
     reinsp_id: int,
@@ -73,7 +79,7 @@ def delete_reinspection(
     return reinspections.delete_visit(complaint_id, reinsp_id, user)
 
 
-@router.get("/{complaint_id}/nov-pdf")
+@router.get("/{complaint_id}/nov-pdf", response_class=Response)
 def get_nov_pdf(
     complaint_id: int,
     _: dict = Depends(require_permission("complaints.manage")),

@@ -17,6 +17,7 @@
 
 from collections.abc import Iterator
 from contextlib import contextmanager
+import asyncio
 import sys
 import threading
 
@@ -24,39 +25,51 @@ from tests.support.paths import REPO
 
 APP = str(REPO / "api" / "app")
 nested: list[str] = []
+on_the_event_loop: list[str] = []
 _mine = threading.local()
 
 
 def holds_a_connection() -> bool:
-    """Whether the code that asks, in this thread, is inside a ``with pool.connection()``."""
+    """Whether the code that asks, in this thread, is holding a connection."""
     return bool(_mine.__dict__.get("lines"))
 
 
 def _app_line() -> str:
     """The line of the app that asked, or '' when a test did."""
     frame = sys._getframe(2)
-    while frame and (frame.f_code.co_filename.endswith(("/app/db.py", "/contextlib.py"))):
+    while frame and (frame.f_code.co_filename.endswith(("/app/db/__init__.py", "/contextlib.py"))):
         frame = frame.f_back
     name = frame.f_code.co_filename if frame else ""
     return f"{name.removeprefix(APP)}:{frame.f_lineno}" if name.startswith(APP) else ""
 
 
-def watch_connections() -> None:
-    from app.db import _TenantAwarePool
+def _runs_the_event_loop() -> bool:
+    try:
+        asyncio.get_running_loop()
+    except RuntimeError:
+        return False
+    return True
 
-    check_out = _TenantAwarePool.connection
+
+def watch_connections() -> None:
+    """Every connection of the pool is taken here, for a city (``pool``) or for the whole server (``raw_connection``)."""
+    from app.db import _raw_pool
+
+    check_out = _raw_pool.connection
 
     @contextmanager
-    def watched(self) -> Iterator:
+    def watched(timeout: float | None = None) -> Iterator:
         holding = _mine.__dict__.setdefault("lines", [])
         line = _app_line()
+        if line and _runs_the_event_loop():
+            on_the_event_loop.append(line)
         if line and any(holding):
             nested.append(f"{line} wants a connection while {next(filter(None, reversed(holding)))} holds one")
         holding.append(line)
         try:
-            with check_out(self) as conn:
+            with check_out(timeout) as conn:
                 yield conn
         finally:
             holding.pop()
 
-    _TenantAwarePool.connection = watched
+    _raw_pool.connection = watched

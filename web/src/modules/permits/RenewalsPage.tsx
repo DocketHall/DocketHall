@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState, useRef } from 'react';
+import React, { useState } from 'react';
 import LoadError from '../../core/LoadError.jsx';
 import Tag from '../../core/Tag.jsx';
 import { api, formatDateOnly } from '../../core/api.js';
@@ -23,78 +23,47 @@ import { formatCents } from '../../core/money.js';
 import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
-import FormError from '../../core/FormError.jsx';
+import Form from '../../core/Form.jsx';
+import { useAppForm } from '../../core/form.js';
+import { refresh } from '../../core/loaded.js';
+import { useApi } from '../../core/useApi.js';
 import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import type { UpcomingRenewals } from './types.js';
 import MailOffNote from '../../core/MailOffNote.jsx';
 import { inWords, counted } from '../../core/words.js';
+import type { RenewalsGeneratedOut, UpcomingRenewalsOut } from '../../core/apiTypes/index.js';
 
 const NOTHING: Omit<UpcomingRenewals, 'days_ahead'> = { summary: { total: 0, business_licenses: 0, compliance_programs: 0, contractors: 0 }, items: [] };
+
+/** What expires within `days`. Another window's list is neither shown nor billed, nor is one that may be out of date. */
+function useUpcoming(days: number) {
+  const { data, error, loading, asking, stale, reload } = useApi<UpcomingRenewalsOut>(
+    `/api/permits/renewals/upcoming?days=${days}`, { keep: true, fallback: 'Failed to load upcoming renewals' },
+  );
+  return { data: (!error && data) || NOTHING, loadError: error, loading: loading || (stale && asking), asking, reload };
+}
 
 export default function RenewalsPage() {
   const keepRef = useKeepFocus();
   const [days, setDays] = useState(60);
-  const [licenseFee, setLicenseFee] = useState('100.00');
-  const [complianceFee, setComplianceFee] = useState('75.00');
-  const [contractorFee, setContractorFee] = useState('100.00');
-  const [sendEmails, setSendEmails] = useState(true);
-  const [data, setData] = useState(NOTHING);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
-  const [generating, setGenerating] = useState(false);
+  const { data, loadError, loading, asking, reload } = useUpcoming(days);
   const toast = useToast();
-  const seqRef = useRef(0);
-
-  const load = useCallback(async () => {
-    const seq = ++seqRef.current;
-    setLoading(true);
-    try {
-      const res = await api<UpcomingRenewals | null>(`/api/permits/renewals/upcoming?days=${days}`);
-      if (seq !== seqRef.current) return;
-      setData(res || NOTHING);
-      setLoadError('');
-    } catch (err) {
-      if (seq !== seqRef.current) return;
-      setData(NOTHING); // bills are never made from the list of another window
-      setLoadError((err as Error).message || 'Failed to load upcoming renewals');
-    } finally {
-      if (seq === seqRef.current) setLoading(false);
-    }
-  }, [days]);
-
-  useEffect(() => { load(); }, [load]);
 
   const pendingCount = (data.items || []).filter((it) => !it.bill_exists).length;
 
-  const nothingToBill = loading || loadError || pendingCount ? ''
+  const nothingToBill = asking || loadError || pendingCount ? ''
     : data.items?.length ? `Everything that expires within ${days} days already has a renewal bill.` : `Nothing expires within ${days} days, so there is nothing to bill.`;
 
-  const [generateError, setGenerateError] = useState<unknown>(null);
-
-  async function handleGenerate() {
-    setGenerateError(null);
-    setGenerating(true);
-    try {
-      const res = await api<{ created_bills: number; emailed: number }>('/api/permits/renewals/generate', {
-        method: 'POST',
-        body: JSON.stringify({
-          days_ahead: Number(days),
-          default_license_fee: licenseFee,
-          default_compliance_fee: complianceFee,
-          default_contractor_fee: contractorFee,
-          send_emails: sendEmails,
-        }),
-      });
+  const form = useAppForm({
+    values: { default_license_fee: '100.00', default_compliance_fee: '75.00', default_contractor_fee: '100.00', send_emails: true },
+    send: (values) => api<RenewalsGeneratedOut>('/api/permits/renewals/generate', { method: 'POST', body: JSON.stringify({ days_ahead: days, ...values }) }),
+    done: (res) => {
       toast(`Generated ${counted(res.created_bills, 'renewal bill')} and sent ${counted(res.emailed, 'notice')}`);
-      await load();
-    } catch (err) {
-      setGenerateError(err);
-    } finally {
-      setGenerating(false);
-    }
-  }
+      return refresh('/api/permits');
+    },
+  });
 
   const s = data.summary || { total: 0, business_licenses: 0, compliance_programs: 0, contractors: 0 };
 
@@ -108,9 +77,9 @@ export default function RenewalsPage() {
           </p>
         </div>
         <div className="actions">
-          <BusyButton type="button" className="btn sm" onClick={load} busy={loading}>Refresh</BusyButton>
-          <BusyButton type="button" className="btn sm primary" onClick={handleGenerate} busy={generating || loading} unavailable={!pendingCount} aria-describedby={nothingToBill ? 'renewals-nothing-to-bill' : undefined}>
-            {generating ? 'Generating…' : 'Generate Renewal Bills & Notices'}
+          <BusyButton type="button" className="btn sm" onClick={reload} busy={asking}>Refresh</BusyButton>
+          <BusyButton type="button" className="btn sm primary" onClick={() => form.submit()} busy={form.busy || asking} unavailable={!pendingCount} aria-describedby={nothingToBill ? 'renewals-nothing-to-bill' : undefined}>
+            {form.busy ? 'Generating…' : 'Generate Renewal Bills & Notices'}
           </BusyButton>
         </div>
       </div>
@@ -137,34 +106,35 @@ export default function RenewalsPage() {
 
       <div className="card">
         <h2 className="flush-top">Renewal Generation Settings</h2>
-        <FormError error={generateError} />
-        <MailOffNote>renewal bills are made without any email notice.</MailOffNote>
-        <div className="card-grid align-end">
-          <div>
-            <label htmlFor="renewalspage-lookahead-window" className="muted hint-label">Lookahead Window</label>
-            <select id="renewalspage-lookahead-window" className="input" value={days} onChange={(e) => setDays(Number(e.target.value))}>
-              <option value={30}>Next 30 Days (incl. expired in last 90 days)</option>
-              <option value={60}>Next 60 Days (incl. expired in last 90 days)</option>
-              <option value={90}>Next 90 Days (incl. expired in last 90 days)</option>
-            </select>
+        <Form of={form}>
+          <MailOffNote>renewal bills are made without any email notice.</MailOffNote>
+          <div className="card-grid align-end">
+            <div>
+              <label htmlFor="renewalspage-lookahead-window" className="muted hint-label">Lookahead Window</label>
+              <select id="renewalspage-lookahead-window" className="input" value={days} onChange={(e) => setDays(Number(e.target.value))}>
+                <option value={30}>Next 30 Days (incl. expired in last 90 days)</option>
+                <option value={60}>Next 60 Days (incl. expired in last 90 days)</option>
+                <option value={90}>Next 90 Days (incl. expired in last 90 days)</option>
+              </select>
+            </div>
+            <div>
+              <label htmlFor="renewalspage-default-license-fee" className="muted hint-label">Default License Fee ($)</label>
+              <input id="renewalspage-default-license-fee" className="input" {...form.register('default_license_fee')} />
+            </div>
+            <div>
+              <label htmlFor="renewalspage-default-inspection-fee" className="muted hint-label">Default Inspection Fee ($)</label>
+              <input id="renewalspage-default-inspection-fee" className="input" {...form.register('default_compliance_fee')} />
+            </div>
+            <div>
+              <label htmlFor="renewalspage-default-contractor-fee" className="muted hint-label">Default Contractor Fee ($)</label>
+              <input id="renewalspage-default-contractor-fee" className="input" {...form.register('default_contractor_fee')} />
+            </div>
+            <label className="check-option pad-below">
+              <input type="checkbox" {...form.register('send_emails')} />
+              Send Email Notices
+            </label>
           </div>
-          <div>
-            <label htmlFor="renewalspage-default-license-fee" className="muted hint-label">Default License Fee ($)</label>
-            <input id="renewalspage-default-license-fee" name="default_license_fee" className="input" value={licenseFee} onChange={(e) => setLicenseFee(e.target.value)} />
-          </div>
-          <div>
-            <label htmlFor="renewalspage-default-inspection-fee" className="muted hint-label">Default Inspection Fee ($)</label>
-            <input id="renewalspage-default-inspection-fee" name="default_compliance_fee" className="input" value={complianceFee} onChange={(e) => setComplianceFee(e.target.value)} />
-          </div>
-          <div>
-            <label htmlFor="renewalspage-default-contractor-fee" className="muted hint-label">Default Contractor Fee ($)</label>
-            <input id="renewalspage-default-contractor-fee" name="default_contractor_fee" className="input" value={contractorFee} onChange={(e) => setContractorFee(e.target.value)} />
-          </div>
-          <label className="check-option pad-below">
-            <input type="checkbox" checked={sendEmails} onChange={(e) => setSendEmails(e.target.checked)} />
-            Send Email Notices
-          </label>
-        </div>
+        </Form>
       </div>
 
       <div className="card">
@@ -172,7 +142,7 @@ export default function RenewalsPage() {
         {loading ? (
           <LoadingSkeleton variant="table" label="Loading upcoming renewals…" />
         ) : loadError ? (
-          <LoadError message={loadError} onRetry={load} />
+          <LoadError message={loadError} onRetry={reload} />
         ) : !(data.items || []).length ? (
           <EmptyState>No licenses, inspections, or contractor registrations expiring within {days} days.</EmptyState>
         ) : (

@@ -16,19 +16,20 @@
 """The questions on a form, and whether the answers sent fit them."""
 import json
 from datetime import date
-from typing import Any
+from typing import Any, get_args
 
-from fastapi import HTTPException
 
-from ....dates import parse_optional_date
-from ....contact_answers import CONTACT_KINDS, check_contact_answer
-from ....field_errors import field_error
-from ....rows import Row
+from ....refusals import Refusal, TooLarge
+from ....values.dates import parse_optional_date
+from ....answers.contact_answers import check_contact_answer
+from ....values.field_errors import field_error
+from ....db.rows import Row
+from .values import QuestionType
 
 MAX_ANSWERS = 100
 _MAX_ANSWERS_BYTES = 64 * 1024
 _MAX_QUESTIONS_BYTES = 64 * 1024
-_KINDS = {"text", "textarea", "number", "date", "select", "radio", "yes_no_explain", "impervious_table", *CONTACT_KINDS}
+_KINDS = get_args(QuestionType)
 _CHOICES = ("select", "radio")
 # Answers to every other kind are one value.
 _SHAPES: dict[str, tuple[type, ...]] = {"yes_no_explain": (dict,), "impervious_table": (dict, list)}
@@ -103,22 +104,17 @@ def clean_fields(fields: list[dict[str, Any]] | None) -> list[dict[str, Any]]:
             out.append(item)
     _drop_broken_date_rules(out)
     if len(json.dumps(out).encode("utf-8")) > _MAX_QUESTIONS_BYTES:
-        raise HTTPException(status_code=413, detail="Form fields definition exceeds 64 KB limit")
+        raise TooLarge("Form fields definition exceeds 64 KB limit")
     return out
 
 
 def require_usable(questions: list[dict[str, Any]]) -> None:
     """Refuse to publish a form that the public could not fill in."""
     if not questions:
-        raise HTTPException(
-            status_code=400, detail="Add a question before publishing, or uncheck Published on Public Portal"
-        )
+        raise Refusal("Add a question before publishing, or uncheck Published on Public Portal")
     for question in questions:
         if question.get("type") in _CHOICES and not question.get("options"):
-            raise HTTPException(
-                status_code=400,
-                detail=f"'{question['label']}' has no options to choose from. Add an option, or remove the question",
-            )
+            raise Refusal(f"'{question['label']}' has no options to choose from. Add an option, or remove the question")
 
 
 # ------------------------------------------------------------------ what people answer
@@ -126,9 +122,9 @@ def require_usable(questions: list[dict[str, Any]]) -> None:
 
 def refuse_oversized(sent: dict[str, Any]) -> None:
     if len(sent) > MAX_ANSWERS:
-        raise HTTPException(status_code=400, detail="Too many response fields")
+        raise Refusal("Too many response fields")
     if len(json.dumps(sent).encode("utf-8")) > _MAX_ANSWERS_BYTES:
-        raise HTTPException(status_code=413, detail="Form submission payload exceeds 64 KB limit")
+        raise TooLarge("Form submission payload exceeds 64 KB limit")
 
 
 def _check_answer(question: dict[str, Any], key: str, answer: Any) -> None:
@@ -161,7 +157,7 @@ def known_answers(questions: list[dict[str, Any]], sent: dict[str, Any]) -> dict
 def _day(question: dict[str, Any], answer: Any) -> date | None:
     try:
         return parse_optional_date(answer)
-    except HTTPException as exc:
+    except Refusal as exc:
         raise field_error("Enter a valid date", ("responses", question["key"])) from exc
 
 

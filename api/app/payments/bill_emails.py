@@ -16,21 +16,21 @@
 """Telling a customer that a bill has been issued to them."""
 
 from datetime import date
-from .. import mail
-from ..civic_time import city_today
-from ..dates import in_words
-from ..money import format_cents
-from ..rows import Conn, Row
-from ..registry import is_feature_enabled, is_public_card_enabled
+from ..messages import mail
+from ..values.civic_time import city_today
+from ..values.dates import in_words
+from ..values.money import format_cents
+from ..db.rows import Conn, Row
 from ..site_settings.contact import city_hall
-from ..told import was_told
+from ..messages.told import was_told
 from .bill_access import lookup_hint, pay_link
-from ..words import words_for
+from ..text.words import words_for
+from .bill_kinds import bill_name, kind_of
 from .bill_status import unpaid_cents
 
 
 def waits_for_release(email: str, amount_cents: int | None) -> bool:
-    """Whether a utility bill has an email that staff are still to send, after checking the bill."""
+    """Whether a bill has an email that staff are still to send, after checking the bill."""
     return bool(email) and (amount_cents or 0) > 0
 
 
@@ -50,22 +50,6 @@ def paid_before_decision(bill: Row, *, to_staff: bool) -> str:
     return f"{paid}. This decision does not refund it by itself. Contact City Hall about that money."
 
 
-def citations_site() -> str:
-    """The city's site, when people can look up a citation there without signing in."""
-    return mail.email_base_url() if is_public_card_enabled("citations") else ""
-
-
-def _how_to_contest(conn: Conn, reference_number: str) -> str:
-    where = city_hall(conn)
-    site = citations_site()
-    if site and is_feature_enabled("citations", "online_contest"):
-        return (
-            f"To contest it or ask for a hearing, go to {site}/citations and look up citation number {reference_number}, "
-            f"then select Contest. Or contact {where}."
-        )
-    return f"To contest it or ask for a hearing, contact {where}. Give citation number {reference_number}."
-
-
 def email_new_bill(
     conn: Conn,
     *,
@@ -81,18 +65,18 @@ def email_new_bill(
     """Queue the notice of a new or `changed` bill. Nothing is sent without an address or with nothing to pay."""
     if not email or amount_cents <= 0:
         return False
-    citation = bill_type == "citation"
+    kind = kind_of(bill_type)
     about = f" for {description}" if description else ""
     # An imported bill, or a statement released late, can be overdue already.
     overdue = " That date has passed, so it is past due now." if is_past_due(conn, due_date) else ""
     paragraphs = [
         f"Hello {name or 'Resident'},",
-        f"The city has {'changed' if changed else 'issued'} {'citation' if citation else 'bill'} {reference_number}{about}. "
+        f"The city has {'changed' if changed else 'issued'} {kind.noun} {reference_number}{about}. "
         f"Amount due: {format_cents(amount_cents)}. Due date: {in_words(due_date) or 'Upon receipt'}.{overdue}",
         f"{lookup_hint(bill_type, reference_number)} Or contact City Hall to pay.",
     ]
-    if citation:
-        paragraphs.append(_how_to_contest(conn, reference_number))
+    if kind.how_to_contest:
+        paragraphs.append(kind.how_to_contest(conn, reference_number))
     link = pay_link(reference_number)
     base_url = mail.email_base_url()
     return bool(mail.send_direct_email(
@@ -121,12 +105,11 @@ def email_waived(conn: Conn, bill: Row, but: str = "") -> str:
         return ""
     [email] = told_when_waived(bill)
     ref, about = bill["reference_number"], f" for {bill['description']}" if bill["description"] else ""
-    citation = bill["bill_type"] == "citation"
     return was_told(email, mail.send_direct_email(
         [email],
         f"{words_for('bill_type', bill['bill_type'])} waived — {ref}",
         f"Hello {bill['payer_name'] or 'Resident'},\n\n"
-        f"The city has waived {'citation' if citation else 'bill'} {ref}{about}. "
+        f"The city has waived {bill_name(bill['bill_type'], ref)}{about}. "
         f"You no longer owe the {format_cents(owed)} that was left to pay.{f' {but}' if but else ''}\n\n"
         f"Questions? Contact {city_hall(conn)}.",
         conn=conn,

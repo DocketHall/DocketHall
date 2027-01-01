@@ -15,33 +15,17 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useState } from 'react';
-import { api } from '../../../core/api.js';
+import { useSettled } from '../../../core/loaded.js';
+import { useApi } from '../../../core/useApi.js';
 import type { SurveyLookup } from '../detailTypes.js';
+import type { SurveyLookupOut } from '../../../core/apiTypes/index.js';
 
 /** The latest survey the city has on file for the address or parcel, or null. */
-export function useSurveyNotice(propertyAddress: string, parcelId: string) {
-  const [surveyNotice, setSurveyNotice] = useState<SurveyLookup | null>(null);
-  useEffect(() => {
-    const addr = propertyAddress.trim();
-    const pid = parcelId.trim();
-    if (addr.length < 4 && !pid) {
-      setSurveyNotice(null);
-      return undefined;
-    }
-    let active = true;
-    const timer = setTimeout(() => {
-      const qs = new URLSearchParams();
-      if (addr) qs.set('address', addr);
-      if (pid) qs.set('parcel_id', pid);
-      api<{ count: number; latest: SurveyLookup | null }>(`/api/permits/surveys/lookup?${qs.toString()}`)
-        .then((res) => { if (active) setSurveyNotice(res?.count > 0 ? res.latest : null); })
-        .catch(() => { if (active) setSurveyNotice(null); });
-    }, 300);
-    return () => {
-      active = false;
-      clearTimeout(timer);
-    };
-  }, [propertyAddress, parcelId]);
-  return surveyNotice;
+export function useSurveyNotice(propertyAddress: string, parcelId: string): SurveyLookup | null {
+  const addr = propertyAddress.trim();
+  const pid = parcelId.trim();
+  const named = addr.length >= 4 || pid ? new URLSearchParams({ ...(addr && { address: addr }), ...(pid && { parcel_id: pid }) }).toString() : '';
+  const settled = useSettled(named, 300);
+  const { data, error } = useApi<SurveyLookupOut>(named && settled ? `/api/permits/surveys/lookup?${settled}` : null, { keep: true });
+  return named && !error && data && data.count > 0 ? data.latest : null;
 }

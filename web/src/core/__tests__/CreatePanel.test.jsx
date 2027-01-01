@@ -5,15 +5,8 @@
 
 import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import CreatePanel from '../CreatePanel.jsx';
-import { watchUnsavedChanges } from '../unsavedChanges.js';
-
-let stop;
-
-beforeEach(() => { stop = watchUnsavedChanges(); });
-
-afterEach(() => stop());
 
 describe('CreatePanel', () => {
   it('starts closed, keeps typed text, and closes when a row is added', () => {

@@ -1,6 +1,11 @@
-import React, { useEffect, useRef, useState, type CSSProperties, type Ref, type RefObject } from 'react';
+import { useWatch } from 'react-hook-form';
+import Form from '../../core/Form.jsx';
+import type { AppForm } from '../../core/form.js';
+import React, { useEffect, useRef, useState, type CSSProperties, type RefObject } from 'react';
+import { FocusScope } from 'react-aria/FocusScope';
+import { useOverlay } from 'react-aria/useOverlay';
 import BusyButton from '../../core/BusyButton.jsx';
-import { attachDialogA11y, scrollBehavior } from '../../core/a11y.js';
+import { scrollBehavior } from '../../core/a11y.js';
 import Message from './public/Message.jsx';
 import PanelHeader from './public/PanelHeader.jsx';
 import SparkleIcon from './public/SparkleIcon.jsx';
@@ -37,14 +42,15 @@ const FLOATING_STYLE: CSSProperties = {
   overflow: 'hidden',
 };
 
-function Launcher({ buttonRef, onOpen }: { buttonRef: Ref<HTMLButtonElement>; onOpen: () => void }) {
+/** Drawn again when the panel closes, and then it takes the focus back. */
+function Launcher({ autoFocus, onOpen }: { autoFocus: boolean; onOpen: () => void }) {
   return (
     <div
       className="svc-ai-launcher-dock is-fixed"
     >
       <button
-        ref={buttonRef}
         type="button"
+        autoFocus={autoFocus}
         className="btn primary icon-label ai-launcher"
         onClick={onOpen}
         aria-haspopup="dialog"
@@ -60,27 +66,20 @@ function Launcher({ buttonRef, onOpen }: { buttonRef: Ref<HTMLButtonElement>; on
 
 interface AskFormProps {
   inputRef: RefObject<HTMLInputElement | null>;
-  input: string;
-  setInput: (input: string) => void;
+  form: AppForm<{ prompt: string }>;
   loading: boolean;
-  sendPrompt: () => void;
 }
 
-function AskForm({ inputRef, input, setInput, loading, sendPrompt }: AskFormProps) {
+function AskForm({ inputRef, form, loading }: AskFormProps) {
+  const input = useWatch({ control: form.control, name: 'prompt' });
   return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        sendPrompt();
-      }}
-      className="icon-row box-pad-sm"
-    >
+    <Form of={form} className="icon-row box-pad-sm">
       <input
         ref={inputRef}
         type="text"
         aria-label="Ask a question about city services"
         value={input}
-        onChange={(e) => setInput(e.target.value)}
+        onChange={(e) => form.set('prompt', e.target.value)}
         placeholder="Ask about city rules, upcoming meetings, permits, or events..."
         maxLength={2000}
         className="grow small-text flush-top flush-bottom"
@@ -93,25 +92,30 @@ function AskForm({ inputRef, input, setInput, loading, sendPrompt }: AskFormProp
       >
         Send
       </BusyButton>
-    </form>
+    </Form>
   );
 }
 
 export default function PublicAiAssistant({ activeTab = 'home', embedded = false }: { activeTab?: string; embedded?: boolean }) {
   const [open, setOpen] = useState(embedded);
+  const [wasOpen, setWasOpen] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   const panelRef = useRef<HTMLDivElement>(null);
-  const launcherBtnRef = useRef<HTMLButtonElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
-  const wasOpenRef = useRef(false);
   const status = useAskStatus();
-  const { messages, input, setInput, loading, error, spoken, sendPrompt, clear } = useAskChat({ activeTab, embedded, inputRef });
+  const { messages, form, loading, error, spoken, ask, clear } = useAskChat({ activeTab, embedded, inputRef });
 
   useEffect(() => {
     if (open || embedded) {
-      import('../../core/MarkdownMessage.jsx');
+      void import('../../core/MarkdownMessage.jsx');
     }
   }, [open, embedded]);
+
+  const close = () => {
+    setOpen(false);
+    setWasOpen(true);
+  };
+  const { overlayProps } = useOverlay({ isOpen: open && !embedded, onClose: close }, panelRef);
 
   // The last question goes to the top, so its answer is read from the beginning. Following the end of the
   // conversation instead would scroll a long answer out of sight as it arrives.
@@ -122,19 +126,6 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
     if (error) endRef.current?.scrollIntoView?.({ behavior, block: 'nearest' });
     else asked?.[asked.length - 1]?.scrollIntoView?.({ behavior, block: 'start' });
   }, [messages, loading, error, open, embedded]);
-
-  useEffect(() => {
-    if (embedded) return undefined;
-    if (open) {
-      wasOpenRef.current = true;
-      return attachDialogA11y(panelRef.current, () => setOpen(false));
-    }
-    if (wasOpenRef.current) {
-      wasOpenRef.current = false;
-      requestAnimationFrame(() => launcherBtnRef.current?.focus?.());
-    }
-    return undefined;
-  }, [open, embedded]);
 
   if (!status.loaded) {
     return embedded ? <div className="card"><p className="muted" role="status">Loading Ask City Hall…</p></div> : null;
@@ -150,26 +141,17 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
     ) : null;
   }
 
-  if (!open && !embedded) {
-    return <Launcher buttonRef={launcherBtnRef} onOpen={() => setOpen(true)} />;
-  }
+  if (!open && !embedded) return <Launcher autoFocus={wasOpen} onOpen={() => setOpen(true)} />;
 
-  return (
-    <div
-      ref={panelRef}
-      role={embedded ? undefined : 'dialog'}
-      aria-modal={embedded ? undefined : 'true'}
-      data-testid="public-ai-panel"
-      aria-label="Ask City Hall"
-      style={embedded ? EMBEDDED_STYLE : FLOATING_STYLE}
-    >
-      <PanelHeader embedded={embedded} hasMessages={messages.length > 0} onClear={clear} onClose={() => setOpen(false)} />
+  const inside = (
+    <>
+      <PanelHeader embedded={embedded} hasMessages={messages.length > 0} onClear={clear} onClose={close} />
 
       <div
         className="stack-md box-pad surface svc-ai-log"
       >
         {messages.length === 0 ? (
-          <Welcome onAsk={sendPrompt} />
+          <Welcome onAsk={ask} />
         ) : (
           messages.map((m, idx) => <Message key={idx} message={m} outsideSites={status.outsideSites} />)
         )}
@@ -185,13 +167,23 @@ export default function PublicAiAssistant({ activeTab = 'home', embedded = false
       </div>
 
 
-      <AskForm inputRef={inputRef} input={input} setInput={setInput} loading={loading} sendPrompt={sendPrompt} />
+      <AskForm inputRef={inputRef} form={form} loading={loading} />
       <div
         className="muted hint-label box-pad-sm"
       >
         Responses are AI-generated from published city records for convenience only. Verify official rules, fees, and deadlines in the City Code or with City Hall.
       </div>
       <div className="sr-only" role="status" data-testid="public-ai-status">{spoken}</div>
-    </div>
+    </>
+  );
+  if (embedded) return <div ref={panelRef} data-testid="public-ai-panel" aria-label="Ask City Hall" style={EMBEDDED_STYLE}>{inside}</div>;
+  // The page beside it can still be read and used, so it is not modal.
+  return (
+    <FocusScope autoFocus>
+      {/* eslint-disable-next-line no-restricted-syntax -- it stays open beside the page, so it is none of the shared ones */}
+      <div {...overlayProps} ref={panelRef} role="dialog" data-testid="public-ai-panel" aria-label="Ask City Hall" style={FLOATING_STYLE}>
+        {inside}
+      </div>
+    </FocusScope>
   );
 }

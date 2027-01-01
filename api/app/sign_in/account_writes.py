@@ -16,9 +16,9 @@
 """What the sign-in screens change on an account."""
 from psycopg.types.json import Jsonb
 
-from .. import mail
+from ..messages import mail
 from ..auth.usernames import sign_in_name
-from ..rows import Conn, Row, returned_row
+from ..db.rows import Conn, Row, returned_row
 
 
 def record_sign_in(conn: Conn, user_id: int, totp_step: int | None) -> None:

@@ -27,28 +27,32 @@ import urllib.request
 import uuid
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.concurrency import run_in_threadpool
-from psycopg import sql
 
-from ... import http_client
+from ...other_sites import http_client
 from ...answers import PublicAnswer
-from ...ask_first import ask_first
-from ...audit import record_audit
+from ...refusals import Conflict, NotAllowed, NotFound, NotSignedIn, Refusal, TooLarge
+from ...saving.ask_first import ask_first
+from ...audit import record_event
 from ...auth.config import is_demo_mode, require_not_demo_mode
-from ...crypto import decrypt_config_secrets, decrypt_secret
+from ...credentials.crypto import decrypt_config_secrets, decrypt_secret
 from ...db import pool
 from ...env import constant_time_equal, read_env_or_file
-from ...integration_queries import saved_providers
-from ...payments import _BILL_COLS, online_pay_base, render_utility_statement_pdf, row_to_bill
+from ...integrations.queries import saved_providers
+from ...payments.bill_fields import row_to_bill
+from ...payments.bill_pdfs import online_pay_base
 from ...pdf_accessibility.status import other_format_html
 from ...payments.bill_queries import claim_for_mailing, mark_mailed, mark_mailing_failed, record_mail_progress
 from ...payments.bill_status import OPEN_BILL_STATUSES
 from ...payments.mailing_addresses import split_city_line, unit_line
 from ...tenancy import is_multi_tenant
+from . import queries
+from .statement_pdfs import render_utility_statement_pdf
 from .common import require_utilities_staff
-from ...rows import Conn
-from ...words import counted
+from ...db.rows import Conn
+from ...text.words import counted
+from .staff_answers import MailedBillsOut
 
 
 logger = logging.getLogger(__name__)
@@ -72,14 +76,7 @@ def _resolve_bill_mailing_address(conn: Conn, bill: dict) -> tuple[dict | None, 
     if bill.get("payment_status") not in OPEN_BILL_STATUSES:
         return None, "settled"
     meta = bill.get("statement_meta") or {}
-    acct_num = (bill.get("account_number") or "").strip().upper()
-    acct_row = None
-    if acct_num:
-        acct_row = conn.execute(
-            "SELECT mailing_address_line1, mailing_address_line2, mailing_city, mailing_state, mailing_zip, paperless_only "
-            "FROM utility_accounts WHERE UPPER(account_number) = UPPER(%s)",
-            (acct_num,),
-        ).fetchone()
+    acct_row = queries.mailing_address_for_bill(conn, bill["id"])
     paperless = bool(meta.get("paperless_only")) or bool(acct_row and acct_row["paperless_only"])
     if paperless:
         return None, "paperless"
@@ -220,7 +217,7 @@ def _ask_before_mailing(batch_id: str, vendor: str, reasons: list[str], agreed: 
     )
     to_mail = skipped[""]
     if not to_mail:
-        raise HTTPException(status_code=409, detail=f"No statement of batch {batch_id} can be mailed: {why_not}.")
+        raise Conflict(f"No statement of batch {batch_id} can be mailed: {why_not}.")
     if to_mail != agreed:
         ask_first(
             "mail_statements",
@@ -230,7 +227,7 @@ def _ask_before_mailing(batch_id: str, vendor: str, reasons: list[str], agreed: 
         )
 
 
-@router.post("/batches/{batch_id}/mail")
+@router.post("/batches/{batch_id}/mail", response_model=MailedBillsOut, response_model_exclude_unset=True)
 def mail_utility_batch(
     batch_id: str,
     *,
@@ -243,23 +240,15 @@ def mail_utility_batch(
     with pool.connection() as conn:
         enabled, vendor, api_key, cfg = _load_print_mail_runtime(conn)
         if not enabled or not api_key:
-            raise HTTPException(
-                status_code=400,
-                detail="Print & Mail integration is not enabled. An administrator can set it up under Email & Integrations.",
+            raise Refusal(
+                "Print & Mail integration is not enabled. An administrator can set it up under Email & Integrations.",
             )
-        rows = conn.execute(
-            sql.SQL(
-                "SELECT {} FROM municipal_bills "
-                "WHERE bill_type = 'utility' AND statement_meta->>'batch_id' = %s "
-                "ORDER BY id ASC"
-            ).format(sql.SQL(_BILL_COLS)),
-            (batch_id.strip(),),
-        ).fetchall()
+        rows = queries.every_statement_in_batch(conn, batch_id.strip())
         if not rows:
-            raise HTTPException(status_code=404, detail="No utility statements found for this batch")
+            raise NotFound("No utility statements found for this batch")
         bills = [row_to_bill(r, include_private=True) for r in rows]
         other_format = other_format_html(conn)
-        pay_page = online_pay_base(conn)
+        pay_page = online_pay_base(conn, "utility")
         resolved_addrs: list[tuple[dict, dict | None]] = []
         reasons: list[str] = []
         for b in bills:
@@ -307,7 +296,7 @@ def mail_utility_batch(
                 mark_mailing_failed(conn, b["id"], vendor)
             errors.append({"reference_number": b["reference_number"], "error": "Print & Mail dispatch failed; check server logs"})
 
-    record_audit(
+    record_event(
         user["username"],
         "utilities.mail_batch",
         "utility_batch",
@@ -343,7 +332,7 @@ async def _read_webhook_body(request: Request) -> bytes:
     if content_len:
         try:
             if int(content_len) > MAX_MAIL_WEBHOOK_BYTES:
-                raise HTTPException(status_code=413, detail="Webhook payload too large")
+                raise TooLarge("Webhook payload too large")
         except ValueError:
             pass
 
@@ -352,7 +341,7 @@ async def _read_webhook_body(request: Request) -> bytes:
     async for chunk in request.stream():
         total_bytes += len(chunk)
         if total_bytes > MAX_MAIL_WEBHOOK_BYTES:
-            raise HTTPException(status_code=413, detail="Webhook payload too large")
+            raise TooLarge("Webhook payload too large")
         chunks.append(chunk)
     return b"".join(chunks)
 
@@ -402,11 +391,11 @@ def _require_verified_webhook(headers: Mapping[str, str], raw_body: bytes) -> No
     with pool.connection() as conn:
         enabled, vendor, _, cfg = _load_print_mail_runtime(conn)
     if not enabled:
-        raise HTTPException(status_code=403, detail="Print & Mail integration is disabled")
+        raise NotAllowed("Print & Mail integration is disabled")
     tenant_secret = (cfg.get("webhook_secret") or "").strip()
     secret = tenant_secret if is_multi_tenant() else tenant_secret or read_env_or_file("PRINT_MAIL_WEBHOOK_SECRET")
     if not secret:
-        raise HTTPException(status_code=401, detail="Invalid webhook signature")
+        raise NotSignedIn("Invalid webhook signature")
 
     provided_secret = (headers.get("X-Webhook-Secret") or "").strip()
     verified = _signature_matches(secret, headers, raw_body)
@@ -419,7 +408,7 @@ def _require_verified_webhook(headers: Mapping[str, str], raw_body: bytes) -> No
     ):
         verified = True
     if not verified:
-        raise HTTPException(status_code=401, detail="Invalid webhook signature")
+        raise NotSignedIn("Invalid webhook signature")
 
 
 def _mail_event(raw_body: bytes) -> tuple[str, str]:
@@ -427,9 +416,9 @@ def _mail_event(raw_body: bytes) -> tuple[str, str]:
     try:
         payload = json.loads(raw_body)
     except Exception as exc:
-        raise HTTPException(status_code=400, detail="Invalid JSON payload") from exc
+        raise Refusal("Invalid JSON payload") from exc
     if not isinstance(payload, dict):
-        raise HTTPException(status_code=400, detail="Invalid webhook payload")
+        raise Refusal("Invalid webhook payload")
 
     nested = payload.get("body")
     body_obj = nested if isinstance(nested, dict) else payload

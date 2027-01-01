@@ -20,9 +20,9 @@ import json
 import urllib.request
 
 import pytest
-from fastapi import HTTPException
 
 from app.ai_assistant import providers
+from app.refusals import Refusal
 from tests.support.assistant import sql
 
 GEMINI = "gemini-3.8-flash"
@@ -45,14 +45,14 @@ def test_a_call_still_running_counts_towards_the_limit(monkeypatch):
     # The estimate held for one call is the whole limit.
     monkeypatch.setenv("AI_DAILY_SPEND_LIMIT_USD", "0.01")
     with providers._reserve_daily_budget(True):
-        with pytest.raises(HTTPException, match="Daily AI spend limit"), providers._reserve_daily_budget(True):
+        with pytest.raises(Refusal, match="Daily AI spend limit"), providers._reserve_daily_budget(True):
             pass
 
 
 def test_a_residents_call_still_running_counts_towards_their_share(monkeypatch):
     monkeypatch.setenv("AI_DAILY_SPEND_LIMIT_USD", "0.02")
     with providers._reserve_daily_budget(True, public=True):
-        with pytest.raises(HTTPException, match="public assistant's share"), providers._reserve_daily_budget(True, public=True):
+        with pytest.raises(Refusal, match="public assistant's share"), providers._reserve_daily_budget(True, public=True):
             pass
         with providers._reserve_daily_budget(True):
             pass

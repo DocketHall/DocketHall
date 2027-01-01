@@ -104,6 +104,9 @@ function stubPublicFetch(overrides = {}) {
         }),
       };
     }
+    if (url.includes('/api/calendar/facilities/public/1/price')) {
+      return { ok: true, status: 200, json: async () => ({ total_cents: 5000, total_text: '$50.00', detail: '' }) };
+    }
     if (url.includes('/api/calendar/public')) {
       const now = new Date();
       const ym = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;

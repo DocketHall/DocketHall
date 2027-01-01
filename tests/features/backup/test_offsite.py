@@ -68,7 +68,7 @@ class OffsiteTests(unittest.TestCase):
         public_addr = [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("93.184.216.34", 443))]
         with (
             mock.patch.dict(os.environ, {"ALLOW_PRIVATE_S3_ENDPOINT": "false"}, clear=False),
-            mock.patch("app.external_search.socket.getaddrinfo", return_value=public_addr),
+            mock.patch("app.other_sites.external_search.socket.getaddrinfo", return_value=public_addr),
         ):
             with self.assertRaises(ValueError):
                 _validate_s3_endpoint("http://s3.example.com", require_https=True)

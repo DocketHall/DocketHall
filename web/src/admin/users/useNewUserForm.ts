@@ -15,95 +15,31 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useState } from 'react';
-import { useSubmit } from '../../core/useSubmit.js';
 import { api } from '../../core/api.js';
-import { useUnsavedChanges } from '../../core/unsavedChanges.js';
-import { CUSTOM } from './constants.js';
-import type { CatalogPermission, Position, TemporaryPassword, TypePermissions, PositionsAnswer, CreatedUser } from './types.js';
+import { useAppForm } from '../../core/form.js';
+import { refresh } from '../../core/loaded.js';
+import type { TemporaryPassword } from './types.js';
+import type { NewStaffAccountOut } from '../../core/apiTypes/index.js';
 
-/**
- * The Add User form, and the positions it and the grants dialog choose from. It lives in the page
- * so that a half-filled form survives a change of tab.
- */
-export function useNewUserForm({ permissionsCatalog, loadUsers, onCreated }: {
-  permissionsCatalog: CatalogPermission[];
-  loadUsers: () => Promise<void>;
-  onCreated: (created: TemporaryPassword) => void;
-}) {
-  const [firstName, setFirstName] = useState('');
-  const [lastName, setLastName] = useState('');
-  const [email, setEmail] = useState('');
-  const [title, setTitle] = useState('');
-  const [role, setRole] = useState('council_member');
-  const [newPerms, setNewPerms] = useState<string[]>([]);
-  const [positions, setPositions] = useState<Position[]>([]);
-  const [typePermissions, setTypePermissions] = useState<TypePermissions>({});
-  const [position, setPosition] = useState('');
-  const [customOpen, setCustomOpen] = useState(false);
-  const [err, setErr] = useState<unknown>(null);
-  useUnsavedChanges(Boolean(firstName || lastName || email || title || position || newPerms.length), { within: '/app/users' });
+const BLANK = { email: '', first_name: '', last_name: '', title: '', role: 'council_member', permissions: [] as string[], position: '' };
 
-  // Modules can be turned on or off while this page is open, which changes what a position grants.
-  useEffect(() => {
-    api<PositionsAnswer | null>('/api/users/positions')
-      .then((data) => {
-        setPositions(Array.isArray(data?.positions) ? data.positions : []);
-        setTypePermissions(data?.type_permissions || {});
-      })
-      .catch(() => setCustomOpen(true)); // the fields can still be filled in by hand
-  }, [permissionsCatalog]);
-
-  const choosePosition = (key: string) => {
-    setPosition(key);
-    const chosen = positions.find(p => p.key === key);
-    if (!chosen) {
-      setCustomOpen(true);
-      return;
-    }
-    setRole(chosen.role);
-    setNewPerms(chosen.permissions);
-  };
-
-  const toggleNewPerm = (key: string) => {
-    setPosition(CUSTOM);
-    setNewPerms(prev => (prev.includes(key) ? prev.filter(p => p !== key) : [...prev, key]));
-  };
-
-  const [creating, handleCreate] = useSubmit(async () => {
-    setErr(null);
-    try {
-      const created = await api<CreatedUser>('/api/users', {
-        method: 'POST',
-        body: JSON.stringify({
-          email: email.trim(),
-          first_name: firstName.trim(),
-          last_name: lastName.trim(),
-          title: title.trim(),
-          role,
-          permissions: newPerms,
-        }),
-      });
-      setFirstName('');
-      setLastName('');
-      setEmail('');
-      setTitle('');
-      setRole('council_member');
-      setNewPerms([]);
-      setPosition('');
-      setCustomOpen(false);
-      onCreated({ username: created.username, password: created.generated_password, invitedAt: created.invited ? created.email : '' });
-      await loadUsers().catch(() => {}); // the directory says so itself
-    } catch (error) {
-      setErr(error);
-    }
+/** The Add User form. It lives in the page so that a half-filled form survives a change of tab. */
+export function useNewUserForm({ onCreated }: { onCreated: (created: TemporaryPassword) => void }) {
+  return useAppForm({
+    values: BLANK,
+    blankAfter: true,
+    within: '/app/users',
+    send: ({ email, first_name, last_name, title, role, permissions }) => api<NewStaffAccountOut>('/api/users', {
+      method: 'POST',
+      body: JSON.stringify({
+        email: email.trim(), first_name: first_name.trim(), last_name: last_name.trim(), title: title.trim(), role, permissions,
+      }),
+    }),
+    done: async (created) => {
+      onCreated({ username: created.username, password: created.generated_password, invitedAt: created.invited ? created.email ?? '' : '' });
+      await refresh('/api/users');
+    },
   });
-
-  return {
-    firstName, setFirstName, lastName, setLastName, email, setEmail, title, setTitle,
-    role, setRole, newPerms, positions, typePermissions, position, setPosition,
-    customOpen, setCustomOpen, err, choosePosition, toggleNewPerm, creating, handleCreate,
-  };
 }
 
 export type NewUserForm = ReturnType<typeof useNewUserForm>;

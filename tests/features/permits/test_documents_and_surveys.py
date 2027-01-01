@@ -117,7 +117,7 @@ def test_a_parcels_surveys_open_only_to_a_confirmed_permit_holder(admin_client, 
 
 
 def test_a_survey_for_an_unknown_parcel_never_reaches_storage(admin_client, monkeypatch):
-    from app.modules.permits import surveys
+    from app.modules.permits.parcels import surveys
 
     def fail():
         raise RuntimeError("storage was used")
@@ -127,7 +127,7 @@ def test_a_survey_for_an_unknown_parcel_never_reaches_storage(admin_client, monk
 
 
 def test_a_survey_that_cannot_be_recorded_is_not_kept(admin_client, monkeypatch):
-    from app.modules.permits import surveys
+    from app.modules.permits.parcels import surveys
 
     parcel = make_parcel(admin_client, f"P-{uid()}")
 
@@ -192,7 +192,7 @@ def test_a_filed_document_is_listed_as_the_kind_it_is(admin_client, applicant_cl
 def test_a_permits_drawing_is_filed_on_its_parcel_as_what_it_is(admin_client, applicant_client, category, filed_as):
     from app.db import pool
     from app.modules.permits.loading import get_permit_or_404
-    from app.modules.permits.surveys import file_permit_surveys
+    from app.modules.permits.parcels.surveys import file_permit_surveys
 
     permit = make_permit(admin_client, applicant_client)
     sql("INSERT INTO permit_documents (permit_id, doc_category, filename, object_key) VALUES (%s, %s, 'plan.pdf', %s)",

@@ -15,48 +15,34 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useRef, useState } from 'react';
+import { useState } from 'react';
 import { usePagination } from '../../../core/Pagination.jsx';
 import { api } from '../../../core/api.js';
-import { fetchAllPages } from '../../../core/fetchAllPages.js';
+import { listOf, refresh } from '../../../core/loaded.js';
+import { useRows } from '../../../core/useApi.js';
 import { withTold } from '../../../core/mailStatus.js';
 import { holdFocus } from '../../../core/holdFocus.js';
 import { useToast } from '../../../core/toast.jsx';
 import type { Program, RegistrationChange, RosterRegistration } from '../types.js';
+import type { StaffProgramRegistrationOut } from '../../../core/apiTypes/index.js';
 
 /** One program's participants, and changes to their status and payment. */
-export default function useProgramRoster(loadPrograms: () => Promise<void>) {
+export default function useProgramRoster(programs: Program[]) {
   const showToast = useToast();
-  const [rosterProg, setRosterProg] = useState<Program | null>(null);
-  const [roster, setRoster] = useState<RosterRegistration[]>([]);
-  const [loadingRoster, setLoadingRoster] = useState(false);
-  const [rosterError, setRosterError] = useState('');
+  const [rosterId, setRosterId] = useState<number | null>(null);
+  const rosterProg = programs.find((p) => p.id === rosterId) ?? null;
+  const { data, loading, error, reload } = useRows<StaffProgramRegistrationOut>(
+    rosterProg && `/api/calendar/programs/${rosterProg.id}/registrations`, { fallback: 'The roster could not be loaded' },
+  );
+  const roster = listOf(data);
   const [busyRegId, setBusyRegId] = useState<number | null>(null);
-  const rosterSeqRef = useRef(0);
   const rosterPg = usePagination(roster, 50);
 
-  async function loadRoster(programId: number) {
-    const seq = ++rosterSeqRef.current;
-    setLoadingRoster(true);
-    setRosterError('');
-    try {
-      const rows = await fetchAllPages(`/api/calendar/programs/${programId}/registrations`);
-      if (seq === rosterSeqRef.current) setRoster(rows);
-    } catch (err) {
-      if (seq !== rosterSeqRef.current) return;
-      setRoster([]);
-      setRosterError((err as Error).message || 'The roster could not be loaded');
-    } finally {
-      if (seq === rosterSeqRef.current) setLoadingRoster(false);
-    }
-  }
-
   function openRoster(p: Program) {
-    // Never show one program's participants under another program's name.
-    setRoster([]);
     rosterPg.setPage(1);
-    setRosterProg(p);
-    loadRoster(p.id);
+    // Pressing Roster again looks for new registrations.
+    if (p.id === rosterId) void reload();
+    setRosterId(p.id);
   }
 
   async function updateRegistration(reg: RosterRegistration, patch: RegistrationChange) {
@@ -64,15 +50,14 @@ export default function useProgramRoster(loadPrograms: () => Promise<void>) {
     const restore = holdFocus();
     setBusyRegId(reg.id);
     try {
-      const res = await api(`/api/calendar/programs/registrations/${reg.id}`, {
+      const res = await api<StaffProgramRegistrationOut>(`/api/calendar/programs/registrations/${reg.id}`, {
         method: 'PATCH',
         body: JSON.stringify(patch),
       });
       const promoted = res.promoted_registration_number;
       const told = [res.told, promoted && `${promoted} got the place from the waitlist.`].filter(Boolean).join(' ');
       showToast(withTold('Registration updated', { told }), 'ok');
-      if (rosterProg) await loadRoster(rosterProg.id);
-      await loadPrograms();
+      await refresh('/api/calendar');
     } catch (err) {
       showToast((err as Error).message, 'error');
     } finally {
@@ -82,7 +67,7 @@ export default function useProgramRoster(loadPrograms: () => Promise<void>) {
   }
 
   return {
-    rosterProg, setRosterProg, roster, rosterPg, loadingRoster, rosterError, busyRegId,
-    loadRoster, openRoster, updateRegistration,
+    rosterProg, closeRoster: () => setRosterId(null), roster, rosterPg, loadingRoster: loading, rosterError: error, busyRegId,
+    reloadRoster: reload, openRoster, updateRegistration,
   };
 }

@@ -14,9 +14,9 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Reservations & Rentals module definition: facilities and programs."""
-from ...module_parts import Account, AccountList, Alerts, BackupTable, BellItems, Billing, PublicCard, PublicSite
+from ...registry.module_parts import Account, AccountList, Alerts, BackupTable, BellItems, Billing, PublicCard, PublicSite
 from ...registry import CivicModule
-from ...search_words import SERVICE
+from ...text.search_words import SERVICE
 from . import pages, routes, schema, search, tools
 from .bookings import PUBLIC_BOOKINGS
 from .city_use import FACILITY_RENTALS
@@ -105,6 +105,10 @@ MODULE = CivicModule(
                 {"section": "reserve", "label": "Reserve Facility / Program", "icon": "reservations", "href": "/reserve"},
             ],
         },
+    ],
+    rate_limits=[
+        ("POST", "/api/calendar/reservations/public", 10, 300),
+        ("GET", "/api/calendar/reservations/public-lookup", 60, 60),
     ],
     public=PublicSite(cards=(PublicCard("reservations", "/reserve"),), search=search.search, search_tier=SERVICE),
     account=Account(lists=(AccountList("reservations", pages.account_reservations, pages.reservation_totals),), items=pages.account_registrations),

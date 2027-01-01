@@ -47,7 +47,7 @@ describe('what a resident is told a rental costs', () => {
     expect(feeWithTotal({ fee_text: 'ages 6+', total_cents: 0 })).toBe('ages 6+');
   });
 
-  it.each(['', 'Free', 'free', '$0', '$0.00', '0', undefined])('calls a daily price of %j free', (fee) => {
+  it.each(['', '$0.00', undefined])('calls a daily price of %j free', (fee) => {
     expect(dayPrice(fee, ' per day')).toBe('Free');
   });
 

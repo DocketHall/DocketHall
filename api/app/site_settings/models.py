@@ -19,8 +19,9 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, Field
 
-from ..bounded_types import Phone
-from ..phone_numbers import validate_listed_phone
+from ..values.bounded_types import Phone
+from ..values.phone_numbers import validate_listed_phone
+from .values import HomeBlogPosition, HomeBlogStyle
 
 
 def _check_important_numbers(text: str) -> str:
@@ -72,8 +73,8 @@ class GeneralPreferencesIn(BaseModel):
     home_intro_body: str = Field(default="", max_length=200000)
     home_blog_enabled: bool | None = None
     home_blog_count: int | None = None
-    home_blog_style: Literal["cards", "full"] | None = None
-    home_blog_position: Literal["above_services", "below_services"] | None = None
+    home_blog_style: HomeBlogStyle | None = None
+    home_blog_position: HomeBlogPosition | None = None
     home_blog_heading: str | None = Field(default=None, max_length=500)
     home_hidden_cards: list[Annotated[str, Field(max_length=500)]] | None = Field(default=None, max_length=200)
 

@@ -15,10 +15,11 @@
 
 """Who may use the staff assistant, and whether the city has it on."""
 
-from fastapi import HTTPException, Request
+from fastapi import Request
 
 from ..auth.roles import does_staff_work
 from ..auth.sessions import require_session_authenticated
+from ..refusals import NotAllowed
 from ..registry import is_module_enabled
 
 
@@ -26,10 +27,10 @@ def require_ai_user(request: Request) -> dict:
     """A signed-in person who works for the city. A token has its own way to the same tools, at /api/mcp."""
     user = require_session_authenticated(request)
     if not does_staff_work(user):
-        raise HTTPException(status_code=403, detail="Staff or administrator access required")
+        raise NotAllowed("Staff or administrator access required")
     return user
 
 
 def require_ai_module_enabled() -> None:
     if not is_module_enabled("ai_assistant"):
-        raise HTTPException(status_code=403, detail="AI Admin Assistant module is disabled. Enable it in Manage Modules.")
+        raise NotAllowed("AI Admin Assistant module is disabled. Enable it in Manage Modules.")

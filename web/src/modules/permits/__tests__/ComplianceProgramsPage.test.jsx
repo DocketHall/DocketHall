@@ -1,12 +1,12 @@
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, serveApi } from '../../../test/api.js';
 import { ToastProvider } from '../../../core/toast.jsx';
 import ComplianceProgramsPage from '../ComplianceProgramsPage.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const bodyOf = (call) => JSON.parse(call[1].body);
 const callsTo = (path, method) => apiCalls(mockApi, method, path);
@@ -107,6 +107,30 @@ describe('ComplianceProgramsPage', () => {
     expect(bodyOf(callsTo(PATH, 'POST')[0])).toMatchObject({ property_address: '9 Elm', unit_count: 1, cycle_months: 12 });
     expect(await screen.findByText('Compliance program added')).toBeInTheDocument();
     expect(screen.getByRole('tab', { name: /Registered Directory/ })).toHaveAttribute('aria-selected', 'true');
+  });
+
+  it('keeps what was typed when a result or a property is refused', async () => {
+    serve({
+      [LIST]: [failed],
+      'POST /api/permits/compliance-programs': new Error('This property is already listed'),
+      'POST /api/permits/compliance-programs/3/record-inspection': new Error('That day has not come yet'),
+    });
+    render(<ComplianceProgramsPage />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Record inspection for 9 Elm' }));
+    fireEvent.change(screen.getByLabelText(/^Result/), { target: { value: 'passed' } });
+    fireEvent.change(screen.getByLabelText(/^Notes/), { target: { value: 'Smoke alarm' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Result' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('That day has not come yet');
+    expect(screen.getByLabelText(/^Notes/)).toHaveValue('Smoke alarm');
+    cleanup();
+
+    render(<ComplianceProgramsPage />);
+    fireEvent.click(screen.getByRole('tab', { name: '+ Register Property' }));
+    const address = screen.getByLabelText(/^Property Address/);
+    fireEvent.change(address, { target: { value: '11 Elm' } });
+    fireEvent.submit(address.closest('form'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('This property is already listed');
+    expect(address).toHaveValue('11 Elm');
   });
 
   it('sends only what was changed, and starts the next one empty', async () => {

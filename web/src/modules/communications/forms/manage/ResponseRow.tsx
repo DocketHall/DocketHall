@@ -18,7 +18,7 @@
 import RowTextBox from '../../../../core/RowTextBox.jsx';
 import Tag from '../../../../core/Tag.jsx';
 import { formatDate } from '../../../../core/api.js';
-import type { CityForm, FormSubmission, SubmissionStatus } from '../../types.js';
+import type { CityForm, FormAnswer, FormSubmission, SubmissionStatus } from '../../types.js';
 import WordOptions from '../../../../core/WordOptions.jsx';
 
 const NOT_FORWARDED: Record<string, string> = {
@@ -46,7 +46,7 @@ export default function ResponseRow({ s, selectedForm, updateSubmission }: Respo
         {NOT_FORWARDED[s.forward_status] && <div><Tag>{NOT_FORWARDED[s.forward_status]}</Tag></div>}
       </td>
       <td className="small-text">
-        {Object.entries(s.responses || {}).map(([k, v]) => (
+        {Object.entries((s.responses || {}) as Record<string, FormAnswer>).map(([k, v]) => (
           <div key={k}>
             <strong>{(selectedForm.fields || []).find((f) => f.key === k)?.label || k.replace(/_/g, ' ')}:</strong>{' '}
             {typeof v === 'object' && v !== null ? `${v.answer || ''} — ${v.explanation || ''}` : String(v || '—')}

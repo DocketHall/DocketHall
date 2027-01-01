@@ -20,16 +20,16 @@ from datetime import date
 
 from psycopg import sql
 
-from ...civic_time import CITY_TODAY_SQL
-from ...search_words import containing, each_word
-from ...rows import Conn, Row, require_row, returned_row
-from ...writes import NOW, insert_row, update_row
-from ...unique_names import first_free
+from ...values.civic_time import CITY_TODAY_SQL
+from ...text.search_words import containing, each_word
+from ...db.rows import Conn, Row, require_row, returned_row
+from ...saving.writes import NOW, insert_row, update_row
+from ...schema_changes.unique_names import first_free
 
 _REQUEST_COLS = (
     "id, request_number, requester_name, requester_email, requester_phone, "
     "subject, description, department, status, due_date, assigned_to, "
-    "fee_estimate, response_notes, fulfillment_filename, fulfilled_at, created_at, updated_at"
+    "fee_estimate_cents, response_notes, fulfillment_filename, fulfilled_at, created_at, updated_at"
 )
 _HAS_WORDS = "concat_ws(' ', doc_number, title, counterparty, tags) ILIKE ALL(%s)"
 # The records anyone can read now.
@@ -223,7 +223,7 @@ def find_request(conn: Conn, req_id: int) -> Row | None:
 def find_request_by_number(conn: Conn, number: str) -> Row | None:
     """The request with this number, given in capitals."""
     return conn.execute(
-        "SELECT id, request_number, subject, department, status, due_date, fee_estimate, response_notes, "
+        "SELECT id, request_number, subject, department, status, due_date, fee_estimate_cents, response_notes, "
         "fulfillment_object_key, fulfillment_filename, fulfilled_at, created_at "
         "FROM public_records_requests WHERE UPPER(request_number) = %s",
         (number,),

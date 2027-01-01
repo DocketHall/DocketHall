@@ -21,7 +21,8 @@ import logging
 
 import pytest
 
-from app import metrics, tenancy
+from app import tenancy
+from app.monitoring import metrics
 from tests.support.rows import row
 
 CITIES = {"elm": (1, 2, 0), "oak": None, "ash": (0, 3, 4)}
@@ -49,7 +50,7 @@ def log(monkeypatch, caplog):
 
     monkeypatch.setattr(metrics, "pool", Pool())
     monkeypatch.setattr(tenancy, "all_cities", lambda: [(slug, f"tenant_{slug}") for slug in CITIES])
-    caplog.set_level(logging.INFO, logger="app.metrics")
+    caplog.set_level(logging.INFO, logger="app.monitoring.metrics")
     return caplog
 
 

@@ -22,13 +22,15 @@ from fastapi import APIRouter, Depends, Response
 
 from . import accessibility_results, content, links, statement
 from .models import PageIn, PagePatch, QuickLinkIn, QuickLinkPatch
-from ....audit import record_audit
 from ....auth.config import require_not_demo_mode
 from ....auth.sessions import require_permission
 from ....db import pool
 from .answers import AccessibilityResultsOut, PublicPagesOut
-from ....paging import Limit, Offset, Search
+from ....answers.paging import Limit, Offset, Search
 from ....registry import require_public_card_enabled
+from ....answers import DeletedOut
+from .answers import QuickLinkOut
+from .staff_answers import StaffPageOut, SeededPagesOut, UpdatedPageOut
 
 router = APIRouter(prefix="/api/pages", tags=["pages"])
 
@@ -47,41 +49,42 @@ def get_accessibility_results():
         return accessibility_results.public_results(conn)
 
 
-@router.get("")
+@router.get("", response_model=list[StaffPageOut], response_model_exclude_unset=True)
 def list_pages(_: dict = Depends(require_permission("pages.manage"))):
     return content.all_pages()
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, response_model=StaffPageOut, response_model_exclude_unset=True)
 def create_page(body: PageIn, user: dict = Depends(require_permission("pages.manage"))):
     # audit-exempt: add_page calls record_audit()
     return content.add_page(body, user)
 
 
-@router.patch("/{page_id}")
+@router.patch("/{page_id}", response_model=StaffPageOut, response_model_exclude_unset=True)
 def update_page(page_id: int, body: PagePatch, user: dict = Depends(require_permission("pages.manage"))):
     # audit-exempt: change_page calls record_audit()
     return content.change_page(page_id, body, user)
 
 
-@router.delete("/{page_id}")
+@router.delete("/{page_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_page(page_id: int, user: dict = Depends(require_permission("pages.manage"))):
     require_not_demo_mode("Deleting city pages")
-    title = content.remove_page(page_id)
-    record_audit(user["username"], "pages.delete", "city_pages", str(page_id), f"Deleted page #{page_id}: {title}")
+    # audit-exempt: remove_page calls record_audit()
+    content.remove_page(page_id, user["username"])
     return {"deleted": True, "id": page_id}
 
 
-@router.post("/seed-legal-templates")
+@router.post("/seed-legal-templates", response_model=SeededPagesOut, response_model_exclude_unset=True)
 def seed_legal_templates(user: dict = Depends(require_permission("pages.manage"))):
     require_not_demo_mode("Seeding legal template pages")
+    # audit-exempt: add_legal_pages calls record_audit()
     created, skipped = statement.add_legal_pages(user["username"])
-    if created:
-        record_audit(user["username"], "pages.seed_legal_templates", "city_pages", "legal_templates", f"Created {', '.join(created)}")
     return {"created": created, "skipped": skipped}
 
 
-@router.post("/accessibility-statement/use-current-template")
+@router.post(
+    "/accessibility-statement/use-current-template", response_model=UpdatedPageOut, response_model_exclude_unset=True,
+)
 def use_current_accessibility_statement(user: dict = Depends(require_permission("pages.manage"))):
     """Replace the statement's text with the current template, at a person's explicit request."""
     require_not_demo_mode("Updating the accessibility statement")
@@ -89,30 +92,28 @@ def use_current_accessibility_statement(user: dict = Depends(require_permission(
     return {"updated": True, "id": statement.use_current_template(user["username"])}
 
 
-@router.get("/quick-links")
+@router.get("/quick-links", response_model=list[QuickLinkOut], response_model_exclude_unset=True)
 def list_quick_links(_: dict = Depends(require_permission("pages.manage"))):
     return links.all_links()
 
 
-@router.post("/quick-links", status_code=201)
+@router.post("/quick-links", status_code=201, response_model=QuickLinkOut, response_model_exclude_unset=True)
 def create_quick_link(body: QuickLinkIn, user: dict = Depends(require_permission("pages.manage"))):
     require_not_demo_mode("Creating quick links")
-    link = links.add_link(body)
-    record_audit(user["username"], "pages.quick_link_create", "city_quick_links", str(link["id"]), f"Created quick link '{link['label']}'")
-    return link
+    # audit-exempt: add_link calls record_audit()
+    return links.add_link(body, user["username"])
 
 
-@router.patch("/quick-links/{link_id}")
+@router.patch("/quick-links/{link_id}", response_model=QuickLinkOut, response_model_exclude_unset=True)
 def update_quick_link(link_id: int, body: QuickLinkPatch, user: dict = Depends(require_permission("pages.manage"))):
     require_not_demo_mode("Updating quick links")
-    link = links.change_link(link_id, body)
-    record_audit(user["username"], "pages.quick_link_update", "city_quick_links", str(link_id), f"Updated quick link #{link_id}: {link['label']}")
-    return link
+    # audit-exempt: change_link calls record_audit()
+    return links.change_link(link_id, body, user["username"])
 
 
-@router.delete("/quick-links/{link_id}")
+@router.delete("/quick-links/{link_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_quick_link(link_id: int, user: dict = Depends(require_permission("pages.manage"))):
     require_not_demo_mode("Deleting quick links")
-    label = links.remove_link(link_id)
-    record_audit(user["username"], "pages.quick_link_delete", "city_quick_links", str(link_id), f"Deleted quick link #{link_id}: {label}")
+    # audit-exempt: remove_link calls record_audit()
+    links.remove_link(link_id, user["username"])
     return {"deleted": True, "id": link_id}

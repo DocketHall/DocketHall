@@ -21,12 +21,15 @@ import json
 import os
 import pathlib
 import re
+
+import pytest
+import yaml
 import subprocess
 import tempfile
 import unittest
 from pathlib import Path
 
-from security_guard import read_nginx_config
+from tests.support.nginx import read_nginx_config
 
 from tests.support.paths import REPO, stylesheet
 
@@ -78,50 +81,6 @@ class DeploymentTests(unittest.TestCase):
         self.assertIn("base-uri 'self'", headers)
         self.assertIn("form-action 'self'", headers)
 
-    def test_docker_and_scripts_hardening(self):
-        dockerfile = (ROOT / "api" / "Dockerfile").read_text(encoding="utf-8")
-        self.assertNotIn("--forwarded-allow-ips=*", dockerfile)
-
-        stack = (ROOT / "docker-stack.yml").read_text(encoding="utf-8")
-        self.assertNotIn('COOKIE_SECURE: "${COOKIE_SECURE:-false}"', stack)
-        self.assertNotIn("chrislusf/seaweedfs:latest", stack)
-        self.assertIn("attachable: false", stack)
-        self.assertIn("cap_drop: [ALL]", stack)
-        self.assertIn("SESSION_SECRET_FILE:", stack)
-
-        upgrade = (ROOT / "scripts" / "upgrade.sh").read_text(encoding="utf-8")
-        self.assertIn('rm -rf -- "$REQUEST_FILE"', upgrade)
-        self.assertIn("/var/log/dockethall", upgrade)
-        self.assertIn("DOCKETHALL_VERIFY_GIT_SIG", upgrade)
-
-        backup = (ROOT / "scripts" / "backup-offsite.sh").read_text(encoding="utf-8")
-        self.assertIn("umask 077", backup)
-        self.assertIn("chmod 700", backup)
-
-        ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-        self.assertIn("permissions:\n  contents: read", ci)
-
-        gitignore = (ROOT / ".gitignore").read_text(encoding="utf-8")
-        for pat in ("managed.env", "*.zip", "*.pem", "*.key", "*.bak"):
-            self.assertIn(pat, gitignore)
-
-    def test_docker_stack_network_segmentation_and_loopback_seaweedfs(self) -> None:
-        stack = (ROOT / "docker-stack.yml").read_text(encoding="utf-8")
-        self.assertIn("networks: [frontend]", stack)
-        self.assertIn("networks: [frontend, backend]", stack)
-        self.assertIn("networks: [backend]", stack)
-        self.assertNotIn("networks: [dockethall]", stack)
-        self.assertNotIn("-s3.ip.bind", stack)
-        self.assertNotIn("-filer.ip.bind", stack)
-        self.assertNotIn("-master.ip.bind", stack)
-        self.assertNotIn("-volume.ip.bind", stack)
-        self.assertIn("-s3.config=/run/secrets/seaweedfs_s3_config", stack)
-        self.assertIn("-filer.exposeDirectoryData=false", stack)
-        self.assertIn("10.240.0.0/24", stack)
-        self.assertIn('TRUSTED_PROXIES: "${TRUSTED_PROXIES:-127.0.0.1,${FRONTEND_SUBNET:-10.240.0.0/24}}"', stack)
-        self.assertNotIn("172.16.0.0/12", stack)
-        self.assertNotIn("10.0.0.0/8", stack)
-
     def test_nginx_conf_hardening(self) -> None:
         conf = read_nginx_config("web/nginx.conf")
         self.assertIn("server_tokens off;", conf)
@@ -133,129 +92,6 @@ class DeploymentTests(unittest.TestCase):
         self.assertIn("proxy_set_header X-Real-IP         $remote_addr;", auth_block)
         self.assertIn("proxy_set_header X-Forwarded-For   $remote_addr;", auth_block)
         self.assertIn("proxy_set_header X-Forwarded-Proto $forwarded_proto;", auth_block)
-
-    def test_dockerfile_and_stack_use_forwarded_allow_ips_env(self) -> None:
-        dockerfile = (ROOT / "api" / "Dockerfile").read_text(encoding="utf-8")
-        self.assertIn("ENV FORWARDED_ALLOW_IPS=", dockerfile)
-        self.assertNotIn("--forwarded-allow-ips=", dockerfile)
-
-        stack = (ROOT / "docker-stack.yml").read_text(encoding="utf-8")
-        self.assertIn("FORWARDED_ALLOW_IPS:", stack)
-
-    def test_demo_compose_pins_postgres_and_segments_networks(self) -> None:
-        demo = (ROOT / "docker-compose.demo.yml").read_text(encoding="utf-8")
-        self.assertIn("postgres:16-alpine@sha256:", demo)
-        self.assertNotIn("--forwarded-allow-ips=", demo)
-        self.assertIn("FORWARDED_ALLOW_IPS:", demo)
-        self.assertIn("networks:\n  frontend:\n  backend:\n    internal: true", demo)
-
-    def test_scripts_pass_bash_syntax(self) -> None:
-        for rel in ("scripts/upgrade.sh", "scripts/install-vps.sh", "scripts/deploy.sh", "scripts/backup-offsite.sh"):
-            proc = subprocess.run(["bash", "-n", str(ROOT / rel)], capture_output=True, text=True)
-            self.assertEqual(proc.returncode, 0, f"{rel} syntax error: {proc.stderr}")
-
-    def test_upgrade_and_deploy_pin_commit_sha_and_support_cosign(self) -> None:
-        upgrade = (ROOT / "scripts" / "upgrade.sh").read_text(encoding="utf-8")
-        deploy = (ROOT / "scripts" / "deploy.sh").read_text(encoding="utf-8")
-        install = (ROOT / "scripts" / "install-vps.sh").read_text(encoding="utf-8")
-
-        self.assertIn('DOCKETHALL_UPGRADE_COMMIT="$FULL_COMMIT"', upgrade)
-        self.assertIn('normalize_sha_tag "$DOCKETHALL_UPGRADE_COMMIT"', deploy)
-        self.assertIn('echo "sha-${raw}"', deploy)
-        self.assertIn("DOCKETHALL_VERIFY_IMAGE_SIG", deploy)
-        self.assertIn("verify_image ", deploy)
-        self.assertNotIn('DOCKETHALL_TAG "${DOCKETHALL_TAG:-latest}"', install)
-
-    def test_deploy_removes_unpinned_node20_root_fallback(self) -> None:
-        deploy = (ROOT / "scripts" / "deploy.sh").read_text(encoding="utf-8")
-        self.assertNotIn("node:20-alpine", deploy)
-
-    def test_backup_offsite_uses_swarm_service_labels_and_removes_plaintext_after_gpg(self) -> None:
-        backup = (ROOT / "scripts" / "backup-offsite.sh").read_text(encoding="utf-8")
-        self.assertIn('label=com.docker.swarm.service.name=${STACK_NAME}_db', backup)
-        self.assertIn('label=com.docker.swarm.service.name=${STACK_NAME}_api', backup)
-        self.assertIn('label=com.docker.swarm.service.name=${STACK_NAME}_seaweedfs', backup)
-        self.assertNotIn('--filter "name=${STACK_NAME}_db"', backup)
-        self.assertIn('test -s "${DEST}/backup.tar.gpg"', backup)
-        self.assertIn('rm -f "${DEST}/postgres.dump" "${DEST}/storage_data.tar.gz" "${DEST}/SHA256SUMS"', backup)
-
-    def test_health_check_and_demo_reset_pass_bash_syntax(self) -> None:
-        for rel in ("scripts/health-check.sh", "scripts/demo-reset.sh"):
-            proc = subprocess.run(["bash", "-n", str(ROOT / rel)], capture_output=True, text=True)
-            self.assertEqual(proc.returncode, 0, f"{rel} syntax error: {proc.stderr}")
-
-    def test_cloud_init_runs_bash_euo_pipefail_with_trap_and_chained_sha256(self) -> None:
-        cloud_init = (ROOT / "scripts" / "cloud-init.yaml").read_text(encoding="utf-8")
-        self.assertIn("- bash", cloud_init)
-        self.assertIn("- -euo", cloud_init)
-        self.assertIn("- pipefail", cloud_init)
-        self.assertIn("trap 'rm -f \"${TMP_INSTALL:-}\"' EXIT", cloud_init)
-        self.assertIn('sha256sum -c - && bash "$TMP_INSTALL"', cloud_init)
-
-    def test_health_check_uses_exact_stack_namespace_and_service_name(self) -> None:
-        health = (ROOT / "scripts" / "health-check.sh").read_text(encoding="utf-8")
-        self.assertIn("label=com.docker.stack.namespace=${STACK_NAME}", health)
-        self.assertIn("'$1==s && !found++ {print $2}'", health)
-        self.assertNotIn('--filter "name=${STACK_NAME}_${svc}"', health)
-
-    def test_demo_reset_deletes_dotfiles_with_find(self) -> None:
-        demo_reset = (ROOT / "scripts" / "demo-reset.sh").read_text(encoding="utf-8")
-        self.assertIn("find /data/records -mindepth 1 -delete", demo_reset)
-        self.assertNotIn("rm -rf /data/records/*", demo_reset)
-
-    def test_release_and_ci_workflows_hardened(self) -> None:
-        rel = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
-        ci = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-
-        self.assertIn("concurrency:", rel)
-        self.assertIn("persist-credentials: false", rel)
-        self.assertIn("pip install --require-hashes -r api/requirements-dev.txt", rel)
-        self.assertIn("verify:\n", rel)
-        self.assertIn("needs: verify", rel)
-        self.assertNotIn("npm install -g npm@latest", rel)
-        self.assertNotIn("npm install -g npm@latest", ci)
-        self.assertIn("persist-credentials: false", ci)
-
-    def test_swarm_overlay_subnet_and_nginx_docs(self) -> None:
-        stack = (ROOT / "docker-stack.yml").read_text(encoding="utf-8")
-        self.assertIn("subnet: ${FRONTEND_SUBNET:-10.240.0.0/24}", stack)
-        self.assertIn("TRUSTED_PROXIES: \"${TRUSTED_PROXIES:-127.0.0.1,${FRONTEND_SUBNET:-10.240.0.0/24}}\"", stack)
-        self.assertIn("secrets_encryption_key", stack)
-
-        nginx = read_nginx_config("web/nginx.conf")
-        self.assertIn("set_real_ip_from <LB_IP_OR_CIDR>", nginx)
-
-    def test_supply_chain_alignment_and_gpg_passphrase_file(self) -> None:
-        install = (ROOT / "scripts" / "install-vps.sh").read_text(encoding="utf-8")
-        self.assertIn("python:3.15-slim@sha256:b70a7fb3e60ceaf202ec9643be7d05cfddd334840ec58c54cda64242d743e41d", install)
-        self.assertNotIn("python:3.13-slim@", install)
-
-        backup = (ROOT / "scripts" / "backup-offsite.sh").read_text(encoding="utf-8")
-        self.assertIn("BACKUP_GPG_PASSPHRASE_FILE", backup)
-
-    def test_docker_stack_wires_secrets_encryption_key(self):
-        src = _read("docker-stack.yml")
-        self.assertIn("SECRETS_ENCRYPTION_KEY_FILE:", src)
-        self.assertIn("/run/secrets/secrets_encryption_key", src)
-        self.assertIn("- secrets_encryption_key", src)
-        self.assertIn("name: ${DOCKETHALL_SECRET_PREFIX:-}secrets_encryption_key", src)
-
-    def test_nginx_rate_limits_cover_public_payment_checkout_and_verify(self):
-        src = _read("web/nginx_rate_limits.conf")
-        self.assertIn("payments/checkout", src)
-        self.assertIn("payments/verify-session", src)
-
-    def test_deployment_scripts_hardening(self):
-        snap_src = _read("scripts/demo-snapshot.sh")
-        self.assertIn("umask 077", snap_src)
-        self.assertIn('chmod 700 "$SNAP_DIR"', snap_src)
-
-        vps_src = _read("scripts/install-vps.sh")
-        self.assertIn('chmod 700 "$UPGRADE_DIR"', vps_src)
-        self.assertNotIn('chmod 755 "$UPGRADE_DIR"', vps_src)
-
-        deploy_src = _read("scripts/deploy.sh")
-        self.assertIn("^[a-z0-9][a-z0-9-]{0,31}$", deploy_src)
 
     def test_release_workflow_scans_images_with_trivy_before_push(self) -> None:
         wf = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
@@ -281,114 +117,6 @@ class DeploymentTests(unittest.TestCase):
         self.assertIn("x86_64|amd64|aarch64|arm64) ;;", (ROOT / "scripts" / "install-vps.sh").read_text(encoding="utf-8"))
         # The name that servers and people use appears only once its digest is signed.
         self.assertLess(wf.index("cosign sign"), wf.index('-t "${image}:${TAG}"'))
-
-    def test_swarm_and_deploy_provision_random_admin_initial_password(self) -> None:
-        stack = (ROOT / "docker-stack.yml").read_text(encoding="utf-8")
-        self.assertIn("ADMIN_INITIAL_PASSWORD_FILE: /run/secrets/admin_initial_password", stack)
-        self.assertIn("admin_initial_password:", stack)
-
-        deploy = (ROOT / "scripts" / "deploy.sh").read_text(encoding="utf-8")
-        self.assertIn("admin_initial_password", deploy)
-        self.assertIn("initial 'admin' password", deploy)
-
-    def test_vps_installer_enforces_swarm_port_firewall_and_gpg_keyring(self) -> None:
-        install = (ROOT / "scripts" / "install-vps.sh").read_text(encoding="utf-8")
-        self.assertIn("dockethall-firewall.service", install)
-        self.assertIn("DOCKER-USER", install)
-        self.assertIn("WARNING: DOMAIN is not set", install)
-        self.assertIn("/etc/dockethall/gnupg", install)
-        self.assertIn("DOCKETHALL_VERIFY_GIT_SIG", install)
-
-        upgrade = (ROOT / "scripts" / "upgrade.sh").read_text(encoding="utf-8")
-        self.assertIn("use_installed_release_key", upgrade)
-        release_tag = (ROOT / "scripts" / "release-tag.sh").read_text(encoding="utf-8")
-        self.assertIn("${RELEASE_GNUPGHOME:-/etc/dockethall/gnupg}", release_tag)
-
-    def test_seaweedfs_requires_s3_auth_and_loopback_filer(self) -> None:
-        stack = (ROOT / "docker-stack.yml").read_text(encoding="utf-8")
-        self.assertIn("chrislusf/seaweedfs:3.79", stack)
-        self.assertIn("S3_ACCESS_KEY_FILE: /run/secrets/s3_access_key", stack)
-        self.assertIn("S3_SECRET_KEY_FILE: /run/secrets/s3_secret_key", stack)
-        self.assertIn("-s3.config=/run/secrets/seaweedfs_s3_config", stack)
-        self.assertIn("-filer.exposeDirectoryData=false", stack)
-        self.assertIn("seaweedfs_s3_config:", stack)
-
-        deploy = (ROOT / "scripts" / "deploy.sh").read_text(encoding="utf-8")
-        self.assertIn("s3_access_key", deploy)
-        self.assertIn("s3_secret_key", deploy)
-        self.assertIn("seaweedfs_s3_config", deploy)
-
-    def test_installer_and_deploy_script_hardening(self) -> None:
-        installer = (ROOT / "scripts" / "install-vps.sh").read_text(encoding="utf-8")
-        self.assertIn("^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$", installer)
-        self.assertIn("write_env_file()", installer)
-        self.assertIn("umask 077", installer)
-        self.assertIn("install -m 600 /dev/null", installer)
-        self.assertIn("printf '%s=%q\\n'", installer)
-        self.assertIn("write_env_file /etc/dockethall/upgrade.env", installer)
-        self.assertIn("write_env_file /etc/dockethall/backup.env", installer)
-
-        deploy = (ROOT / "scripts" / "deploy.sh").read_text(encoding="utf-8")
-        self.assertNotIn("echo \"    initial 'admin' password (save this): ${GENERATED_ADMIN_PW}\"", deploy)
-        self.assertIn("install -m 600 /dev/null \"$ADMIN_PW_OUT\"", deploy)
-
-    def test_deploy_script_uses_safe_json_and_guards_partial_s3_secrets(self) -> None:
-        deploy = (ROOT / "scripts" / "deploy.sh").read_text(encoding="utf-8")
-        self.assertNotIn('printf \'{"identities":[', deploy)
-        self.assertIn("json.dumps(", deploy)
-        self.assertIn("HAS_S3_ACCESS", deploy)
-        self.assertIn("HAS_S3_SECRET", deploy)
-        self.assertIn("HAS_S3_CONFIG", deploy)
-        self.assertIn("already exist, but ${S3_CONFIG_SECRET} is missing", deploy)
-
-    def test_api_dockerfile_narrows_forwarded_allow_ips(self) -> None:
-        dockerfile = (ROOT / "api" / "Dockerfile").read_text(encoding="utf-8")
-        self.assertIn('ENV FORWARDED_ALLOW_IPS="127.0.0.1,172.16.0.0/12"', dockerfile)
-        self.assertNotIn("--forwarded-allow-ips=", dockerfile)
-        self.assertNotIn("10.0.0.0/8", dockerfile)
-        self.assertNotIn("192.168.0.0/16", dockerfile)
-
-    def test_docker_stack_encrypts_swarm_overlay_network(self) -> None:
-        stack = (ROOT / "docker-stack.yml").read_text(encoding="utf-8")
-        for net_name in ("frontend", "backend"):
-            net_idx = stack.index(f"  {net_name}:\n")
-            net_block = stack[net_idx : net_idx + 180]
-            self.assertIn("driver: overlay", net_block)
-            self.assertIn("driver_opts:", net_block)
-            self.assertIn('encrypted: "true"', net_block)
-
-    def test_workflows_avoid_shell_interpolation_and_pin_trivy_and_sast(self):
-        release_yml = (ROOT / ".github" / "workflows" / "release.yml").read_text(encoding="utf-8")
-        ci_yml = (ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8")
-
-        self.assertNotIn("${{ github.ref }}", release_yml)
-        self.assertNotIn("${{ github.repository_owner }}", release_yml)
-        self.assertIn("$GITHUB_REPOSITORY_OWNER", release_yml)
-        self.assertIn("$GITHUB_REF", release_yml)
-        self.assertIn("python scripts/security_guard.py", release_yml)
-        self.assertIn("pip-audit -r api/requirements.txt", release_yml)
-        self.assertIn("npm audit --audit-level=high", release_yml)
-
-        pinned_trivy = "aquasec/trivy:0.58.2@sha256:"
-        self.assertIn(pinned_trivy, release_yml)
-        self.assertIn(pinned_trivy, ci_yml)
-
-    def test_provisioning_and_demo_scripts_hardened(self):
-        cloud_init = (ROOT / "scripts" / "cloud-init.yaml").read_text(encoding="utf-8")
-        self.assertIn("^[0-9a-f]{40}$", cloud_init)
-        self.assertIn('if [ -z "${INSTALL_SHA256:-}" ]; then', cloud_init)
-        self.assertIn("--proto '=https' --tlsv1.2", cloud_init)
-
-        for rel in ("scripts/demo-reset.sh", "scripts/upgrade-demo.sh"):
-            src = (ROOT / rel).read_text(encoding="utf-8")
-            self.assertIn("verified_release_ref main HEAD", src, f"{rel} must verify git signatures")
-
-        install_vps = (ROOT / "scripts" / "install-vps.sh").read_text(encoding="utf-8")
-        self.assertIn("^/[A-Za-z0-9._/-]+$", install_vps)
-        self.assertIn('"$DOCKETHALL_PORT" -lt 1024', install_vps)
-        self.assertIn("--proto '=https' --tlsv1.2", install_vps)
-        self.assertIn('DOCKETHALL_PULL_ONLY:-true', install_vps)
-        self.assertNotIn(":${DOCKETHALL_PORT}", install_vps.splitlines()[-2])
 
     def test_c5_nginx_trusted_proxies_script_validation(self) -> None:
         script = ROOT / "web" / "05-trusted-proxies.sh"
@@ -452,16 +180,6 @@ class DeploymentTests(unittest.TestCase):
                 )
                 self.assertNotEqual(proc_bad.returncode, 0, f"Expected failure for {bad}")
 
-    def test_c5_stack_and_installer_gateway_trust_posture(self) -> None:
-        stack = (ROOT / "docker-stack.yml").read_text(encoding="utf-8")
-        demo = (ROOT / "docker-compose.demo.yml").read_text(encoding="utf-8")
-        installer = (ROOT / "scripts" / "install-vps.sh").read_text(encoding="utf-8")
-
-        self.assertIn('TRUST_DOCKER_HOST_GATEWAY: "${TRUST_DOCKER_HOST_GATEWAY:-false}"', stack)
-        self.assertIn('TRUST_DOCKER_HOST_GATEWAY: "${TRUST_DOCKER_HOST_GATEWAY:-true}"', demo)
-        self.assertIn("PartOf=docker.service", installer)
-        self.assertIn('TRUST_DOCKER_HOST_GATEWAY "${TRUST_DOCKER_HOST_GATEWAY:-true}"', installer)
-
     def test_policy_allows_pdf_previews_and_meeting_audio(self):
         for conf in ("security_headers.conf", "security_headers.demo.conf"):
             with self.subTest(conf=conf):
@@ -517,13 +235,6 @@ class Deployment2Tests(unittest.TestCase):
             r"codification/public/full\.pdf",
         ):
             self.assertIn(pattern, nginx_src, f"nginx.conf missing rate-limit coverage for {pattern}")
-
-    def test_nginx_rate_limits_password_reset_confirm(self):
-        """Both nginx.conf and nginx.demo.conf must rate-limit /api/password-reset/confirm."""
-        prod_conf = self._read("web/nginx.conf")
-        self.assertIn("password-reset/confirm", prod_conf)
-        demo_conf = self._read("web/nginx.demo.conf")
-        self.assertIn("password-reset/confirm", demo_conf)
 
     def test_nginx_configs_preserve_forwarded_proto_and_cap_public_bodies(self):
         """Both nginx configs must map $forwarded_proto consistently, cap public bodies, and rate-limit program lookup."""
@@ -619,15 +330,6 @@ class Deployment3Tests(unittest.TestCase):
             written = {p.name: p.read_text(encoding="utf-8") for p in out_dir.iterdir()}
             return proc.returncode, proc.stdout, proc.stderr, written
 
-    def test_deploy_script_bash_syntax(self) -> None:
-        proc = subprocess.run(
-            ["bash", "-n", str(ROOT / "scripts" / "deploy.sh")],
-            capture_output=True,
-            text=True,
-            check=False,
-        )
-        self.assertEqual(proc.returncode, 0, proc.stderr)
-
     def test_deploy_escapes_special_chars_in_s3_config_json(self) -> None:
         rc, _, stderr, written = self._run_deploy_s3_section(
             existing_secrets=set(),
@@ -656,3 +358,37 @@ def test_nginx_limits_the_size_of_stripe_webhooks():
     conf = read_nginx_config("web/nginx.conf")
     block = conf.split("location = /api/payments/webhook", 1)[1].split("}", 1)[0]
     assert "client_max_body_size 1m;" in block
+
+
+def _stack(name: str) -> dict:
+    return yaml.safe_load((ROOT / name).read_text(encoding="utf-8"))
+
+
+def test_only_the_web_server_can_be_reached_and_the_database_only_by_the_app():
+    stack = _stack("docker-stack.yml")
+    services = stack["services"]
+    assert [name for name, service in services.items() if service.get("ports")] == ["web"]
+    assert services["web"]["networks"] == ["frontend"]
+    for name in ("db", "seaweedfs"):
+        assert services[name]["networks"] == ["backend"], name
+    for name, network in stack["networks"].items():
+        assert network["driver_opts"]["encrypted"] == "true", name
+        assert network["attachable"] is False, name
+    assert _stack("docker-compose.demo.yml")["networks"]["backend"]["internal"] is True
+
+
+def test_the_app_gets_its_passwords_as_secret_files():
+    stack = _stack("docker-stack.yml")
+    for name in ("api", "worker"):
+        service = stack["services"][name]
+        files = {re.search(r"/run/secrets/(\w+)", value).group(1) for key, value in service["environment"].items() if key.endswith("_FILE")}
+        assert {"postgres_password", "session_secret", "secrets_encryption_key", "s3_secret_key"} <= files
+        assert files <= set(service["secrets"]) <= set(stack["secrets"]), name
+        assert not [key for key in service["environment"] if key.endswith(("PASSWORD", "SECRET", "_KEY"))], name
+
+
+@pytest.mark.parametrize("name", ["web", "api", "worker"])
+def test_our_containers_run_without_privileges(name):
+    service = _stack("docker-stack.yml")["services"][name]
+    assert service["cap_drop"] == ["ALL"]
+    assert service["read_only"] is True

@@ -26,10 +26,10 @@ from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
 from urllib.parse import parse_qs, urlparse
 
-from app import sso, sso_oidc
+from app.refusals import Refusal
+from app.sign_in import sso, sso_oidc
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import padding, rsa
-from fastapi import HTTPException
 from tests.support.rows import row
 from tests.support.questions import agree
 
@@ -82,7 +82,7 @@ def test_o365_sso_disabled_by_default(anon_client):
 
 def test_o365_sso_config_and_full_oidc_callback_flow(admin_client, anon_client, monkeypatch):
     """Admin configures O365 SSO -> OIDC login redirects -> callback verifies RS256 id_token & logs user in."""
-    from app import sso, sso_oidc
+    from app.sign_in import sso, sso_oidc
 
     priv_key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     pub_nums = priv_key.public_key().public_numbers()
@@ -151,7 +151,7 @@ def test_o365_sso_config_and_full_oidc_callback_flow(admin_client, anon_client, 
         },
     )
     monkeypatch.setattr(sso, "exchange_o365_code", lambda *args, **kwargs: {"id_token": id_token})
-    monkeypatch.setattr(sso_oidc, "_fetch_o365_jwks", lambda _tid: jwks)
+    monkeypatch.setattr(sso_oidc, "_fetch_o365_jwks", lambda _tid, **_: jwks)
 
     # 4. Callback creates/binds user and sets session cookie
     cb = anon_client.get(f"/api/auth/o365/callback?code=authcode123&state={state}", follow_redirects=False)
@@ -191,8 +191,8 @@ def test_sso_error_redirect_url_encoded(anon_client):
 
 class MicrosoftSignInTests(unittest.TestCase):
     def test_sso_tenant_id_validation_and_subject_keying(self):
-        from app.sso import _subject_key
-        from app.sso_oidc import validate_o365_tenant_id
+        from app.sign_in.sso import _subject_key
+        from app.sign_in.sso_oidc import validate_o365_tenant_id
 
         self.assertEqual(validate_o365_tenant_id("common"), "common")
         self.assertEqual(
@@ -204,7 +204,7 @@ class MicrosoftSignInTests(unittest.TestCase):
         self.assertEqual(_subject_key("tid-1", "oid-2"), "tid-1:oid-2")
 
     def test_sso_sanitize_next_url_blocks_open_redirects(self):
-        from app.sso import _sanitize_next_url
+        from app.sign_in.sso import _sanitize_next_url
 
         # Valid relative paths
         self.assertEqual(_sanitize_next_url("/app/agendas/3"), "/app/agendas/3")
@@ -321,7 +321,7 @@ class MicrosoftSignInTests(unittest.TestCase):
                 "verify_rs256_id_token",
                 return_value={"email": "attacker@city.gov", "xms_edov": 0, "oid": "oid1", "tid": "evil-tid"},
             ),
-            self.assertRaises(HTTPException) as ctx,
+            self.assertRaises(Refusal) as ctx,
         ):
             sso.o365_login_callback(req, code="c", state="s", error="")
         self.assertEqual(ctx.exception.status_code, 403)

@@ -46,7 +46,7 @@ def network(monkeypatch):
 
 
 def send(port):
-    from app.mail_server import send_smtp_mail
+    from app.messages.mail_server import send_smtp_mail
 
     send_smtp_mail("smtp.example.org", port, "clerk@example.com", "pw", ["pat@example.com"], "Hi", "Hello")
 
@@ -75,7 +75,7 @@ def test_a_name_that_also_leads_inside_the_network_is_never_dialled(network, mon
 
 @pytest.mark.parametrize("subject", ["Request from Pat\r\nLee", "Request from Pat\nLee", "Request from Pat\u2028Lee"])
 def test_a_line_break_in_a_subject_does_not_stop_the_message(network, monkeypatch, subject):
-    from app import mail_server
+    from app.messages import mail_server
 
     sent = []
 

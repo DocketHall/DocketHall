@@ -20,15 +20,16 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationInfo, field_validator
 
-from ..dates import day_text, parse_optional_date
-from ..bounded_types import Email, RequiredText
-from ..field_errors import field_error
-from ..money import format_cents, read_cents, read_signed_cents
-from ..words import PAID_BY, words_for
+from ..values.dates import day_text, parse_optional_date
+from ..values.bounded_types import Email, RequiredText
+from ..values.field_errors import field_error
+from ..values.money import format_cents, read_cents, read_signed_cents
+from ..text.words import PAID_BY, words_for
+from .bill_kinds import kind_of
 from .bill_status import less_than_paid, owed_cents
+from .values import BillType
 
 
-BillType = Literal["utility", "citation", "license", "misc"]
 
 
 def _known_method(code: str) -> str:
@@ -43,8 +44,6 @@ PaymentMethod = Annotated[PaymentMethodIfAny, AfterValidator(lambda method: meth
 BillStatus = Literal["unpaid", "paid", "waived"]
 
 
-MAX_CITATION_CENTS = 100_000_000  # $1,000,000, the most a fine set on a code case may be too
-_TOO_MUCH = "A citation can be at most $1,000,000"
 
 
 _BAD_DATE = "Enter a valid date, such as 2026-12-31"
@@ -141,14 +140,15 @@ def _charge_lines(r, *, with_carried: bool) -> list:
     statement's total also carries what was owed before, which the statement itself shows apart from its lines:
     `with_carried` adds that too.
     """
+    carries_balance = kind_of(r["bill_type"]).accounts is not None
     items = r["line_items"] if isinstance(r["line_items"], list) else []
     amounts = [_line_cents(item) for item in items]
-    if (r["bill_type"] == "utility" and not with_carried) or r["amount_due_cents"] is None or not items or any(a is None for a in amounts):
+    if (carries_balance and not with_carried) or r["amount_due_cents"] is None or not items or any(a is None for a in amounts):
         return items
     change = r["amount_due_cents"] - sum(a for a in amounts if a is not None)
     if not change:
         return items
-    if r["bill_type"] == "utility":
+    if carries_balance:
         # harmless: a change of nothing has already returned, so ">" and ">=" agree
         return [{"label": "Balance carried over" if change > 0 else "Credit carried over", "amount": format_cents(change)}, *items]
     # harmless: a change of nothing has already returned, so "<" and "<=" agree
@@ -208,11 +208,6 @@ def read_due_date(raw: str | None) -> date | None:
     return parse_optional_date(raw, _BAD_DATE, field="due_date")
 
 
-def check_citation_amount(cents: int) -> None:
-    if cents > MAX_CITATION_CENTS:
-        raise field_error(_TOO_MUCH, "amount_due")
-
-
 def check_due_date(due_date: date | None, today: date) -> None:
     """Refuse a due date that would make the bill overdue at once. No due date is fine."""
     if due_date and due_date < today:
@@ -232,13 +227,3 @@ def check_line_items(line_items: list[BillLineItemIn] | None, total_cents: int) 
         raise field_error(
             f"The line items add up to {format_cents(added)}, not the total of {format_cents(total_cents)}", "line_items"
         )
-
-
-def check_new_citation(values: dict, today: date) -> None:
-    """What a citation entered by hand must say. ``values`` are those about to be saved."""
-    check_citation_amount(values["amount_due_cents"])
-    if not values["description"]:
-        raise field_error("Describe the violation", "description")
-    if not values["payer_name"] and not values["service_address"]:
-        raise field_error("Enter the payer's name or the property address", "payer_name", "service_address")
-    check_due_date(values["due_date"], today)

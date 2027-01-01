@@ -17,24 +17,27 @@
 import re
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
-from ...dates import day_text, parse_optional_date
+from ...refusals import Conflict, NotAllowed, NotFound, Refusal
+from ...values.dates import day_text, parse_optional_date
 from ...db import pool
-from ...offers import AdoptedText, ArchivedFile, ArchivedRecord, CodeAdoption, RecordsArchive
-from ...rows import Conn, Row
+from ...registry.offers import AdoptedText, ArchivedFile, ArchivedRecord, CodeAdoption, RecordsArchive
+from ...db.rows import Conn, Row
 from ...storage import document_bucket, document_storage, remove_storage_objects
 from ...tenancy import tenant_object_key
 from ... import registry
+from . import item_document_queries, item_queries
 from .finality import is_council_finalized
 from .helpers import get_staff_user, log_agenda_event, touch_agenda
 from .models import AdoptToCodeIn
 from .schema import CopySource, _SAFE_NAME_RE
-from ...words import counted
+from ...text.words import counted
+from .staff_answers import AdoptedToCodeOut, FiledInRecordsOut
 
 
 router = APIRouter()
@@ -72,30 +75,27 @@ def _why_not_adopted(minutes_action: str | None, roll_call: list | None, minutes
 
 def _code_adoption_for(user: dict) -> CodeAdoption:
     if not has_permission(user, "codification.manage"):
-        raise HTTPException(status_code=403, detail=registry.needs_permission("codification.manage"))
+        raise NotAllowed(registry.needs_permission("codification.manage"))
     city_code = registry.find_offer(CodeAdoption)
     if not city_code:
-        raise HTTPException(status_code=404, detail='Module "codification" is disabled')
+        raise NotFound('Module "codification" is disabled')
     return city_code
 
 
 def _lock_passed_item(conn: Conn, agenda_id: int, item_id: int) -> Row:
     """The item and its meeting, locked, if the minutes record that it passed."""
-    row = conn.execute(
-        "SELECT i.title, i.ordinance_number, a.meeting_date, a.minutes_status, "
-        "       i.minutes_action, i.minutes_roll_call, i.minutes_vote "
-        "FROM agenda_items i JOIN agendas a ON a.id = i.agenda_id "
-        "WHERE i.id = %s AND i.agenda_id = %s FOR UPDATE OF a, i",
-        (item_id, agenda_id),
-    ).fetchone()
+    row = item_queries.lock_item_and_meeting(conn, agenda_id, item_id)
     if not row:
-        raise HTTPException(status_code=404, detail="Agenda item not found")
+        raise NotFound("Agenda item not found")
     if why := _why_not_adopted(row["minutes_action"], row["minutes_roll_call"], row["minutes_vote"]):
-        raise HTTPException(status_code=409, detail=why)
+        raise Conflict(why)
     return row
 
 
-@router.post("/{agenda_id}/items/{item_id}/adopt-to-code")
+@router.post(
+    "/{agenda_id}/items/{item_id}/adopt-to-code",
+    response_model=AdoptedToCodeOut, response_model_exclude_unset=True,
+)
 def adopt_ordinance_to_code(
     agenda_id: int,
     item_id: int,
@@ -111,7 +111,7 @@ def adopt_ordinance_to_code(
         row = _lock_passed_item(conn, agenda_id, item_id)
         ord_num = body.ordinance_number.strip() or (row["ordinance_number"] or "").strip()
         if not ord_num:
-            raise HTTPException(status_code=400, detail="ordinance_number is required to tag City Code")
+            raise Refusal("ordinance_number is required to tag City Code")
 
         eff_date = parse_optional_date(body.effective_date, field="effective_date") or row["meeting_date"]
         sec_id, action = city_code.adopt(
@@ -133,12 +133,7 @@ def adopt_ordinance_to_code(
 
         # Approved minutes are the official record, so codifying must not change them.
         if row["minutes_status"] != "approved":
-            conn.execute(
-                "UPDATE agenda_items SET ordinance_number = %s, "
-                "minutes_action = COALESCE(NULLIF(minutes_action, ''), 'Adopted') "
-                "WHERE id = %s AND agenda_id = %s",
-                (ord_num, item_id, agenda_id),
-            )
+            item_queries.mark_adopted(conn, agenda_id, item_id, ord_num)
         log_agenda_event(
             conn,
             agenda_id,
@@ -147,13 +142,14 @@ def adopt_ordinance_to_code(
             f"Adopted {ord_num} to City Code § {sec_num}",
         )
         touch_agenda(conn, agenda_id)
-    record_audit(
-        user["username"],
-        "agenda.adopted_to_code",
-        "agendas",
-        str(agenda_id),
-        f"Adopted item #{item_id} ({ord_num}) to City Code § {sec_num}",
-    )
+        record_audit(
+            user["username"],
+            "agenda.adopted_to_code",
+            "agendas",
+            str(agenda_id),
+            f"Adopted item #{item_id} ({ord_num}) to City Code § {sec_num}",
+            conn=conn,
+        )
     return {
         "status": "codified",
         "action": action,
@@ -183,7 +179,10 @@ def _archive_numbered(conn: Conn, records: RecordsArchive, record: ArchivedRecor
     return records.archive_with_number(conn, record, created_by=username)
 
 
-@router.post("/{agenda_id}/items/{item_id}/archive-to-records", status_code=201)
+@router.post(
+    "/{agenda_id}/items/{item_id}/archive-to-records", status_code=201,
+    response_model=FiledInRecordsOut, response_model_exclude_unset=True,
+)
 def archive_agenda_item_to_records(
     agenda_id: int,
     item_id: int,
@@ -193,32 +192,22 @@ def archive_agenda_item_to_records(
     """Archive an agenda item (contract, resolution, etc.) and its attached files into Public Records."""
     require_not_demo_mode("Archiving agenda item to records")
     if not has_permission(user, "records.manage"):
-        raise HTTPException(status_code=403, detail=registry.needs_permission("records.manage"))
+        raise NotAllowed(registry.needs_permission("records.manage"))
     records = registry.find_offer(RecordsArchive)
     if not records:
-        raise HTTPException(status_code=404, detail='Module "records" is disabled')
+        raise NotFound('Module "records" is disabled')
 
     with pool.connection() as conn:
-        row = conn.execute(
-            "SELECT i.title, i.description, i.ordinance_number, a.meeting_date "
-            "FROM agenda_items i JOIN agendas a ON a.id = i.agenda_id "
-            "WHERE i.id = %s AND i.agenda_id = %s",
-            (item_id, agenda_id),
-        ).fetchone()
+        row = item_queries.item_to_archive(conn, agenda_id, item_id)
         if not row:
-            raise HTTPException(status_code=404, detail="Agenda item not found")
+            raise NotFound("Agenda item not found")
         finalized = is_council_finalized(conn, agenda_id)
         is_public = finalized if body.is_public is None else body.is_public
         if is_public and not finalized:
-            raise HTTPException(
-                status_code=409,
-                detail="Items on a draft agenda cannot be published. Publish the agenda first, or archive the item without publishing it.",
+            raise Conflict(
+                "Items on a draft agenda cannot be published. Publish the agenda first, or archive the item without publishing it.",
             )
-        doc_rows = conn.execute(
-            "SELECT id, title, filename, content_type, size_bytes, sha256, object_key "
-            "FROM agenda_documents WHERE agenda_item_id = %s ORDER BY position, id",
-            (item_id,),
-        ).fetchall()
+        doc_rows = item_document_queries.documents_to_archive(conn, item_id)
 
     item_title, item_desc = row["title"], row["description"]
     item_ord_num, meeting_date = row["ordinance_number"], row["meeting_date"]
@@ -242,7 +231,7 @@ def archive_agenda_item_to_records(
             try:
                 storage.copy_object(bucket, dest_key, CopySource(bucket, src_key))
             except Exception as exc:
-                raise HTTPException(status_code=404, detail="Document file not found in storage") from exc
+                raise NotFound("Document file not found in storage") from exc
             copied_keys.append(dest_key)
             copied_files.append(ArchivedFile(
                 title=d_title or fname,
@@ -275,12 +264,12 @@ def archive_agenda_item_to_records(
                 f"Archived '{rec_title}' to Public Records ({rec_cat}, {counted(copied, 'file')})",
             )
             touch_agenda(conn, agenda_id)
+            record_audit(user["username"], "agenda.archived_to_records", "agendas", agenda_id, f"Archived item #{item_id} to record #{rec_id} ({copied} files)", conn=conn)
     except BaseException:
         if copied_keys:
             remove_storage_objects(copied_keys)
         raise
 
-    record_audit(user["username"], "agenda.archived_to_records", "agendas", agenda_id, f"Archived item #{item_id} to record #{rec_id} ({copied} files)")
     return {
         "record_id": rec_id,
         "doc_number": rec_doc_num,

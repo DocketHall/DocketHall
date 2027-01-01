@@ -14,45 +14,30 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 
-"""No new import cycles, no imports of a higher layer, and no imports of another feature's routes or private functions.
+"""No loops, no imports of a higher layer, and no imports of another feature's routes or private functions.
 
 Imports inside functions count. A feature is a module or package directly under ``app``.
-``import_cycles.txt`` and ``private_imports.txt`` beside this file list what already breaks those
-rules. Delete a line when you fix it; never add one. The layers and routes have no exceptions.
 """
 
 import ast
+import os
+import subprocess
+import tomllib
 from functools import cache
+
+import grimp
 
 from tests.support.paths import REPO
 
 APP = REPO / "api" / "app"
-RULES = REPO / "tests" / "rules"
 FUNCTIONS = (ast.FunctionDef, ast.AsyncFunctionDef)
 
-# Lowest first. A module or package directly under ``app`` may import its own layer and the layers before it.
-# docs/ARCHITECTURE.md says what belongs in each.
-LAYERS = {
-    "core": """
-        answers ask_first audit audit_names bounded_types child_process civic_time contact_answers crypto csv_utils dates db document_privacy document_privacy_worker
-        email_addresses env
-        external_search facility_answers fee_formulas field_errors http_client images key_masks locks metrics migration migrations money observability page_reader paging performance_groups phone_numbers picture_process picture_worker read_deadline render_limits
-        rows saved_secrets search_words separate_process slugs stand_ins storage tenancy tenant_state text_to_dates tool_call two_editors unique_names untrusted_text web_addresses words writes
-    """,
-    "services": """
-        announcements auth body_guard confirm_pages email_layout feature_gate file_use integration_queries integrations job_runs lookup_guard mail mail_server module_answers module_checks module_parts module_queries module_switches newsletter_digest_layout newsletter_digests notification_items offers outbox
-        payable payment_links payment_receipts pdf pdf_accessibility positions public_limits public_names rate_limit receipts registry registry_models registry_routes reserve_links residency saved_contact site_settings
-        stripe_api subscriptions subscriptions_models told tool_helpers user_queries webhook_delivery webhooks
-    """,
-    "features": """
-        branding branding_models docs docs_models payments sla
-    """,
-    "app": """
-        ai_assistant audit_routes background backup city_modules main main_models mcp middleware modules
-        my_account new_city notifications residency_routes search search_models sign_in sso sso_models sso_oidc startup updates upgrade_check users worker
-    """,
-}
-LAYER_OF = {name: rank for rank, names in enumerate(LAYERS.values()) for name in names.split()}
+@cache
+def layers():
+    """The packages directly under ``app``, by layer: "app", "features", "services" and "core"."""
+    contracts = tomllib.loads((REPO / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["importlinter"]["contracts"]
+    found = next(contract["layers"] for contract in contracts if contract["type"] == "layers")
+    return dict(zip(("app", "features", "services", "core"), ([name.strip() for name in line.split(":")] for line in found), strict=True))
 
 
 @cache
@@ -121,23 +106,6 @@ def _is_function(module, name, seen=()):
     return False
 
 
-def _reachable(graph, start):
-    seen, stack = set(), [start]
-    while stack:
-        for nxt in graph[stack.pop()]:
-            if nxt not in seen:
-                seen.add(nxt)
-                stack.append(nxt)
-    return seen
-
-
-def _cyclic_imports():
-    """Every import that is part of a cycle: the imported module leads back to the importer."""
-    graph = {module: {target for target, _ in _imports(module) if target != module} for module in _modules()}
-    reach = {module: _reachable(graph, module) for module in graph}
-    return {f"{module} -> {target}" for module, targets in graph.items() for target in targets if module in reach[target]}
-
-
 def _private_imports():
     return {
         f"{module} -> {target}.{name}"
@@ -153,65 +121,30 @@ def _feature(module):
     return ".".join(module.split(".")[1:2])
 
 
-def _layer_violations():
-    """Imports of a higher layer, and imports that make packages of one layer depend on each other in a loop."""
-    crossing = [
-        (module, target, _feature(module), _feature(target))
-        for module in _modules()
-        for target, _ in _imports(module)
-        if _feature(module) != _feature(target)
-    ]
-    same_layer = {name: set() for name in LAYER_OF}
-    for _, _, source, target in crossing:
-        if LAYER_OF[source] == LAYER_OF[target]:
-            same_layer[source].add(target)
-    reach = {name: _reachable(same_layer, name) for name in same_layer}
-    return {
-        f"{module} -> {target}"
-        for module, target, source, imported in crossing
-        if LAYER_OF[imported] > LAYER_OF[source] or (imported in same_layer[source] and source in reach[imported])
-    }
-
-
-def _compare(found, baseline, problem):
-    listed = set((RULES / baseline).read_text(encoding="utf-8").split("\n")) - {""}
-    new = "".join(f"\n  {line}" for line in sorted(found - listed))
-    assert not new, f"{problem}{new}"
-    fixed = "".join(f"\n  {line}" for line in sorted(listed - found))
-    assert not fixed, f"No longer true, so delete from tests/rules/{baseline}:{fixed}"
-
-
-def test_no_new_import_cycles():
-    _compare(
-        _cyclic_imports(),
-        "import_cycles.txt",
-        "These imports make a new cycle (moving the import into a function does not break it):",
+def test_packages_import_only_what_they_may():
+    """The rules are in pyproject.toml, under ``[tool.importlinter]``."""
+    run = subprocess.run(
+        ["lint-imports", "--no-cache"], cwd=REPO, capture_output=True, text=True,
+        env={**os.environ, "PYTHONPATH": str(REPO / "api")},
     )
+    assert run.returncode == 0, run.stdout + run.stderr
+    assert "4 kept, 0 broken" in run.stdout
 
 
-def test_every_package_has_one_layer():
-    placed = [name for names in LAYERS.values() for name in names.split()]
-    assert len(placed) == len(set(placed)), "A name is in two layers"
-    present = {_feature(module) for module in _modules()} - {""}
-    assert present == set(placed), (
-        f"Add to LAYERS: {sorted(present - set(placed))}. Remove from LAYERS: {sorted(set(placed) - present)}"
+def test_no_two_files_import_each_other_in_a_loop():
+    graph = grimp.build_graph("app", exclude_type_checking_imports=True, cache_dir=None)
+    found = "".join(
+        f"\n  {module} -> {target}"
+        for module in sorted(graph.modules)
+        for target in graph.find_modules_directly_imported_by(module)
+        if graph.chain_exists(importer=target, imported=module)
     )
+    assert not found, f"Moving an import into a function does not break a loop:{found}"
 
 
-def test_imports_follow_the_layers():
-    broken = "".join(f"\n  {line}" for line in sorted(_layer_violations()))
-    assert not broken, (
-        "These import a higher layer, or make packages in one layer depend on each other in a loop "
-        f"(move the shared code down, or pass it in from above):{broken}"
-    )
-
-
-def test_no_new_imports_of_another_features_private_functions():
-    _compare(
-        _private_imports(),
-        "private_imports.txt",
-        "These import another feature's private function. Rename it without the underscore if it is meant to be shared:",
-    )
+def test_no_imports_of_another_features_private_functions():
+    found = "".join(f"\n  {line}" for line in sorted(_private_imports()))
+    assert not found, f"Rename these without the underscore if they are meant to be shared:{found}"
 
 
 def _is_route(node):
@@ -250,22 +183,3 @@ def test_a_route_file_gives_away_only_its_router():
         if name and _is_route_file(target) and not name.endswith("router")
     )
     assert not found, f"Move these out of the route file, to the module that has its rules:{found}"
-
-
-def _module_folder(module):
-    """``app.modules.<folder>`` for code in a module's own folder, else ""."""
-    parts = module.split(".")
-    if parts[1:2] != ["modules"] or len(parts) < 3 or not _modules()[".".join(parts[:3])][1]:
-        return ""
-    return ".".join(parts[:3])
-
-
-def test_module_folders_stand_alone():
-    """So a module can be added or removed without touching anything else."""
-    found = "".join(
-        f"\n  {module} -> {target}"
-        for module in _modules()
-        for target, _ in _imports(module)
-        if _module_folder(target) and _module_folder(module) != _module_folder(target)
-    )
-    assert not found, f"Only a module's own folder may import from it. Supply what others need through CivicModule:{found}"

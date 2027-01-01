@@ -20,32 +20,89 @@ Only the fields listed here are sent; see ``app.answers``.
 
 from __future__ import annotations
 
-from typing import Any
 
-from ..answers import Answer, PublicAnswer, Scalar
+from ..answers import LEFT_OUT, Answer, PublicAnswer, Scalar
+from .values import BillType, DisputeStatus, PaymentStatus, ReversalKind
+
+
+class MeterReadingOut(Answer):
+    cur_date: str
+    cur_read: float
+    meter_id: str
+    prev_date: str
+    prev_read: float
+    consumption: float
+    cur_read_display: str
+    prev_read_display: str
+    consumption_display: str
+
+
+class StaffBillLineOut(Answer):
+    label: str
+    amount: float | str
+
+
+class StatementMetaOut(Answer):
+    """What a utility statement was worked out from. A bill of another kind has some of these or none."""
+
+    due_date: str | None = None
+    payable_to: str = LEFT_OUT
+    mailing_zip: str = LEFT_OUT
+    billing_date: str = LEFT_OUT
+    mailing_city: str = LEFT_OUT
+    promo_notice: str = LEFT_OUT
+    utility_name: str = LEFT_OUT
+    billing_cycle: str = LEFT_OUT
+    billing_phone: str = LEFT_OUT
+    customer_name: str = LEFT_OUT
+    mailing_state: str = LEFT_OUT
+    remit_to_name: str = LEFT_OUT
+    account_number: str = LEFT_OUT
+    late_fee_label: str = LEFT_OUT
+    meter_readings: list[MeterReadingOut] = LEFT_OUT
+    paperless_only: bool = LEFT_OUT
+    service_period: str = LEFT_OUT
+    service_address: str = LEFT_OUT
+    late_penalty_pct: float = LEFT_OUT
+    payments_display: str = LEFT_OUT
+    adjustments_display: str = LEFT_OUT
+    after_due_date_amount: str = LEFT_OUT
+    mailing_address_line1: str = LEFT_OUT
+    mailing_address_line2: str = LEFT_OUT
+    sewer_emergency_phone: str = LEFT_OUT
+    utility_address_line1: str = LEFT_OUT
+    utility_address_line2: str = LEFT_OUT
+    water_emergency_phone: str = LEFT_OUT
+    remit_to_address_line1: str = LEFT_OUT
+    remit_to_address_line2: str = LEFT_OUT
+    previous_balance_display: str = LEFT_OUT
+    total_consumption_display: str = LEFT_OUT
+    credit_left_display: str = LEFT_OUT
+    undated_usage: str = LEFT_OUT
+    rates_applied: str = LEFT_OUT
 
 
 class BillOut(Answer):
     """A bill as staff see it. The public view is ``PublicBillOut``."""
 
     id: int
-    reference_number: str | None
-    bill_type: str | None
-    account_number: str | None
-    service_address: str | None
-    description: str | None
-    amount_due: str | None
+    reference_number: str
+    bill_type: BillType
+    account_number: str
+    service_address: str
+    description: str
+    amount_due: str
     due_date: str | None
-    payment_status: str | None
+    payment_status: PaymentStatus
     paid_at: str | None
-    created_at: str | None
-    line_items: list[Any]
+    created_at: str
+    line_items: list[StaffBillLineOut]
     amount_paid: str
     balance_due: str
     late_fee_applied: bool
-    dispute_status: str
+    dispute_status: DisputeStatus
     gl_account_code: str
-    statement_meta: dict[str, Any]
+    statement_meta: StatementMetaOut
     payer_name: str | None = None
     payer_email: str | None = None
     payment_method: str | None = None
@@ -62,12 +119,12 @@ class BillOut(Answer):
     dispute_contact_email: str | None = None
     dispute_contact_phone: str | None = None
     # Only in the answer to a change: whether the payer was emailed about it, in the words of told.py.
-    told: str | None = None
+    told: str = LEFT_OUT
 
 
 class BillLineOut(PublicAnswer):
-    label: str | None = None
-    amount: Scalar = None
+    label: str
+    amount: str
 
 
 class PublicStatementMetaOut(PublicAnswer):
@@ -93,51 +150,43 @@ class PublicBillOut(PublicAnswer):
     """A bill as the customer sees it: no payer, payment reference, notes or account code."""
 
     id: int
-    reference_number: str | None
-    bill_type: str | None
-    account_number: str | None
-    service_address: str | None
-    description: str | None
-    amount_due: str | None
+    reference_number: str
+    bill_type: BillType
+    account_number: str
+    service_address: str
+    description: str
+    amount_due: str
     due_date: str | None
-    payment_status: str | None
+    payment_status: PaymentStatus
     paid_at: str | None
-    created_at: str | None
+    created_at: str
     line_items: list[BillLineOut]
     amount_paid: str
     balance_due: str
     late_fee_applied: bool
-    dispute_status: str
+    dispute_status: DisputeStatus
     statement_meta: PublicStatementMetaOut
     receipt_held_back: bool = False
 
 
-class DeletedOut(Answer):
-    deleted: bool
-
-
-class OkOut(Answer):
-    ok: bool
-
-
 class UnappliedPaymentOut(Answer):
     id: int
-    session_id: str | None
-    item_type: str | None
-    item_id: int | None
-    bill_type: str | None
-    reference_number: str | None
+    session_id: str
+    item_type: str
+    item_id: int
+    bill_type: str
+    reference_number: str
     amount: str
     amount_cents: int
-    currency: str | None
-    reason: str | None
-    created_at: str | None
+    currency: str
+    reason: str
+    created_at: str
 
 
 class PaymentReversalOut(Answer):
     id: int
     stripe_id: str
-    kind: str
+    kind: ReversalKind
     item_type: str
     item_id: int
     bill_type: str
@@ -156,17 +205,17 @@ class LateFeesOut(Answer):
 
 class BillingAutomationOut(Answer):
     auto_late_fees_enabled: bool
-    grace_days: int | None
-    flat_fee: str | None
+    grace_days: int
+    flat_fee: str
     percent_fee: float
-    delinquency_notice_days: int | None
+    delinquency_notice_days: int
     send_emails: bool
     # The types of bills that follow their module's rule instead, as staff call them.
     own_rules: list[str]
 
 
 class GlSummaryOut(Answer):
-    gl_account_code: str | None
+    gl_account_code: str
     count: int
     billed: str
     collected: str
@@ -180,7 +229,7 @@ class ReconciliationOut(Answer):
 
 class ImportErrorOut(Answer):
     row: int
-    reference_number: str | None
+    reference_number: str
     error: str
 
 
@@ -194,19 +243,19 @@ class BillImportOut(Answer):
 
 class PaymentConfigOut(PublicAnswer):
     enabled: bool
-    currency: str | None
-    external_payment_url: str | None
+    currency: str
+    external_payment_url: str
 
 
 class CheckoutOut(PublicAnswer):
     checkout_url: str | None
-    session_id: str | None
+    session_id: str
 
 
 class VerifySessionOut(PublicAnswer):
     paid: bool
     credited: bool
-    item_type: str | None
+    item_type: str
     item_id: int
     # The number of what was paid for, to tell the payer.
     reference: str
@@ -220,13 +269,13 @@ class StripeSettingsOut(Answer):
     provider: str
     enabled: bool
     has_secret_key: bool
-    secret_key_masked: str | None
+    secret_key_masked: str
     publishable_key: str
     has_webhook_secret: bool
-    webhook_secret_masked: str | None
-    currency: str | None
-    external_payment_url: str | None
+    webhook_secret_masked: str
+    currency: str
+    external_payment_url: str
     validated_at: str | None
-    last_status: str | None
-    updated_by: str | None
+    last_status: str
+    updated_by: str
     updated_at: str | None

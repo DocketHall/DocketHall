@@ -43,8 +43,8 @@ def resident_fields(value, path=""):
 def permit(admin_client):
     made = make_permit(admin_client, admin_client)
     sql("UPDATE permits SET applicant_name = %s, applicant_phone = %s, owner_name = %s, property_address = %s, parcel_id = %s, "
-        "project_description = %s, estimated_value = %s, custom_data = jsonb_build_object('a', %s::text), "
-        "planning_data = jsonb_build_object('a', %s::text) WHERE id = %s", *[EVIL] * 9, made["id"])
+        "project_description = %s, custom_data = jsonb_build_object('a', %s::text), "
+        "planning_data = jsonb_build_object('a', %s::text) WHERE id = %s", *[EVIL] * 8, made["id"])
     sql("INSERT INTO permit_documents (permit_id, filename, doc_category, object_key) VALUES (%s, %s, %s, 'k')", made["id"], EVIL, EVIL)
     sql("INSERT INTO permit_inspections (permit_id, inspection_type, scheduled_date, notes) VALUES (%s, %s, '2026-03-02', %s)", made["id"], EVIL, EVIL)
     return made["permit_number"]
@@ -55,7 +55,7 @@ def test_permit_text_is_marked(permit):
     assert resident_fields(done("list_inspections")) == {"property_address", "inspection_type", "notes"}
     assert resident_fields(done("get_permit_details", permit_number=permit)) == {
         "applicant_name", "applicant_phone", "owner_name", "property_address", "parcel_id", "project_description",
-        "estimated_value", "custom_data", "planning_data", "filename", "doc_type",
+        "custom_data", "planning_data", "filename", "doc_type",
     }
 
 

@@ -23,7 +23,7 @@ import pytest
 
 from app.modules.spots.links import default_link_name
 from app.modules.reservations.links import facility_path, program_path
-from app.reserve_links import is_link_name
+from app.registry.reserve_links import is_link_name
 from tests.support.payments import sql
 
 

@@ -22,38 +22,18 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from psycopg import DataError
 
-from . import (
-    ai_assistant,
-    audit_routes,
-    background,
-    backup,
-    body_guard,
-    branding,
-    docs,
-    env,
-    feature_gate,
-    integrations,
-    mcp,
-    my_account,
-    notifications,
-    observability,
-    outbox,
-    payments,
-    rate_limit,
-    registry,
-    registry_routes,
-    residency_routes,
-    search,
-    sla,
-    sso,
-    startup,
-    storage,
-    subscriptions,
-    newsletter_digests,
-    tenancy,
-    updates,
-    users,
-)
+from .answers.refused import answer_refusals
+from . import ai_assistant, background, backup, branding, docs, env, integrations, mcp, registry, search, sla, storage, subscriptions
+from .accounts import audit_routes, my_account, notifications, residency_routes, users
+from .limits import rate_limit
+from .messages import outbox
+from .middleware import body_guard
+from .monitoring import observability
+from .registry import feature_gate, routes as registry_routes
+from .setup import startup, updates
+from .sign_in import sso
+from .subscriptions import newsletter_digests
+from .tenancy import hosted_cities
 from .pdf import check as pdf_check
 from .pdf_accessibility import archive as pdf_archive, public_routes as pdf_public, remediate as pdf_remediate
 from .pdf_accessibility import remediation_requests as pdf_requests, review_routes as pdf_reviews
@@ -66,15 +46,16 @@ from .auth import (
     tokens as auth_tokens,
 )
 from .registry import all_permissions_catalog
-from .ask_first import AskFirst, HeadersMiddleware
-from .db import pool
+from .saving.ask_first import HeadersMiddleware
+from .db import pool, tenant_state
 from .env import settings as env_settings
-from .field_errors import is_unstorable_text
+from .values.field_errors import is_unstorable_text
 from .main_models import HealthOut, ReadyOut
 from .middleware.csrf import origin_csrf_middleware
 from .middleware.demo_mode import demo_mode_infra_guard_middleware
 from .middleware.request_log import observability_and_rate_limit_middleware
 from .middleware.tenant import tenant_middleware
+from .payments.routes import router as payments_router
 
 observability.configure_structured_logging()
 observability.keep_queries_out_of_access_log()
@@ -127,6 +108,8 @@ app.add_middleware(body_guard.BodyGuardMiddleware)
 app.add_middleware(HeadersMiddleware)
 
 
+answer_refusals(app)
+
 _MAX_ERRORS_SHOWN = 100
 
 
@@ -135,11 +118,6 @@ async def refuse_invalid_request(_request: Request, exc: RequestValidationError)
     # Without what was sent: repeating a large body holds up every other request, and JSON cannot hold NaN or Infinity.
     detail = [{key: error[key] for key in ("type", "loc", "msg")} for error in exc.errors()[:_MAX_ERRORS_SHOWN]]
     return JSONResponse(status_code=422, content={"detail": detail})
-
-
-@app.exception_handler(AskFirst)
-async def ask_before_going_on(_request: Request, exc: AskFirst):
-    return JSONResponse(status_code=exc.status_code, content={"detail": exc.detail, "question": exc.question})
 
 
 @app.exception_handler(DataError)
@@ -157,7 +135,7 @@ app.middleware("http")(observability_and_rate_limit_middleware)
 app.middleware("http")(tenant_middleware)
 
 
-app.include_router(tenancy.router)
+app.include_router(hosted_cities.router)
 app.include_router(auth_routes.router)
 app.include_router(token_routes.router)
 app.include_router(token_routes.admin_router)
@@ -170,7 +148,7 @@ app.include_router(integrations.router)
 app.include_router(outbox.router)
 app.include_router(sso.router)
 app.include_router(sla.router)
-app.include_router(payments.router)
+app.include_router(payments_router)
 app.include_router(pdf_check.router)
 app.include_router(pdf_remediate.router, prefix="/api/pdf", tags=["pdf"])
 app.include_router(pdf_web_versions.router)
@@ -222,6 +200,8 @@ def readiness(request: Request):
             return JSONResponse(status_code=401, content={"detail": "Not authenticated"})
         show_checks = auth_roles.has_permission(user, "settings.manage")
     ok, checks = observability.check_readiness(pool, storage.get_storage_client, storage.document_bucket)
+    if closed := tenant_state.cities_set_aside():
+        ok, checks["cities"] = False, {"ok": False, "not_brought_up_to_date": closed}
     if not ok:
         payload = {"status": "degraded", "checks": checks} if show_checks else {"status": "degraded"}
         return JSONResponse(status_code=503, content=payload)

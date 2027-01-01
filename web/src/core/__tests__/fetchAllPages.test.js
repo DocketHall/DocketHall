@@ -19,7 +19,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { fetchAllPages } from '../fetchAllPages.js';
 
 const mockApi = vi.fn();
-vi.mock('../api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../api.js', async (original) => ({ ...(await original()), api: (await import('../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 describe('fetchAllPages', () => {
   beforeEach(() => { mockApi.mockReset(); });
@@ -27,13 +27,13 @@ describe('fetchAllPages', () => {
   it('loads every page and drops repeated rows', async () => {
     const all = Array.from({ length: 501 }, (_, i) => ({ id: i }));
     mockApi.mockImplementation(async (path) => (path.endsWith('offset=0') ? all.slice(0, 500) : [all[499], all[500]]));
-    expect(await fetchAllPages('/api/x?status=')).toHaveLength(501);
-    expect(mockApi.mock.calls[1][0]).toBe('/api/x?status=&limit=500&offset=500');
+    expect(await fetchAllPages('/api/permits?status=')).toHaveLength(501);
+    expect(mockApi.mock.calls[1][0]).toBe('/api/permits?status=&limit=500&offset=500');
   });
 
   it('can ask for the first page by the path alone', async () => {
     mockApi.mockResolvedValue([{ id: 1 }]);
-    expect(await fetchAllPages('/api/x', { firstPageBare: true })).toHaveLength(1);
-    expect(mockApi.mock.calls).toEqual([['/api/x']]);
+    expect(await fetchAllPages('/api/users', { firstPageBare: true })).toHaveLength(1);
+    expect(mockApi.mock.calls).toEqual([['/api/users']]);
   });
 });

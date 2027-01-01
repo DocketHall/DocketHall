@@ -18,16 +18,16 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-from fastapi import HTTPException
 
 from ...auth.sessions import is_full_admin
 from ...pdf_accessibility import companions as pdf_companions
-from ...rows import Conn
+from ...db.rows import Conn
 from . import queries
 from .finality import is_final, minutes_locked
 from .publishing import withdraw_agenda
-from ...dates import long_date
-from ...words import counted
+from ...refusals import NotAllowed, NotFound
+from ...values.dates import long_date
+from ...text.words import counted
 
 
 @dataclass(frozen=True)
@@ -47,12 +47,9 @@ def delete_agenda(conn: Conn, agenda_id: int, user: dict) -> DeletedAgenda:
     """Delete an agenda in the caller's transaction. Remove the stored files after it commits."""
     agenda = queries.lock_agenda(conn, agenda_id)
     if not agenda:
-        raise HTTPException(status_code=404, detail="Agenda not found")
+        raise NotFound("Agenda not found")
     if minutes_locked(agenda, user) or (is_final(conn, agenda) and not is_full_admin(user)):
-        raise HTTPException(
-            status_code=403,
-            detail="Only an administrator can delete a published agenda or approved minutes",
-        )
+        raise NotAllowed("Only an administrator can delete a published agenda or approved minutes")
     items = queries.agenda_items(conn, agenda_id)
     kept = [item["id"] for item in items if not queries.item_is_elsewhere(conn, agenda_id, item)]
     lost = len(items) - len(kept)

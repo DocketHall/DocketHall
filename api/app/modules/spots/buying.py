@@ -26,24 +26,26 @@ import secrets
 from urllib.parse import urlencode
 import uuid
 
-from fastapi import HTTPException, Request
+from fastapi import Request
 from psycopg.errors import DeadlockDetected, ExclusionViolation
 
-from ...file_use import remove_unused_files
-from ...money import format_cents
-from ...dates import long_date
-from ... import residency, stripe_api
+from ...refusals import Conflict, NotAllowed, NotFound, Refusal, TooMany
+from ...registry.file_use import remove_unused_files
+from ...values.money import format_cents
+from ...values.dates import long_date
+from ...payments import stripe_api
+from ...people import residency
 from ...auth.sessions import current_user, in_person
-from ...civic_time import city_timezone, city_today
+from ...values.civic_time import city_timezone, city_today
 from ...db import pool
 from ...env import settings as env_settings
-from ...field_errors import REQUIRED, field_error, require_contact
-from ...mail import email_base_url, send_direct_email, send_notification_email
-from ...mail_server import get_smtp_config
-from ...payment_links import build_external_payment_url
-from ...public_limits import visitor_key
-from ...rate_limit import check_public_confirm_email_rate_limit
-from ...rows import Conn, Row
+from ...values.field_errors import REQUIRED, field_error, require_contact
+from ...messages.mail import email_base_url, send_direct_email, send_notification_email
+from ...messages.mail_server import get_smtp_config
+from ...payments.payment_links import build_external_payment_url
+from ...limits.public_limits import visitor_key
+from ...limits.rate_limit import check_public_confirm_email_rate_limit
+from ...db.rows import Conn, Row
 from ...site_settings.contact import pay_at_city_hall
 from ...storage import get_storage_client, staged_object
 from ...tenancy import tenant_object_key
@@ -111,7 +113,7 @@ def create_held_order(
     spot_ids = sorted(set(body.spot_ids))
     spots = queries.spots_for_sale(conn, period["id"], period["price_cents"], spot_ids)
     if len(spots) != len(spot_ids) or any(s["is_blocked"] or not s["is_active"] for s in spots):
-        raise HTTPException(status_code=409, detail="One of those spots is not available")
+        raise Conflict("One of those spots is not available")
 
     expire_holds(conn)
     # The order number is the buyer's only credential, so it must not be guessable.
@@ -130,7 +132,7 @@ def create_held_order(
                     "ends_at": period["ends_at"], "price_cents": spot["price_cents"],
                 })
         except (ExclusionViolation, DeadlockDetected):
-            raise HTTPException(status_code=409, detail=f"Spot {spot['label']} was just taken") from None
+            raise Conflict(f"Spot {spot['label']} was just taken") from None
     return order_id, number
 
 
@@ -156,7 +158,7 @@ def public_map(period_id: int, map_id: int) -> dict:
         period = get_period(conn, period_id)
         layout = load_map(conn, map_id) if queries.period_covers_map(conn, period_id, map_id) else None
         if not layout or not layout["is_active"] or not period["is_active"] or period["ends_at"] <= datetime.now(UTC):
-            raise HTTPException(status_code=404, detail="Map not found")
+            raise NotFound("Map not found")
         taken = queries.taken_spots(conn, map_id, period["starts_at"], period["ends_at"])
     groups = [
         {
@@ -196,7 +198,7 @@ class Attachment:
 def _find(conn: Conn, number: str, *, lock: bool = False) -> Row:
     row = queries.order_by_number(conn, number.strip().upper(), lock=lock)
     if not row:
-        raise HTTPException(status_code=404, detail="Reservation not found")
+        raise NotFound("Reservation not found")
     return row
 
 
@@ -205,7 +207,7 @@ def _find_held(conn: Conn, number: str) -> Row:
     expire_holds(conn)
     row = _find(conn, number, lock=True)
     if row["status"] != "held":
-        raise HTTPException(status_code=409, detail="This hold has ended. Please choose your spots again.")
+        raise Conflict("This hold has ended. Please choose your spots again.")
     return row
 
 
@@ -260,22 +262,20 @@ def _order_dict(conn: Conn, number: str) -> dict:
 
 def _refuse_too_many_for_client(conn: Conn, client_key: str, more: int) -> None:
     if client_key and queries.count_client_spots(conn, client_key) + more > MAX_SPOTS_PER_CLIENT:
-        raise HTTPException(
-            status_code=429,
-            detail="Many unpaid spots are being held from your internet connection. Pay for or release some, or try again in a few minutes.",
+        raise TooMany(
+            "Many unpaid spots are being held from your internet connection. Pay for or release some, or try again in a few minutes.",
         )
 
 
 def _household_for(conn: Conn, period: Row, user: dict | None, wanted: int) -> str:
     """The verified address that a residents-only order counts toward. Refuses anyone who has none, or no room left."""
     if not user:
-        raise HTTPException(status_code=403, detail="These spots are for residents. Sign in to reserve one.")
+        raise NotAllowed("These spots are for residents. Sign in to reserve one.")
     # A platform support session has no account in the city, and its id may be somebody else's.
     households = [] if user.get("is_platform_support") else residency.resident_households(conn, user["id"])
     if not households:
-        raise HTTPException(
-            status_code=403,
-            detail="These spots are for residents. Ask the city to verify your address under My Account, or contact city hall.",
+        raise NotAllowed(
+            "These spots are for residents. Ask the city to verify your address under My Account, or contact city hall.",
         )
     limit = period["household_limit"]
     if not limit:
@@ -286,9 +286,8 @@ def _household_for(conn: Conn, period: Row, user: dict | None, wanted: int) -> s
     left = {key: limit - queries.count_household_spots(conn, period["id"], key) for key in households}
     best = max(households, key=lambda key: left[key])
     if left[best] < wanted:
-        raise HTTPException(
-            status_code=409,
-            detail=f"Each household can have {limit} {'spot' if limit == 1 else 'spots'} here, counting everyone at your address. "
+        raise Conflict(
+            f"Each household can have {limit} {'spot' if limit == 1 else 'spots'} here, counting everyone at your address. "
             + (f"You can reserve {left[best]} more." if left[best] > 0 else "Yours has them already."),
         )
     return best
@@ -300,9 +299,7 @@ def hold_spots(body: HoldIn, request: Request) -> dict:
     require_contact(email, body.phone, "email", "phone")
     wanted = len(set(body.spot_ids))
     if wanted > MAX_SPOTS_ONLINE:
-        raise HTTPException(
-            status_code=400, detail=f"Choose at most {MAX_SPOTS_ONLINE} spots at a time. For a larger group, contact city hall."
-        )
+        raise Refusal(f"Choose at most {MAX_SPOTS_ONLINE} spots at a time. For a larger group, contact city hall.")
     client_key = visitor_key(request)
     user = in_person(current_user(request))
     with pool.connection() as conn, conn.transaction():
@@ -310,9 +307,9 @@ def hold_spots(body: HoldIn, request: Request) -> dict:
         period = get_period(conn, body.period_id)
         now = datetime.now(UTC)
         if not is_on_sale(period, now):
-            raise HTTPException(status_code=409, detail="These spots are not on sale right now")
+            raise Conflict("These spots are not on sale right now")
         if not card_payments and not period["pay_later_days"]:
-            raise HTTPException(status_code=400, detail="Online reservations are not available. Please contact city hall.")
+            raise Refusal("Online reservations are not available. Please contact city hall.")
         if not email and period["pay_later_days"] and get_smtp_config(conn):
             raise field_error("Enter an email address: paying later depends on a link that we email to you", "email")
         if client_key:
@@ -321,7 +318,7 @@ def hold_spots(body: HoldIn, request: Request) -> dict:
         expire_holds(conn)
         _refuse_too_many_for_client(conn, client_key, wanted)
         if queries.count_unpaid_orders(conn, email, body.phone) >= MAX_ACTIVE_HOLDS_PER_EMAIL:
-            raise HTTPException(status_code=429, detail="Finish or release your other reservations first")
+            raise TooMany("Finish or release your other reservations first")
         _, number = create_held_order(
             conn, body, period, hold_until=now + timedelta(minutes=period["hold_minutes"]), created_by="",
             client_key=client_key, household_key=household_key,
@@ -340,10 +337,7 @@ def extend_hold(number: str) -> dict:
     with pool.connection() as conn, conn.transaction():
         order = _find_held(conn, number)
         if not _can_extend(order):
-            raise HTTPException(
-                status_code=409,
-                detail="These spots cannot be held any longer without payment. Finish before the time runs out.",
-            )
+            raise Conflict("These spots cannot be held any longer without payment. Finish before the time runs out.")
         period = get_period(conn, order["period_id"])
         minutes = max(period["hold_minutes"], CONFIRM_LINK_MINUTES) if order["confirm_token_hash"] else period["hold_minutes"]
         queries.extend_hold(conn, order["id"], minutes)
@@ -354,7 +348,7 @@ def release(number: str) -> None:
     with pool.connection() as conn, conn.transaction():
         row = _find(conn, number, lock=True)
         if row["status"] not in UNPAID_STATES:
-            raise HTTPException(status_code=409, detail="Only an unpaid reservation can be released")
+            raise Conflict("Only an unpaid reservation can be released")
         queries.cancel_orders(conn, [row["id"]])
         files = queries.forget_attachments(conn, order_ids=[row["id"]])
     remove_unused_files(files)
@@ -416,10 +410,10 @@ def _is_own_address(user: dict | None, email: str) -> bool:
 
 def _period_to_pay_later(conn: Conn, order: Row) -> Row:
     if order["details_completed_at"] is None:
-        raise HTTPException(status_code=400, detail="Complete the application details first")
+        raise Refusal("Complete the application details first")
     period = get_period(conn, order["period_id"])
     if not period["pay_later_days"]:
-        raise HTTPException(status_code=400, detail="Paying later is not offered for these spots")
+        raise Refusal("Paying later is not offered for these spots")
     return period
 
 
@@ -429,14 +423,12 @@ def _ask_to_confirm(conn: Conn, order: Row, period: Row, link_base: str) -> bool
     if not link_base or not get_smtp_config(conn):
         return False
     if not email:
-        raise HTTPException(
-            status_code=400,
-            detail="Paying later depends on a link that we email to you. Pay now, or release these spots and choose them again with an email address.",
+        raise Refusal(
+            "Paying later depends on a link that we email to you. Pay now, or release these spots and choose them again with an email address.",
         )
     if not check_public_confirm_email_rate_limit(email, "spot"):
-        raise HTTPException(
-            status_code=429,
-            detail=f"We already sent several emails to {email}. Open the link in the latest one, pay now, or contact city hall.",
+        raise TooMany(
+            f"We already sent several emails to {email}. Open the link in the latest one, pay now, or contact city hall.",
         )
     token = secrets.token_urlsafe(32)
     queries.wait_for_link(conn, order["id"], _hash_token(token), CONFIRM_LINK_MINUTES)
@@ -472,9 +464,8 @@ def promise_to_pay(number: str, request: Request) -> dict:
             return _order_dict(conn, number)
         spots = len(bookings_for_order(conn, order["id"]))
         if client_key and queries.count_client_spots(conn, client_key, promised_only=True) + spots > MAX_UNCONFIRMED_PROMISES_PER_CLIENT:
-            raise HTTPException(
-                status_code=429,
-                detail="Many spots are already kept for later payment from your internet connection. Pay now, sign in with a confirmed email address, or contact city hall.",
+            raise TooMany(
+                "Many spots are already kept for later payment from your internet connection. Pay now, sign in with a confirmed email address, or contact city hall.",
             )
         return _keep_until_paid(conn, order, period, confirmed=False)
 

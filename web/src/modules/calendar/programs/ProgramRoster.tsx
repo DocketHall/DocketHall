@@ -31,8 +31,8 @@ type Roster = ReturnType<typeof useProgramRoster>;
 
 export default function ProgramRoster({
   headingRef: rosterHeadingRef, rosterProg, roster, rosterPg, rosterError, loadingRoster, busyRegId,
-  loadRoster, updateRegistration, onClose,
-}: Pick<Roster, 'roster' | 'rosterPg' | 'rosterError' | 'loadingRoster' | 'busyRegId' | 'loadRoster' | 'updateRegistration'> & {
+  reloadRoster, updateRegistration, onClose,
+}: Pick<Roster, 'roster' | 'rosterPg' | 'rosterError' | 'loadingRoster' | 'busyRegId' | 'reloadRoster' | 'updateRegistration'> & {
   headingRef: Ref<HTMLHeadingElement>;
   rosterProg: Program;
   onClose: () => void;
@@ -53,7 +53,7 @@ export default function ProgramRoster({
       </div>
 
       {rosterError ? (
-        <LoadError what="The roster" message={rosterError} onRetry={() => loadRoster(rosterProg.id)} />
+        <LoadError what="The roster" message={rosterError} onRetry={reloadRoster} />
       ) : loadingRoster && !roster.length ? (
         <LoadingSkeleton variant="table" label="Loading roster…" />
       ) : roster.length === 0 ? (

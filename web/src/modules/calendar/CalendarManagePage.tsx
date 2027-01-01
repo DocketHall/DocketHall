@@ -16,11 +16,10 @@
  */
 
 import { useMemo, useState } from 'react';
-import { useAssistantChanges } from '../../core/assistantChanges.js';
 import LoadError from '../../core/LoadError.jsx';
 import { usePagination } from '../../core/Pagination.jsx';
 import { useToast } from '../../core/toast.jsx';
-import { useUrlTab } from '../../core/useUrlTab.js';
+import { useTab } from '../../core/address.js';
 import ProgramsManageTab from './ProgramsManageTab.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { useFeature } from '../../core/features.js';
@@ -30,15 +29,15 @@ import ReservationEditDialog from './ReservationEditDialog.jsx';
 import ReservationsPanel from './ReservationsPanel.jsx';
 import { upcomingFirst } from './calendarEvents.js';
 import { useCalendarData } from './useCalendarData.js';
-import { useEventEditor, useEventFormState } from './useEventEditor.js';
 import { useReservationActions } from './useReservationActions.js';
-import { reservationToEdit } from './reservationToEdit.js';
 import { useEditAddress } from '../../core/useEditAddress.js';
-import type { EditingReservation } from './ReservationEditDialog.jsx';
+import { useRows } from '../../core/useApi.js';
+import type { Reservation } from './types.js';
+import type { ReservationProgramOut } from '../../core/apiTypes/index.js';
 
 const HEADINGS: Record<string, string> = { reservations: 'Reservations & Rentals', events: 'City Events', programs: 'Programs & Activities' };
 
-export default function CalendarManagePage({ initialTab = '' }: { initialTab?: string }) {
+export default function CalendarManagePage() {
   const showToast = useToast();
   const rentalsOn = useFeature('reservations', 'reservations');
   const programsOn = useFeature('reservations', 'programs');
@@ -47,34 +46,31 @@ export default function CalendarManagePage({ initialTab = '' }: { initialTab?: s
     () => [rentalsOn && 'reservations', eventsOn && 'events', programsOn && 'programs'].filter(Boolean) as string[], // the filter drops each false
     [rentalsOn, eventsOn, programsOn],
   );
-  const [tab, setTab] = useUrlTab('calendar-manage', tabs, tabs[0], initialTab);
-  const [programCount, setProgramCount] = useState<number | null>(null);
+  const [tab, setTab] = useTab('calendar-manage', tabs);
+  // The number of programs is shown from the first time their tab is opened.
+  const [programsOpened, setProgramsOpened] = useState(false);
+  if (tab === 'programs' && !programsOpened) setProgramsOpened(true);
+  const programs = useRows<ReservationProgramOut>(programsOpened ? '/api/calendar/programs' : null);
   const [statusFilter, setStatusFilter] = useState('all');
-  const [editingRes, setEditingRes] = useState<EditingReservation | null>(null);
-  const [savingRes, setSavingRes] = useState(false);
-  const [resErr, setResErr] = useState<unknown>(null);
-  const eventForm = useEventFormState();
+  const [editingRes, setEditingRes] = useState<Reservation | null>(null);
   const heading = HEADINGS[tab] || 'Calendar & Events';
   usePageTitle(heading);
 
-  const { reservations, events, loading, loadError, loadAll } = useCalendarData({ statusFilter, rentalsOn, eventsOn });
+  const { reservations, events, loading, error: loadError, reload } = useCalendarData({ statusFilter, rentalsOn, eventsOn });
 
   const reservationsPg = usePagination(useMemo(() => upcomingFirst(reservations), [reservations]), 25);
   const eventsPg = usePagination(useMemo(() => upcomingFirst(events), [events]), 25);
 
-  const { busyResId, patchReservation } = useReservationActions({ loadAll, showToast });
-  const eventEditor = useEventEditor({ form: eventForm, events, loadAll, showToast });
+  const { busyResId, patchReservation } = useReservationActions(showToast);
 
   useEditAddress('reservation', {
-    rows: reservations, editingId: editingRes?.id, open: (r) => setEditingRes(reservationToEdit(r)), close: () => setEditingRes(null),
+    rows: reservations, editingId: editingRes?.id, open: setEditingRes, close: () => setEditingRes(null),
   });
 
   function changeStatusFilter(next: string) {
     setStatusFilter(next);
     reservationsPg.setPage(1);
   }
-
-  useAssistantChanges(loadAll);
 
   return (
     <section id="section-calendar-manage">
@@ -88,15 +84,15 @@ export default function CalendarManagePage({ initialTab = '' }: { initialTab?: s
         programsOn={programsOn}
         reservationCount={reservations.length}
         eventCount={events.length}
-        programCount={programCount}
+        programCount={programs.data?.length ?? null}
       />
 
       {loadError && tab !== 'programs' && (
-        <LoadError what={rentalsOn ? 'Reservations and events' : 'Events'} message={loadError} onRetry={loadAll} />
+        <LoadError what={rentalsOn ? 'Reservations and events' : 'Events'} message={loadError} onRetry={reload} />
       )}
 
       {tab === 'programs' ? (
-        <ProgramsManageTab onCountChange={setProgramCount} />
+        <ProgramsManageTab />
       ) : tab === 'reservations' ? (
         <ReservationsPanel
           reservations={reservations}
@@ -108,31 +104,18 @@ export default function CalendarManagePage({ initialTab = '' }: { initialTab?: s
           busyResId={busyResId}
           patchReservation={patchReservation}
           setEditingRes={setEditingRes}
-          loadAll={loadAll}
         />
       ) : (
         <EventsPanel
-          form={eventForm}
-          editor={eventEditor}
           events={events}
           eventsPg={eventsPg}
           loading={loading}
           loadError={loadError}
-          loadAll={loadAll}
         />
       )}
 
       {editingRes && (
-        <ReservationEditDialog
-          editingRes={editingRes}
-          setEditingRes={setEditingRes}
-          savingRes={savingRes}
-          setSavingRes={setSavingRes}
-          resErr={resErr}
-          setResErr={setResErr}
-          loadAll={loadAll}
-          showToast={showToast}
-        />
+        <ReservationEditDialog key={editingRes.id} reservation={editingRes} onClose={() => setEditingRes(null)} />
       )}
     </section>
   );

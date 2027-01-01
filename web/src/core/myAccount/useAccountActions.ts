@@ -16,28 +16,23 @@
  */
 
 import { useState } from 'react';
-import type { FormEvent } from 'react';
-import type { FieldValues } from '../formFields.js';
-import type { AccountData, UnpaidItem } from './types.js';
+import type { UnpaidItem } from './types.js';
 import { api } from '../api.js';
-import { saveKnownContact } from '../contactPrefill.js';
-import { changedFields, formPayload } from '../formFields.js';
+import { refresh } from '../loaded.js';
 import { safeHttpUrl } from '../safeUrl.js';
 import { useToast } from '../toast.jsx';
+import type { CheckoutOut, VerificationSentOut } from '../apiTypes/index.js';
 
-/** Paying online, saving the profile and asking for a verification email. */
-export function useAccountActions({ data, load, profile }: {
-  data: AccountData | null | undefined; load: () => unknown; profile: FieldValues;
-}) {
+/** Paying online and asking for a verification email. */
+export function useAccountActions() {
   const showToast = useToast();
-  const [savingProfile, setSavingProfile] = useState(false);
   const [sendingVerify, setSendingVerify] = useState(false);
   const [payingKey, setPayingKey] = useState('');
 
   const handlePayOnline = async (item: UnpaidItem) => {
     setPayingKey(item.key);
     try {
-      const res = await api('/api/payments/checkout', {
+      const res = await api<CheckoutOut>('/api/payments/checkout', {
         method: 'POST',
         body: JSON.stringify({ item_type: item.item_type, item_id: item.item_id }),
       });
@@ -54,44 +49,13 @@ export function useAccountActions({ data, load, profile }: {
     }
   };
 
-  const [profileError, setProfileError] = useState<unknown>(null);
-  const handleSaveProfile = async (e: FormEvent) => {
-    e.preventDefault();
-    setProfileError(null);
-    setSavingProfile(true);
-    try {
-      const clean = formPayload(profile, profile);
-      const changes = changedFields(clean, formPayload(profile, data?.user));
-      if (!Object.keys(changes).length) {
-        showToast('No changes to save', 'ok');
-        return;
-      }
-      await api('/api/my-account/profile', {
-        method: 'PUT',
-        body: JSON.stringify(changes),
-      });
-      saveKnownContact({
-        name: [clean.first_name, clean.last_name].filter(Boolean).join(' '),
-        email: clean.email,
-        phone: clean.phone,
-      });
-      window.dispatchEvent(new CustomEvent('dockethall:me-updated', { detail: clean }));
-      showToast('Profile updated', 'ok');
-      await load();
-    } catch (err) {
-      setProfileError(err);
-    } finally {
-      setSavingProfile(false);
-    }
-  };
-
   const handleRequestVerification = async () => {
     setSendingVerify(true);
     try {
-      const res = await api('/api/my-account/verify-email/request', { method: 'POST' });
+      const res = await api<VerificationSentOut>('/api/my-account/verify-email/request', { method: 'POST' });
       showToast(res?.message || 'Verification email sent', 'ok');
       if (res?.already_verified) {
-        await load();
+        await refresh('/api/my-account');
       }
     } catch (err) {
       showToast((err as Error).message || 'Failed to send verification email', 'error');
@@ -100,8 +64,5 @@ export function useAccountActions({ data, load, profile }: {
     }
   };
 
-  return {
-    savingProfile, sendingVerify, payingKey, profileError, handlePayOnline, handleSaveProfile,
-    handleRequestVerification,
-  };
+  return { sendingVerify, payingKey, handlePayOnline, handleRequestVerification };
 }

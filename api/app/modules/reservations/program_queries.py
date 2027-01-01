@@ -20,9 +20,9 @@ from datetime import date
 
 from psycopg import sql
 
-from ...notification_items import Bell
-from ...rows import Conn, Row, require_row, returned_row
-from ...writes import NOW, insert_row, update_row
+from ...registry.notification_items import Bell
+from ...db.rows import Conn, Row, require_row, returned_row
+from ...saving.writes import NOW, insert_row, update_row
 
 _PROGRAM_WITH_COUNTS = (
     "SELECT p.id, p.title, p.category, p.description, p.instructor, p.location, "

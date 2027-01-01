@@ -17,31 +17,31 @@
 
 import React, { type Ref } from 'react';
 import LoadError from '../../../../core/LoadError.jsx';
-import type { BlogPost, PostDetail } from '../types.js';
-import type { useCommentForm } from './useCommentForm.js';
+import type { ReadPost, PostDetail } from '../types.js';
+import type { UserPayload } from '../../../../core/types.js';
 import LoadingSkeleton from '../../../../core/LoadingSkeleton.jsx';
 import PostArticle from './PostArticle.jsx';
 
 interface PostViewProps {
   detail: PostDetail | null;
-  postPending: boolean;
+  loading: boolean;
   detailError: string;
-  loadPostDetail: () => unknown;
+  onRetry: () => unknown;
   headingRef: Ref<HTMLHeadingElement>;
   copyMsg: string;
   copyPostLink: () => void;
   canEdit: boolean;
-  onEdit: (post: BlogPost) => void;
+  onEdit: (post: ReadPost) => void;
   onBack: () => void;
   onTag: (tag: string) => void;
-  commentForm: ReturnType<typeof useCommentForm>;
+  me?: UserPayload | null;
 }
 
 export default function PostView({
   detail,
-  postPending,
+  loading,
   detailError,
-  loadPostDetail,
+  onRetry,
   headingRef,
   copyMsg,
   copyPostLink,
@@ -49,7 +49,7 @@ export default function PostView({
   onEdit,
   onBack,
   onTag,
-  commentForm,
+  me,
 }: PostViewProps) {
   return (
     <div className="card flush-bottom">
@@ -63,25 +63,25 @@ export default function PostView({
             Copy Link
           </button>
           {canEdit && detail?.post && (
-            <button type="button" className="btn sm primary" onClick={() => onEdit(detail.post!)}>
+            <button type="button" className="btn sm primary" onClick={() => onEdit(detail.post)}>
               Edit This Post
             </button>
           )}
         </div>
       </div>
 
-      {postPending ? (
+      {loading ? (
         <LoadingSkeleton variant="table" label="Loading article…" />
       ) : detailError ? (
-        <LoadError what="This article" message={detailError} onRetry={() => loadPostDetail()} />
+        <LoadError what="This article" message={detailError} onRetry={onRetry} />
       ) : !detail?.post ? (
         <h2 ref={headingRef} tabIndex={-1} className="panel-title">This blog post could not be found.</h2>
       ) : (
         <PostArticle
-          detail={detail as PostDetail & { post: BlogPost } /* checked above */}
+          detail={detail}
           headingRef={headingRef}
           onTag={onTag}
-          commentForm={commentForm}
+          me={me}
         />
       )}
     </div>

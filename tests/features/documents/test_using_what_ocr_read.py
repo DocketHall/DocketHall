@@ -20,13 +20,13 @@ The reading itself is made up here, so these tests need no tesseract.
 
 import pymupdf
 import pytest
-from fastapi import HTTPException
 from PIL import Image
 
 from app.db import pool
 from app.pdf.extraction import Extraction
 from app.pdf.ua import render_pdf_ua
 from app.pdf_accessibility import companions, remediate
+from app.refusals import Refusal
 from tests.support.scans import page_of, tagged, word
 
 GRAY = Image.new("L", (10, 10), 200)
@@ -125,7 +125,7 @@ def upload(raw: bytes) -> dict:
 
 def test_strict_refuses_a_stamped_scan_and_names_its_pages(strict, monkeypatch):
     monkeypatch.setattr(companions, "scans_with_unread_words", lambda raw: [2])
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(Refusal) as refused:
         upload(tagged(GRAY, "Received by the sample clerk", "Received by the sample clerk"))
     assert refused.value.status_code == 422
     assert "cannot read the words in the picture" in refused.value.detail and "See page 2." in refused.value.detail
@@ -139,6 +139,6 @@ def test_strict_accepts_a_photo_with_a_caption(strict, monkeypatch):
 def test_a_file_that_is_refused_anyway_is_not_read(strict, monkeypatch):
     """Nobody should wait for OCR to be told what the other checks found already."""
     monkeypatch.setattr(companions, "scans_with_unread_words", lambda raw: pytest.fail("OCR was started"))
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(Refusal) as refused:
         upload(page_of("Received by the sample clerk", 1.0))
     assert "the words in the picture" not in refused.value.detail

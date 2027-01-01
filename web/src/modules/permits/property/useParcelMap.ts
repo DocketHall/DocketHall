@@ -22,12 +22,9 @@ import type { GeoCache, GeoFeature } from './mapData.js';
 const GEOCODE_DELAY_MS = 800;
 
 /** Map view state, the parcel in focus, and the outside address lookup for it. */
-export type ParcelMap = ReturnType<typeof useParcelMap>;
-
-export function useParcelMap({ mapParcels, mapRegion, parcelId, address }: {
-  mapParcels: MapParcel[]; mapRegion: string; parcelId?: string; address?: string;
+export function useParcelMap({ open, mapParcels, mapRegion, parcelId, address }: {
+  open: boolean; mapParcels: MapParcel[]; mapRegion: string; parcelId?: string; address?: string;
 }) {
-  const [showMap, setShowMap] = useState(false);
   const [mapView, setMapView] = useState('map');
   const [mapZoom, setMapZoom] = useState(15);
   const [selectedMapParcelId, setSelectedMapParcelId] = useState<number | null>(null);
@@ -53,7 +50,7 @@ export function useParcelMap({ mapParcels, mapRegion, parcelId, address }: {
   })();
 
   useEffect(() => {
-    if (!showMap || mapView !== 'map') return undefined;
+    if (!open || mapView !== 'map') return undefined;
     if (activeMapParcel && activeMapParcel.latitude != null && activeMapParcel.longitude != null) {
       return undefined;
     }
@@ -78,10 +75,10 @@ export function useParcelMap({ mapParcels, mapRegion, parcelId, address }: {
       clearTimeout(timer);
       ctrl.abort();
     };
-  }, [showMap, mapView, activeMapParcel, activeMapQuery, geoCache]);
+  }, [open, mapView, activeMapParcel, activeMapQuery, geoCache]);
 
   return {
-    showMap, setShowMap, mapView, setMapView, mapZoom, setMapZoom, setSelectedMapParcelId,
+    mapView, setMapView, mapZoom, setMapZoom, setSelectedMapParcelId,
     geoCache, geojsonFeatures, setGeojsonFeatures, activeMapParcel, activeMapQuery,
   };
 }

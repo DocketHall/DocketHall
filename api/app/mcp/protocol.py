@@ -24,7 +24,7 @@ from ..ai_assistant.catalog import all_tools, check_tool_access, find_tool
 from ..ai_assistant.conversation import STAFF_LIMITS, fit_result
 from ..ai_assistant.executor import execute_tool
 from ..ai_assistant.providers import load_external_search_urls
-from ..ask_first import AskFirst
+from ..saving.ask_first import AskFirst
 from ..auth.config import is_demo_mode
 
 logger = logging.getLogger(__name__)

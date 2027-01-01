@@ -36,7 +36,7 @@ def case(admin_client):
 
 
 def issue(client, case, happened="2026-01-05", **over):
-    from app.civic_time import city_today
+    from app.values.civic_time import city_today
 
     return agree(client, "POST", f"{case}/nov", json={
         "issuing_official": "Code Officer", "required_action": "Remove debris", "violation_datetime": happened,
@@ -63,7 +63,7 @@ def test_a_notice_needs_a_real_date(admin_client, case, happened):
 
 
 def test_the_violation_cannot_be_later_than_now_in_the_city(admin_client, case):
-    from app.civic_time import city_now
+    from app.values.civic_time import city_now
 
     now = city_now().replace(tzinfo=None)
     for ahead in (timedelta(minutes=2), timedelta(days=1)):
@@ -238,7 +238,7 @@ def test_someone_else_can_be_named_as_the_official(admin_client, case):
 def test_the_person_who_complained_is_told_of_a_notice(admin_client, monkeypatch, email, told):
     case = a_case(admin_client, subject_property_address="12 Elm St", ordinance_section="Sec. 4-2", complainant_email=email)
     sent = []
-    monkeypatch.setattr("app.mail.send_direct_email", lambda to, subject, body, **_: sent.append((to, subject, body)))
+    monkeypatch.setattr("app.messages.mail.send_direct_email", lambda to, subject, body, **_: sent.append((to, subject, body)))
     ok(issue(admin_client, case))
     assert [to for to, _, _ in sent] == told
     for _, subject, body in sent:
@@ -251,7 +251,7 @@ def test_the_person_who_complained_is_told_of_a_notice(admin_client, monkeypatch
 def test_the_person_who_complained_is_told_only_of_a_new_status(admin_client, monkeypatch, change, told):
     case = a_case(admin_client, complainant_email="robin@example.com")
     sent = []
-    monkeypatch.setattr("app.mail.send_direct_email", lambda to, subject, *_, **__: sent.append(subject))
+    monkeypatch.setattr("app.messages.mail.send_direct_email", lambda to, subject, *_, **__: sent.append(subject))
     ok(admin_client.patch(case, json=change))
     assert [subject.split(": ")[-1] for subject in sent] == ([told] if told else [])
 
@@ -259,7 +259,7 @@ def test_the_person_who_complained_is_told_only_of_a_new_status(admin_client, mo
 def test_a_visit_that_closes_the_case_says_why_and_tells_the_person_who_complained(admin_client, monkeypatch):
     case = a_case(admin_client, complainant_email="robin@example.com")
     sent = []
-    monkeypatch.setattr("app.mail.send_direct_email", lambda to, subject, body, **_: sent.append(body))
+    monkeypatch.setattr("app.messages.mail.send_direct_email", lambda to, subject, body, **_: sent.append(body))
     visit = {"outcome": "in_compliance", "resolve_if_compliant": True, "inspect_date": "2026-03-04", "notes": "Gate code 4411"}
     closed = ok(admin_client.post(f"{case}/reinspections", json=visit), 201)
     assert closed["final_resolution"] == "Found in compliance at the reinspection on 4 Mar 2026."
@@ -304,7 +304,7 @@ def test_a_notice_needs_a_case(admin_client):
 
 @pytest.mark.parametrize(("days", "status"), [(-1, 400), (0, 200)])
 def test_a_deadline_is_today_or_later(admin_client, case, days, status):
-    from app.civic_time import city_today
+    from app.values.civic_time import city_today
 
     assert issue(admin_client, case, compliance_deadline=(city_today() + timedelta(days=days)).isoformat()).status_code == status
 

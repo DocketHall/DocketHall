@@ -36,7 +36,7 @@ An administrator.
 
 ## What happens next
 
-Staff can start their work. The city readiness checklist, on the **Launch & Demo Setup** tab of [**Backup & Restore**](/app/preferences-backup), shows what is still missing.
+Staff can start their work. The city readiness checklist, on the **Launch & Demo Setup** tab of [**Backup & Restore**](/app/preferences-backup), shows what is still missing. It also says when saved passwords and keys can no longer be read, and must be entered again.
 
 ## How to undo it
 

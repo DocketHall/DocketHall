@@ -16,10 +16,10 @@
 """Action items about agendas for the notification bell."""
 from __future__ import annotations
 
-from ...dates import in_words
-from ...notification_items import ActionItem, Bell, snippet
+from ...values.dates import in_words
+from ...registry.notification_items import ActionItem, Bell, snippet
 from .packet_queue import MAX_ATTEMPTS
-from ...words import words_for
+from ...text.words import words_for
 
 
 def council_proposal_items(bell: Bell) -> list[ActionItem]:

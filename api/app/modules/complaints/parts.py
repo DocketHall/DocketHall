@@ -19,16 +19,16 @@ from collections.abc import Callable
 from datetime import date, datetime
 import re
 
-from ...civic_time import CITY_TIMEZONE_SQL, CITY_TODAY_SQL
+from ...values.civic_time import CITY_TIMEZONE_SQL, CITY_TODAY_SQL
 from . import queries, work_order_queries
 from .city_code import published_sections
 from .notifications import complaint_items, work_order_items
 from .schema import REQUEST_CATEGORIES, load_complaint_settings
-from ...module_parts import AccountItem, AccountPage, DeadlineRule, OpenCase, PerformanceReport
-from ...notification_items import ActionItem, Bell, table_exists
+from ...registry.module_parts import AccountItem, AccountPage, DeadlineRule, OpenCase, PerformanceReport
+from ...registry.notification_items import ActionItem, Bell, table_exists
 from ...registry import is_feature_enabled
-from ...rows import Conn, returned_row
-from ...performance_groups import OTHER_GROUP, group_key
+from ...db.rows import Conn, returned_row
+from ...text.performance_groups import OTHER_GROUP, group_key
 from .links import staff_complaint_link
 
 _SECTION_NUMBER_RE = re.compile(r"[0-9A-Za-z]{1,12}(?:[.\-:][0-9A-Za-z]{1,12}){1,6}")

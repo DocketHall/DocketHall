@@ -16,11 +16,11 @@
  */
 
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import TabList from '../../core/TabList.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { buildSectionMap, flattenTreeSections } from './codeHelpers.jsx';
-import { pushAppUrl, useUrlTab } from '../../core/useUrlTab.js';
+import { useOpenRecord, useTab } from '../../core/address.js';
 
 import { SectionEditor } from './SectionEditor.jsx';
 import CodificationImportStudio from './CodificationImportStudio.jsx';
@@ -28,82 +28,55 @@ import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { useEditAddress } from '../../core/useEditAddress.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { usePageTitle } from '../../core/pageTitle.js';
-import { onLocationChange } from '../../core/router.js';
-import { guardNavigation } from '../../core/unsavedChanges.js';
 import { useAddChapterForm } from './admin/AddChapterForm.jsx';
 import { useAddSectionForm } from './admin/AddSectionForm.jsx';
 import CodeTreeTab from './admin/CodeTreeTab.jsx';
-import EditChapterDialog, { chapterToEdit, useEditChapter } from './admin/EditChapterDialog.jsx';
+import EditChapterDialog, { chapterToEdit } from './admin/EditChapterDialog.jsx';
 import { useBulkActions } from './admin/useBulkActions.js';
 import { useCodeData } from './admin/useCodeData.js';
 import { useSelection } from './admin/useSelection.js';
 import LoadError from '../../core/LoadError.jsx';
 import type { UserPayload } from '../../core/types.js';
+import type { EditingChapter } from './types.js';
 
 const CODIFICATION_TABS = ['tree', 'import'];
 const CODE_URL = '/app/codification-admin';
 
 interface CodificationAdminPageProps {
   me?: UserPayload | null;
-  initialTab?: string;
-  initialSectionId?: number | null;
 }
 
-function sectionIdFromUrl() {
-  if (typeof location === 'undefined') return null;
-  const m = location.pathname.match(/^\/app\/codification-admin\/sections\/(\d+)$/);
-  return m ? Number(m[1]) : null;
-}
-
-export default function CodificationAdminPage({ me, initialTab = '', initialSectionId = null }: CodificationAdminPageProps) {
+export default function CodificationAdminPage({ me }: CodificationAdminPageProps) {
   const keepRef = useKeepFocus();
-  const [editingId, setEditingId] = useState(() => initialSectionId || sectionIdFromUrl());
-  const [newSecChapId, setNewSecChapId] = useState('');
+  const [editingId, openSection] = useOpenRecord('codification-admin/sections', { closed: 'codification-admin' });
 
   // Studio tabs & shared options
-  const [tab, setTab] = useUrlTab('codification-admin', CODIFICATION_TABS, 'tree', initialTab); // 'tree' | 'import'
+  const [tab, setTab] = useTab('codification-admin', CODIFICATION_TABS); // 'tree' | 'import'
   // Multi-select bulk codify bar on chapters table
   const [expandedChapters, setExpandedChapters] = useState<Record<number, boolean>>({});
   const [expandedAdminRows, setExpandedAdminRows] = useState<Record<number, boolean>>({});
-  const selection = useSelection();
   const showToast = useToast();
 
-  const data = useCodeData({
-    showToast,
-    setNewSecChapId,
-    setBulkMoveChapId: selection.setBulkMoveChapId,
-    setSelectedIds: selection.setSelectedIds,
-  });
-  const { allChapters, loading, loadErr, search, loadCode } = data;
-
-  // Follow the address bar: Back and Forward, and links to a section from elsewhere
-  useEffect(() => {
-    return onLocationChange(() => setEditingId(sectionIdFromUrl()));
-  }, []);
-  useEffect(() => {
-    setEditingId(initialSectionId || sectionIdFromUrl());
-  }, [initialSectionId]);
-
-  const openSection = (id: number | null) => {
-    setEditingId(id);
-    const target = id ? `${CODE_URL}/sections/${id}` : CODE_URL;
-    if (location.pathname !== target) pushAppUrl(target);
-  };
-  const askThenOpen = (id: number | null) => guardNavigation(() => openSection(id), { to: id ? `${CODE_URL}/sections/${id}` : CODE_URL });
+  const data = useCodeData(showToast);
+  const { allChapters, asking, loadErr, search } = data;
+  const selection = useSelection(allChapters);
+  // The editor is filled in once, so not from what an earlier visit to this page had loaded.
+  const [answered, setAnswered] = useState(false);
+  if (!asking && !loadErr && !answered) setAnswered(true);
 
   const sectionMap = useMemo(() => buildSectionMap(allChapters), [allChapters]);
-  const editingSec = useMemo(() => (editingId
+  const editingSec = useMemo(() => (editingId && answered
     ? allChapters.flatMap((ch) => flattenTreeSections(ch.sections || [], ch)).find((s) => s.id === editingId)
-    : null), [allChapters, editingId]);
+    : null), [allChapters, editingId, answered]);
 
-  const runBulkTableAction = useBulkActions({ selection, allChapters, loadCode, showToast });
+  const runBulkTableAction = useBulkActions({ selection, allChapters, showToast });
   // The forms are held here, so they survive a switch of tab or a visit to the section editor
-  const chapterForm = useAddChapterForm({ within: CODE_URL, allChapters, loadCode, showToast });
-  const sectionForm = useAddSectionForm({ within: CODE_URL, newSecChapId, setNewSecChapId, loadCode, showToast });
-  const edit = useEditChapter({ loadCode, showToast });
+  const chapterForm = useAddChapterForm({ within: CODE_URL, allChapters, showToast });
+  const sectionForm = useAddSectionForm({ within: CODE_URL, allChapters, showToast });
+  const [editingChapter, setEditingChapter] = useState<EditingChapter | null>(null);
   useEditAddress('chapter', {
-    rows: allChapters, editingId: edit.editingChapter?.id,
-    open: (c) => edit.openChapter(chapterToEdit(c)), close: () => edit.setEditingChapter(null),
+    rows: allChapters, editingId: editingChapter?.id,
+    open: (c) => setEditingChapter(chapterToEdit(c)), close: () => setEditingChapter(null),
   });
 
   // Returns focus to the section's button when the editor closes.
@@ -116,16 +89,14 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
         key={editingSec.id}
         section={editingSec}
         allSectionsMap={sectionMap}
-        onBack={() => askThenOpen(null)}
-        onSaved={loadCode}
+        onBack={() => openSection(null)}
       />
     );
   }
 
   const view = {
     search,
-    loadCode,
-    openSection: askThenOpen,
+    openSection,
     expandedChapters,
     setExpandedChapters,
     expandedAdminRows,
@@ -152,9 +123,9 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
       />
 
       {loadErr && (
-        <LoadError message={`The City Code could not be loaded. ${loadErr}`} onRetry={loadCode} />
+        <LoadError message={`The City Code could not be loaded. ${loadErr}`} onRetry={data.retry} />
       )}
-      {editingId && !loading && !loadErr && (
+      {editingId && answered && !loadErr && (
         <div className="error-msg gap-below" role="alert">
           That section no longer exists. It may have been deleted.
         </div>
@@ -162,7 +133,7 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
 
 
       {tab === 'import' && (
-        <CodificationImportStudio me={me} chapters={allChapters} onRefresh={loadCode} />
+        <CodificationImportStudio me={me} chapters={allChapters} />
       )}
 
       {tab === 'tree' && (
@@ -174,11 +145,11 @@ export default function CodificationAdminPage({ me, initialTab = '', initialSect
           sectionForm={sectionForm}
           onBulkAction={runBulkTableAction}
           showToast={showToast}
-          setEditingChapter={edit.openChapter}
+          setEditingChapter={setEditingChapter}
         />
       )}
 
-      <EditChapterDialog edit={edit} />
+      {editingChapter && <EditChapterDialog chapter={editingChapter} onClose={() => setEditingChapter(null)} showToast={showToast} />}
     </section>
   );
 }

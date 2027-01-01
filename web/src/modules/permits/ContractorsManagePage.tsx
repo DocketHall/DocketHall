@@ -19,18 +19,26 @@ import Tag from '../../core/Tag.jsx';
 import TabList from '../../core/TabList.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { usePageTitle } from '../../core/pageTitle.js';
-import { useContractors } from './contractors/useContractors.js';
+import { CONTRACTORS } from './contractors/constants.js';
 import ContractorForm from './contractors/ContractorForm.jsx';
 import ContractorDirectory from './contractors/ContractorDirectory.jsx';
+import { useRegisterEntry, useRegisterList, useSendReminders } from './useRegister.js';
+import type { Contractor } from './detailTypes.js';
 import MailOffNote from '../../core/MailOffNote.jsx';
 
-export default function ContractorsManagePage({ initialTab = '' }: { initialTab?: string }) {
-  const keepRef = useKeepFocus();
-  const vm = useContractors(initialTab);
-  const { tab, setTab, editId, form, sendReminders, compliantCount, nonCompliantCount, expiringCount } = vm;
+const TAB_TITLES: Record<string, string> = { directory: 'Registered Contractors', add: 'Register Contractor' };
 
-  const tabTitles: Record<string, string> = { directory: 'Registered Contractors', add: 'Register Contractor' };
-  usePageTitle(editId ? `Editing: ${form.business_name}` : tabTitles[tab]);
+export default function ContractorsManagePage() {
+  const keepRef = useKeepFocus();
+  const list = useRegisterList<Contractor>(CONTRACTORS);
+  const { items } = list;
+  const { tab, setTab, editing, headingRef, open, backToList } = useRegisterEntry('contractors', 'contractor', items);
+  const sendReminders = useSendReminders(CONTRACTORS);
+  const compliantCount = items.filter((i) => i.compliant).length;
+  const expiringCount = items.filter((i) => i.expiring_soon).length;
+  const nonCompliantCount = items.length - compliantCount;
+
+  usePageTitle(editing ? `Editing: ${editing.business_name}` : TAB_TITLES[tab]);
 
   return (
     <section ref={keepRef} id="section-contractors">
@@ -63,12 +71,17 @@ export default function ContractorsManagePage({ initialTab = '' }: { initialTab?
         onTab={setTab}
         tabs={[
           ['directory', 'Registered Directory'],
-          ['add', editId ? 'Edit Contractor / Business' : '+ Register Contractor'],
+          ['add', editing ? 'Edit Contractor / Business' : '+ Register Contractor'],
         ]}
       />
-      {tab === 'add' && <ContractorForm vm={vm} />}
+      {tab === 'add' && (
+        <ContractorForm
+          key={editing?.id ?? 'new'} editing={editing} documentsOf={items.find((i) => i.id === editing?.id)} headingRef={headingRef}
+          onSaved={() => backToList({ saved: true })} onCancel={() => backToList()}
+        />
+      )}
 
-      {tab === 'directory' && <ContractorDirectory vm={vm} />}
+      {tab === 'directory' && <ContractorDirectory {...list} onEdit={open} />}
     </section>
   );
 }

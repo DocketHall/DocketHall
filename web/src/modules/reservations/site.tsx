@@ -16,6 +16,7 @@
  */
 
 import React, { lazy } from 'react';
+import type { SitePage, SitePart } from '../../core/siteParts.js';
 import { addsRentals } from './moduleRentals.js';
 
 const ReservePublicTab = lazy(() => import('./ReservePublicTab.jsx'));
@@ -54,14 +55,7 @@ export default {
         || enabled.some(addsRentals)
       ),
       Page: ReservePublicTab,
-      props: ({ me, slug, onSelect, enabledModules, switches, setReserveTitle }: {
-        me: unknown;
-        slug: string;
-        onSelect: (slug: string) => void;
-        enabledModules: string[];
-        switches: Record<string, Record<string, boolean>>;
-        setReserveTitle: (title: string) => void;
-      }) => (
+      props: ({ me, slug, onSelect, enabledModules, switches, setReserveTitle }: SitePage) => (
         { me, slug, onSelect, features: switches.reservations, modules: enabledModules, onTitle: setReserveTitle }
       ),
     },
@@ -69,4 +63,4 @@ export default {
   footer: [
     { column: 'City Services', order: 30, label: 'Reservations & Rentals', tab: 'reserve' },
   ],
-};
+} satisfies SitePart;

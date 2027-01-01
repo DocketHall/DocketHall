@@ -35,12 +35,12 @@ class PublicPhotoOut(PublicAnswer):
     content_type: str
     size_bytes: int
     is_published: bool
-    publish_at: str | None
+    publish_at: str
     expires_at: str | None
     sort_order: int
     likes_count: int
-    created_at: str | None
-    updated_at: str | None
+    created_at: str
+    updated_at: str
     image_url: str
 
 
@@ -54,8 +54,8 @@ class PublicAlbumOut(PublicAnswer):
     sort_order: int
     is_public: bool
     allow_likes: bool
-    created_at: str | None
-    updated_at: str | None
+    created_at: str
+    updated_at: str
     photo_count: int
 
 

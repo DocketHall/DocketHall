@@ -2,6 +2,7 @@ import { defineConfig } from 'vite';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import babel from '@rolldown/plugin-babel';
 import { resolve } from 'path';
+import downloadLimits from './build-tools/downloadLimits.js';
 import resolveRenamedToTypeScript from './build-tools/resolveRenamedToTypeScript.js';
 
 const PUBLIC_ENTRY_STEMS = ['src/home'];
@@ -54,6 +55,7 @@ export default defineConfig({
     // The React Compiler. plugin-react 6 ignores a `babel` option, so it runs as its own step.
     babel({ presets: [reactCompilerPreset()] }),
     trackPublicChunksPlugin(),
+    downloadLimits(),
   ],
   build: {
     outDir: 'dist',
@@ -71,17 +73,6 @@ export default defineConfig({
             || id.includes('/node_modules/scheduler/')
           ) {
             return 'vendor-react';
-          }
-          if (
-            id.includes('/node_modules/react-markdown/')
-            || id.includes('/node_modules/remark-')
-            || id.includes('/node_modules/rehype-')
-            || id.includes('/node_modules/unified/')
-            || id.includes('/node_modules/micromark')
-            || id.includes('/node_modules/mdast')
-            || id.includes('/node_modules/hast')
-          ) {
-            return 'vendor-markdown';
           }
           return undefined;
         },

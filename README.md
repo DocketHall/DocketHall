@@ -69,7 +69,7 @@ For production VPS deployment (automatic Caddy HTTPS, `ufw` + `fail2ban`, `unatt
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and how to send a change, and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the code fits together. `dockethall`, which appears in settings and paths, is the project's old name.
+See [CONTRIBUTING.md](CONTRIBUTING.md) for setup and how to send a change, and [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how the code fits together.
 
 ## License
 

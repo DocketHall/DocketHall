@@ -17,14 +17,13 @@
 
 from __future__ import annotations
 
-import asyncio
 import io
 import unittest
 from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
 
 from app.modules.agendas.helpers import validate_media
-from fastapi import HTTPException
+from app.refusals import Refusal
 from tests.support.pdf_files import small_pdf
 from tests.support.website import picture
 
@@ -32,10 +31,7 @@ from tests.support.website import picture
 class _FakeUpload:
     def __init__(self, filename: str, data: bytes):
         self.filename = filename
-        self._buf = io.BytesIO(data)
-
-    async def read(self, n: int = -1) -> bytes:
-        return self._buf.read(n)
+        self.file = io.BytesIO(data)
 
 def _make_png_bytes() -> bytes:
     from PIL import Image
@@ -107,7 +103,7 @@ class DocumentUploadsTests(unittest.TestCase):
             self.assertEqual(validate_document_upload(name, picture(kind), kind=COMPLAINT_FILE), media_type)
         # The shortest start that can name a HEIC image.
         self.assertEqual(validate_document_upload("photo.heic", b"\x00\x00\x00\x18ftypheic", kind=COMPLAINT_FILE), "image/heic")
-        with self.assertRaises(HTTPException):
+        with self.assertRaises(Refusal):
             validate_document_upload("photo.heic", b"\x00\x00\x00\x18ftyphei", kind=COMPLAINT_FILE)
         self.assertEqual(
             validate_document_upload("report.docx", b"PK\x03\x04\x14\x00\x00\x00", kind=COMPLAINT_FILE),
@@ -147,7 +143,7 @@ class DocumentUploadsTests(unittest.TestCase):
             ("run.sh", b"#!/bin/sh\nid\n"),
             ("survey.dwg", b"AC1032\x00\x00"),  # not allowed in default complaint set
         ):
-            with self.assertRaises(HTTPException) as ctx:
+            with self.assertRaises(Refusal) as ctx:
                 validate_document_upload(bad_name, payload, kind=COMPLAINT_FILE)
             self.assertEqual(ctx.exception.status_code, 400, f"Expected 400 for {bad_name}")
 
@@ -161,7 +157,7 @@ class DocumentUploadsTests(unittest.TestCase):
             ("fake.txt", b"<script>alert(1)</script>"),
             ("binary.txt", b"hello\x00world"),
         ):
-            with self.assertRaises(HTTPException) as ctx:
+            with self.assertRaises(Refusal) as ctx:
                 validate_document_upload(spoof_name, payload, kind=RECORD_FILE)
             self.assertEqual(ctx.exception.status_code, 400, f"Expected 400 for {spoof_name}")
 
@@ -170,8 +166,8 @@ class DocumentUploadsTests(unittest.TestCase):
         from app.modules.communications.notices import attachments as notice_files, routes as notice_routes
         from app.site_settings import images
         from app.modules.communications.blog import pictures as blog_pictures, routes as blog_routes
-        from app.modules.permits import documents as permit_docs
-        from fastapi import HTTPException
+        from app.modules.permits.documents import documents as permit_docs
+        from app.refusals import Refusal
 
         # 1. permit document upload DB failure -> cleans up obj_key
         class _FailPermitConn:
@@ -182,7 +178,9 @@ class DocumentUploadsTests(unittest.TestCase):
             def execute(self, q, params=None):
                 if "INSERT INTO permit_documents" in str(q):
                     raise RuntimeError("db boom")
-                return MagicMock()
+                res = MagicMock()
+                res.fetchone.return_value = (0,)
+                return res
 
         @contextmanager
         def _pool_of(conn):
@@ -199,17 +197,15 @@ class DocumentUploadsTests(unittest.TestCase):
             permit_docs, "document_bucket", return_value="bkt"
         ):
             with self.assertRaises(RuntimeError):
-                asyncio.run(
-                    permit_docs.upload_permit_document(
-                        permit_id=5,
-                        request=MagicMock(),
-                        file=_FakeUpload("plan.pdf", small_pdf()),
-                        doc_category="Plans",
-                        title="Plans",
-                        inspection_id=None,
-                        revision_round=1,
-                        user={"id": 1, "username": "admin", "permissions": ["*"]},
-                    )
+                permit_docs.upload_permit_document(
+                    permit_id=5,
+                    request=MagicMock(),
+                    file=_FakeUpload("plan.pdf", small_pdf()),
+                    doc_category="Plans",
+                    title="Plans",
+                    inspection_id=None,
+                    revision_round=1,
+                    user={"id": 1, "username": "admin", "permissions": ["*"]},
                 )
         self.assertEqual(len(removed_perm), 1)
 
@@ -235,13 +231,11 @@ class DocumentUploadsTests(unittest.TestCase):
         ), patch.object(blog_pictures, "document_storage", return_value=blog_storage), patch.object(
             blog_pictures, "document_bucket", return_value="bkt"
         ):
-            with self.assertRaises(HTTPException) as ctx:
-                asyncio.run(
-                    blog_routes.upload_category_image(
-                        category_id=7,
-                        file=_FakeUpload("banner.png", _make_png_bytes()),
-                        user={"username": "admin"},
-                    )
+            with self.assertRaises(Refusal) as ctx:
+                blog_routes.upload_category_image(
+                    category_id=7,
+                    file=_FakeUpload("banner.png", _make_png_bytes()),
+                    user={"username": "admin"},
                 )
         self.assertEqual(ctx.exception.status_code, 404)
         self.assertEqual(len(removed_blog), 1)
@@ -268,12 +262,10 @@ class DocumentUploadsTests(unittest.TestCase):
             record_files, "document_bucket", return_value="bkt"
         ):
             with self.assertRaises(RuntimeError):
-                asyncio.run(
-                    request_routes.upload_foia_fulfillment_file(
-                        req_id=3,
-                        file=_FakeUpload("resp.pdf", small_pdf()),
-                        user={"username": "admin"},
-                    )
+                request_routes.upload_foia_fulfillment_file(
+                    req_id=3,
+                    file=_FakeUpload("resp.pdf", small_pdf()),
+                    user={"username": "admin"},
                 )
         self.assertEqual(len(removed_foia), 1)
 
@@ -299,13 +291,11 @@ class DocumentUploadsTests(unittest.TestCase):
         ), patch.object(notice_files, "document_storage", return_value=notice_storage), patch.object(
             notice_files, "document_bucket", return_value="bkt"
         ), patch("app.pdf_accessibility.companions.enforce_pdf_upload_policy"):
-            with self.assertRaises(HTTPException) as ctx:
-                asyncio.run(
-                    notice_routes.upload_notice_attachment(
-                        notice_id=9,
-                        file=_FakeUpload("notice.pdf", small_pdf()),
-                        user={"username": "admin"},
-                    )
+            with self.assertRaises(Refusal) as ctx:
+                notice_routes.upload_notice_attachment(
+                    notice_id=9,
+                    file=_FakeUpload("notice.pdf", small_pdf()),
+                    user={"username": "admin"},
                 )
         self.assertEqual(ctx.exception.status_code, 404)
         self.assertEqual(len(removed_notice), 1)
@@ -328,11 +318,9 @@ class DocumentUploadsTests(unittest.TestCase):
             images, "document_bucket", return_value="bkt"
         ):
             with self.assertRaises(RuntimeError):
-                asyncio.run(
-                    images.upload_preferences_logo(
-                        file=_FakeUpload("logo.png", _make_png_bytes()),
-                        _={"username": "admin"},
-                    )
+                images.upload_preferences_logo(
+                    file=_FakeUpload("logo.png", _make_png_bytes()),
+                    _={"username": "admin"},
                 )
         self.assertEqual(len(removed_logo), 1)
 
@@ -340,6 +328,6 @@ class DocumentUploadsTests(unittest.TestCase):
         self.assertEqual(validate_media("https://youtube.com/watch?v=1", ""), ("https://youtube.com/watch?v=1", "video"))
         self.assertEqual(validate_media("https://example.org/a.mp3", "audio"), ("https://example.org/a.mp3", "audio"))
         self.assertEqual(validate_media("", None), ("", ""))
-        with self.assertRaises(HTTPException) as ctx:
+        with self.assertRaises(Refusal) as ctx:
             validate_media("ftp://example.org/file.mp4", "video")
         self.assertEqual(ctx.exception.status_code, 400)

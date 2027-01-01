@@ -1,9 +1,10 @@
 """Booking fees that were once kept as text: what an upgrade and an older backup make of them."""
 import pytest
 
-from app import registry, startup, tenancy
+from app import registry, tenancy
 from app.db import pool
 from app.modules.reservations.booking_fees import read_old_fee
+from app.setup import startup
 from tests.support.backup import download_archive, rebuild, restore, rows
 from tests.support.payments import make_registration, make_reservation, ok, sql
 
@@ -92,5 +93,7 @@ def test_a_backup_from_before_restores_its_fees(admin_client, anon_client):
 
 
 def test_every_module_change_that_takes_a_column_away_can_be_repeated():
-    changes = [m for m in registry.module_migrations() if m.old_columns]
+    from app.backup.tables import get_export_tables
+
+    changes = [m for m in registry.module_migrations() if any(m.older_columns(table[0]) for table in get_export_tables())]
     assert CHANGE in changes and all(m.repeat_on_restore for m in changes)

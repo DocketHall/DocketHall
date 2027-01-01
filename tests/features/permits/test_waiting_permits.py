@@ -37,7 +37,7 @@ def a_type_with(days):
 
 def a_permit_like(case, me):
     """A permit with only what the case names."""
-    from app.civic_time import city_today
+    from app.values.civic_time import city_today
 
     expires = city_today() + timedelta(days=case["expires_in"]) if "expires_in" in case else None
     who = {"me": me, "other": "somebody_else", "": ""}
@@ -105,7 +105,7 @@ def test_only_an_undecided_permit_is_late(admin_client, applicant_client, status
 
 
 def test_only_the_longest_waiting_unassigned_permits_are_listed_past_the_limit(api_app, monkeypatch):
-    from app import notification_items
+    from app.registry import notification_items
 
     monkeypatch.setattr(notification_items, "MOST_OF_A_KIND", 3)
     clerk = sign_up(api_app, "non_admin_staff", "permits.manage")

@@ -15,9 +15,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { useEffect, useRef } from 'react';
 import type { MouseEvent as ReactMouseEvent } from 'react';
 import { ROLE_LABELS } from './api.js';
+import Popover from './Popover.jsx';
 import ServiceIcon from './ServiceIcon.jsx';
 import { accountLinksFor } from './siteParts.js';
 import { opensElsewhere } from './shell/NavLink.jsx';
@@ -62,47 +63,14 @@ export default function AccountMenu({
   onNavigate,
   inWorkspace = false,
 }: AccountMenuProps) {
-  const [open, setOpen] = useState(false);
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const btnRef = useRef<HTMLButtonElement>(null);
   const signInRef = useRef<HTMLButtonElement & HTMLAnchorElement>(null);
   const wasSignedIn = useRef(false);
-  const panelId = useId();
-
-  useEffect(() => {
-    if (!open) return undefined;
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        setOpen(false);
-        btnRef.current?.focus();
-      }
-    };
-    const onPointerDown = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) { // a mouse event's target is a node
-        setOpen(false);
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
-    document.addEventListener('mousedown', onPointerDown);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-      document.removeEventListener('mousedown', onPointerDown);
-    };
-  }, [open]);
 
   // Signing out in place removes this menu: focus moves to what replaces it.
   useEffect(() => {
     if (!me && wasSignedIn.current && document.activeElement === document.body) signInRef.current?.focus();
     wasSignedIn.current = Boolean(me);
   }, [me]);
-
-  // Focus goes back to the menu button first, so that a dialog the action opens can return to it.
-  const run = (action: () => unknown) => () => {
-    btnRef.current?.focus();
-    setOpen(false);
-    action();
-  };
 
   if (!me) {
     return (
@@ -120,75 +88,64 @@ export default function AccountMenu({
   }
 
   const displayName = me.full_name || [me.first_name, me.last_name].filter(Boolean).join(' ') || me.username || 'Account';
-  const roleLabel = (ROLE_LABELS as Record<string, string>)[me.role!] || me.role || '' // no role finds no label;
+  const roleLabel = ROLE_LABELS[me.role!] || me.role || ''; // no role finds no label
 
   // Inside the workspace, change section in place instead of reloading the app.
-  const go = (section: string) => (e: ReactMouseEvent) => {
-    setOpen(false);
+  const go = (section: string, close: () => void) => (e: ReactMouseEvent) => {
+    close();
     if (!onNavigate || opensElsewhere(e)) return;
     e.preventDefault();
     onNavigate(section);
   };
 
   return (
-    <div
-      ref={wrapRef}
-      className="anchor"
-      onBlur={(e) => {
-        // Close when focus moves elsewhere. A null target (a click on plain text) keeps it open.
-        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false);
-      }}
+    <Popover
+      name="Account menu"
+      button={{ className: 'account-menu-btn' }}
+      label={(
+        <>
+          <span className="account-avatar" aria-hidden="true">{getInitials(me)}</span>
+          <span className="account-menu-name">{inWorkspace ? displayName : me.username}</span>{' '}
+          <span className="sr-only">(Account menu)</span>
+        </>
+      )}
     >
-      <button
-        ref={btnRef}
-        type="button"
-        className="account-menu-btn"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-controls={open ? panelId : undefined}
-        onClick={() => setOpen((v) => !v)}
-      >
-        <span className="account-avatar" aria-hidden="true">{getInitials(me)}</span>
-        <span className="account-menu-name">{inWorkspace ? displayName : me.username}</span>{' '}
-        <span className="sr-only">(Account menu)</span>
-      </button>
-
-      {open && (
-        <div id={panelId} role="dialog" aria-label="Account menu" className="popover">
+      {(close) => (
+        <>
           <div className="ruled gap-below-sm">
             <div className="item-title">{displayName}</div>
             {roleLabel && <div className="muted small-text">{roleLabel}</div>}
           </div>
 
           <div className="stack-sm">
-            <a className="menu-item" href="/app/my-account" onClick={go('my-account')}>
+            <a className="menu-item" href="/app/my-account" onClick={go('my-account', close)}>
               <ServiceIcon id="account" size={16} />
               <span>My Account</span>
             </a>
             {accountLinksFor(me).map((link) => (
-              <a key={link.section} className="menu-item" href={`/app/${link.section}`} onClick={go(link.section)}>
+              <a key={link.section} className="menu-item" href={`/app/${link.section}`} onClick={go(link.section, close)}>
                 <ServiceIcon id={link.icon} size={16} />
                 <span>{link.label}</span>
               </a>
             ))}
             {inWorkspace ? (
               <>
-                <a className="menu-item" href="/app/help" onClick={go('help')}>
+                <a className="menu-item" href="/app/help" onClick={go('help', close)}>
                   <ServiceIcon id="help" size={16} />
                   <span>Help &amp; Docs</span>
                 </a>
-                <a className="menu-item" href="/" onClick={() => setOpen(false)}>
+                <a className="menu-item" href="/" onClick={close}>
                   <ServiceIcon id="pages" size={16} />
                   <span>View Public Website</span>
                 </a>
               </>
             ) : (
               <>
-                <a className="menu-item" href="/app" onClick={() => setOpen(false)}>
+                <a className="menu-item" href="/app" onClick={close}>
                   <ServiceIcon id="workspace" size={16} />
                   <span>{me.has_workspace ? 'Staff Workspace' : 'My Workspace'}</span>
                 </a>
-                <a className="menu-item" href="/help" onClick={() => setOpen(false)}>
+                <a className="menu-item" href="/help" onClick={close}>
                   <ServiceIcon id="help" size={16} />
                   <span>Help</span>
                 </a>
@@ -198,7 +155,7 @@ export default function AccountMenu({
               <button
                 type="button"
                 className="menu-item"
-                onClick={run(onChangePassword)}
+                onClick={() => { close(); onChangePassword(); }}
               >
                 Change Password
               </button>
@@ -207,14 +164,14 @@ export default function AccountMenu({
               <button
                 type="button"
                 className="menu-item danger"
-                onClick={run(onSignOut)}
+                onClick={() => { close(); onSignOut(); }}
               >
                 Sign Out
               </button>
             )}
           </div>
-        </div>
+        </>
       )}
-    </div>
+    </Popover>
   );
 }

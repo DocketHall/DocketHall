@@ -54,6 +54,8 @@ def _read_app():
                         names[alias.asname or alias.name] = inside.relative_to(APP).as_posix()
                     elif module.is_file():
                         names[alias.asname or alias.name] = f"{module.relative_to(APP).as_posix()}:{alias.name}"
+                    elif (folder / "__init__.py").is_file():
+                        names[alias.asname or alias.name] = f"{(folder / '__init__.py').relative_to(APP).as_posix()}:{alias.name}"
         found.update({f"{name}:{node.name}": (node, names) for node in here})
         names_of[name] = names
     return found, names_of
@@ -126,6 +128,13 @@ def takes(function: str) -> set[str]:
             names |= fields
             waiting += bases
     return names
+
+
+def name_of(function) -> str:
+    """The name here of a function that was imported."""
+    module = function.__module__.removeprefix("app.").replace(".", "/")
+    file = f"{module}.py" if (APP / f"{module}.py").is_file() else f"{module}/__init__.py"
+    return f"{file}:{function.__name__}"
 
 
 def functions() -> dict[str, _Function]:

@@ -1,5 +1,5 @@
 {
- "about": "The failure conditions of the Matterhorn Protocol 1.1, and how each is tested for the PDFs DocketHall makes. scripts/matterhorn.py reads this.",
+ "about": "The failure conditions of the Matterhorn Protocol 1.1, and how each is tested for the PDFs DocketHall makes. e2e/a11y/tools/matterhorn.py reads this.",
  "source": {
   "title": "Matterhorn Protocol 1.1, PDF/UA-1 Failure Conditions",
   "copyright": "© 2021 PDF Association",

@@ -21,8 +21,8 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 
 from app.auth.roles import has_permission
-from app.module_parts import AccountItem, OpenCase
-from app.offers import Offer
+from app.registry.module_parts import AccountItem, OpenCase
+from app.registry.offers import Offer
 
 PLOT = "Rose Lane"
 counted = []
@@ -30,7 +30,7 @@ counted = []
 
 @dataclass(frozen=True)
 class PlotNames(Offer):
-    """What this module offers to others. A real one is in app/offers.py, so that they need not import the module."""
+    """What this module offers to others. A real one is in app/registry/offers.py, so that they need not import the module."""
 
     names: Callable[[], list[str]]
 

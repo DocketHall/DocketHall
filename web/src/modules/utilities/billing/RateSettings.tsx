@@ -8,17 +8,19 @@
  */
 
 import { useEffect, useId, useRef } from 'react';
+import { useWatch } from 'react-hook-form';
 import { blankOutsideRates } from './constants.js';
 import type { ReactNode, Ref } from 'react';
-import type { RateValues, UtilitySettings } from '../types.js';
+import type { AppForm } from '../../../core/form.js';
+import type { FixedCharge } from '../types.js';
+import type { RatesFields } from './constants.js';
 
 /** One whole set of rates. `prefix` keeps the field names of the two sets apart. */
-function RateCard<R extends RateValues>({ title, intro = null, prefix = '', rates, onChange, headingRef = undefined, children = null }: {
+function RateCard({ form, title, intro = null, prefix = '', headingRef = undefined, children = null }: {
+  form: AppForm<RatesFields>;
   title: string;
   intro?: ReactNode;
-  prefix?: string;
-  rates: R;
-  onChange: (rates: R) => void;
+  prefix?: '' | 'outside_';
   headingRef?: Ref<HTMLHeadingElement>;
   children?: ReactNode;
 }) {
@@ -28,85 +30,83 @@ function RateCard<R extends RateValues>({ title, intro = null, prefix = '', rate
       <h2 id={titleId} ref={headingRef} tabIndex={headingRef ? -1 : undefined} className="card-title">{title}</h2>
       {intro}
       <div className="card-grid">
-        <label className="field"><span>Water Rate ($ per divisor)</span><input name={`${prefix}water_rate_per_unit`} type="number" step="0.0001" value={rates.water_rate_per_unit} onChange={(e) => onChange({ ...rates, water_rate_per_unit: e.target.value })} /></label>
-        <label className="field"><span>Water Unit Divisor</span><input name={`${prefix}water_unit_divisor`} type="number" step="1" value={rates.water_unit_divisor} onChange={(e) => onChange({ ...rates, water_unit_divisor: e.target.value })} /></label>
-        <label className="field"><span>Water Minimum Charge ($)</span><input name={`${prefix}water_min_charge`} type="number" step="0.01" value={rates.water_min_charge} onChange={(e) => onChange({ ...rates, water_min_charge: e.target.value })} /></label>
-        <label className="field"><span>Sewer Rate ($ per divisor)</span><input name={`${prefix}sewer_rate_per_unit`} type="number" step="0.0001" value={rates.sewer_rate_per_unit} onChange={(e) => onChange({ ...rates, sewer_rate_per_unit: e.target.value })} /></label>
-        <label className="field"><span>Sewer Unit Divisor</span><input name={`${prefix}sewer_unit_divisor`} type="number" step="1" value={rates.sewer_unit_divisor} onChange={(e) => onChange({ ...rates, sewer_unit_divisor: e.target.value })} /></label>
-        <label className="field"><span>Sewer Min Charge ($)</span><input name={`${prefix}sewer_min_charge`} type="number" step="0.01" value={rates.sewer_min_charge} onChange={(e) => onChange({ ...rates, sewer_min_charge: e.target.value })} /></label>
+        <label className="field"><span>Water Rate ($ per divisor)</span><input type="number" step="0.0001" {...form.register(`${prefix}water_rate_per_unit`)} /></label>
+        <label className="field"><span>Water Unit Divisor</span><input type="number" step="1" {...form.register(`${prefix}water_unit_divisor`)} /></label>
+        <label className="field"><span>Water Minimum Charge ($)</span><input type="number" step="0.01" {...form.register(`${prefix}water_min_charge`)} /></label>
+        <label className="field"><span>Sewer Rate ($ per divisor)</span><input type="number" step="0.0001" {...form.register(`${prefix}sewer_rate_per_unit`)} /></label>
+        <label className="field"><span>Sewer Unit Divisor</span><input type="number" step="1" {...form.register(`${prefix}sewer_unit_divisor`)} /></label>
+        <label className="field"><span>Sewer Min Charge ($)</span><input type="number" step="0.01" {...form.register(`${prefix}sewer_min_charge`)} /></label>
         {children}
       </div>
       <div className="stack-sm">
         <p className="flush">Usage with a rate and a minimum of $0 stops the billing, so that nobody is billed too little by mistake.</p>
-        <label className="check-option"><input type="checkbox" name={`${prefix}water_zero_ok`} checked={Boolean(rates.water_zero_ok)} onChange={(e) => onChange({ ...rates, water_zero_ok: e.target.checked })} /> A $0 water charge is correct</label>
-        <label className="check-option"><input type="checkbox" name={`${prefix}sewer_zero_ok`} checked={Boolean(rates.sewer_zero_ok)} onChange={(e) => onChange({ ...rates, sewer_zero_ok: e.target.checked })} /> A $0 sewer charge is correct</label>
+        <label className="check-option"><input type="checkbox" {...form.register(`${prefix}water_zero_ok`)} /> A $0 water charge is correct</label>
+        <label className="check-option"><input type="checkbox" {...form.register(`${prefix}sewer_zero_ok`)} /> A $0 sewer charge is correct</label>
       </div>
 
-      <div>
-        <div className="between gap-below-sm">
-          <h3 className="plain-heading">Fixed Charges &amp; Surcharges</h3>
-          <button
-            type="button"
-            className="btn sm"
-            onClick={() => onChange({ ...rates, fixed_charges: [...(rates.fixed_charges || []), { label: '', amount: 0 }] })}
-          >
-            + Add Charge
-          </button>
-        </div>
-        {(rates.fixed_charges || []).map((fc, idx) => (
-          <div key={idx} className="actions gap-below-sm">
-            <label className="labelled-field field-main">
-              <span>Charge Description</span>
-              <input aria-label="Charge Description (e.g. STATE SURCHARGE)"
-                placeholder="Charge Description (e.g. STATE SURCHARGE)"
-                value={fc.label}
-                onChange={(e) => {
-                  const next = [...rates.fixed_charges];
-                  next[idx] = { ...next[idx], label: e.target.value };
-                  onChange({ ...rates, fixed_charges: next });
-                }}
-              />
-            </label>
-            <label className="labelled-field">
-              <span>Amount</span>
-              <input aria-label="Amount"
-                type="number"
-                step="0.01"
-                placeholder="Amount"
-                value={fc.amount}
-                onChange={(e) => {
-                  const next = [...rates.fixed_charges];
-                  next[idx] = { ...next[idx], amount: e.target.value };
-                  onChange({ ...rates, fixed_charges: next });
-                }}
-              />
-            </label>
-            <button
-              type="button"
-              className="btn sm"
-              aria-label={`Remove fixed charge ${fc.label || idx + 1}`}
-              onClick={() => onChange({ ...rates, fixed_charges: rates.fixed_charges.filter((_, i) => i !== idx) })}
-            >
-              Remove
-            </button>
-          </div>
-        ))}
-      </div>
+      <FixedCharges form={form} name={`${prefix}fixed_charges`} />
     </div>
   );
 }
 
-function OutsideRates({ settings, setSettings }: {
-  settings: UtilitySettings;
-  setSettings: (settings: UtilitySettings) => void;
-}) {
+function FixedCharges({ form, name }: { form: AppForm<RatesFields>; name: 'fixed_charges' | 'outside_fixed_charges' }) {
+  const charges = useWatch({ control: form.control, name });
+  const change = (at: number, changed: Partial<Record<keyof FixedCharge, string>>) => (
+    // An amount is text while it is typed; settingsPayload makes it a number.
+    form.set(name, charges.map((charge, i) => (i === at ? { ...charge, ...changed } : charge)))
+  );
+  return (
+    <div>
+      <div className="between gap-below-sm">
+        <h3 className="plain-heading">Fixed Charges &amp; Surcharges</h3>
+        <button type="button" className="btn sm" onClick={() => form.set(name, [...charges, { label: '', amount: 0 }])}>
+          + Add Charge
+        </button>
+      </div>
+      {charges.map((fc, idx) => (
+        <div key={idx} className="actions gap-below-sm">
+          <label className="labelled-field field-main">
+            <span>Charge Description</span>
+            <input aria-label="Charge Description (e.g. STATE SURCHARGE)"
+              placeholder="Charge Description (e.g. STATE SURCHARGE)"
+              value={fc.label}
+              onChange={(e) => change(idx, { label: e.target.value })}
+            />
+          </label>
+          <label className="labelled-field">
+            <span>Amount</span>
+            <input aria-label="Amount"
+              type="number"
+              step="0.01"
+              placeholder="Amount"
+              value={fc.amount}
+              onChange={(e) => change(idx, { amount: e.target.value })}
+            />
+          </label>
+          <button
+            type="button"
+            className="btn sm"
+            aria-label={`Remove fixed charge ${fc.label || idx + 1}`}
+            onClick={() => form.set(name, charges.filter((_, i) => i !== idx))}
+          >
+            Remove
+          </button>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function OutsideRates({ form }: { form: AppForm<RatesFields> }) {
   const headingRef = useRef<HTMLHeadingElement | null>(null);
   const switched = useRef(false);
-  const entered = Boolean(settings.outside_rates);
-  const change = (rates: RateValues | null) => setSettings({ ...settings, outside_rates: rates });
-  const switchTo = (rates: RateValues | null) => {
+  const entered = useWatch({ control: form.control, name: 'outside_entered' });
+  /** The rates start blank each time, and none are left behind. */
+  const switchTo = (next: boolean) => {
     switched.current = true;
-    change(rates);
+    const blank = blankOutsideRates(form.getValues());
+    for (const name of Object.keys(blank) as (keyof typeof blank)[]) form.set(name, blank[name]);
+    form.set('outside_entered', next);
   };
   // The button that was pressed is gone, so focus goes to the card's heading.
   useEffect(() => {
@@ -121,37 +121,33 @@ function OutsideRates({ settings, setSettings }: {
           No separate rates are entered. Until they are, accounts marked <strong>Outside the city</strong> cannot
           be billed from meter readings. They are never billed at the regular rates instead.
         </p>
-        <button type="button" className="btn" onClick={() => switchTo(blankOutsideRates(settings))}>+ Enter Outside Rates</button>
+        <button type="button" className="btn" onClick={() => switchTo(true)}>+ Enter Outside Rates</button>
       </div>
     );
   }
   return (
     <RateCard
+      form={form}
       title="Rates Outside the City"
       intro={(
         <div className="between">
           <p className="muted">Accounts marked Outside the city are charged only these rates. Fill in every one that applies, including fixed charges.</p>
-          <button type="button" className="btn sm" onClick={() => switchTo(null)}>Remove Outside Rates</button>
+          <button type="button" className="btn sm" onClick={() => switchTo(false)}>Remove Outside Rates</button>
         </div>
       )}
       prefix="outside_"
       headingRef={headingRef}
-      rates={settings.outside_rates!} // `entered` says they are there
-      onChange={change}
     />
   );
 }
 
-export default function RateSettings({ settings, setSettings }: {
-  settings: UtilitySettings;
-  setSettings: (settings: UtilitySettings) => void;
-}) {
+export default function RateSettings({ form }: { form: AppForm<RatesFields> }) {
   return (
     <>
-      <RateCard title="Water & Sewer Rates" rates={settings} onChange={setSettings}>
-        <label className="field"><span>Default GL Account</span><input name="gl_account_code" value={settings.gl_account_code} onChange={(e) => setSettings({ ...settings, gl_account_code: e.target.value })} /></label>
+      <RateCard form={form} title="Water & Sewer Rates">
+        <label className="field"><span>Default GL Account</span><input {...form.register('gl_account_code')} /></label>
       </RateCard>
-      <OutsideRates settings={settings} setSettings={setSettings} />
+      <OutsideRates form={form} />
     </>
   );
 }

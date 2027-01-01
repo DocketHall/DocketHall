@@ -19,33 +19,33 @@ import React from 'react';
 import { render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import FileCheckNote from '../FileCheckNote.jsx';
-import { api } from '../api.js';
 
-vi.mock('../api.js', async (importOriginal) => ({ ...(await importOriginal()), api: vi.fn() }));
+const mockApi = vi.fn();
+vi.mock('../api.js', async (importOriginal) => ({ ...(await importOriginal()), api: (await import('../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
-beforeEach(() => { vi.mocked(api).mockReset(); });
+beforeEach(() => { mockApi.mockReset(); });
 
 describe('FileCheckNote', () => {
   it('warns staff what is wrong with a file, and asks about it once', async () => {
-    vi.mocked(api).mockResolvedValue({ problems: ['It has no tags.'] });
-    const note = <FileCheckNote url="/api/one/accessibility" name="plan.pdf" />;
+    mockApi.mockResolvedValue({ problems: ['It has no tags.'] });
+    const note = <FileCheckNote url="/api/records/files/1/accessibility" name="plan.pdf" />;
     const { unmount } = render(note);
     expect(await screen.findByText('It has no tags.')).toBeInTheDocument();
     expect(screen.getByText('Accessibility warning')).toBeInTheDocument();
     unmount();
     render(note);
     expect(await screen.findByText('It has no tags.')).toBeInTheDocument();
-    expect(api).toHaveBeenCalledTimes(1);
+    expect(mockApi).toHaveBeenCalledTimes(1);
   });
 
   it('does not ask about a picture', () => {
-    render(<FileCheckNote url="/api/two/accessibility" name="yard.jpg" />);
-    expect(api).not.toHaveBeenCalled();
+    render(<FileCheckNote url="/api/records/files/2/accessibility" name="yard.jpg" />);
+    expect(mockApi).not.toHaveBeenCalled();
   });
 
   it('says so when a file could not be checked', async () => {
-    vi.mocked(api).mockRejectedValue(new Error('busy'));
-    render(<FileCheckNote url="/api/three/accessibility" name="plan.pdf" />);
+    mockApi.mockRejectedValue(new Error('busy'));
+    render(<FileCheckNote url="/api/records/files/3/accessibility" name="plan.pdf" />);
     await waitFor(() => expect(screen.getByText('plan.pdf could not be checked for accessibility.')).toBeInTheDocument());
   });
 });

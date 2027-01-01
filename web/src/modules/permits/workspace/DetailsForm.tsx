@@ -16,72 +16,81 @@
  */
 
 
-import React from 'react';
 import Field from '../../../core/Field.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
-import FormError from '../../../core/FormError.jsx';
-import { api } from '../../../core/api.js';
-import type { Dispatch, SetStateAction } from 'react';
-import type { PermitDetail, RecordForm, ShowToast, RegisteredContractor } from '../detailTypes.js';
-import type { DetailsValues } from './usePermitForms.js';
+import Form from '../../../core/Form.jsx';
+import type { AppForm } from '../../../core/form.js';
+import type { PermitDetail, RegisteredContractor } from '../detailTypes.js';
 import { EMAIL_LENGTH, PHONE_LENGTH } from '../../../core/contactLimits.js';
 
 const FIELD_IDS = { applicant_name: 'permitdetailworkspace-applicant-name', applicant_email: 'permitdetailworkspace-email', applicant_phone: 'permitdetailworkspace-phone', property_address: 'permitdetailworkspace-permit-permit-kind-annual-li', building_name: 'permitdetailworkspace-permit-permit-kind-annual-li-2', suite_name: 'permitdetailworkspace-permit-permit-kind-annual-li-3', parcel_id: 'permitdetailworkspace-parcel-id', owner_name: 'permitdetailworkspace-owner-name', contractor_id: 'permitdetailworkspace-registered-contractor', contractor_name: 'permitdetailworkspace-contractor-name', contractor_license: 'permitdetailworkspace-contractor-license', estimated_value: 'permitdetailworkspace-estimated-value', project_name: 'permitdetailworkspace-project-name', project_description: 'permitdetailworkspace-permit-permit-kind-annual-li-4' };
 
-interface Values {
-  details: DetailsValues; setDetails: Dispatch<SetStateAction<DetailsValues>>;
-}
+export const detailsOf = (permit: PermitDetail) => ({
+  applicant_name: permit.applicant_name || '',
+  applicant_email: permit.applicant_email || '',
+  applicant_phone: permit.applicant_phone || '',
+  property_address: permit.property_address || '',
+  building_name: permit.building_name || '',
+  suite_name: permit.suite_name || '',
+  parcel_id: permit.parcel_id || '',
+  owner_name: permit.owner_name || '',
+  contractor_id: permit.contractor_id ? String(permit.contractor_id) : '',
+  contractor_name: permit.contractor_name || '',
+  contractor_license: permit.contractor_license || '',
+  estimated_value: permit.estimated_value || '',
+  project_description: permit.project_description || '',
+  project_name: permit.project_name || '',
+});
 
-function ApplicantFields({ permit, details, setDetails }: Values & { permit: PermitDetail }) {
+type DetailsValues = ReturnType<typeof detailsOf>;
+interface Values { form: AppForm<DetailsValues> }
+
+function ApplicantFields({ permit, form }: Values & { permit: PermitDetail }) {
   return (
     <>
       <Field label="Applicant Name" required>
-        <input id="permitdetailworkspace-applicant-name" value={details.applicant_name} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, applicant_name: value })); }} />
+        <input id="permitdetailworkspace-applicant-name" {...form.register('applicant_name')} />
       </Field>
       <div className="row">
         <div className="field field-grow">
           <label htmlFor="permitdetailworkspace-email">Email</label>
-          <input id="permitdetailworkspace-email" type="email" maxLength={EMAIL_LENGTH} autoComplete="email" value={details.applicant_email} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, applicant_email: value })); }} />
+          <input id="permitdetailworkspace-email" type="email" maxLength={EMAIL_LENGTH} autoComplete="email" {...form.register('applicant_email')} />
         </div>
         <div className="field field-grow">
           <label htmlFor="permitdetailworkspace-phone">Phone</label>
-          <input id="permitdetailworkspace-phone" type="tel" autoComplete="off" maxLength={PHONE_LENGTH} value={details.applicant_phone} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, applicant_phone: value })); }} />
+          <input id="permitdetailworkspace-phone" type="tel" autoComplete="off" maxLength={PHONE_LENGTH} {...form.register('applicant_phone')} />
         </div>
       </div>
       <div className="field">
         <label htmlFor="permitdetailworkspace-permit-permit-kind-annual-li">{permit.permit_kind === 'annual_license' ? 'Location / Rack / Resident Address' : 'Land Address'}</label>
-        <input id="permitdetailworkspace-permit-permit-kind-annual-li" value={details.property_address} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, property_address: value })); }} />
+        <input id="permitdetailworkspace-permit-permit-kind-annual-li" {...form.register('property_address')} />
       </div>
       <div className="row">
         <div className="field field-grow">
           <label htmlFor="permitdetailworkspace-permit-permit-kind-annual-li-2">{permit.permit_kind === 'annual_license' ? 'Beach / Zone' : 'Building Name'}</label>
-          <input id="permitdetailworkspace-permit-permit-kind-annual-li-2" value={details.building_name} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, building_name: value })); }} />
+          <input id="permitdetailworkspace-permit-permit-kind-annual-li-2" {...form.register('building_name')} />
         </div>
         <div className="field field-grow">
           <label htmlFor="permitdetailworkspace-permit-permit-kind-annual-li-3">{permit.permit_kind === 'annual_license' ? 'Rack / Slot / Tag #' : 'Suite / Unit ID'}</label>
-          <input id="permitdetailworkspace-permit-permit-kind-annual-li-3" value={details.suite_name} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, suite_name: value })); }} />
+          <input id="permitdetailworkspace-permit-permit-kind-annual-li-3" {...form.register('suite_name')} />
         </div>
       </div>
     </>
   );
 }
 
-function ContractorSelect({ registeredContractors, details, setDetails }: Values & { registeredContractors: RegisteredContractor[] }) {
+function ContractorSelect({ registeredContractors, form }: Values & { registeredContractors: RegisteredContractor[] }) {
   return (
     <div className="field">
       <label htmlFor="permitdetailworkspace-registered-contractor">Registered Contractor</label>
       <select id="permitdetailworkspace-registered-contractor"
-        value={details.contractor_id}
-        onChange={(e) => {
-          const val = e.target.value;
-          const match = registeredContractors.find((c) => String(c.id) === val);
-          setDetails((d) => ({
-            ...d,
-            contractor_id: val,
-            contractor_name: match ? (match.business_name || d.contractor_name) : d.contractor_name,
-            contractor_license: match ? (match.license_number || d.contractor_license) : d.contractor_license,
-          }));
-        }}
+        {...form.register('contractor_id', {
+          onChange: (e) => {
+            const match = registeredContractors.find((c) => String(c.id) === e.target.value);
+            if (match?.business_name) form.set('contractor_name', match.business_name);
+            if (match?.license_number) form.set('contractor_license', match.license_number);
+          },
+        })}
       >
         <option value="">— Manual / Unlinked —</option>
         {registeredContractors.map((c) => (
@@ -94,106 +103,58 @@ function ContractorSelect({ registeredContractors, details, setDetails }: Values
   );
 }
 
-function PropertyFields({ details, setDetails, registeredContractors }: Values & { registeredContractors: RegisteredContractor[] }) {
+function PropertyFields({ form, registeredContractors }: Values & { registeredContractors: RegisteredContractor[] }) {
   return (
     <>
       <div className="row">
         <div className="field field-grow">
           <label htmlFor="permitdetailworkspace-parcel-id">Parcel ID</label>
-          <input id="permitdetailworkspace-parcel-id" value={details.parcel_id} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, parcel_id: value })); }} />
+          <input id="permitdetailworkspace-parcel-id" {...form.register('parcel_id')} />
         </div>
         <div className="field field-grow">
           <label htmlFor="permitdetailworkspace-owner-name">Owner Name</label>
-          <input id="permitdetailworkspace-owner-name" value={details.owner_name} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, owner_name: value })); }} />
+          <input id="permitdetailworkspace-owner-name" {...form.register('owner_name')} />
         </div>
       </div>
       {registeredContractors.length > 0 && (
-        <ContractorSelect registeredContractors={registeredContractors} details={details} setDetails={setDetails} />
+        <ContractorSelect registeredContractors={registeredContractors} form={form} />
       )}
       <div className="row">
         <div className="field field-grow">
           <label htmlFor="permitdetailworkspace-contractor-name">Contractor Name</label>
-          <input id="permitdetailworkspace-contractor-name" value={details.contractor_name} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, contractor_name: value })); }} />
+          <input id="permitdetailworkspace-contractor-name" {...form.register('contractor_name')} />
         </div>
         <div className="field field-grow">
           <label htmlFor="permitdetailworkspace-contractor-license">Contractor License #</label>
-          <input id="permitdetailworkspace-contractor-license" value={details.contractor_license} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, contractor_license: value })); }} />
+          <input id="permitdetailworkspace-contractor-license" {...form.register('contractor_license')} />
         </div>
       </div>
       <div className="field">
         <label htmlFor="permitdetailworkspace-estimated-value">Estimated Value</label>
-        <input id="permitdetailworkspace-estimated-value" inputMode="decimal" placeholder="e.g. $15,000" value={details.estimated_value} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, estimated_value: value })); }} />
+        <input id="permitdetailworkspace-estimated-value" inputMode="decimal" placeholder="e.g. $15,000" {...form.register('estimated_value')} />
       </div>
     </>
   );
 }
 
-interface Details {
-  permit: PermitDetail;
-  detailsForm: RecordForm<DetailsValues>;
-  detailsError: unknown;
-  setDetailsError: (error: unknown) => void;
-  setEditingDetails: (editing: boolean) => void;
-  registeredContractors: RegisteredContractor[];
-  busy: boolean;
-  setBusy: (busy: boolean) => void;
-  onUpdated: (permit: PermitDetail) => void;
-  showToast: ShowToast;
-}
-
-async function saveDetails({ permit, detailsForm, setDetailsError, setEditingDetails, setBusy, onUpdated, showToast }: Details) {
-  setDetailsError(null);
-  const changed: Record<string, unknown> = detailsForm.changes();
-  if (!Object.keys(changed).length) {
-    setEditingDetails(false);
-    return;
-  }
-  if ('contractor_id' in changed) changed.contractor_id = Number(changed.contractor_id) || 0;
-  setBusy(true);
-  try {
-    const updated = await api<PermitDetail>(`/api/permits/${permit.id}`, {
-      method: 'PATCH',
-      body: JSON.stringify(changed),
-      opened: detailsForm.opened(),
-    });
-    detailsForm.markSaved();
-    showToast(`Saved details for ${permit.permit_number}`, 'ok');
-    setEditingDetails(false);
-    onUpdated(updated);
-  } catch (err) {
-    setDetailsError(err);
-  } finally {
-    setBusy(false);
-  }
-}
-
-export default function DetailsForm(props: Details) {
-  const { permit, detailsForm, detailsError, registeredContractors, busy } = props;
-  const { form: details, setForm: setDetails } = detailsForm;
+export default function DetailsForm({ permit, form, registeredContractors }: Values & { permit: PermitDetail; registeredContractors: RegisteredContractor[] }) {
   return (
-    <form
-      className="stack"
-      onSubmit={(e) => {
-        e.preventDefault();
-        saveDetails(props);
-      }}
-    >
-      <FormError error={detailsError} fields={FIELD_IDS} />
-      <ApplicantFields permit={permit} details={details} setDetails={setDetails} />
+    <Form of={form} fields={FIELD_IDS} className="stack">
+      <ApplicantFields permit={permit} form={form} />
       {permit.permit_kind !== 'annual_license' && (
-        <PropertyFields details={details} setDetails={setDetails} registeredContractors={registeredContractors} />
+        <PropertyFields form={form} registeredContractors={registeredContractors} />
       )}
       <div className="field">
         <label htmlFor="permitdetailworkspace-project-name">Project Name</label>
-        <input id="permitdetailworkspace-project-name" value={details.project_name} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, project_name: value })); }} />
+        <input id="permitdetailworkspace-project-name" {...form.register('project_name')} />
       </div>
       <div className="field">
         <label htmlFor="permitdetailworkspace-permit-permit-kind-annual-li-4">{permit.permit_kind === 'annual_license' ? 'Vessel / Item Details' : 'Project Description'}</label>
-        <textarea id="permitdetailworkspace-permit-permit-kind-annual-li-4" rows={3} value={details.project_description} onChange={(e) => { const { value } = e.target; setDetails(d => ({ ...d, project_description: value })); }} />
+        <textarea id="permitdetailworkspace-permit-permit-kind-annual-li-4" rows={3} {...form.register('project_description')} />
       </div>
       <div className="actions">
-        <BusyButton type="submit" className="btn sm primary" busy={busy}>Save Details</BusyButton>
+        <BusyButton type="submit" className="btn sm primary" busy={form.busy}>Save Details</BusyButton>
       </div>
-    </form>
+    </Form>
   );
 }

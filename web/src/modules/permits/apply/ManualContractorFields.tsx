@@ -15,44 +15,29 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
 import Field from '../../../core/Field.jsx';
-import { api } from '../../../core/api.js';
-import type { MutableRefObject } from 'react';
 import type { ContractorCheck } from '../detailTypes.js';
-import type { ApplicationForm } from './useApplicationFields.js';
+import type { ApplicationForm } from './application.js';
 import type { Labels } from './applicationLabels.js';
 
-export default function ManualContractorFields({ form, isReq, labels, seqRef, contractorsOn }: {
-  form: ApplicationForm; isReq: (field: string) => boolean; labels: Labels; seqRef: MutableRefObject<number>; contractorsOn: boolean;
+export default function ManualContractorFields({ form, isReq, labels, canPick, contractorCheck, onLicenseLeft }: {
+  form: ApplicationForm; isReq: (field: string) => boolean; labels: Labels;
+  /** The city has a list to choose from. */
+  canPick: boolean;
+  contractorCheck: ContractorCheck | null; onLicenseLeft: (license: string) => void;
 }) {
-  const {
-    contractorName, contractorLicense, contractorCheck, registeredContractors,
-    setContractorId, setContractorName, setContractorLicense, setContractorCheck, setManualContractor,
-  } = form;
-
-  const checkLicense = async (value: string) => {
-    const typed = value.trim();
-    if (!typed) return;
-    const seq = ++seqRef.current;
-    const res = contractorsOn && await api<ContractorCheck>(`/api/permits/contractors/check?license=${encodeURIComponent(typed)}`).catch(() => null);
-    if (seq === seqRef.current) setContractorCheck(res || null);
-  };
-
   return (
     <>
-      {registeredContractors.length > 0 && (
+      {canPick && (
         <div>
           <button
             type="button"
             className="link-btn"
-           
             onClick={() => {
-              setManualContractor(false);
-              setContractorId('');
-              setContractorName('');
-              setContractorLicense('');
-              setContractorCheck(null);
+              form.set('manual_contractor', false);
+              form.set('contractor_id', '');
+              form.set('contractor_name', '');
+              form.set('contractor_license', '');
             }}
           >
             &larr; Pick from registered contractors
@@ -61,21 +46,14 @@ export default function ManualContractorFields({ form, isReq, labels, seqRef, co
       )}
       <div className="field-row">
         <Field label={isReq('contractor_name') ? labels.contractor_name : `${labels.contractor_name} (if applicable)`} required={isReq('contractor_name')}>
-          <input id="perm-contractor" name="contractor_name" maxLength={500} value={contractorName} onChange={(e) => setContractorName(e.target.value)} />
+          <input id="perm-contractor" maxLength={500} {...form.register('contractor_name')} />
         </Field>
         <Field label={labels.contractor_license} required={isReq('contractor_license')}>
           <input
             id="perm-license"
-            name="contractor_license"
             maxLength={500}
             placeholder="e.g. MN-GC-40821"
-            value={contractorLicense}
-            onChange={(e) => {
-              seqRef.current += 1;
-              setContractorCheck(null);
-              setContractorLicense(e.target.value);
-            }}
-            onBlur={(e) => checkLicense(e.target.value)}
+            {...form.register('contractor_license', { onBlur: (e) => onLicenseLeft(e.target.value) })}
           />
         </Field>
       </div>

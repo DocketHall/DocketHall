@@ -358,7 +358,7 @@ def test_due_date_counts_business_days():
 
 def test_request_emails_confirmation_and_result(admin_client, anon_client, monkeypatch):
     sent: list[tuple[list[str], str, str]] = []
-    monkeypatch.setattr("app.mail.send_direct_email", lambda to, s, b, **kw: sent.append((to, s, b)) or 1)
+    monkeypatch.setattr("app.messages.mail.send_direct_email", lambda to, s, b, **kw: sent.append((to, s, b)) or 1)
     email = f"resident-{uuid.uuid4().hex[:8]}@example.com"
     url = "/api/pdf/public/remediation-requests"
     res = anon_client.post(url, json={"document_title": "BUY THINGS AT evil.example", "requester_email": email})
@@ -398,7 +398,7 @@ def test_compliance_date_starts_as_april_2028(admin_client):
 
 def test_a_new_request_is_emailed_to_the_accessibility_contact(admin_client, anon_client, monkeypatch):
     sent: list[tuple[list[str], str, str, dict]] = []
-    monkeypatch.setattr("app.mail.send_direct_email", lambda to, s, b, **kw: sent.append((to, s, b, kw)) or 1)
+    monkeypatch.setattr("app.messages.mail.send_direct_email", lambda to, s, b, **kw: sent.append((to, s, b, kw)) or 1)
     set_policy(admin_client, contact_email="ada@city.example")
     try:
         res = anon_client.post(
@@ -415,8 +415,8 @@ def test_a_new_request_is_emailed_to_the_accessibility_contact(admin_client, ano
 
 def test_the_ready_email_links_to_the_published_web_version(admin_client, anon_client, monkeypatch):
     sent: list[str] = []
-    monkeypatch.setattr("app.mail.send_direct_email", lambda to, s, b, **kw: sent.append(b) or 1)
-    monkeypatch.setattr("app.mail.email_base_url", lambda: "https://city.example")
+    monkeypatch.setattr("app.messages.mail.send_direct_email", lambda to, s, b, **kw: sent.append(b) or 1)
+    monkeypatch.setattr("app.messages.mail.email_base_url", lambda: "https://city.example")
     record = agree(admin_client, "POST", "/api/records", json={"title": "Water rates", "category": "Report", "is_public": True}).json()["id"]
     try:
         res = agree(
@@ -580,7 +580,8 @@ class AccessibleVersionsTests(unittest.TestCase):
 
     def test_list_public_companions_filters_visibility_and_rejects_bad_type(self) -> None:
         from app.pdf_accessibility.public_routes import list_public_companions
-        from fastapi import HTTPException, Response
+        from fastapi import Response
+        from app.refusals import Refusal
 
         class _FakeCursor:
             def __init__(self, rows):
@@ -633,7 +634,7 @@ class AccessibleVersionsTests(unittest.TestCase):
         )
         self.assertEqual(resp.headers.get("Cache-Control"), "public, max-age=30")
 
-        with self.assertRaises(HTTPException) as ctx:
+        with self.assertRaises(Refusal) as ctx:
             list_public_companions(Response(), source_type="invalid_type")
         self.assertEqual(ctx.exception.status_code, 400)
 
@@ -656,9 +657,19 @@ def test_every_kind_of_stored_pdf_that_the_database_allows_has_its_features_rule
 
 def test_the_result_email_does_not_repeat_what_a_stranger_typed(admin_client, anon_client, monkeypatch):
     sent: list[str] = []
-    monkeypatch.setattr("app.mail.send_direct_email", lambda to, s, b, **kw: sent.append(s + b) or 1)
+    monkeypatch.setattr("app.messages.mail.send_direct_email", lambda to, s, b, **kw: sent.append(s + b) or 1)
     made = anon_client.post("/api/pdf/public/remediation-requests", json={
         "document_title": "Refund due at evil.example", "requester_email": f"victim-{uuid.uuid4().hex[:8]}@example.com"}).json()
     sent.clear()
     assert admin_client.patch(f"/api/pdf/remediation-requests/{made['id']}", json={"status": "declined"}).status_code == 200
     assert len(sent) == 1 and "evil.example" not in sent[0]
+
+
+def test_the_list_of_requests_says_when_there_are_more(admin_client, anon_client):
+    for title in ("Budget", "Minutes"):
+        asked = anon_client.post("/api/pdf/public/remediation-requests", json={"document_title": title, "requester_phone": "555-0100"})
+        assert asked.status_code < 300, asked.text
+    for query, more in (("limit=1", "true"), ("limit=1&offset=1", "false"), ("limit=1&status=declined", "false"),
+                        ("limit=1&status=open", "true")):
+        page = admin_client.get(f"/api/pdf/remediation-requests?{query}")
+        assert (len(page.json()["items"]), page.headers["X-Has-More"]) == (0 if "declined" in query else 1, more), query

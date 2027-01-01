@@ -23,10 +23,9 @@ import GalleryManagePage from '../GalleryManagePage.jsx';
 import { addressNow, backTo, goTo, itHasAnAddress } from '../../../test/editAddress.js';
 import { findRowAction } from '../../../test/rowMenu.js';
 import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
-import { watchUnsavedChanges } from '../../../core/unsavedChanges.js';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 describe('photos', () => {
   const album = (id, title) => ({ id, slug: `a${id}`, title, photo_count: 1, is_public: true, allow_likes: true });
@@ -55,6 +54,52 @@ describe('photos', () => {
     const [path, opts] = mockApi.mock.calls.find(([, o]) => o?.method === 'PATCH');
     expect(path).toBe('/api/gallery/photos/4');
     expect(JSON.parse(opts.body)).toEqual({ is_published: true });
+  });
+
+  it('keeps the details of a photo that is refused, and says what is missing', async () => {
+    render(<ToastProvider><GalleryManagePage /></ToastProvider>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Manage Photos: Parks' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit photo Dock' }));
+    const alt = screen.getByLabelText('Alt Text (required)');
+    fireEvent.change(alt, { target: { value: ' ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Photo' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Alternative (Alt) Text cannot be empty');
+    expect(alt).toBeInvalid();
+    expect(mockApi.mock.calls.some(([, o]) => o?.method)).toBe(false);
+
+    const answer = mockApi.getMockImplementation();
+    mockApi.mockImplementation(async (path, opts) => { if (opts?.method) throw new Error('Try later'); return answer(path, opts); });
+    fireEvent.change(alt, { target: { value: 'A long dock' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Photo' }));
+    expect(await screen.findByText('Try later')).toBeInTheDocument();
+    expect(alt).toHaveValue('A long dock');
+  });
+
+  it('uploads a picture with its details, and then empties the form', async () => {
+    let refuse = true;
+    const answer = mockApi.getMockImplementation();
+    mockApi.mockImplementation(async (path, opts) => { if (opts?.method && refuse) throw new Error('Too large'); return answer(path, opts); });
+    render(<ToastProvider><GalleryManagePage /></ToastProvider>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Manage Photos: Parks' }));
+    // A press would stop at the file box, which is empty to the test's browser even with a file.
+    const form = (await screen.findByRole('button', { name: '+ Upload Photo' })).closest('form');
+    fireEvent.submit(form);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Please choose an image file to upload');
+    const picture = new File(['x'], 'dock.png', { type: 'image/png' });
+    fireEvent.change(screen.getByLabelText('Image File (required)'), { target: { files: [picture] } });
+    fireEvent.change(screen.getByLabelText('Alternative (Alt) Text (required)'), { target: { value: ' A dock ' } });
+    fireEvent.click(screen.getByLabelText('Set as Album Cover'));
+    fireEvent.submit(form);
+    expect(await screen.findByText('Too large')).toBeInTheDocument();
+    expect(screen.getByLabelText('Alternative (Alt) Text (required)')).toHaveValue(' A dock ');
+
+    refuse = false;
+    fireEvent.submit(form);
+    await waitFor(() => expect(screen.getByLabelText('Alternative (Alt) Text (required)')).toHaveValue(''));
+    const [path, { body }] = mockApi.mock.calls.filter(([, o]) => o?.method === 'POST')[1];
+    expect(path).toBe('/api/gallery/albums/1/photos');
+    expect(Object.fromEntries(body)).toEqual({ file: picture, title: '', alt_text: 'A dock', caption: '', credit: '', is_published: 'true', set_as_cover: 'true' });
+    expect(screen.getByLabelText('Set as Album Cover')).not.toBeChecked();
   });
 
   it('does not keep one album\'s photos under another title', async () => {
@@ -101,16 +146,38 @@ describe('albums', () => {
     await waitFor(() => {
       expect(screen.getByText('Parks & Trails')).toBeInTheDocument();
     });
+    expect(await screen.findByRole('button', { name: 'Managing Photos: Parks & Trails' })).toBeInTheDocument();
+  });
+
+  it('saves only what was changed in an album, and keeps it when that is refused', async () => {
+    const parks = { id: 1, slug: 'parks', title: 'Parks', description: 'Green', sort_order: 2, photo_count: 0, is_public: true, allow_likes: true };
+    let refuse = true;
+    mockApi.mockImplementation(async (path, opts) => {
+      if (opts?.method && refuse) throw new Error('That title is taken');
+      return opts?.method ? parks : (path === '/api/gallery/albums' ? [parks] : []);
+    });
+    render(<GalleryManagePage />);
+    fireEvent.click(await findRowAction('Edit album Parks'));
+    fireEvent.change(screen.getByLabelText('Album Title (required)'), { target: { value: 'City parks' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Album' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('That title is taken');
+    expect(screen.getByLabelText('Album Title (required)')).toHaveValue('City parks');
+    refuse = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Save Album' }));
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Edit Album' })).toBeNull());
+    const [path, opts] = mockApi.mock.calls.filter(([, o]) => o?.method === 'PATCH')[1];
+    expect([path, JSON.parse(opts.body)]).toEqual(['/api/gallery/albums/1', { title: 'City parks' }]);
+    expect(opts.opened).toEqual(parks);
   });
 });
 
 describe('forms with an address', () => {
   const album = { id: 1, slug: 'parks', title: 'Parks', photo_count: 1, is_public: true, allow_likes: true };
-  const photo = { id: 4, title: 'Dock', alt_text: 'A dock', caption: '', credit: '', is_published: true, publish_at: null, expires_at: null, image_url: '/i' };
+  const photo = { id: 4, title: 'Dock', alt_text: 'A dock', caption: '', credit: '', is_published: true, publish_at: '2026-01-01T12:00:00Z', expires_at: null, image_url: '/i' };
   const show = () => {
     mockApi.mockReset();
     mockApi.mockImplementation(async (path) => (path === '/api/gallery/albums' ? [album] : [photo]));
-    render(<ToastProvider><ConfirmDialogHost /><main><GalleryManagePage initialAlbumId={location.pathname.endsWith('/1') ? 1 : undefined} /></main></ToastProvider>);
+    render(<ToastProvider><ConfirmDialogHost /><main><GalleryManagePage /></main></ToastProvider>);
   };
   const press = (name) => async () => fireEvent.click(await screen.findByRole('button', { name }));
   afterEach(() => goTo('/'));
@@ -134,26 +201,21 @@ describe('forms with an address', () => {
   });
 
   it('asks before a photo takes the place of an album with unsaved typing', async () => {
-    const stop = watchUnsavedChanges();
-    try {
-      goTo('/app/gallery-manage/1');
-      show();
-      fireEvent.click(await findRowAction('Edit album Parks'));
-      const title = screen.getByLabelText('Album Title (required)');
-      fireEvent.focusIn(title);
-      fireEvent.change(title, { target: { value: 'City parks' } });
-      await press('Edit photo Dock')();
-      fireEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
-      await waitFor(() => expect(screen.queryByRole('button', { name: 'Keep editing' })).toBeNull());
-      expect(title).toHaveValue('City parks');
-      expect(addressNow()).toBe('/app/gallery-manage/1?edit=album-1');
-      await press('Edit photo Dock')();
-      fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
-      expect(await screen.findByLabelText('Photo Name')).toHaveValue('Dock');
-      await waitFor(() => expect(screen.queryByRole('heading', { name: 'Edit Album' })).toBeNull());
-      expect(addressNow()).toBe('/app/gallery-manage/1?edit=photo-4');
-    } finally {
-      stop();
-    }
+    goTo('/app/gallery-manage/1');
+    show();
+    fireEvent.click(await findRowAction('Edit album Parks'));
+    const title = screen.getByLabelText('Album Title (required)');
+    fireEvent.focusIn(title);
+    fireEvent.change(title, { target: { value: 'City parks' } });
+    await press('Edit photo Dock')();
+    fireEvent.click(await screen.findByRole('button', { name: 'Keep editing' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Keep editing' })).toBeNull());
+    expect(title).toHaveValue('City parks');
+    expect(addressNow()).toBe('/app/gallery-manage/1?edit=album-1');
+    await press('Edit photo Dock')();
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
+    expect(await screen.findByLabelText('Photo Name')).toHaveValue('Dock');
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Edit Album' })).toBeNull());
+    expect(addressNow()).toBe('/app/gallery-manage/1?edit=photo-4');
   });
 });

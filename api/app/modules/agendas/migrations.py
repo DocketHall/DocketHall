@@ -38,4 +38,11 @@ MIGRATIONS: tuple[Migration, ...] = (
         ALTER TABLE agenda_items ADD COLUMN IF NOT EXISTS added_late_at TIMESTAMPTZ;
         """,
     ),
+    Migration(
+        version="0003",
+        name="document_template_kinds",
+        up="""
+        ALTER TABLE document_templates ADD CONSTRAINT document_templates_doc_kind_allowed CHECK (doc_kind IN ('resolution', 'ordinance', 'proclamation', 'memo'));
+        """,
+    ),
 )

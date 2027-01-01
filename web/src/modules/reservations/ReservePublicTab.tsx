@@ -3,8 +3,8 @@
  * Licensed under the GNU Affero General Public License v3.0+
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
-import { publicFetch } from '../../core/publicFetch.js';
+import React, { useEffect } from 'react';
+import { usePublicApi } from '../../core/usePublicApi.js';
 import { anyOf, useModuleRentals } from './moduleRentals.js';
 import { useCheckoutReturn } from '../../public/useCheckoutReturn.js';
 import PaymentConfigError from '../../public/PaymentConfigError.jsx';
@@ -17,16 +17,8 @@ const PAGE_TITLE = 'Reservations & Rentals';
 
 /** One kind of thing the city rents: its list, or null while loading or when it is switched off. */
 function useOffered<T, A>(on: boolean, url: string, pick: (answer: A) => T[] | undefined): Offered<T> {
-  const [state, setState] = useState<{ list: T[] | null; error: string }>({ list: null, error: '' });
-  const load = useCallback(() => {
-    if (!on) return;
-    setState({ list: null, error: '' });
-    publicFetch(url)
-      .then((d) => setState({ list: pick(d) || [], error: '' }))
-      .catch((err) => setState({ list: null, error: (err as Error).message }));
-  }, [on, url, pick]);
-  useEffect(() => { load(); }, [load]);
-  return { on, ...state, load, loading: on && !state.list && !state.error };
+  const { data, error, loading, reload } = usePublicApi<A>(on ? url : null);
+  return { on, list: data === undefined ? null : pick(data) || [], error, loading, load: reload };
 }
 
 const pickFacilities = (d?: { facilities?: RentedFacility[] }) => d?.facilities;

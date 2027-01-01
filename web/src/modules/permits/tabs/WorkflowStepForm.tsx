@@ -15,58 +15,41 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useState } from 'react';
 import Field from '../../../core/Field.jsx';
 import { api } from '../../../core/api.js';
+import { useAppForm } from '../../../core/form.js';
 import BusyButton from '../../../core/BusyButton.jsx';
-import FormError from '../../../core/FormError.jsx';
+import Form from '../../../core/Form.jsx';
 import type { PermitDetail, StaffUser } from '../detailTypes.js';
+import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
 /** Adds a review step to the permit. */
-export default function WorkflowStepForm({ permit, staffUsers, busy, setBusy, onUpdated }: {
-  permit: PermitDetail; staffUsers: StaffUser[]; busy: boolean; setBusy: (busy: boolean) => void; onUpdated: (permit: PermitDetail) => void;
+export default function WorkflowStepForm({ permit, staffUsers, onUpdated }: {
+  permit: PermitDetail; staffUsers: StaffUser[]; onUpdated: (permit: PermitDetail) => void;
 }) {
-  const [stepError, setStepError] = useState<unknown>(null);
-  const [wfName, setWfName] = useState('');
-  const [wfAssign, setWfAssign] = useState('');
+  const form = useAppForm({
+    values: { step_name: '', assigned_to: '' },
+    record: permit.id,
+    blankAfter: true,
+    send: ({ step_name, assigned_to }) => api<PermitDetailOut>(`/api/permits/${permit.id}/workflow`, {
+      method: 'POST',
+      body: JSON.stringify({
+        step_name: step_name.trim(),
+        department: staffUsers.find((u) => u.username === assigned_to)?.title || '',
+        assigned_to,
+      }),
+    }),
+    done: (updated) => onUpdated(updated),
+  });
 
   return (
-    <form
-      className="row entry-form"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        setStepError(null);
-        setBusy(true);
-        try {
-          const match = staffUsers.find((u) => u.username === wfAssign.trim());
-          const updated = await api<PermitDetail>(`/api/permits/${permit.id}/workflow`, {
-            method: 'POST',
-            body: JSON.stringify({
-              step_name: wfName.trim(),
-              department: match?.title || '',
-              assigned_to: wfAssign.trim(),
-            }),
-          });
-          setWfName('');
-          setWfAssign('');
-          onUpdated(updated);
-        } catch (err) {
-          setStepError(err);
-        } finally {
-          setBusy(false);
-        }
-      }}
-    >
-      <FormError error={stepError} />
+    <Form of={form} className="row entry-form">
       <Field label="Review Step" className="field-wide" required>
-        <input id="permitworkflowtab-review-step" placeholder="e.g. Zoning Review, Plan Check, Engineering" name="step_name" value={wfName} onChange={(e) => setWfName(e.target.value)} />
+        <input id="permitworkflowtab-review-step" placeholder="e.g. Zoning Review, Plan Check, Engineering" {...form.register('step_name')} />
       </Field>
       <div className="field field-grow">
         <label htmlFor="permitworkflowtab-assignee">Assignee</label>
-        <select id="permitworkflowtab-assignee"
-          name="assigned_to" value={wfAssign}
-          onChange={(e) => setWfAssign(e.target.value)}
-        >
+        <select id="permitworkflowtab-assignee" {...form.register('assigned_to')}>
           <option value="">Unassigned</option>
           {staffUsers.map((u) => (
             <option key={u.id} value={u.username}>
@@ -75,7 +58,7 @@ export default function WorkflowStepForm({ permit, staffUsers, busy, setBusy, on
           ))}
         </select>
       </div>
-      <BusyButton type="submit" className="btn sm primary" busy={busy}>Add Step</BusyButton>
-    </form>
+      <BusyButton type="submit" className="btn sm primary" busy={form.busy}>Add Step</BusyButton>
+    </Form>
   );
 }

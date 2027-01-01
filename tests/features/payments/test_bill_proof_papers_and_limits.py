@@ -15,7 +15,6 @@
 
 """What opens a bill to a stranger, what its papers say, how late fees are worked out, and import limits."""
 
-from decimal import Decimal
 
 import pytest
 
@@ -64,7 +63,7 @@ def statement(**meta):
 
 
 def test_the_late_amount_is_printed_only_with_both_a_due_date_and_an_amount():
-    from app.payments.bill_pdfs import _utility_statement_section_html
+    from app.modules.utilities.statement_pdfs import _utility_statement_section_html
 
     def late_line(**meta):
         return "if paid after Due Date" in _utility_statement_section_html(statement(**meta))
@@ -80,13 +79,13 @@ def test_the_late_amount_is_printed_only_with_both_a_due_date_and_an_amount():
     ({"due_date": "2030-07-20"}, "Water statement, due 20 Jul 2030"),
 ])
 def test_a_statement_is_titled_with_its_period(meta, title):
-    from app.payments.bill_pdfs import _statements_title
+    from app.modules.utilities.statement_pdfs import _statements_title
 
     assert _statements_title([statement(**meta)]) == title
 
 
 def test_a_batch_is_titled_with_a_period_only_when_all_share_it():
-    from app.payments.bill_pdfs import _statements_title
+    from app.modules.utilities.statement_pdfs import _statements_title
 
     june, july = statement(service_period="June"), statement(service_period="July")
     assert _statements_title([june, june]) == "Water statements, June, 2 accounts"
@@ -126,13 +125,13 @@ def test_nothing_owed_means_no_late_fee(mode):
     from app.modules.utilities.rates import late_fee_on
 
     settings = {"late_fee_mode": mode, "late_fee_flat": 15, "late_penalty_pct": 5}
-    assert [late_fee_on(settings, Decimal(total)) for total in ("0", "-20")] == [0, 0]
+    assert [late_fee_on(settings, cents) for cents in (0, -2000)] == [0, 0]
 
 
 def test_half_a_cent_of_a_late_fee_goes_up():
     from app.modules.utilities.rates import late_fee_on
 
-    assert late_fee_on({"late_fee_mode": "flat", "late_fee_flat": 10.005}, Decimal(50)) == Decimal("10.01")
+    assert late_fee_on({"late_fee_mode": "flat", "late_fee_flat": 10.005}, 5000) == 1001
 
 
 def test_each_water_tier_covers_the_usage_between_its_limit_and_the_one_before():

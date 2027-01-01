@@ -15,7 +15,7 @@
 
 """How the city's papers and emails name City Hall."""
 
-from ..rows import Conn
+from ..db.rows import Conn
 from .queries import load_site_settings
 
 

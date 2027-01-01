@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Administrative & Code Complaints module definition."""
-from ...module_parts import (
+from ...registry.module_parts import (
     Account, AccountList, Alerts, BackupTable, BellItems, Files, PublicCard, PublicSite, RetentionRule, StoredFiles,
     StoredPdfKind, StoredPdfTable, TableLink,
 )
@@ -97,7 +97,7 @@ BACKUP_TABLES: list[BackupTable] = [
         [
             "id", "work_order_number", "source_complaint_id", "category", "asset_id",
             "location", "description", "priority", "status", "assigned_crew",
-            "estimated_cost", "reporter_name", "reporter_email", "completion_notes",
+            "estimated_cost_cents", "reporter_name", "reporter_email", "completion_notes",
             "completed_at", "created_at", "updated_at", "latitude", "longitude",
             "asset_record_id", "photo_object_key", "photo_filename",
         ],
@@ -160,6 +160,7 @@ MODULE = CivicModule(
         },
     ],
     rate_limits=[
+        ("POST", "/api/complaints$", 30, 60),
         ("POST", "/api/complaints/public", 30, 60),
         ("GET", "/api/complaints/public-log", 30, 60),
         ("GET", "/api/complaints/public-lookup", 60, 60),

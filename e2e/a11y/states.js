@@ -135,7 +135,7 @@ export const STATES = [
     id: 'agenda-pdf-menu', url: '/app/agendas/{agenda}', as: 'staff',
     open: async (page) => {
       await page.getByRole('button', { name: 'PDFs' }).click();
-      await page.getByRole('region', { name: 'Agenda PDFs' }).waitFor();
+      await page.getByRole('dialog', { name: 'Agenda PDFs' }).waitFor();
     },
   },
   {

@@ -16,8 +16,10 @@
 """The tables of Utility Billing."""
 
 from ...migrations import Migration
-from ...text_to_dates import TextToDates
-from ...rows import Conn
+from ...payments.bill_queries import give_bills_their_account, remember_where_carried_from
+from ...schema_changes.text_to_cents import OldAmount, TextToCents, amount_or_credit, one_amount
+from ...schema_changes.text_to_dates import TextToDates
+from ...db.rows import Conn
 
 TABLES = """
 CREATE TABLE utility_billing_settings (
@@ -117,6 +119,12 @@ CREATE UNIQUE INDEX utility_tax_certifications_year_acct_idx ON utility_tax_cert
 CREATE INDEX utility_tax_certifications_account_idx ON utility_tax_certifications (account_id);
 """
 
+def _find_accounts_of_bills(conn: Conn) -> None:
+    accounts = {row["id"]: row["account_number"] for row in conn.execute("SELECT id, account_number FROM utility_accounts").fetchall()}
+    give_bills_their_account(conn, accounts)
+    remember_where_carried_from(conn)
+
+
 MIGRATIONS: tuple[Migration, ...] = (
     TextToDates(
         version="0001",
@@ -125,6 +133,22 @@ MIGRATIONS: tuple[Migration, ...] = (
             ("utility_accounts", "last_read_date"),
         ),
     ),
+    TextToCents(version="0002", name="utility_amounts_in_cents", amounts=(
+        # Below zero for a credit.
+        OldAmount(
+            "utility_accounts", "previous_balance", (("previous_balance_cents", "BIGINT NOT NULL DEFAULT 0"),),
+            amount_or_credit("previous_balance_cents"),
+        ),
+        *(
+            OldAmount(
+                "utility_billing_settings", name, ((f"{name}_cents", f"BIGINT NOT NULL DEFAULT 0 CHECK ({name}_cents >= 0)"),),
+                one_amount(f"{name}_cents"),
+            )
+            for name in ("late_fee_flat", "tax_cert_min_balance", "tax_cert_admin_fee", "water_min_charge", "sewer_min_charge")
+        ),
+    )),
+    # A bill used to belong to an account only by the text of its number.
+    Migration(version="0003", name="bills_know_their_account", up=_find_accounts_of_bills, repeat_on_restore=True),
 )
 
 

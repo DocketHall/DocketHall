@@ -18,8 +18,8 @@ import logging
 import secrets
 
 from ..env import is_managed_hosting, read_env_or_file, settings as env_settings
-from ..rows import Conn
-from ..tenant_state import get_current_tenant_slug
+from ..db.rows import Conn
+from ..db.tenant_state import get_current_tenant_slug
 from .config import is_demo_mode
 from .passwords import hash_password
 

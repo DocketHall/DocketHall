@@ -37,6 +37,5 @@ export function useManageAccess(me: UserPayload | null | undefined) {
     managesCases,
     makesOrders,
     tabs,
-    firstTab: tabs[0] || '',
   };
 }

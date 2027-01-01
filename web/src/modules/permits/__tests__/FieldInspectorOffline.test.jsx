@@ -1,12 +1,13 @@
 import React from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { forgetLoaded } from '../../../core/loaded.js';
 import FieldInspectorPage from '../FieldInspectorPage.jsx';
 import { NotConfirmed } from '../../../core/http.js';
 
 const mockApi = vi.fn();
 const stored = vi.hoisted(() => new Map());
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../../../core/fieldPhotoStore.js', () => ({
   fieldPhotoStore: {
     put: async (p) => { stored.set(p.id, p); },
@@ -43,7 +44,7 @@ beforeEach(() => {
 afterEach(() => vi.restoreAllMocks());
 
 async function open() {
-  render(<FieldInspectorPage me={me} initialTab="scheduled" />);
+  render(<FieldInspectorPage me={me} />, { at: '/app/field-inspector/scheduled' });
   fireEvent.click(await screen.findByRole('button', { name: 'Inspect Framing for 1 Elm' }));
 }
 
@@ -66,6 +67,16 @@ const submit = (result) => {
 };
 
 describe('Field Inspector drafts and photos', () => {
+  it('does not file a visit as finished when the question about it is answered with No', async () => {
+    answers[PATCH] = async () => { throw new NotConfirmed(); };
+    await open();
+    submit('passed');
+    await waitFor(() => expect(sentTo(PATCH)).toHaveLength(1));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Submit Result' })).toBeEnabled());
+    expect(readDrafts()).toEqual({});
+    expect(screen.getByLabelText('Inspection Result')).toHaveValue('passed');
+  });
+
   it('sends the result that was chosen, and asks for one when none was', async () => {
     await open();
     submit();
@@ -100,6 +111,18 @@ describe('Field Inspector drafts and photos', () => {
     submit('passed');
     expect(await screen.findByRole('alert')).toHaveTextContent('Inspection is locked');
     expect(readDrafts()).toEqual({});
+    expect(screen.getByLabelText('Inspection Result')).toHaveValue('passed');
+    expect(screen.getByRole('button', { name: 'Pass: Hurricane ties' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('leaves what was typed alone when the queue is refreshed', async () => {
+    await open();
+    fireEvent.change(screen.getByLabelText(/^Field Notes/), { target: { value: 'Ties missing' } });
+    mockApi.mockImplementation(async (path) => (path.includes('/queue') ? [{ ...inspection, scheduled_date: '2026-12-01', notes: 'Theirs', signed_by: 'Ann' }] : []));
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(await screen.findByText(/Permit PRM-55 · (?!Unscheduled)/)).toBeInTheDocument();
+    expect(screen.getByLabelText(/^Field Notes/)).toHaveValue('Ties missing');
+    expect(screen.getByLabelText(/^Signed By/)).toHaveValue('inspector');
   });
 
   it('saves a draft when the server cannot be reached', async () => {
@@ -170,7 +193,7 @@ describe('Field Inspector drafts and photos', () => {
   it('lists drafts the server refused and keeps them', async () => {
     localStorage.setItem(draftsKey, JSON.stringify({ 101: { owner_user_id: 5, permit_id: 55, result: 'failed', finished: true, saved_at: 'old' } }));
     answers[PATCH] = () => { throw rejected; };
-    render(<FieldInspectorPage me={me} initialTab="scheduled" />);
+    render(<FieldInspectorPage me={me} />, { at: '/app/field-inspector/scheduled' });
     expect(await screen.findByRole('alert')).toHaveTextContent('Inspection is locked');
     expect(readDrafts()['101'].result).toBe('failed');
   });
@@ -182,7 +205,7 @@ describe('Field Inspector drafts and photos', () => {
     expect(readDrafts()['101']).toMatchObject({ result: 'failed', finished: false });
     cleanup();
 
-    render(<FieldInspectorPage me={me} initialTab="scheduled" />);
+    render(<FieldInspectorPage me={me} />, { at: '/app/field-inspector/scheduled' });
     expect(await screen.findByText('Offline Draft')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /^Sync/ })).toBeNull();
     fireEvent(window, new Event('offline'));
@@ -213,10 +236,20 @@ describe('Field Inspector drafts and photos', () => {
   it('makes a visit a draft again when the inspector decides not to pass it', async () => {
     localStorage.setItem(draftsKey, JSON.stringify({ 101: { owner_user_id: 5, permit_id: 55, result: 'passed', finished: true, saved_at: 'old' } }));
     answers[PATCH] = () => { throw new NotConfirmed(); };
-    render(<FieldInspectorPage me={me} initialTab="scheduled" />);
+    render(<FieldInspectorPage me={me} />, { at: '/app/field-inspector/scheduled' });
     expect(await screen.findByRole('alert')).toHaveTextContent('kept as a draft');
     expect(readDrafts()['101']).toMatchObject({ result: 'passed', finished: false });
     expect(screen.queryByRole('button', { name: /^Sync/ })).toBeNull();
+  });
+
+  it('opens an inspection from the copy on this device when the server cannot be reached', async () => {
+    await open();
+    cleanup();
+    forgetLoaded(); // the page is opened again later, with only what the device kept
+    mockApi.mockImplementation(async () => { throw offline; });
+    await open();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Showing the inspections last saved on this device');
+    expect(screen.getByLabelText('Inspection Result')).toBeInTheDocument();
   });
 
   it('says when the list could not be refreshed', async () => {

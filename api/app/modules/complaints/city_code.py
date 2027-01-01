@@ -22,9 +22,9 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterable
 
-from ...offers import CodeCitations
+from ...registry.offers import CodeCitations
 from ...registry import find_offer
-from ...rows import Conn
+from ...db.rows import Conn
 
 logger = logging.getLogger(__name__)
 

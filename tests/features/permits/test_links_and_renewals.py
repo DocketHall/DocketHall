@@ -17,8 +17,6 @@
 
 from __future__ import annotations
 
-import importlib.util
-import sys
 import unittest
 from unittest.mock import MagicMock, patch
 
@@ -31,28 +29,6 @@ from tests.support.rows import row
 from tests.support.questions import agree
 
 REPO_ROOT = REPO
-
-def _load_module(name: str, rel_path: str):
-    spec = importlib.util.spec_from_file_location(name, REPO_ROOT / rel_path)
-    assert spec and spec.loader
-    mod = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(mod)
-    return mod
-
-API_ROOT = REPO_ROOT / "api"
-
-class _FakeConnBase:
-    """Minimal context-manager connection stub supporting conn.transaction()."""
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *args):
-        return False
-
-    def transaction(self):
-        return self
-
 
 def renew(client, permit):
     return agree(client, "POST", f"/api/permits/{permit['id']}/renew")
@@ -89,21 +65,29 @@ def test_a_permit_is_renewed_again_only_after_the_last_renewal_ended(admin_clien
     assert renew(applicant_client, permit).status_code == expected
 
 
+class _FakeConnBase:
+    """Minimal context-manager connection stub supporting conn.transaction()."""
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *args):
+        return False
+
+    def transaction(self):
+        return self
+
+
 class LinksAndRenewalsTests(unittest.TestCase):
     def test_permit_link_post_is_rate_limited(self):
-        rl = _load_module("app._rate_limit_r118", "api/app/rate_limit.py")
-        rule = rl.match_rate_limit_rule("POST", "/api/permits/42/links")
-        self.assertIsNotNone(rule)
-        self.assertEqual(rule[0], "/api/permits/links")
-        self.assertGreater(rule[1], 0)
-        self.assertGreater(rule[2], 0)
+        from app.limits import rate_limit  # noqa: F401  (main adds the modules' rules)
+
+        self.assertEqual(rate_limit.match_rate_limit_rule("POST", "/api/permits/42/links"), ("/api/permits/*/links$", 20, 60))
 
     def test_renew_permit_validates_and_finalizes_valid_issued_permit(self):
-        if str(API_ROOT) not in sys.path:
-            pass
-        from app.modules.permits import applications
-        from app.modules.permits import renewals as wf
-        from fastapi import HTTPException
+        from app.modules.permits.applications import applying as applications
+        from app.modules.permits.renewals import renewing as wf
+        from app.refusals import Refusal
 
         issued_src = {
             "id": 10,
@@ -126,11 +110,12 @@ class LinksAndRenewalsTests(unittest.TestCase):
             "contractor_name": "Acme Builders",
             "contractor_license": "LIC-99",
             "project_description": "Deck",
-            "estimated_value": "5000",
+            "estimated_value": "$5,000.00",
+            "estimated_value_cents": 500000,
             "project_name": "Backyard",
             "custom_data": {},
             "accepted_terms": True,
-            "fee_amount": "$50.00",
+            "fee_amount_cents": 5000,
             "permit_kind": "construction",
             "status": "issued",
             "expires_at": None,
@@ -140,7 +125,7 @@ class LinksAndRenewalsTests(unittest.TestCase):
             workflow_template=[], pricing_mode="fixed_instant", base_fee_cents=5000, state_surcharge_cents=100,
             auto_issue_on_payment=False,
         )
-        u_row = row(id=2, name="Deck", fee_amount="$50.00", fee_formula="", upfront_fee_cents=None, escrow_cents=0)
+        u_row = row(id=2, name="Deck", fee_amount_cents=5000, fee_is_yearly=False, fee_formula="", upfront_fee_cents=None, escrow_cents=0)
         user = {"id": 7, "username": "alice", "role": "applicant", "permissions": ["permits.submit"]}
 
         class _RenewConn(_FakeConnBase):
@@ -153,7 +138,7 @@ class LinksAndRenewalsTests(unittest.TestCase):
                     res.fetchone.return_value = t_row
                 elif "FROM permit_uses" in s:
                     res.fetchone.return_value = u_row
-                elif "INSERT INTO permits" in s:
+                elif "INSERT INTO" in s and "Identifier('permits')" in s:  # built by insert_row
                     res.fetchone.return_value = row(id=42)
                 return res
 
@@ -167,7 +152,7 @@ class LinksAndRenewalsTests(unittest.TestCase):
             patch.object(wf, "get_permit_or_404", return_value=no_terms),
             patch.object(wf, "check_permit_access"),
         ):
-            with self.assertRaises(HTTPException) as ctx:
+            with self.assertRaises(Refusal) as ctx:
                 wf.renew_permit(10, user)
             self.assertEqual(ctx.exception.status_code, 400)
             self.assertIn("terms", ctx.exception.detail[0]["msg"])

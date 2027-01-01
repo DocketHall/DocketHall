@@ -15,8 +15,8 @@
 
 
 """What the status of a bill means for its money."""
-from ..money import format_cents, read_cents
-from ..rows import Row
+from ..values.money import format_cents, read_cents
+from ..db.rows import Row
 
 # The payer still owes what is left, and can pay it. A bill with any other status asks for nothing.
 OPEN_BILL_STATUSES = ("unpaid", "partial")

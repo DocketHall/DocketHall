@@ -19,15 +19,15 @@
 import React from 'react';
 import type { ProgressInfo } from './useImportRun.js';
 
-export default function ImportProgress({ progressInfo }: { progressInfo: ProgressInfo | null }) {
-  if (!progressInfo) return null;
+export default function ImportProgress({ progress }: { progress: ProgressInfo | null }) {
+  if (!progress) return null;
   return (
     <div className="surface box-pad-sm gap-below" role="status">
       <div className="between small-text">
-        <strong>{progressInfo.label}</strong>
-        <span className="muted">{progressInfo.done} / {progressInfo.total}</span>
+        <strong>{progress.label}</strong>
+        <span className="muted">{progress.done} / {progress.total}</span>
       </div>
-      <progress className="code-progress" aria-label={progressInfo.label} value={progressInfo.done} max={progressInfo.total || 1} />
+      <progress className="code-progress" aria-label={progress.label} value={progress.done} max={progress.total || 1} />
     </div>
   );
 }

@@ -15,15 +15,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useState } from 'react';
-import { api } from '../../core/api.js';
+import React from 'react';
 import LoadError from '../../core/LoadError.jsx';
+import { useApi } from '../../core/useApi.js';
+import type { NextStepsOut } from '../../core/apiTypes/index.js';
 
-export interface Left {
-  /** The status it is about, or "" when no other status comes next. */
-  target: string;
-  left: { text: string; tab: string }[];
-}
+export type Left = NextStepsOut;
 
 const BEFORE: Record<string, string> = {
   approved: 'Before it can be approved:', issued: 'Before it can be issued:', closed: 'Before it can be closed:',
@@ -34,20 +31,10 @@ const TABS: Record<string, string> = {
   workflow: 'Go to Workflow & Messages', inspections: 'Go to Inspections', documents: 'Go to Documents',
 };
 
-/** What the server says stands before the permit's next status. Asked again whenever the permit changes. */
+/** What the server says stands before the permit's next status. The workspace asks again whenever the permit changes. */
 export function useWhatIsLeft(permit: { id: number }) {
-  const [answer, setAnswer] = useState<Left | null>(null);
-  const [failed, setFailed] = useState(false);
-  const [tries, setTries] = useState(0);
-  useEffect(() => {
-    let current = true;
-    api<Left>(`/api/permits/${permit.id}/next`).then(
-      (found) => { if (current) { setAnswer(found); setFailed(false); } },
-      () => { if (current) { setAnswer(null); setFailed(true); } },
-    );
-    return () => { current = false; };
-  }, [permit, tries]);
-  return { answer, failed, retry: () => setTries((n) => n + 1) };
+  const { data, error, reload } = useApi<NextStepsOut>(`/api/permits/${permit.id}/next`);
+  return { answer: (!error && data) || null, failed: Boolean(error), retry: reload };
 }
 
 /** Everything in the way, each with a button to where it is settled. */

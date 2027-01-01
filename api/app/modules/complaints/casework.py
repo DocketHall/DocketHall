@@ -16,20 +16,20 @@
 """Changing and deleting a case."""
 from __future__ import annotations
 
-from fastapi import HTTPException
 
-from ...dates import parse_optional_date
-from ... import mail
-from ...file_use import remove_unused_files
-from ...told import was_told
-from ...ask_first import ask_first, ask_to_delete
+from ...refusals import NotAllowed, NotFound, Refusal
+from ...values.dates import parse_optional_date
+from ...messages import mail
+from ...registry.file_use import remove_unused_files
+from ...messages.told import was_told
+from ...saving.ask_first import ask_first, ask_to_delete
 from ...audit import record_audit
 from ...db import pool
-from ...field_errors import field_error
-from ...money import format_cents, read_cents
-from ...offers import FineBilling
+from ...values.field_errors import field_error
+from ...values.money import format_cents, read_cents
+from ...registry.offers import FineBilling
 from ...registry import find_offer
-from ...rows import Conn, Row
+from ...db.rows import Conn, Row
 from . import queries
 from .case_status import CLOSED, Changes, reopening_note, reopens, status_changes
 from .case_view import load_staff_case, may_handle_file
@@ -38,7 +38,7 @@ from .messages import complaint_link
 from .models import ComplaintPatchIn
 from .schema import VALID_ENFORCEMENT_STAGES, VALID_STATUSES
 from .status_emails import complaint_news
-from ...words import in_sentence
+from ...text.words import in_sentence
 
 _MAX_FINE_CENTS = 100_000_000
 _TEXTS = (
@@ -72,7 +72,7 @@ def _section_changes(section_id: int | None) -> Changes:
         return {"code_section_id": None}
     with pool.connection() as conn:
         if not section_exists(conn, section_id):
-            raise HTTPException(status_code=400, detail="Code section not found")
+            raise Refusal("Code section not found")
     return {"code_section_id": section_id}
 
 
@@ -81,7 +81,7 @@ def _stage_changes(typed: str | None) -> Changes:
         return {}
     stage = typed.strip().lower()
     if stage not in VALID_ENFORCEMENT_STAGES:
-        raise HTTPException(status_code=400, detail="Invalid enforcement stage")
+        raise Refusal("Invalid enforcement stage")
     changes: Changes = {"enforcement_stage": stage}
     if stage == "citation":
         changes["citation_issued_at"] = queries.now_unless_set("citation_issued_at")
@@ -114,7 +114,7 @@ def _next_status(body: ComplaintPatchIn) -> str | None:
         return "hearing_requested" if body.hearing_requested else None
     status = body.status.strip()
     if status not in VALID_STATUSES:
-        raise HTTPException(status_code=400, detail="Invalid status")
+        raise Refusal("Invalid status")
     return status
 
 
@@ -223,7 +223,7 @@ def edit_complaint(
     with pool.connection() as conn, conn.transaction():
         prev = queries.lock_before_change(conn, complaint_id)
         if not prev:
-            raise HTTPException(status_code=404, detail="Complaint not found")
+            raise NotFound("Complaint not found")
         if changes.get("enforcement_stage") == prev["enforcement_stage"]:
             del changes["enforcement_stage"]  # Sent back unchanged with a new status, it follows the status.
         reopened = status is not None and reopens(prev, status)
@@ -263,22 +263,21 @@ def edit_complaint(
     return {**result, "told": told}
 
 
-def delete_case(complaint_id: int, user: dict) -> str:
-    """Delete the case with its files, and return its number."""
+def delete_case(complaint_id: int, user: dict) -> None:
+    """Delete the case with its files."""
     with pool.connection() as conn, conn.transaction():
         number = queries.lock_case_number(conn, complaint_id)
         if number is None:
-            raise HTTPException(status_code=404, detail="Complaint not found")
+            raise NotFound("Complaint not found")
         files = queries.lock_files(conn, complaint_id)
         if not all(may_handle_file(f, user) for f in files):
-            raise HTTPException(
-                status_code=403,
-                detail="This complaint has confidential attachments, or some nobody has reviewed. Ask someone who may view confidential complainant data to delete it.",
+            raise NotAllowed(
+                "This complaint has confidential attachments, or some nobody has reviewed. Ask someone who may view confidential complainant data to delete it.",
             )
         count = "1 file" if len(files) == 1 else f"{len(files)} files"
         ask_to_delete(f"complaint {number}", because=[
             f"Its history, messages and reinspections{f' and {count}' if files else ''} are deleted too. The person who complained is not told.",
         ])
         queries.delete_case(conn, complaint_id)
+        record_audit(user["username"], "complaints.deleted", "complaints", number, f"Deleted complaint {number}", conn=conn)
     remove_unused_files([f["object_key"] for f in files])
-    return number

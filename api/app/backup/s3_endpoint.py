@@ -18,7 +18,7 @@ import ipaddress
 import socket
 from urllib.parse import urlparse
 from ..env import settings as env_settings
-from .. import external_search
+from ..other_sites import external_search
 
 
 def _as_ip(value) -> ipaddress.IPv4Address | ipaddress.IPv6Address | None:

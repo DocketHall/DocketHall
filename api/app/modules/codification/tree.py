@@ -16,9 +16,9 @@
 """The City Code as a tree: chapters, the sections in them, and the sections under those."""
 from __future__ import annotations
 
-from ...dates import day_text
-from ...rows import Conn, Row
-from ...search_words import has_every_word
+from ...values.dates import day_text
+from ...db.rows import Conn, Row
+from ...text.search_words import has_every_word
 from . import queries
 from .pictures import neutralise_placeholder_alts
 

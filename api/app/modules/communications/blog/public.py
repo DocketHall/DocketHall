@@ -18,23 +18,23 @@ from __future__ import annotations
 
 import re
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import Response
-from psycopg import sql
 
-from ....paging import Search
-from ....search_words import each_word
+from ....answers.paging import Search
+from ....refusals import NotAllowed, NotFound, Refusal, TooMany
 from ....storage import WEB_PICTURE, open_stored_file, StoredFileResponse
 from ....auth.sessions import current_user, in_person
 from ....auth.roles import has_permission
-from ....images import detect_safe_image_type
+from ....storage.images import detect_safe_image_type
 from .rules import build_rss_xml, effective_comment_policy, validate_comment_input
 from ....db import pool
 from ....site_settings.queries import load_city_title
-from ....public_limits import enforce_visitor_limit, may_add_when_full, may_email_staff
-from ....public_names import comment_display_name, public_author_name, public_byline
+from ....limits.public_limits import enforce_visitor_limit, may_add_when_full, may_email_staff
+from ....people.public_names import comment_display_name, public_author_name, public_byline
 from ....registry import require_public_card_enabled
-from ....mail import get_app_base_url, send_notification_email
+from ....messages.mail import get_app_base_url, send_notification_email
+from . import public_queries as queries
 from .answers import PublicBlogOut, PublicBlogPostPageOut, SubmittedBlogCommentOut
 
 _SAFE_FILE_RE = re.compile(r"[^A-Za-z0-9._-]+")
@@ -47,8 +47,6 @@ from .helpers import (
     row_to_post,
     row_to_public_comment,
 )
-from .queries import CATEGORY_COLS, COMMENT_COUNTS_JOIN, POST_COLS, PUBLIC_POSTS
-from ....rows import returned_row
 
 router = APIRouter()
 
@@ -73,56 +71,13 @@ def list_public_blog(
     q_clean = q.strip()
 
     with pool.connection() as conn:
-        clauses = [
-            sql.SQL(PUBLIC_POSTS),
-        ]
-        params: list = []
-        if home_only:
-            clauses.append(sql.SQL("c.show_on_home = TRUE"))
-        if tag_filter:
-            clauses.append(sql.SQL(
-                "EXISTS (SELECT 1 FROM jsonb_array_elements_text("
-                "CASE WHEN jsonb_typeof(p.tags) = 'array' THEN p.tags ELSE '[]'::jsonb END) t(tag) "
-                "WHERE LOWER(t.tag) = %s)"
-            ))
-            params.append(tag_filter)
-        if q_clean:
-            clauses.append(sql.SQL("concat_ws(' ', p.title, p.lead_in, p.body, p.tags::text) ILIKE ALL(%s)"))
-            params.append(each_word(q_clean))
-
-        # Each category's number is of the posts that choosing it would list, so the search and the tag count too.
-        cat_rows = conn.execute(
-            sql.SQL(
-                "SELECT {}, (SELECT COUNT(*) FROM blog_posts p JOIN blog_categories c ON c.id = p.category_id "
-                "WHERE p.category_id = blog_categories.id AND {}) AS found "
-                "FROM blog_categories WHERE is_public = TRUE ORDER BY sort_order ASC, name ASC"
-            ).format(sql.SQL(CATEGORY_COLS), sql.SQL(" AND ").join(clauses)),
-            tuple(params),
-        ).fetchall()
+        cat_rows = queries.public_categories(conn, home_only=home_only, tag=tag_filter, text=q_clean)
         categories = [row_to_category(r, post_count=r["found"], published_count=r["found"]) for r in cat_rows]
 
-        if cat_filter:
-            clauses.append(sql.SQL("LOWER(c.slug) = %s"))
-            params.append(cat_filter)
-        where = sql.SQL("WHERE ") + sql.SQL(" AND ").join(clauses)
-        # The home page shows the latest posts, so a pinned older one does not come before them there.
-        order = sql.SQL("p.publish_at DESC, p.id DESC" if home_only else "p.is_featured DESC, p.publish_at DESC, p.id DESC")
-        post_rows = conn.execute(
-            sql.SQL(
-                "SELECT {} FROM blog_posts p "
-                "JOIN blog_categories c ON c.id = p.category_id "
-                "{} "
-                "{} "
-                "ORDER BY {} LIMIT %s OFFSET %s"
-            ).format(sql.SQL(POST_COLS), sql.SQL(COMMENT_COUNTS_JOIN), where, order),
-            tuple(params + [safe_limit + 1, offset]),
-        ).fetchall()
-
-        tag_rows = conn.execute(
-            "SELECT p.tags FROM blog_posts p "
-            "JOIN blog_categories c ON c.id = p.category_id "
-            f"WHERE {PUBLIC_POSTS}"
-        ).fetchall()
+        post_rows = queries.public_posts(
+            conn, category=cat_filter, home_only=home_only, tag=tag_filter, text=q_clean, limit=safe_limit + 1, offset=offset,
+        )
+        tag_rows = queries.tags_of_public_posts(conn)
 
     posts = [row_to_post(r, public=True) for r in post_rows[:safe_limit]]
 
@@ -154,37 +109,15 @@ def get_public_blog_post(slug_or_id: str, request: Request, preview: int = 0):
         user = current_user(request)
         can_preview = bool(user and has_permission(user, "blog.manage"))
 
-    key = slug_or_id.strip()
-    is_num = key.isdigit()
     with pool.connection() as conn:
-        post_row = conn.execute(
-            sql.SQL(
-                "SELECT {} FROM blog_posts p "
-                "JOIN blog_categories c ON c.id = p.category_id "
-                "{} "
-                "WHERE {}"
-            ).format(
-                sql.SQL(POST_COLS),
-                sql.SQL(COMMENT_COUNTS_JOIN),
-                sql.SQL("p.id = %s") if is_num else sql.SQL("p.slug = %s"),
-            ),
-            (int(key) if is_num else key,),
-        ).fetchone()
+        post_row = queries.post_with_key(conn, slug_or_id.strip())
         if not post_row:
-            raise HTTPException(status_code=404, detail="Blog post not found")
+            raise NotFound("Blog post not found")
         if not can_preview and not post_row["is_public_now"]:
-            raise HTTPException(status_code=404, detail="Blog post not found")
+            raise NotFound("Blog post not found")
 
-        cat_row = conn.execute(
-            sql.SQL("SELECT {} FROM blog_categories WHERE id = %s").format(sql.SQL(CATEGORY_COLS)),
-            (post_row["category_id"],),
-        ).fetchone()
-        comment_rows = conn.execute(
-            "SELECT id, post_id, author_name, body, created_at "
-            "FROM blog_comments WHERE post_id = %s AND status = 'approved' "
-            "ORDER BY id ASC",
-            (post_row["id"],),
-        ).fetchall()
+        cat_row = queries.category(conn, post_row["category_id"])
+        comment_rows = queries.approved_comments(conn, post_row["id"])
 
     return {
         "post": row_to_post(post_row, public=not can_preview),
@@ -212,45 +145,30 @@ def submit_public_comment(post_id: int, body: CommentIn, request: Request):
     try:
         author_name, text = validate_comment_input(body.author_name, body.body)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise Refusal(str(exc)) from exc
 
     author_email = body.author_email.lower()
     user = in_person(current_user(request)) or {}
+    # By itself, so that a refused comment counts too: nobody can try name after name to find the city's accounts.
+    enforce_visitor_limit(request, f"blog_comments:{post_id}", _MAX_COMMENTS_PER_VISITOR_AN_HOUR, 3600)
     with pool.connection() as conn, conn.transaction():
-        row = conn.execute(
-            f"SELECT p.id, p.title, p.slug, {PUBLIC_POSTS} AS is_public_now, p.comment_policy_override, c.comment_policy "
-            "FROM blog_posts p "
-            "JOIN blog_categories c ON c.id = p.category_id "
-            "WHERE p.id = %s FOR UPDATE OF p",
-            (post_id,),
-        ).fetchone()
+        row = queries.lock_post_to_comment(conn, post_id)
         if not row or not row["is_public_now"]:
-            raise HTTPException(status_code=404, detail="Blog post not found")
+            raise NotFound("Blog post not found")
 
         policy = effective_comment_policy(row["comment_policy"], row["comment_policy_override"])
         if policy == "disabled":
-            raise HTTPException(status_code=403, detail="Comments are disabled for this post.")
+            raise NotAllowed("Comments are disabled for this post.")
 
-        # Before the name is checked, so that nobody can try name after name to find the city's accounts.
-        enforce_visitor_limit(request, f"blog_comments:{post_id}", _MAX_COMMENTS_PER_VISITOR_AN_HOUR, 3600)
         author_name = comment_display_name(conn, user, author_name, "author_name")
 
-        comment_cnt = returned_row(conn.execute(
-            "SELECT COUNT(*) FROM blog_comments WHERE post_id = %s AND status <> 'rejected'",
-            (post_id,),
-        ))[0]
-        if int(comment_cnt or 0) >= _MAX_COMMENTS_PER_POST and not may_add_when_full(request, f"blog_comments:{post_id}"):
-            raise HTTPException(status_code=429, detail="Comment limit reached for this post.")
+        if queries.count_standing_comments(conn, post_id) >= _MAX_COMMENTS_PER_POST and not may_add_when_full(conn, request, f"blog_comments:{post_id}"):
+            raise TooMany("Comment limit reached for this post.")
 
         status = "pending" if policy == "moderated" else "approved"
-        inserted = returned_row(conn.execute(
-            "INSERT INTO blog_comments (post_id, author_name, author_email, body, status) "
-            "VALUES (%s, %s, %s, %s, %s) "
-            "RETURNING id, post_id, author_name, body, status, created_at",
-            (post_id, author_name, author_email, text, status),
-        ))
+        inserted = queries.insert_comment(conn, post_id, author_name, author_email, text, status)
         if status == "pending":
-            if may_email_staff(request, "blog_comment_pending"):
+            if may_email_staff(conn, request, "blog_comment_pending"):
                 send_notification_email(
                     "blog_comment_pending",
                     f"Blog Comment Awaiting Moderation: {row['title']}",
@@ -276,11 +194,11 @@ def submit_public_comment(post_id: int, body: CommentIn, request: Request):
 
 def _serve_blog_image(key: str, filename: str, is_visible: bool, request: Request) -> Response:
     if not key:
-        raise HTTPException(status_code=404, detail="Image not found")
+        raise NotFound("Image not found")
     if not is_visible:
         user = current_user(request)
         if not user or not has_permission(user, "blog.manage"):
-            raise HTTPException(status_code=404, detail="Image not found")
+            raise NotFound("Image not found")
     stored = open_stored_file(
         key, WEB_PICTURE.max_bytes, missing="Image not found in storage", too_large="Image exceeds size limit"
     )
@@ -299,67 +217,35 @@ def _serve_blog_image(key: str, filename: str, is_visible: bool, request: Reques
     )
 
 
-@router.get("/public/categories/{category_id}/image", dependencies=[Depends(require_public_card_enabled("blog"))])
+@router.get("/public/categories/{category_id}/image", dependencies=[Depends(require_public_card_enabled("blog"))], response_class=Response)
 def get_category_image(category_id: int, request: Request):
     """Serve the header image for a blog category."""
     with pool.connection() as conn:
-        row = conn.execute(
-            "SELECT image_key, image_filename, is_public FROM blog_categories WHERE id = %s",
-            (category_id,),
-        ).fetchone()
+        row = queries.category_image(conn, category_id)
     if not row:
-        raise HTTPException(status_code=404, detail="Category not found")
+        raise NotFound("Category not found")
     return _serve_blog_image(row["image_key"], row["image_filename"], bool(row["is_public"]), request)
 
 
-@router.get("/public/posts/{post_id}/image", dependencies=[Depends(require_public_card_enabled("blog"))])
+@router.get("/public/posts/{post_id}/image", dependencies=[Depends(require_public_card_enabled("blog"))], response_class=Response)
 def get_post_image(post_id: int, request: Request):
     """Serve the featured cover image for a blog post."""
     with pool.connection() as conn:
-        row = conn.execute(
-            f"SELECT p.image_key, p.image_filename, {PUBLIC_POSTS} AS is_public_now "
-            "FROM blog_posts p JOIN blog_categories c ON c.id = p.category_id WHERE p.id = %s",
-            (post_id,),
-        ).fetchone()
+        row = queries.post_image(conn, post_id)
     if not row:
-        raise HTTPException(status_code=404, detail="Post not found")
+        raise NotFound("Post not found")
     return _serve_blog_image(row["image_key"], row["image_filename"], row["is_public_now"], request)
 
 
-@router.get("/rss.xml", dependencies=[Depends(require_public_card_enabled("blog"))])
+@router.get("/rss.xml", dependencies=[Depends(require_public_card_enabled("blog"))], response_class=Response)
 def get_blog_rss(request: Request, category: str = Query("", max_length=64)):
     """Serve an RSS 2.0 XML syndication feed for published municipal blog posts."""
     base = get_app_base_url(request).rstrip("/")
     cat_filter = category.strip().lower()
     with pool.connection() as conn:
         city_title = load_city_title(conn)
-
-        clauses = [
-            sql.SQL(PUBLIC_POSTS),
-            sql.SQL("c.rss_policy <> 'exclude'"),
-            sql.SQL("(c.rss_policy = 'include' OR p.include_in_rss = TRUE)"),
-        ]
-        params: list = []
-        cat_label = ""
-        if cat_filter:
-            clauses.append(sql.SQL("LOWER(c.slug) = %s"))
-            params.append(cat_filter)
-            c_row = conn.execute(
-                "SELECT name FROM blog_categories WHERE LOWER(slug) = %s AND is_public = TRUE",
-                (cat_filter,),
-            ).fetchone()
-            if c_row:
-                cat_label = c_row[0]
-
-        where = sql.SQL("WHERE ") + sql.SQL(" AND ").join(clauses)
-        rows = conn.execute(
-            sql.SQL(
-                "SELECT p.slug, p.title, p.lead_in, p.body, p.tags, p.author_name, p.created_by, p.publish_at, c.name "
-                "FROM blog_posts p JOIN blog_categories c ON c.id = p.category_id "
-                "{} ORDER BY p.publish_at DESC, p.id DESC LIMIT 50"
-            ).format(where),
-            tuple(params),
-        ).fetchall()
+        cat_label = (queries.public_category_name(conn, cat_filter) or "") if cat_filter else ""
+        rows = queries.posts_in_feed(conn, cat_filter)
 
     prefix = f"{city_title} " if city_title else ""
     channel_title = f"{prefix}Blog — {cat_label}" if cat_label else f"{prefix}Community Blog"

@@ -16,7 +16,7 @@
 """The results of DocketHall's own accessibility tests, which a city can show in its accessibility statement.
 
 They ship with each release, so a city shows those of the version it runs. The file is written by
-``scripts/generate_a11y_evidence.py --publish``; never change it by hand. The PDFs that DocketHall makes have their
+``e2e/a11y/tools/generate_a11y_evidence.py --publish``; never change it by hand. The PDFs that DocketHall makes have their
 own file, written by the same script with ``--pdf-samples``.
 """
 from collections import Counter
@@ -26,9 +26,9 @@ import json
 from pathlib import Path
 from typing import Any
 
-from ....dates import long_date
-from ....civic_time import city_timezone
-from ....rows import Conn
+from ....values.dates import long_date
+from ....values.civic_time import city_timezone
+from ....db.rows import Conn
 
 RESULTS_FILE = Path(__file__).with_name("accessibility_results.json")
 PDF_RESULTS_FILE = Path(__file__).with_name("pdf_accessibility_results.json")

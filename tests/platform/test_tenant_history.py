@@ -16,7 +16,7 @@
 
 """Adding or changing a city on a shared server is kept in that city's audit log."""
 
-from app.tenant_state import tenant_context
+from app.db.tenant_state import tenant_context
 from tests.support.complaints import audits
 from tests.support.payments import ok
 

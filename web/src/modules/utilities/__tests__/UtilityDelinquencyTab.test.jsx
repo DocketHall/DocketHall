@@ -24,7 +24,7 @@ import { ToastProvider } from '../../../core/toast.jsx';
 import UtilityDelinquencyTab from '../UtilityDelinquencyTab.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../../../core/BillingManagePage.jsx', () => ({ default: () => null }));
 
 describe('late fee preview and certified roll', () => {
@@ -88,8 +88,20 @@ describe('late fee preview and certified roll', () => {
     await waitFor(() => expect(screen.queryByLabelText('Parcel ID for U-2')).not.toBeInTheDocument());
     const saved = mockApi.mock.calls.find(([path]) => path === '/api/utilities/accounts/2');
     expect(JSON.parse(saved[1].body)).toEqual({ parcel_id: 'PAR-2' });
-    expect(screen.getByRole('heading', { name: /Year-End Delinquent/ })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('heading', { name: /Year-End Delinquent/ })).toHaveFocus());
   });
+});
+
+it('keeps a parcel ID that was refused', async () => {
+  serveApi(mockApi, {
+    'GET /api/utilities/tax-certification': { items: [], count: 0, total_certified: 0, no_parcel: [{ account_id: 2, account_number: 'U-2', customer_name: 'Pat', utility_balance: 70 }] },
+    'PATCH /api/utilities/accounts/2': () => { throw new Error('Try later'); },
+  }, { fallback: [], anyQuery: true });
+  render(<ToastProvider><UtilityDelinquencyTab settings={null} /></ToastProvider>);
+  fireEvent.change(await screen.findByLabelText('Parcel ID for U-2'), { target: { value: 'PAR-2' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save parcel ID for U-2' }));
+  expect(await screen.findByText('Try later')).toBeInTheDocument();
+  expect(screen.getByLabelText('Parcel ID for U-2')).toHaveValue('PAR-2');
 });
 
 describe('late fees and tax roll', () => {
@@ -111,10 +123,9 @@ describe('late fees and tax roll', () => {
               customer_name: 'Dan Delinquent',
               parcel_id: 'PAR-30',
               service_address: '30 Pine St',
-              unpaid_balance: 125.0,
+              utility_balance: 125.0,
               admin_fee: 25.0,
-              certified_total: 150.0,
-              already_certified: false,
+              total_certified: 150.0,
             },
           ],
         };

@@ -25,12 +25,14 @@ from .models import (
     BoardMemberIn, BoardMemberPatch, ContactIn, ContactPatch, FaqIn, FaqPatch, LocationIn, LocationPatch,
     ResourceIn, ResourcePatch,
 )
-from ....audit import record_audit
 from ....auth.config import require_not_demo_mode
 from ....auth.sessions import require_permission
 from .answers import PublicDirectoryOut
-from ....paging import Limit, Offset, Search
+from ....answers.paging import Limit, Offset, Search
 from ....registry import require_public_card_enabled
+from ....answers import DeletedOut
+from .answers import FaqOut, LocationOut, ResourceOut
+from .staff_answers import DirectoryContactOut, StaffBoardMemberOut
 
 router = APIRouter(prefix="/api/directory", tags=["directory"])
 
@@ -44,138 +46,132 @@ def get_public_directory(
     return entries.public_directory(response, q.strip(), resource_category.strip(), limit, offset)
 
 
-@router.get("/contacts")
+@router.get("/contacts", response_model=list[DirectoryContactOut], response_model_exclude_unset=True)
 def list_contacts(_: dict = Depends(require_permission("directory.manage"))):
     return entries.contacts()
 
 
-@router.post("/contacts", status_code=201)
+@router.post("/contacts", status_code=201, response_model=DirectoryContactOut, response_model_exclude_unset=True)
 def create_contact(body: ContactIn, user: dict = Depends(require_permission("directory.manage"))):
     # audit-exempt: add_contact calls record_audit()
     return entries.add_contact(body, user)
 
 
-@router.patch("/contacts/{contact_id}")
+@router.patch("/contacts/{contact_id}", response_model=DirectoryContactOut, response_model_exclude_unset=True)
 def update_contact(contact_id: int, body: ContactPatch, user: dict = Depends(require_permission("directory.manage"))):
     # audit-exempt: change_contact calls record_audit()
     return entries.change_contact(contact_id, body, user)
 
 
-@router.delete("/contacts/{contact_id}")
+@router.delete("/contacts/{contact_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_contact(contact_id: int, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Deleting directory contacts")
-    name = entries.remove_contact(contact_id)
-    record_audit(user["username"], "directory.contact_delete", "city_directory_entries", contact_id, f"Deleted contact #{contact_id}: {name}")
+    # audit-exempt: remove_contact calls record_audit()
+    entries.remove_contact(contact_id, user["username"])
     return {"deleted": True, "id": contact_id}
 
 
-@router.get("/faqs")
+@router.get("/faqs", response_model=list[FaqOut], response_model_exclude_unset=True)
 def list_faqs(_: dict = Depends(require_permission("directory.manage"))):
     return entries.faqs()
 
 
-@router.post("/faqs", status_code=201)
+@router.post("/faqs", status_code=201, response_model=FaqOut, response_model_exclude_unset=True)
 def create_faq(body: FaqIn, user: dict = Depends(require_permission("directory.manage"))):
     # audit-exempt: add_faq calls record_audit()
     return entries.add_faq(body, user)
 
 
-@router.patch("/faqs/{faq_id}")
+@router.patch("/faqs/{faq_id}", response_model=FaqOut, response_model_exclude_unset=True)
 def update_faq(faq_id: int, body: FaqPatch, user: dict = Depends(require_permission("directory.manage"))):
     # audit-exempt: change_faq calls record_audit()
     return entries.change_faq(faq_id, body, user)
 
 
-@router.delete("/faqs/{faq_id}")
+@router.delete("/faqs/{faq_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_faq(faq_id: int, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Deleting FAQs")
-    entries.remove_faq(faq_id)
-    record_audit(user["username"], "directory.faq_delete", "city_faqs", faq_id, f"Deleted FAQ #{faq_id}")
+    # audit-exempt: remove_faq calls record_audit()
+    entries.remove_faq(faq_id, user["username"])
     return {"deleted": True, "id": faq_id}
 
 
-@router.get("/resources")
+@router.get("/resources", response_model=list[ResourceOut], response_model_exclude_unset=True)
 def list_resources(_: dict = Depends(require_permission("directory.manage"))):
     return entries.resources()
 
 
-@router.post("/resources", status_code=201)
+@router.post("/resources", status_code=201, response_model=ResourceOut, response_model_exclude_unset=True)
 def create_resource(body: ResourceIn, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Creating community resources")
-    resource = entries.add_resource(body)
-    record_audit(user["username"], "directory.resource_create", "city_community_resources", resource["id"], resource["name"])
-    return resource
+    # audit-exempt: add_resource calls record_audit()
+    return entries.add_resource(body, user["username"])
 
 
-@router.patch("/resources/{resource_id}")
+@router.patch("/resources/{resource_id}", response_model=ResourceOut, response_model_exclude_unset=True)
 def update_resource(resource_id: int, body: ResourcePatch, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Updating community resources")
-    resource = entries.change_resource(resource_id, body)
-    record_audit(user["username"], "directory.resource_update", "city_community_resources", resource_id, f"Updated resource #{resource_id}")
-    return resource
+    # audit-exempt: change_resource calls record_audit()
+    return entries.change_resource(resource_id, body, user["username"])
 
 
-@router.delete("/resources/{resource_id}")
+@router.delete("/resources/{resource_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_resource(resource_id: int, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Deleting community resources")
-    name = entries.remove_resource(resource_id)
-    record_audit(user["username"], "directory.resource_delete", "city_community_resources", resource_id, f"Deleted resource #{resource_id}: {name}")
+    # audit-exempt: remove_resource calls record_audit()
+    entries.remove_resource(resource_id, user["username"])
     return {"deleted": True, "id": resource_id}
 
 
-@router.get("/boards")
+@router.get("/boards", response_model=list[StaffBoardMemberOut], response_model_exclude_unset=True)
 def list_boards(_: dict = Depends(require_permission("directory.manage"))):
     return entries.seats()
 
 
-@router.post("/boards", status_code=201)
+@router.post("/boards", status_code=201, response_model=StaffBoardMemberOut, response_model_exclude_unset=True)
 def create_board_member(body: BoardMemberIn, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Creating board members")
-    seat = entries.add_seat(body)
-    record_audit(user["username"], "directory.board_create", "city_board_members", seat["id"], f"{seat['board_name']}: {seat['seat_name'] or seat['member_name']}")
-    return seat
+    # audit-exempt: add_seat calls record_audit()
+    return entries.add_seat(body, user["username"])
 
 
-@router.patch("/boards/{board_id}")
+@router.patch("/boards/{board_id}", response_model=StaffBoardMemberOut, response_model_exclude_unset=True)
 def update_board_member(board_id: int, body: BoardMemberPatch, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Updating board members")
-    seat = entries.change_seat(board_id, body)
-    record_audit(user["username"], "directory.board_update", "city_board_members", board_id, f"Updated board seat #{board_id}")
-    return seat
+    # audit-exempt: change_seat calls record_audit()
+    return entries.change_seat(board_id, body, user["username"])
 
 
-@router.delete("/boards/{board_id}")
+@router.delete("/boards/{board_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_board_member(board_id: int, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Deleting board members")
-    entries.remove_seat(board_id)
-    record_audit(user["username"], "directory.board_delete", "city_board_members", board_id, f"Deleted board seat #{board_id}")
+    # audit-exempt: remove_seat calls record_audit()
+    entries.remove_seat(board_id, user["username"])
     return {"deleted": True, "id": board_id}
 
 
-@router.get("/locations")
+@router.get("/locations", response_model=list[LocationOut], response_model_exclude_unset=True)
 def list_locations(_: dict = Depends(require_permission("directory.manage"))):
     return entries.locations()
 
 
-@router.post("/locations", status_code=201)
+@router.post("/locations", status_code=201, response_model=LocationOut, response_model_exclude_unset=True)
 def create_location(body: LocationIn, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Creating city locations")
-    location = entries.add_location(body)
-    record_audit(user["username"], "directory.location_create", "city_locations", location["id"], f"Added location: {location['name']}")
-    return location
+    # audit-exempt: add_location calls record_audit()
+    return entries.add_location(body, user["username"])
 
 
-@router.patch("/locations/{loc_id}")
+@router.patch("/locations/{loc_id}", response_model=LocationOut, response_model_exclude_unset=True)
 def update_location(loc_id: int, body: LocationPatch, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Updating city locations")
-    location = entries.change_location(loc_id, body)
-    record_audit(user["username"], "directory.location_update", "city_locations", loc_id, f"Updated location #{loc_id}")
-    return location
+    # audit-exempt: change_location calls record_audit()
+    return entries.change_location(loc_id, body, user["username"])
 
 
-@router.delete("/locations/{loc_id}")
+@router.delete("/locations/{loc_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_location(loc_id: int, user: dict = Depends(require_permission("directory.manage"))):
     require_not_demo_mode("Deleting city locations")
-    name = entries.remove_location(loc_id)
-    record_audit(user["username"], "directory.location_delete", "city_locations", loc_id, f"Deleted location #{loc_id}: {name}")
+    # audit-exempt: remove_location calls record_audit()
+    entries.remove_location(loc_id, user["username"])
     return {"deleted": True, "id": loc_id}

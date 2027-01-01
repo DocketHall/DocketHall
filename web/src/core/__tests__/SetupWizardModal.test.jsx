@@ -5,7 +5,7 @@ import { validationError } from '../http.js';
 import SetupWizardModal from '../SetupWizardModal.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../api.js', async (original) => ({ ...(await original()), api: (await import('../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 describe('SetupWizardModal', () => {
   beforeEach(() => {

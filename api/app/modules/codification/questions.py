@@ -20,12 +20,12 @@ answer covers every request.
 """
 from collections.abc import Collection
 
-from ...announcements import ask_to_show, new_to_public, who_hears, who_is_emailed
-from ...ask_first import ask_first
-from ...rows import Conn, Row
+from ...subscriptions.announcements import ask_to_show, new_to_public, who_hears, who_is_emailed
+from ...saving.ask_first import ask_first
+from ...db.rows import Conn, Row
 from ...subscriptions import count_recipients
 from . import queries
-from ...words import counted
+from ...text.words import counted
 from .published import TOPIC, publicly_visible_ids, with_all_below
 
 _KEPT = "The text before the change stays in each section's revision history, but putting it back is done by hand, one section at a time."

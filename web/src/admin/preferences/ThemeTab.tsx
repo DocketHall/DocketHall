@@ -18,10 +18,12 @@
 import React from 'react';
 import { THEME_PRESETS, applyTheme, getThemeContrastWarnings } from '../../core/theme.js';
 import ColorField from './ColorField.jsx';
-import { COLOR_FIELDS, themeOf } from './settings.js';
-import type { BrandingForm, SetForm } from './types.js';
+import { COLOR_FIELDS } from './settings.js';
+import type { PrefsForm } from './types.js';
+import { useThemeColors } from './useThemeColors.js';
 
-export default function ThemeTab({ form, setForm }: { form: BrandingForm; setForm: SetForm }) {
+export default function ThemeTab({ form }: { form: PrefsForm }) {
+  const [colors, setColors] = useThemeColors(form);
   return (
     <>
       <h2 className="panel-title">Color Theme</h2>
@@ -37,7 +39,7 @@ export default function ThemeTab({ form, setForm }: { form: BrandingForm; setFor
             className="btn sm"
             onClick={() => {
               const next = { ...preset.colors };
-              setForm((prev) => ({ ...prev, ...next }));
+              setColors(next);
               applyTheme(next);
             }}
           >
@@ -49,11 +51,11 @@ export default function ThemeTab({ form, setForm }: { form: BrandingForm; setFor
         className="card-grid gap-below"
       >
         {COLOR_FIELDS.map(({ key, label }) => (
-          <ColorField key={key} colorKey={key} label={label} form={form} setForm={setForm} />
+          <ColorField key={key} colorKey={key} label={label} form={form} />
         ))}
       </div>
 
-      <ContrastWarnings warnings={getThemeContrastWarnings(themeOf(form))} />
+      <ContrastWarnings warnings={getThemeContrastWarnings(colors)} />
     </>
   );
 }

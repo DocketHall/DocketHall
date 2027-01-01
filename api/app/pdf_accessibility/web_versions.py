@@ -21,12 +21,12 @@ from html.parser import HTMLParser
 import re
 from typing import Any
 
-from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 
 from ..db import pool
-from ..rows import Conn, Row
-from ..untrusted_text import storable_text
+from ..db.rows import Conn, Row
+from ..refusals import Refusal
+from ..text.untrusted_text import storable_text
 from .safe_html import conversion_fingerprint, html_to_plain_text
 
 # What the conversion writes where it could not carry something over, which a person has to replace
@@ -75,28 +75,22 @@ def is_unedited_conversion(conn: Conn, source_type: str, source_id: int, html_co
 
 def require_edited(conn: Conn, companion: Row, source_type: str, source_id: int) -> None:
     if is_unedited_conversion(conn, source_type, source_id, companion["html_content"]):
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                "This web version reads the same as what the automatic conversion produced. "
-                "Compare it with the PDF, correct it and save it before you approve it."
-            ),
+        raise Refusal(
+            "This web version reads the same as what the automatic conversion produced. "
+                "Compare it with the PDF, correct it and save it before you approve it.",
         )
     require_finished(companion)
 
 
 def require_finished(companion: Row) -> None:
     if not companion["title"].strip():
-        raise HTTPException(status_code=400, detail="The web version has no title. Save it with a title before you approve it.")
+        raise Refusal("The web version has no title. Save it with a title before you approve it.")
     text = html_to_plain_text(companion["html_content"])
     left = [phrase for phrase in _UNFINISHED_TEXT if phrase in text]
     if left:
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                f'The web version still says "{left[0].rstrip(".")}". '
-                "Replace that with what the PDF shows, or remove it if it is only decoration, and save it."
-            ),
+        raise Refusal(
+            f'The web version still says "{left[0].rstrip(".")}". '
+                "Replace that with what the PDF shows, or remove it if it is only decoration, and save it.",
         )
 
 

@@ -11,16 +11,48 @@ import ImportErrors from '../../../core/ImportErrors.jsx';
 import { safeHttpUrl } from '../../../core/safeUrl.js';
 import statementParts from './statementParts.js';
 import BusyButton from '../../../core/BusyButton.jsx';
-import FormError from '../../../core/FormError.jsx';
-import type { UtilityViewModel } from './useUtilityActions.js';
+import Form from '../../../core/Form.jsx';
+import { useAppForm } from '../../../core/form.js';
+import { api } from '../../../core/api.js';
+import { validationError } from '../../../core/http.js';
+import { useToast } from '../../../core/toast.jsx';
+import { counted } from '../../../core/words.js';
+import { refreshStatements } from './useBatchSending.js';
+import type { BatchSending } from './useBatchSending.js';
+import type { CsvBatchResult, StatementBatch } from '../types.js';
+import type { CsvBatchResultOut } from '../../../core/apiTypes/index.js';
 import FileInput from '../../../core/FileInput.jsx';
 
-export default function CsvUploadForm({ vm }: { vm: UtilityViewModel }) {
-  const { handleCsvUpload, uploadError, csvInputRef, uploadingCsv, batchResult, mailingBatchId, handleMailBatch, batches, emailingBatchId, handleEmailBatch } = vm;
+export default function CsvUploadForm({ imported: batchResult, onImported, batches, sending }: {
+  imported: CsvBatchResult | null;
+  onImported: (result: CsvBatchResult) => void;
+  batches: StatementBatch[];
+  sending: BatchSending;
+}) {
+  const showToast = useToast();
+  const form = useAppForm({
+    values: { file: [] as ArrayLike<File> },
+    blankAfter: true,
+    send: async ({ file: { 0: file } }) => {
+      if (!file) throw validationError([{ loc: ['body', 'file'], msg: 'Choose a CSV file to upload' }]);
+      const body = new FormData();
+      body.append('file', file);
+      return api<CsvBatchResultOut>('/api/utilities/import-csv', { method: 'POST', body });
+    },
+    done: async (result) => {
+      onImported(result);
+      const failed = result.errors?.length || 0;
+      const created = result.new_accounts?.length || 0;
+      showToast(
+        `Generated ${counted(result.created_count, 'utility statement')} (${result.batch_id})${failed ? `; ${counted(failed, 'row')} not billed` : ''}${created ? `; ${counted(created, 'new account')} created` : ''}`,
+        failed ? 'error' : 'ok',
+      );
+      await refreshStatements();
+    },
+  });
   const waiting = batches.find((b) => b.batch_id === batchResult?.batch_id && b.held_count > 0);
   return (
-    <form onSubmit={handleCsvUpload} className="card stack">
-      <FormError error={uploadError} />
+    <Form of={form} className="card stack">
       <div className="cluster-between">
         <div>
           <h2 className="card-title">Upload CSV to Generate Utility Bills</h2>
@@ -34,9 +66,9 @@ export default function CsvUploadForm({ vm }: { vm: UtilityViewModel }) {
       </div>
       <div className="cluster-tight">
         <label htmlFor="utility-csv-file">Meter readings CSV file</label>
-        <FileInput id="utility-csv-file" name="file" ref={csvInputRef} kind="spreadsheet" />
-        <BusyButton type="submit" className="btn primary" busy={uploadingCsv}>
-          {uploadingCsv ? 'Generating Statements…' : 'Upload CSV & Generate Bills PDF'}
+        <FileInput id="utility-csv-file" kind="spreadsheet" {...form.register('file')} />
+        <BusyButton type="submit" className="btn primary" busy={form.busy}>
+          {form.busy ? 'Generating Statements…' : 'Upload CSV & Generate Bills PDF'}
         </BusyButton>
       </div>
       {batchResult && !batchResult.created_count && (
@@ -51,7 +83,7 @@ export default function CsvUploadForm({ vm }: { vm: UtilityViewModel }) {
             )}
             {(batchResult.new_accounts?.length || 0) > 0 && (
               <p className="flush">
-                New customer accounts created: {batchResult.new_accounts!.join(', ')}. Check each number. A mistyped one makes a second account.
+                New customer accounts created: {batchResult.new_accounts.join(', ')}. Check each number. A mistyped one makes a second account.
               </p>
             )}
           </div>
@@ -66,19 +98,19 @@ export default function CsvUploadForm({ vm }: { vm: UtilityViewModel }) {
               <BusyButton
                 type="button"
                 className="btn sm"
-                busy={emailingBatchId === waiting.batch_id}
-                onClick={() => handleEmailBatch(waiting)}
+                busy={sending.emailingId === waiting.batch_id}
+                onClick={() => sending.email(waiting.batch_id)}
               >
-                {emailingBatchId === waiting.batch_id ? 'Emailing…' : `Email Residents (${waiting.held_count})`}
+                {sending.emailingId === waiting.batch_id ? 'Emailing…' : `Email Residents (${waiting.held_count})`}
               </BusyButton>
             )}
             <BusyButton
               type="button"
               className="btn sm"
-              busy={mailingBatchId === batchResult.batch_id}
-              onClick={() => handleMailBatch(batchResult.batch_id)}
+              busy={sending.mailingId === batchResult.batch_id}
+              onClick={() => sending.mail(batchResult.batch_id)}
             >
-              {mailingBatchId === batchResult.batch_id ? 'Mailing…' : 'Send via Mail Service'}
+              {sending.mailingId === batchResult.batch_id ? 'Mailing…' : 'Send via Mail Service'}
             </BusyButton>
           </div>
         </div>
@@ -89,6 +121,6 @@ export default function CsvUploadForm({ vm }: { vm: UtilityViewModel }) {
           {batchResult.notes.map((note) => <li key={note.row}>Row {note.row} ({note.account_number}): {note.error}</li>)}
         </ul>
       )}
-    </form>
+    </Form>
   );
 }

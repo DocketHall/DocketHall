@@ -20,14 +20,15 @@ from __future__ import annotations
 import unittest
 from unittest.mock import patch
 
-from fastapi import HTTPException
+
+from app.refusals import NotAllowed, Refusal
 
 
 class DemoPortalSettingsTests(unittest.TestCase):
     def test_update_portal_settings_blocked_in_demo_mode(self):
-        from app.modules.permits.catalog_routes import PortalSettingsIn, update_portal_settings
+        from app.modules.permits.catalog.routes import PortalSettingsIn, update_portal_settings
 
-        with patch("app.modules.permits.catalog_routes.require_not_demo_mode", side_effect=HTTPException(status_code=403, detail="demo")):
-            with self.assertRaises(HTTPException) as ctx:
+        with patch("app.modules.permits.catalog.routes.require_not_demo_mode", side_effect=NotAllowed("demo")):
+            with self.assertRaises(Refusal) as ctx:
                 update_portal_settings(PortalSettingsIn(), {"username": "admin", "role": "admin"})
             self.assertEqual(ctx.exception.status_code, 403)

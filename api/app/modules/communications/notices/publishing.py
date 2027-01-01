@@ -14,17 +14,17 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Telling people about a notice when it is published, and publishing scheduled ones on time."""
-from ....stand_ins import SYSTEM
+from ....text.stand_ins import SYSTEM
 from . import queries
-from .... import announcements
+from ....subscriptions import announcements
 from ....audit import record_audit
 from ....auth.config import is_demo_mode
-from ....dates import long_date
+from ....values.dates import long_date
 from ....db import pool
-from ....mail import send_notification_email
+from ....messages.mail import send_notification_email
 from ....registry import is_module_enabled
-from ....rows import Conn, Row
-from ....words import in_sentence
+from ....db.rows import Conn, Row
+from ....text.words import in_sentence
 
 _TOPIC = "notices"
 

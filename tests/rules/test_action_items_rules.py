@@ -16,8 +16,9 @@
 
 import ast
 
-from app.notifications import _KEY_RE
+from app.accounts.notifications import _KEY_RE
 from tests.support.paths import REPO
+from tests.support.web_source import source_files
 
 APP = REPO / "api" / "app"
 
@@ -63,7 +64,7 @@ def test_every_action_item_can_be_resolved():
 def test_only_the_shared_store_reads_action_items():
     web = REPO / "web" / "src"
     readers = [
-        str(p.relative_to(web)) for p in web.rglob("*.ts*")
+        str(p.relative_to(web)) for p in source_files()
         if "__tests__" not in p.parts and "'/api/notifications/pending" in p.read_text(encoding="utf-8")
     ]
     assert readers == ["core/actionItems.ts"], "Use useActionItems(), so that the page and the header agree."

@@ -46,7 +46,7 @@ def test_an_expired_record_is_hidden_everywhere(admin_client, anon_client):
 
 
 def test_public_downloads_are_limited_to_thirty_a_minute(anon_client, monkeypatch):
-    from app import rate_limit
+    from app.limits import rate_limit
 
     monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
     rate_limit.rate_limiter.reset()

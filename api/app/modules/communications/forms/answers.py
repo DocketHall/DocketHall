@@ -20,21 +20,22 @@ Only the fields listed here are sent; see ``app.answers``.
 
 from __future__ import annotations
 
-from ....answers import PublicAnswer
+from ....answers import LEFT_OUT, PublicAnswer
+from .values import FormKind, QuestionType
 
 
 class FormFieldOut(PublicAnswer):
     """One question on a form or poll."""
 
-    key: str | None = None
-    section: str | None = None
-    label: str | None = None
-    type: str | None = None
-    required: bool | None = None
-    help_text: str | None = None
-    options: list[str] | None = None
-    rows: list[str] | None = None
-    not_before: str | None = None
+    key: str
+    section: str = LEFT_OUT
+    label: str
+    type: QuestionType
+    required: bool
+    help_text: str = LEFT_OUT
+    options: list[str] = LEFT_OUT
+    rows: list[str] = LEFT_OUT
+    not_before: str = LEFT_OUT
 
 
 class PollResultsOut(PublicAnswer):
@@ -46,18 +47,18 @@ class PollResultsOut(PublicAnswer):
 
 class PublicFormOut(PublicAnswer):
     id: int
-    slug: str | None
-    title: str | None
-    form_kind: str | None
-    description: str | None
+    slug: str
+    title: str
+    form_kind: FormKind
+    description: str
     fields: list[FormFieldOut]
     allow_anonymous: bool
     show_poll_results: bool
     closes_at: str | None
     is_public: bool
-    sort_order: int | None
-    created_at: str | None
-    updated_at: str | None
+    sort_order: int
+    created_at: str
+    updated_at: str
     submission_count: int
     poll_results: PollResultsOut | None
 
@@ -70,6 +71,6 @@ class ClosedFormOut(PublicAnswer):
 class FormReceiptOut(PublicAnswer):
     id: int
     form_id: int
-    created_at: str | None
+    created_at: str
     poll_results: PollResultsOut | None
     receipt_held_back: bool = False

@@ -15,12 +15,12 @@
 
 
 """How quickly records requests are answered, for the public performance page."""
-from ...civic_time import CITY_TIMEZONE_SQL
-from ...module_parts import PerformanceReport
-from ...offers import CityDepartments
+from ...values.civic_time import CITY_TIMEZONE_SQL
+from ...registry.module_parts import PerformanceReport
+from ...registry.offers import CityDepartments
 from ...registry import find_offer, is_feature_enabled
-from ...rows import Conn
-from ...performance_groups import OTHER_GROUP, group_key
+from ...db.rows import Conn
+from ...text.performance_groups import OTHER_GROUP, group_key
 
 
 def _known_departments(conn: Conn) -> dict[str, str]:

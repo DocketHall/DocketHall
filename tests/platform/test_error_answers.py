@@ -19,8 +19,8 @@
 import pytest
 
 from app.ai_assistant import conversation
-from app.crypto import encrypt_secret
-from tests.support.payments import sql
+from app.credentials.crypto import encrypt_secret
+from tests.support.payments import set_on_bill, sql
 from tests.support.platform import nothing_leaves_this_computer, outside_calls_blocked  # noqa: F401
 from tests.support.questions import agree
 
@@ -54,9 +54,10 @@ def test_the_print_service(admin_client, monkeypatch):
         raise RuntimeError(SECRET)
 
     sql("INSERT INTO core_integrations (provider, enabled, api_key) VALUES ('print_mail', TRUE, %s)", encrypt_secret("key"))
-    sql("INSERT INTO municipal_bills (bill_type, reference_number, payer_name, amount_due_cents, statement_meta) VALUES "
-        "('utility', 'UTIL-1', 'Pat', 1000, "
-        "'{\"batch_id\": \"B1\", \"mailing_address_line1\": \"1 Elm St\", \"mailing_city\": \"Oakridge\", \"mailing_state\": \"MN\", \"mailing_zip\": \"55000\"}')")
+    bill = sql("INSERT INTO municipal_bills (bill_type, reference_number, payer_name, amount_due_cents) "
+               "VALUES ('utility', 'UTIL-1', 'Pat', 1000) RETURNING id")[0]
+    set_on_bill(bill, batch_id="B1", statement_meta={
+        "mailing_address_line1": "1 Elm St", "mailing_city": "Oakridge", "mailing_state": "MN", "mailing_zip": "55000"})
     monkeypatch.setattr(utility_mailing, "_send_letter_to_print_mail_api", fail)
     res = agree(admin_client, "POST", "/api/utilities/batches/B1/mail")
     assert res.json()["errors"] == [{"reference_number": "UTIL-1", "error": "Print & Mail dispatch failed; check server logs"}]

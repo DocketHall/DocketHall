@@ -16,12 +16,13 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import MyAccountPage from '../MyAccountPage.jsx';
+import { refresh } from '../loaded.js';
 
 const mockApi = vi.fn();
-vi.mock('../api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../api.js', async (original) => ({ ...(await original()), api: (await import('../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../../modules/permits/ContractorProfileCard.jsx', () => ({
   default: ({ userEmail }) => <div data-testid="contractor-profile-card">{userEmail}</div>,
 }));
@@ -33,7 +34,7 @@ describe('payment links and contractor view', () => {
   });
 
   const sampleAccount = {
-    user: { id: 10, username: 'resident1', role: 'applicant', permissions: ['permits.submit'], email: 'res@example.com' },
+    user: { id: 10, username: 'resident1', role: 'applicant', email: 'res@example.com' },
     enabled_modules: ['permits', 'complaints', 'calendar', 'reservations', 'records', 'communications'],
     stripe_enabled: false,
     external_payment_url: 'https://secure.cpteller.com/terminal/portal/?op=DEMO_PORTAL_OP',
@@ -54,17 +55,20 @@ describe('payment links and contractor view', () => {
     subscriptions: [],
   };
 
+  const me = { ...sampleAccount.user, permissions: ['permits.submit'] };
+
   it('offers two-factor sign-in to staff, and to whoever still has it on', async () => {
-    mockApi.mockResolvedValue(sampleAccount);
+    mockApi.mockImplementation(async (path, opts) => (opts?.method ? {} : sampleAccount));
     const heading = () => screen.queryByRole('heading', { name: 'Two-Factor Sign-In for Your Account' });
-    const { rerender } = render(<MyAccountPage me={sampleAccount.user} onNavigate={vi.fn()} />);
+    window.history.replaceState(null, '', '/app/my-account');
+    const { rerender } = render(<MyAccountPage me={me} onNavigate={vi.fn()} />);
     expect(await screen.findByText('Open Permits')).toBeInTheDocument();
     expect(heading()).not.toBeInTheDocument();
-    rerender(<MyAccountPage me={{ ...sampleAccount.user, does_staff_work: true, is_platform_support: true }} onNavigate={vi.fn()} />);
+    rerender(<MyAccountPage me={{ ...me, does_staff_work: true, is_platform_support: true }} onNavigate={vi.fn()} />);
     expect(heading()).not.toBeInTheDocument();
-    rerender(<MyAccountPage me={{ ...sampleAccount.user, does_staff_work: true }} onNavigate={vi.fn()} />);
+    rerender(<MyAccountPage me={{ ...me, does_staff_work: true }} onNavigate={vi.fn()} />);
     expect(heading()).toBeInTheDocument();
-    rerender(<MyAccountPage me={{ ...sampleAccount.user, totp_enabled: true }} onNavigate={vi.fn()} />);
+    rerender(<MyAccountPage me={{ ...me, totp_enabled: true }} onNavigate={vi.fn()} />);
     fireEvent.change(screen.getByLabelText(/^Password/), { target: { value: 'pw' } });
     fireEvent.change(screen.getByLabelText(/^6-digit code/), { target: { value: '123456' } });
     fireEvent.click(screen.getByRole('button', { name: 'Turn Off Two-Factor Sign-In' }));
@@ -73,10 +77,10 @@ describe('payment links and contractor view', () => {
 
   it('shows permits only to those who may apply for them', async () => {
     mockApi.mockResolvedValue(sampleAccount);
-    const { unmount } = render(<MyAccountPage me={sampleAccount.user} onNavigate={vi.fn()} />);
+    const { unmount } = render(<MyAccountPage me={me} onNavigate={vi.fn()} />);
     expect(await screen.findByText('Open Permits')).toBeInTheDocument();
     unmount();
-    render(<MyAccountPage me={{ ...sampleAccount.user, permissions: [] }} onNavigate={vi.fn()} />);
+    render(<MyAccountPage me={{ ...me, permissions: [] }} onNavigate={vi.fn()} />);
     expect(await screen.findByText(/Unpaid Fees \(2\)/)).toBeInTheDocument();
     expect(screen.queryByText('Open Permits')).toBeNull();
     expect(screen.queryByText('Upcoming Inspections')).toBeNull();
@@ -86,7 +90,7 @@ describe('payment links and contractor view', () => {
   it('says which parts could not be loaded, and tries again', async () => {
     mockApi.mockResolvedValueOnce({ ...sampleAccount, permits: [], unavailable: ['Permits & Inspections'] });
     mockApi.mockResolvedValue({ ...sampleAccount, unavailable: [] });
-    render(<MyAccountPage me={sampleAccount.user} onNavigate={vi.fn()} />);
+    render(<MyAccountPage me={me} onNavigate={vi.fn()} />);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(/may be incomplete: Permits & Inspections/);
     fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
@@ -97,7 +101,7 @@ describe('payment links and contractor view', () => {
     mockApi.mockResolvedValue(sampleAccount);
     const onNavigate = vi.fn();
 
-    render(<MyAccountPage me={sampleAccount.user} onNavigate={onNavigate} />);
+    render(<MyAccountPage me={me} onNavigate={onNavigate} />);
 
     expect(await screen.findByText(/Action Required: Unpaid Fees \(3\)/i)).toBeInTheDocument();
 
@@ -117,15 +121,16 @@ describe('payment links and contractor view', () => {
     expect(payLinks[2].getAttribute('href')).toContain('Comments=CIT-2026-0009&Amount=19.80');
   });
 
-  it('renders standalone Contractor Registration view when initialTab=contractor', async () => {
+  it('renders standalone Contractor Registration view at its own address', async () => {
     mockApi.mockResolvedValue(sampleAccount);
-    const { rerender } = render(<MyAccountPage me={sampleAccount.user} onNavigate={vi.fn()} initialTab="contractor" />);
+    window.history.replaceState(null, '', '/app/my-account/contractor');
+    const { rerender } = render(<MyAccountPage me={me} onNavigate={vi.fn()} />);
 
     expect(await screen.findByText('Contractor Registration')).toBeInTheDocument();
     // Only a confirmed address may be a contractor's, so another one is not filled in.
     expect(screen.getByTestId('contractor-profile-card')).not.toHaveTextContent('res@example.com');
     mockApi.mockResolvedValue({ ...sampleAccount, user: { ...sampleAccount.user, email_verified: true } });
-    rerender(<MyAccountPage key="again" me={sampleAccount.user} onNavigate={vi.fn()} initialTab="contractor" />);
+    rerender(<MyAccountPage key="again" me={me} onNavigate={vi.fn()} />);
     await waitFor(() => expect(screen.getByTestId('contractor-profile-card')).toHaveTextContent('res@example.com'));
   });
 });
@@ -133,7 +138,7 @@ describe('payment links and contractor view', () => {
 describe('fees, profile and forms', () => {
   const BILL = {
     id: 1, bill_type: 'utility', reference_number: 'UTIL-1', amount_due: '$1,100.00', balance_due: '$1,060.00', amount_paid: '$40.00',
-    payment_status: 'partial', due_date: '2026-12-01', payer_name: 'Pat', dispute_status: '',
+    payment_status: 'partial', due_date: '2026-12-01',
   };
   const calls = (path) => mockApi.mock.calls.filter(([p]) => p === path).map(([, o]) => JSON.parse(o.body));
 
@@ -175,7 +180,7 @@ describe('fees, profile and forms', () => {
   });
 
   it('sends only the profile fields that changed', async () => {
-    mockApi.mockResolvedValue(account);
+    mockApi.mockImplementation(async (path, opts) => (opts?.method ? {} : account));
     render(<MyAccountPage onNavigate={vi.fn()} />);
     fireEvent.change(await screen.findByLabelText('Last Name'), { target: { value: 'Li' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Profile' }));
@@ -187,7 +192,7 @@ describe('fees, profile and forms', () => {
     render(<MyAccountPage onNavigate={vi.fn()} />);
     await screen.findByText('Action Required: Unpaid Fees (1)');
     mockApi.mockResolvedValue({ ...account, bills: [] });
-    fireEvent(window, new CustomEvent('dockethall:payment-verified'));
+    await act(() => refresh()); // as useSession.ts does
     await waitFor(() => expect(screen.queryByText(/Action Required/)).toBeNull());
   });
 

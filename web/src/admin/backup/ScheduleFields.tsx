@@ -16,22 +16,16 @@
  */
 
 import React from 'react';
-import type { BackupPolicy, SetPolicy } from './types.js';
+import type { OffsiteForm } from './useOffsiteForm.js';
 
-interface ScheduleFieldsProps {
-  policy: BackupPolicy;
-  setPolicy: SetPolicy;
-}
-
-export default function ScheduleFields({ policy, setPolicy }: ScheduleFieldsProps) {
+export default function ScheduleFields({ form }: { form: OffsiteForm }) {
   return (
     <div className="card-grid">
       <div>
         <label htmlFor="bk-sched-freq" className="muted hint-label">Schedule Frequency</label>
         <select
           id="bk-sched-freq"
-          value={policy.schedule_frequency}
-          onChange={(e) => { const { value } = e.target; setPolicy((p) => ({ ...p, schedule_frequency: value })); }}
+          {...form.register('schedule_frequency')}
         >
           <option value="daily">Daily</option>
           <option value="weekly">Weekly</option>
@@ -41,8 +35,7 @@ export default function ScheduleFields({ policy, setPolicy }: ScheduleFieldsProp
         <label htmlFor="bk-target-type" className="muted hint-label">Destination</label>
         <select
           id="bk-target-type"
-          value={policy.target_type}
-          onChange={(e) => { const { value } = e.target; setPolicy((p) => ({ ...p, target_type: value })); }}
+          {...form.register('target_type')}
         >
           <option value="local_s3">Local SeaweedFS Object Bucket</option>
           <option value="s3_compatible">External S3-Compatible Endpoint</option>
@@ -52,8 +45,7 @@ export default function ScheduleFields({ policy, setPolicy }: ScheduleFieldsProp
         <label htmlFor="bk-s3-prefix" className="muted hint-label">Object Prefix</label>
         <input
           id="bk-s3-prefix"
-          value={policy.s3_prefix}
-          onChange={(e) => { const { value } = e.target; setPolicy((p) => ({ ...p, s3_prefix: value })); }}
+          {...form.register('s3_prefix')}
         />
       </div>
       <div>
@@ -63,8 +55,7 @@ export default function ScheduleFields({ policy, setPolicy }: ScheduleFieldsProp
           type="number"
           min={1}
           max={3650}
-          value={policy.retain_backups_count}
-          onChange={(e) => { const { value } = e.target; setPolicy((p) => ({ ...p, retain_backups_count: value })); }}
+          {...form.register('retain_backups_count')}
         />
       </div>
     </div>

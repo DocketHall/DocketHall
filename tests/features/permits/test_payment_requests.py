@@ -29,7 +29,7 @@ from tests.support.permits import catch_mail
 def test_an_external_payment_link_has_the_reference_and_the_amount_owed(cents, amount):
     import urllib.parse
 
-    from app.payment_links import build_external_payment_url
+    from app.payments.payment_links import build_external_payment_url
 
     url = build_external_payment_url("https://secure.cpteller.com/terminal/portal/?op=DEMO", "PRM-2026-0042", cents)
     # Nothing else goes in a web address, which logs and histories keep.
@@ -47,7 +47,7 @@ def test_permit_payment_request_sent_only_when_fee_known(admin_client, monkeypat
         sent.append({"to": to_emails, "subject": subject, "body": body})
         return len(to_emails)
 
-    monkeypatch.setattr("app.modules.permits.applications.send_direct_email", _capture_email)
+    monkeypatch.setattr("app.modules.permits.applications.applying.send_direct_email", _capture_email)
     monkeypatch.setattr("app.modules.permits.routes.send_direct_email", _capture_email)
     monkeypatch.setattr("app.modules.permits.notices.send_direct_email", _capture_email)
 
@@ -172,10 +172,10 @@ def test_staff_are_told_of_a_listed_fee_that_was_not_charged(admin_client, appli
 def test_a_charged_permit_has_no_unassessed_fee(admin_client, applicant_client):
     permit = make_permit(admin_client, applicant_client, fee="$100.00")
     url = f"/api/permits/{permit['id']}"
-    sql("UPDATE permits SET fee_amount = '' WHERE id = %s", permit["id"])
+    sql("UPDATE permits SET fee_amount_cents = NULL WHERE id = %s", permit["id"])
     assert ok(admin_client.get(url))["unassessed_listed_fee"] == "$100.00"
     ok(admin_client.post(f"{url}/fees", json={"description": "Fee", "amount_dollars": 5}), 201)
-    sql("UPDATE permits SET fee_amount = '' WHERE id = %s", permit["id"])
+    sql("UPDATE permits SET fee_amount_cents = NULL WHERE id = %s", permit["id"])
     assert ok(admin_client.get(url))["unassessed_listed_fee"] == ""
 
 

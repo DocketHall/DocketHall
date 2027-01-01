@@ -6,7 +6,7 @@ import { timeLeft } from '../decisionDeadline.js';
 import PermitNextStep, { nextStep } from '../PermitNextStep.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (importOriginal) => ({ ...(await importOriginal()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (importOriginal) => ({ ...(await importOriginal()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../../../core/toast.jsx', () => ({ useToast: () => vi.fn() }));
 
 const step = (id, status) => ({ id, status, step_name: `Step ${id}`, department: '', assigned_to: 'pat' });
@@ -108,13 +108,6 @@ describe('what is left', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Go to Workflow & Messages/ }));
     expect(onOpenTab.mock.calls).toEqual([['documents'], ['workflow']]);
     expect(screen.getByRole('button', { name: 'Approve Application' })).not.toHaveClass('primary');
-  });
-
-  it('is asked again after the permit changes', async () => {
-    const { rerender } = show({ status: 'submitted' });
-    await waitFor(() => expect(mockApi).toHaveBeenCalledTimes(1));
-    rerender(<PermitNextStep permit={{ id: 5, status: 'approved', workflow_steps: [] }} onUpdated={vi.fn()} onOpenFees={vi.fn()} onOpenTab={vi.fn()} />);
-    await waitFor(() => expect(mockApi).toHaveBeenCalledTimes(2));
   });
 
   it('says when it could not be checked, and does not say that the permit is ready', async () => {

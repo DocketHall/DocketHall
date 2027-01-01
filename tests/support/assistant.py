@@ -75,7 +75,7 @@ def act(tool, args, user):
 def run(tool, /, user=ADMIN, **args):
     """What the model is told after the tool ran."""
     from app import ai_assistant
-    from app.ask_first import AskFirst
+    from app.saving.ask_first import AskFirst
 
     try:
         return ai_assistant.execute_tool(tool, args, user)[0]
@@ -91,7 +91,7 @@ def done(tool, /, user=ADMIN, **args):
 
 def agreed(tool, /, user=ADMIN, *, reason="", **args):
     """What it did after the person who confirms it answered every question with yes."""
-    from app import ask_first
+    from app.saving import ask_first
 
     answers: dict = {}
     headers = {ask_first.HEADER: ""}

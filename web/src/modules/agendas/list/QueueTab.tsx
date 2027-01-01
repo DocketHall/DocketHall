@@ -32,7 +32,7 @@ interface QueueTabProps extends ComponentProps<typeof ProposalsCard> {
 export default function QueueTab({ backlogOn, proposalsOn, dueCount, ...proposals }: QueueTabProps) {
   // Whoever comes for the to-do list by its address finds it open.
   const [todoAsked] = useState(() => /^\/app\/(backlog|agendas\/queue\/add)/.test(window.location.pathname));
-  const todoList = backlogOn && <BacklogPage embedded onNavigate={proposals.onNavigate} onAgendasChanged={proposals.loadAll} />;
+  const todoList = backlogOn && <BacklogPage embedded onNavigate={proposals.onNavigate} />;
   if (!proposalsOn) return todoList;
   return (
     <>

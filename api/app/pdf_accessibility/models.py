@@ -43,8 +43,8 @@ class RemediationRequestReceiptOut(PublicAnswer):
     status: str
     sla_target_days: int
     due_at: str | None
-    created_at: str | None
-    updated_at: str | None
+    created_at: str
+    updated_at: str
     message: str
     reply_possible: bool
     confirmation_emailed: bool

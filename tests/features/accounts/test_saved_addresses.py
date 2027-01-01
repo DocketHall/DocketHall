@@ -321,7 +321,7 @@ def test_there_is_nothing_to_verify_without_an_email_address(api_client):
 
 
 def test_no_verification_link_is_made_without_the_sites_address(resident, monkeypatch):
-    monkeypatch.setattr("app.my_account.email_base_url", lambda: "")
+    monkeypatch.setattr("app.accounts.my_account.email_base_url", lambda: "")
     refused = resident.post(VERIFY)
     assert refused.status_code == 400 and "APP_BASE_URL" in refused.json()["detail"]
 
@@ -366,7 +366,7 @@ def test_the_account_page_says_what_is_left_of_a_bill(proven, admin_client):
 
 
 def test_another_services_key_does_not_turn_on_card_payments(resident):
-    from app.crypto import encrypt_secret
+    from app.credentials.crypto import encrypt_secret
 
     sql("DELETE FROM core_integrations")
     sql("INSERT INTO core_integrations (provider, enabled, api_key) VALUES ('openai', TRUE, %s)", encrypt_secret("sk-test"))

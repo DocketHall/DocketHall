@@ -15,13 +15,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useMemo } from 'react';
-import { useAssistantChanges } from './assistantChanges.js';
-import type { Ledger } from './componentTypes.js';
+import React, { useMemo, useState } from 'react';
+import type { BillRecord, Ledger } from './componentTypes.js';
 import { tabPanelAttrs } from './a11y.js';
+import Kept from './Kept.jsx';
 import PaymentReversalsCard from './PaymentReversalsCard.jsx';
 import UnappliedPaymentsCard from './UnappliedPaymentsCard.jsx';
-import { useUrlTab } from './useUrlTab.js';
+import { useTab } from './address.js';
 import { usePagination } from './Pagination.jsx';
 import { usePageTitle } from './pageTitle.js';
 import BillingTabs from './billing/BillingTabs.jsx';
@@ -32,11 +32,8 @@ import RecordPaymentDialog from './billing/RecordPaymentDialog.jsx';
 import ToolsTab from './billing/ToolsTab.jsx';
 import { LEDGERS } from './billing/constants.js';
 import { useBillActions } from './billing/useBillActions.js';
-import { useBillTools } from './billing/useBillTools.js';
 import { useBills } from './billing/useBills.js';
 import { useCreateBill } from './billing/useCreateBill.js';
-import { useReconciliation } from './billing/useReconciliation.js';
-import { useRecordPayment } from './billing/useRecordPayment.js';
 
 const BILLING_TABS = ['ledger', 'create', 'tools', 'reconciliation'];
 
@@ -44,32 +41,24 @@ interface BillingManagePageProps {
   fixedBillType?: string;
   pageTitle?: string;
   pageSubtitle?: string;
-  initialTab?: string;
   hideTabs?: boolean;
   sectionKey?: string;
   lateFeesOn?: boolean;
 }
 
-export default function BillingManagePage({ fixedBillType = 'utility', pageTitle = '', pageSubtitle = '', initialTab = '', hideTabs = false, sectionKey = 'license-fees', lateFeesOn = true }: BillingManagePageProps) {
+export default function BillingManagePage({ fixedBillType = 'utility', pageTitle = '', pageSubtitle = '', hideTabs = false, sectionKey = 'license-fees', lateFeesOn = true }: BillingManagePageProps) {
   const ledger = (LEDGERS as Record<string, Ledger>)[fixedBillType] || LEDGERS.utility;
   const allTypes = ledger.types.join(',');
   const tabs = useMemo(() => BILLING_TABS.filter((t) => t !== 'tools' || lateFeesOn), [lateFeesOn]);
-  const [tab, setTab] = useUrlTab(sectionKey, tabs, 'ledger', initialTab);
+  const [tab, setTab] = useTab(sectionKey, tabs);
   usePageTitle(hideTabs ? '' : ({ ledger: 'Bills & Ledger', create: 'Create Bill', tools: 'Import & Late Fees', reconciliation: 'Reconciliation' } as Record<string, string>)[tab]);
-  const ledgerState = useBills(allTypes);
-  const { bills, hasMore, loadBills } = ledgerState;
-  const pg = usePagination(bills, 25);
-  const rec = useReconciliation(allTypes, tab);
-  const { loadReconciliation } = rec;
-  const draft = useCreateBill({ ledger, setTab, loadBills });
-  const tools = useBillTools({ ledger, loadBills });
-  const payment = useRecordPayment(loadBills);
-  const { handleReopen, handleSetStatus, handleDelete } = useBillActions(loadBills);
-
-  useAssistantChanges(() => {
-    loadBills();
-    if (tab === 'reconciliation') loadReconciliation();
-  });
+  const [filters, setFilters] = useState({ type: allTypes, status: '', q: '' });
+  const bills = useBills(filters);
+  const pg = usePagination(bills.items, 25);
+  const [totalsFilters, setTotalsFilters] = useState({ from: '', to: '', type: allTypes, status: '' });
+  const { form, payerFrom, billAgain, takeFocus } = useCreateBill({ ledger, within: `/app/${sectionKey}`, setTab });
+  const [paying, setPaying] = useState<{ bill: BillRecord; mode: 'payment' | 'refund' } | null>(null);
+  const { handleReopen, handleSetStatus, handleDelete } = useBillActions();
 
   return (
     <section id={`section-${sectionKey}`} className="shrinkable">
@@ -87,36 +76,38 @@ export default function BillingManagePage({ fixedBillType = 'utility', pageTitle
           fixedBillType={fixedBillType}
           ledger={ledger}
           lateFeesOn={lateFeesOn}
-          billCount={bills.length}
-          hasMore={hasMore}
+          billCount={bills.items.length}
+          hasMore={bills.hasMore}
         />
       )}
       <div {...(hideTabs ? {} : tabPanelAttrs('billing', tab))}>
 
-      {tab === 'reconciliation' && <ReconciliationTab ledger={ledger} rec={rec} />}
+      {tab === 'reconciliation' && <ReconciliationTab ledger={ledger} filters={totalsFilters} setFilters={setTotalsFilters} />}
 
-      {tab === 'tools' && <ToolsTab fixedBillType={fixedBillType} ledger={ledger} tools={tools} />}
+      <Kept shown={tab === 'tools'}><ToolsTab fixedBillType={fixedBillType} ledger={ledger} within={`/app/${sectionKey}`} /></Kept>
 
-      {tab === 'create' && <CreateBillTab fixedBillType={fixedBillType} ledger={ledger} draft={draft} />}
+      {tab === 'create' && <CreateBillTab fixedBillType={fixedBillType} ledger={ledger} draft={{ form, payerFrom, takeFocus }} />}
 
-      {tab === 'ledger' && <UnappliedPaymentsCard onResolved={loadBills} />}
+      {tab === 'ledger' && <UnappliedPaymentsCard />}
       {tab === 'ledger' && <PaymentReversalsCard />}
       {tab === 'ledger' && (
         <LedgerTab
           ledger={ledger}
-          ledgerState={ledgerState}
+          filters={filters}
+          setFilters={setFilters}
+          bills={bills}
           pg={pg}
           rowActions={{
-            onRecordPayment: payment.handleRecordPayment,
+            onRecordPayment: (bill, mode) => setPaying({ bill, mode }),
             onSetStatus: handleSetStatus,
             onReopen: handleReopen,
             onDelete: handleDelete,
-            onBillAgain: fixedBillType === 'utility' ? undefined : draft.billAgain,
+            onBillAgain: fixedBillType === 'utility' ? undefined : billAgain,
           }}
         />
       )}
 
-      {payment.paymentBill && <RecordPaymentDialog payment={payment} />}
+      {paying && <RecordPaymentDialog bill={paying.bill} mode={paying.mode} onClose={() => setPaying(null)} />}
       </div>
     </section>
   );

@@ -16,19 +16,20 @@
 """What visitors may see of the gallery: public albums, their photos, and likes."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from psycopg import sql
+from fastapi import APIRouter, Depends, Query, Request, Response
 
 from ...auth.sessions import current_user, in_person, db_user_id
 from ...auth.roles import has_permission
-from ...images import detect_safe_image_type
+from ...refusals import NotFound
+from ...storage.images import detect_safe_image_type
 from ...db import pool
-from ...public_limits import within_limit
-from ...rate_limit import get_client_ip
+from ...limits.public_limits import within_limit
+from ...limits.rate_limit import get_client_ip
 from ...registry import is_public_card_enabled, require_public_card_enabled
 from ...storage import WEB_PICTURE, open_stored_file, StoredFileResponse
+from . import queries
 from .answers import PhotoLikesOut, PublicAlbumOut, PublicAlbumPageOut
-from .records import ALBUM_COLS_A, PHOTO_COLS, PHOTO_ON_SHOW, SAFE_FILE_RE, album_dict, photo_dict
+from .records import SAFE_FILE_RE, album_dict, photo_dict
 
 router = APIRouter(prefix="/api/gallery", tags=["gallery"])
 
@@ -40,17 +41,7 @@ router = APIRouter(prefix="/api/gallery", tags=["gallery"])
 )
 def list_public_albums():
     with pool.connection() as conn:
-        rows = conn.execute(
-            sql.SQL(
-                "SELECT {}, COUNT(p.id) AS photo_count, COALESCE(MAX(p.id) FILTER (WHERE p.id = a.cover_photo_id), MIN(p.id)) AS first_photo_id "
-                "FROM photo_albums a "
-                "LEFT JOIN photo_items p ON p.album_id = a.id "
-                f"AND {PHOTO_ON_SHOW} "
-                "WHERE a.is_public = TRUE "
-                "GROUP BY a.id "
-                "ORDER BY a.sort_order ASC, a.id DESC"
-            ).format(sql.SQL(ALBUM_COLS_A))
-        ).fetchall()
+        rows = queries.public_albums(conn)
         return [album_dict(conn, r, public_only=True) for r in rows]
 
 
@@ -62,49 +53,28 @@ def list_public_albums():
 def get_public_album(album_ref: str, offset: int = Query(0, ge=0)):
     ref = album_ref.strip()
     with pool.connection() as conn:
-        row = conn.execute(
-            sql.SQL(
-                "SELECT {}, COUNT(p.id) AS photo_count, COALESCE(MAX(p.id) FILTER (WHERE p.id = a.cover_photo_id), MIN(p.id)) AS first_photo_id "
-                "FROM photo_albums a "
-                "LEFT JOIN photo_items p ON p.album_id = a.id "
-                f"AND {PHOTO_ON_SHOW} "
-                "WHERE {} = %s AND a.is_public = TRUE GROUP BY a.id"
-            ).format(sql.SQL(ALBUM_COLS_A), sql.SQL("a.id" if ref.isdigit() else "a.slug")),
-            (int(ref) if ref.isdigit() else ref,),
-        ).fetchone()
+        row = queries.public_album(conn, ref)
         if not row:
-            raise HTTPException(status_code=404, detail="Photo album not found")
+            raise NotFound("Photo album not found")
         album = album_dict(conn, row, public_only=True)
-        photos = conn.execute(
-            sql.SQL(
-                "SELECT {} FROM photo_items p "
-                f"WHERE album_id = %s AND {PHOTO_ON_SHOW} "
-                "ORDER BY sort_order ASC, id ASC LIMIT 500 OFFSET %s"
-            ).format(sql.SQL(PHOTO_COLS)),
-            (row["id"], offset),
-        ).fetchall()
+        photos = queries.photos_on_show(conn, row["id"], offset)
         album["photos"] = [photo_dict(p, album["title"], public_only=True) for p in photos]
         return album
 
 
-@router.get("/public/photos/{photo_id}/image")
+@router.get("/public/photos/{photo_id}/image", response_class=Response)
 def get_photo_image(photo_id: int, request: Request):
     user = current_user(request)
     is_mgr = bool(user and has_permission(user, "gallery.manage"))
     card_public = any(is_public_card_enabled(card) for card in ("gallery", "blog", "pages"))
     if not is_mgr and not card_public:
-        raise HTTPException(status_code=404, detail="Photo not found")
+        raise NotFound("Photo not found")
     with pool.connection() as conn:
-        row = conn.execute(
-            f"SELECT p.object_key, p.content_type, p.filename, (a.is_public AND {PHOTO_ON_SHOW}) AS is_public_now "
-            "FROM photo_items p JOIN photo_albums a ON a.id = p.album_id "
-            "WHERE p.id = %s",
-            (photo_id,),
-        ).fetchone()
+        row = queries.photo_file(conn, photo_id)
     if row and not (is_mgr or row["is_public_now"]):
-        raise HTTPException(status_code=404, detail="Photo not found")
+        raise NotFound("Photo not found")
     if not row or not row["object_key"]:
-        raise HTTPException(status_code=404, detail="Photo not found")
+        raise NotFound("Photo not found")
     stored = open_stored_file(
         row["object_key"], WEB_PICTURE.max_bytes,
         missing="Photo file not found in storage", too_large="Photo exceeds size limit",
@@ -138,14 +108,7 @@ def like_public_photo(photo_id: int, request: Request):
     # A repeat like from the same person gets the current count back and is not added to it.
     counted = within_limit(f"gallery_like:{photo_id}", who, 1, 3600)
     with pool.connection() as conn:
-        row = conn.execute(
-            "UPDATE photo_items p SET likes_count = p.likes_count + %s "
-            "FROM photo_albums a "
-            "WHERE p.id = %s AND p.album_id = a.id AND a.is_public = TRUE AND a.allow_likes = TRUE "
-            f"AND {PHOTO_ON_SHOW} "
-            "RETURNING p.id, p.likes_count",
-            (1 if counted else 0, photo_id),
-        ).fetchone()
+        row = queries.add_likes(conn, photo_id, 1 if counted else 0)
     if not row:
-        raise HTTPException(status_code=404, detail="Photo not found or likes disabled")
+        raise NotFound("Photo not found or likes disabled")
     return {"id": row["id"], "likes_count": row["likes_count"]}

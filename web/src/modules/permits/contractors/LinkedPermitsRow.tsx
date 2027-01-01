@@ -16,23 +16,23 @@
  */
 
 import type { Contractor } from '../detailTypes.js';
-import type { ContractorPermit } from './useContractors.js';
+import type { ContractorPermitOut } from '../../../core/apiTypes/index.js';
 import { inWords } from '../../../core/words.js';
 
-export default function LinkedPermitsRow({ c, permitsByCid }: { c: Contractor; permitsByCid: Record<number, ContractorPermit[]> }) {
+export default function LinkedPermitsRow({ c, permits }: { c: Contractor; permits: ContractorPermitOut[] | undefined }) {
   return (
     <tr>
       <td colSpan={5} className="surface box-pad-sm">
         <strong className="subheading">
           Linked Permits for {c.business_name}
         </strong>
-        {!permitsByCid[c.id] ? (
+        {!permits ? (
           <span className="muted small-text" role="status">Loading permits…</span>
-        ) : permitsByCid[c.id].length === 0 ? (
+        ) : permits.length === 0 ? (
           <span className="muted small-text">No permits linked to this contractor registration yet.</span>
         ) : (
           <div className="cluster">
-            {permitsByCid[c.id].map(p => (
+            {permits.map(p => (
               <a
                 key={p.id}
                 href={`/app/permits-review/${p.id}`}

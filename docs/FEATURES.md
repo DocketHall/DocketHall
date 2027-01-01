@@ -54,7 +54,7 @@ End-to-end permitting without third-party add-ons:
 
 ---
 
-## 4. Contractor Licensing & Compliance Programs (`licensing`)
+## 4. Contractor Licensing & Compliance Programs (part of `permits`)
 
 - **Contractor Registry**: Track contractor licenses, liability insurance, and surety bonds—flagging expired or non-compliant contractors on applications and blocking issuance until resolved.
 - **Recurring Compliance Programs**: Manage Rental, Short-Term Rental (STR), Fire, and Backflow inspection programs, with renewal bills made and emailed automatically 60 days ahead, reminders that staff can send for inspections due within 30 days, and generated Compliance Certificates.

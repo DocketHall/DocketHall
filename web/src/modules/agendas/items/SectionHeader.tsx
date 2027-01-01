@@ -26,6 +26,7 @@ import TransferSelect from './TransferSelect.jsx';
 import type { Dispatch, RefObject, SetStateAction } from 'react';
 import type { Agenda, AgendaItem, AgendaSummary, UpdateAgenda } from '../types.js';
 import { counted } from '../../../core/words.js';
+import type { AgendaDetailOut } from '../../../core/apiTypes/index.js';
 
 interface SectionHeaderProps {
   agenda: Agenda;
@@ -82,7 +83,7 @@ export default function SectionHeader({
         let newPos = targetIdx + 1;
         if (fromIdx < targetIdx) newPos -= 1;
         dragItemRef.current = null;
-        onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${draggedId}`, {
+        onAgendaUpdated(await api<AgendaDetailOut>(`/api/agendas/${agenda.id}/items/${draggedId}`, {
           method: 'PATCH',
           body: JSON.stringify({ position: newPos, section: group.section }),
         }));
@@ -117,7 +118,7 @@ export default function SectionHeader({
             const [moved] = reordered.splice(gIdx, 1);
             reordered.splice(gIdx - 1, 0, moved);
             const orderedIds = reordered.flatMap(g => g.items.map(it => it.id));
-            onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/reorder`, {
+            onAgendaUpdated(await api<AgendaDetailOut>(`/api/agendas/${agenda.id}/items/reorder`, {
               method: 'POST', body: JSON.stringify({ item_ids: orderedIds }),
             }));
             announce(`Section ${group.section} moved to position ${gIdx + 1 - 1} of ${groups.length}`);
@@ -139,7 +140,7 @@ export default function SectionHeader({
             const [moved] = reordered.splice(gIdx, 1);
             reordered.splice(gIdx + 1, 0, moved);
             const orderedIds = reordered.flatMap(g => g.items.map(it => it.id));
-            onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/reorder`, {
+            onAgendaUpdated(await api<AgendaDetailOut>(`/api/agendas/${agenda.id}/items/reorder`, {
               method: 'POST', body: JSON.stringify({ item_ids: orderedIds }),
             }));
             announce(`Section ${group.section} moved to position ${gIdx + 1 + 1} of ${groups.length}`);
@@ -186,7 +187,7 @@ export default function SectionHeader({
         onNavigate={onNavigate}
         copyOnly={final}
         onTransfer={async (targetId, copy) => {
-          onAgendaUpdated(await api(`/api/agendas/${agenda.id}/sections/move`, {
+          onAgendaUpdated(await api<AgendaDetailOut>(`/api/agendas/${agenda.id}/sections/move`, {
             method: 'POST',
             body: JSON.stringify({ section: group.section, target_agenda_id: targetId, copy }),
           }));

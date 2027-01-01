@@ -15,63 +15,52 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useState } from 'react';
 import { api, formatDateOnly } from '../../core/api.js';
 import BusyButton from '../../core/BusyButton.jsx';
-import FormError from '../../core/FormError.jsx';
+import Form from '../../core/Form.jsx';
+import { useAppForm } from '../../core/form.js';
 import RequiredMark from '../../core/RequiredMark.jsx';
 import Tag from '../../core/Tag.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { counted } from '../../core/words.js';
 import { DEADLINE_TONES, openDeadline, timeLeft } from './decisionDeadline.js';
 import type { PermitDetail } from './detailTypes.js';
+import type { PermitDetailOut } from '../../core/apiTypes/index.js';
 
 type DecideByPermit = Pick<PermitDetail, 'id' | 'status' | 'statutory_clock'>;
 
-function CompleteDateForm({ permit, onUpdated }: { permit: DecideByPermit; onUpdated: (permit: PermitDetail) => void }) {
-  const [day, setDay] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
+function CompleteDateForm({ permit, within, onUpdated }: { permit: DecideByPermit; within?: string; onUpdated: (permit: PermitDetail) => void }) {
   const showToast = useToast();
+  const form = useAppForm({
+    values: { complete_date: '' },
+    within,
+    send: (planning_data) => api<PermitDetailOut>(`/api/permits/${permit.id}`, {
+      method: 'PATCH', body: JSON.stringify({ planning_data }), opened: { planning_data: { complete_date: '' } },
+    }),
+    done: (updated) => {
+      showToast('Complete date saved', 'ok');
+      onUpdated(updated);
+    },
+  });
   return (
-    <form
-      className="gap-above-sm"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        if (busy) return;
-        setBusy(true);
-        setError(null);
-        try {
-          const updated = await api<PermitDetail>(`/api/permits/${permit.id}`, {
-            method: 'PATCH', body: JSON.stringify({ planning_data: { complete_date: day } }), opened: { planning_data: { complete_date: '' } },
-          });
-          showToast('Complete date saved', 'ok');
-          onUpdated(updated);
-        } catch (err) {
-          setError(err);
-        } finally {
-          setBusy(false);
-        }
-      }}
-    >
-      <FormError error={error} />
+    <Form of={form} className="gap-above-sm">
       <div className="row">
         <div className="field field-sm">
           <label htmlFor="permit-complete-date">Day the application was complete<RequiredMark /></label>
-          <input id="permit-complete-date" name="complete_date" type="date" required value={day} onChange={(e) => setDay(e.target.value)} aria-describedby="permit-complete-date-hint" />
+          <input id="permit-complete-date" type="date" required aria-describedby="permit-complete-date-hint" {...form.register('complete_date')} />
         </div>
-        <BusyButton type="submit" className="btn sm" busy={busy}>Save Complete Date</BusyButton>
+        <BusyButton type="submit" className="btn sm" busy={form.busy}>Save Complete Date</BusyButton>
       </div>
       <span id="permit-complete-date-hint" className="muted fine-print">
         The days to decide count from it. Until you enter it, they count from the day the application was submitted.
       </span>
-    </form>
+    </Form>
   );
 }
 
 /** The day by which the city must decide, at the top of a permit that still waits for a decision. */
-export default function DecideBy({ permit, onUpdated, onChange }: {
-  permit: DecideByPermit; onUpdated: (permit: PermitDetail) => void; onChange: () => void;
+export default function DecideBy({ permit, within, onUpdated, onChange }: {
+  permit: DecideByPermit; within?: string; onUpdated: (permit: PermitDetail) => void; onChange: () => void;
 }) {
   const deadline = openDeadline(permit);
   if (!deadline) return null;
@@ -85,7 +74,7 @@ export default function DecideBy({ permit, onUpdated, onChange }: {
         {deadline.extended && ', extended'}.
       </span>{' '}
       <button type="button" className="link-btn" onClick={onChange}>Change Deadline</button>
-      {deadline.counted_from === 'submitted' && <CompleteDateForm key={permit.id} permit={permit} onUpdated={onUpdated} />}
+      {deadline.counted_from === 'submitted' && <CompleteDateForm key={permit.id} permit={permit} within={within} onUpdated={onUpdated} />}
     </div>
   );
 }

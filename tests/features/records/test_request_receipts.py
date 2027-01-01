@@ -17,8 +17,8 @@
 
 import pytest
 
-from app import rate_limit
-from app.dates import in_words
+from app.limits import rate_limit
+from app.values.dates import in_words
 from tests.support.mailbox import working_mail
 from tests.support.payments import ok
 

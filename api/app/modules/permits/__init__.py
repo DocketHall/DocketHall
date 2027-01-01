@@ -14,23 +14,24 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """City Permitting module definition."""
-from ...module_parts import (
+from ...registry.module_parts import (
     Account, AccountList, Alerts, BackupTable, BellItems, Billing, Files, Jobs, PublicCard, PublicSite, StoredFiles,
     StoredPdfKind, StoredPdfTable,
 )
 from ...registry import CivicModule
-from . import ai_review_routes, all_routes, pages, schema, tools
-from .address_records import ADDRESS_RECORDS
-from .operational_report import run_daily_compliance_digest
-from .licensing_records import LICENSING_RECORDS
+from . import all_routes, licensing_tools, pages, schema, tools
+from .review import ai_review_routes
+from .parcels.address_records import ADDRESS_RECORDS
+from .reports.operational import run_daily_compliance_digest
 from .migrations import MIGRATIONS
-from .online_payments import PERMIT_PAYMENTS
-from .reconciliation import PERMIT_FEE_LINES
-from .renewals import run_recurring_renewals
-from .sold_permits import PERMIT_SALES
-from .renewal_bills import lock_renewals_charged_on
-from .status_changes import go_on_when_bill_is_paid
-from ...offers import PaidBills
+from .fees.online_payments import PERMIT_PAYMENTS
+from .fees.reconciliation import PERMIT_FEE_LINES
+from .renewals.renewing import run_recurring_renewals
+from .status.sold_permits import PERMIT_SALES
+from .renewals.bills import lock_renewals_charged_on
+from .status.changes import go_on_when_bill_is_paid
+from ...registry.offers import PaidBills
+from ...registry.payable import BillKind
 
 BACKUP_TABLES: list[BackupTable] = [
     (
@@ -58,7 +59,7 @@ BACKUP_TABLES: list[BackupTable] = [
     (
         "permit_uses",
         [
-            "id", "permit_type_id", "name", "description", "fee_amount", "fee_note", "fee_formula",
+            "id", "permit_type_id", "name", "description", "fee_amount_cents", "fee_is_yearly", "fee_note", "fee_formula",
             "requires_plans", "requires_coi", "requires_survey", "gives_occupancy", "extra_documents", "sort_order", "is_active", "gl_account_code",
             "upfront_fee_cents", "escrow_cents",
         ],
@@ -71,10 +72,10 @@ BACKUP_TABLES: list[BackupTable] = [
             "id", "permit_number", "applicant_user_id", "applicant_username",
             "permit_type_id", "permit_use_id", "permit_type_name", "permit_use_name",
             "applicant_name", "applicant_email", "applicant_phone",
-            "property_address", "building_name", "suite_name", "parcel_id", "owner_name",
+            "property_address", "building_name", "suite_name", "parcel_id", "property_id", "owner_name",
             "contractor_id", "contractor_name", "contractor_license",
-            "project_description", "estimated_value", "accepted_terms",
-            "status", "fee_amount", "payment_status", "review_notes", "reviewed_by",
+            "project_description", "estimated_value_cents", "accepted_terms",
+            "status", "fee_amount_cents", "payment_status", "review_notes", "reviewed_by",
             "assigned_to", "permit_kind", "expires_at", "renewed_from_id",
             "project_name", "custom_data", "planning_data",
             "as_built_status", "as_built_approved_by", "as_built_approved_at",
@@ -182,7 +183,7 @@ BACKUP_TABLES: list[BackupTable] = [
             "id", "license_number", "business_name", "license_type", "contact_name",
             "email", "phone", "address", "license_expires_at",
             "insurance_carrier", "insurance_policy_no", "insurance_expires_at",
-            "bond_amount", "bond_expires_at", "status", "license_checked", "notes",
+            "bond_amount_cents", "bond_expires_at", "status", "license_checked", "notes",
             "coi_filename", "coi_content_type", "coi_size_bytes", "coi_object_key",
             "user_id", "created_at", "updated_at",
         ],
@@ -217,10 +218,13 @@ BACKUP_TABLES: list[BackupTable] = [
 MODULE = CivicModule(
     id="permits",
     name="City Permitting",
-    description="Online permit catalog, applications, document uploads, field inspections, and staff review.",
+    description="Online permit catalog, applications, document uploads, field inspections, staff review, contractor licenses, rental and fire inspections, and renewals.",
     position=20,
     presets={
-        "standard": {"inspections": True, "field_inspector": True, "property_360": True, "reports": False},
+        "standard": {
+            "inspections": True, "field_inspector": True, "property_360": True, "reports": False,
+            "contractors": False, "compliance_programs": False, "renewals": False,
+        },
     },
     routers=[all_routes.router, ai_review_routes.router],
     tables=schema.TABLES,
@@ -231,12 +235,16 @@ MODULE = CivicModule(
     permissions=[
         {"key": "permits.manage", "label": "Review Permits & Manage Permit Catalog"},
         {"key": "permits.submit", "label": "Apply for Permits & Track My Permits"},
+        {"key": "licensing.manage", "label": "Manage Contractors, Compliance Programs & Renewals"},
     ],
     features=[
         {"key": "inspections", "label": "Permit Inspections", "description": "Schedule and record building/site inspections on permits and generate Certificates of Occupancy.", "default": True},
         {"key": "field_inspector", "label": "Field Inspector Mode", "description": "Mobile-friendly daily inspection queue and checklist interface for field inspectors.", "default": True},
         {"key": "property_360", "label": "Property & Parcel Profile", "description": "Unified parcel lookup linking permits, complaints, and inspections.", "default": True, "routes": [r"^/api/permits/parcels/profile$"]},
         {"key": "reports", "label": "Reports & Revenue Analytics", "description": "Permit volume, fee revenue, and turnaround reporting.", "default": True, "routes": [r"^/api/permits/reports(/|$)"]},
+        {"key": "contractors", "label": "Contractor Licensing & Registry", "description": "Track contractor licenses, insurance, and bond expirations.", "default": True, "routes": [r"^/api/permits/contractors(/|$)"]},
+        {"key": "compliance_programs", "label": "Rental & Fire Compliance Programs", "description": "Recurring inspection cycles for rental properties and businesses.", "default": True, "routes": [r"^/api/permits/compliance-programs(/|$)"]},
+        {"key": "renewals", "label": "Recurring Renewals & License Fees", "description": "The pages for renewal bills, and for license and other fees. Annual permits are still billed for renewal when this is off.", "default": True},
     ],
     nav_groups=[
         {
@@ -262,6 +270,43 @@ MODULE = CivicModule(
                 {"section": "my-permits", "label": "My Permits", "permission": "permits.submit"},
             ],
         },
+        {
+            "id": "licensing-staff",
+            "label": "Licensing & Compliance",
+            "section_title": "Staff",
+            "permission": "licensing.manage",
+            "items": [
+                {"section": "contractors", "label": "Contractors & Licenses", "permission": "licensing.manage", "feature": "contractors"},
+                {"section": "compliance-programs", "label": "Rental & Fire Compliance", "permission": "licensing.manage", "feature": "compliance_programs"},
+                {"section": "renewals", "label": "Recurring Renewals", "permission": "licensing.manage", "feature": "renewals"},
+                {"section": "license-fees", "label": "License & Other Fees", "permission": "licensing.manage", "feature": "renewals", "icon": "pay"},
+            ],
+        },
+        {
+            "id": "licensing-resident",
+            "label": "Licensing & Contractors",
+            "section_title": "Applicant",
+            "permission": "permits.submit",
+            "items": [
+                {"section": "my-account/contractor", "label": "Contractor Registration", "permission": "permits.submit", "feature": "contractors", "icon": "contractors"},
+            ],
+        },
+    ],
+    rate_limits=[
+        ("GET", "/api/permits/public/catalog", 60, 60),
+        ("GET", "/api/permits/public/lookup", 60, 60),
+        ("GET", "/api/permits/public/verify", 60, 60),
+        ("POST", "/api/permits$", 10, 60),
+        ("POST", "/api/permits/contractors/mine$", 10, 300),
+        ("PATCH", "/api/permits/contractors/mine$", 10, 300),
+        ("POST", "/api/permits/contractors/mine/coi$", 5, 600),
+        ("POST", "/api/permits/*/submit$", 10, 60),
+        ("POST", "/api/permits/*/documents$", 20, 60),
+        ("POST", "/api/permits/contractors/*/documents$", 20, 60),
+        ("POST", "/api/permits/*/inspections$", 15, 60),
+        ("POST", "/api/permits/*/messages$", 20, 60),
+        ("POST", "/api/permits/*/renew$", 10, 60),
+        ("POST", "/api/permits/*/links$", 20, 60),
     ],
     public=PublicSite(
         cards=(PublicCard("permits", "/permits"),),
@@ -282,7 +327,15 @@ MODULE = CivicModule(
         bell=BellItems(pages.action_items),
         deadlines=(pages.DEADLINE, pages.DECISION_DEADLINE),
     ),
-    billing=Billing(payables=(PERMIT_PAYMENTS,), fee_lines=PERMIT_FEE_LINES, payment_page=pages.payment_page),
+    billing=Billing(
+        payables=(PERMIT_PAYMENTS,), fee_lines=PERMIT_FEE_LINES, payment_page=pages.payment_page,
+        bill_kinds=(
+            BillKind(
+                "license", module="permits", label="License", number_prefix="LIC",
+                permission="licensing.manage", ledger_route="license-fees", account_in_reference=True,
+            ),
+        ),
+    ),
     files=Files(
         stored=(
             StoredFiles("permit_documents", "object_key", "Permit {label}", "'#' || permit_id::text || ' ' || COALESCE(NULLIF(filename, ''), id::text)"),
@@ -343,6 +396,6 @@ MODULE = CivicModule(
         },
     ),
     content_tables=("permit_types",),
-    assistant_tools=tools.TOOLS,
-    offers=(ADDRESS_RECORDS, PERMIT_SALES, LICENSING_RECORDS, PaidBills(go_on_when_bill_is_paid, lock_renewals_charged_on)),
+    assistant_tools=[*tools.TOOLS, *licensing_tools.TOOLS],
+    offers=(ADDRESS_RECORDS, PERMIT_SALES, PaidBills(go_on_when_bill_is_paid, lock_renewals_charged_on)),
 )

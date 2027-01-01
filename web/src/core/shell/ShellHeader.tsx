@@ -36,13 +36,13 @@ interface ShellHeaderProps {
   toggleMobileNav: () => void;
   headerTools: HeaderTool[];
   navigate: Navigate;
-  hash: string;
+  path: string;
   openPasswordDialog: () => void;
   showToast: ShowToast;
 }
 
 export default function ShellHeader({
-  headerRef, branding, me, mobileMenuToggleRef, mobileNavOpen, toggleMobileNav, headerTools, navigate, hash,
+  headerRef, branding, me, mobileMenuToggleRef, mobileNavOpen, toggleMobileNav, headerTools, navigate, path,
   openPasswordDialog, showToast,
 }: ShellHeaderProps) {
   return (
@@ -56,7 +56,7 @@ export default function ShellHeader({
           <img
             id="brand-logo"
             alt="City Logo"
-            src={`/api/branding/logo?t=${branding.logoVer}`}
+            src={`/api/branding/logo?v=${branding.logoVersion}`}
             onError={(e) => { e.currentTarget.hidden = true; }}
           />
         )}
@@ -81,7 +81,7 @@ export default function ShellHeader({
           </button>
         )}
         {headerTools.map((tool) => (
-          <ErrorBoundary key={tool.id} fallback={null}><Suspense fallback={null}><tool.Tool onNavigate={navigate} currentRoute={hash} /></Suspense></ErrorBoundary>
+          <ErrorBoundary key={tool.id} optional><Suspense fallback={null}><tool.Tool onNavigate={navigate} currentRoute={path} /></Suspense></ErrorBoundary>
         ))}
         <ActionGavel me={me} onNavigate={navigate} />
         <CivicAppLauncher me={me} />

@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vitest/config';
 import react, { reactCompilerPreset } from '@vitejs/plugin-react';
 import babel from '@rolldown/plugin-babel';
@@ -6,6 +7,8 @@ import resolveRenamedToTypeScript from './build-tools/resolveRenamedToTypeScript
 export default defineConfig({
   // The compiler runs here too, so tests exercise what ships.
   plugins: [resolveRenamedToTypeScript(), react(), babel({ presets: [reactCompilerPreset()] })],
+  // Every component is tested inside the router, as on the site.
+  resolve: { alias: [{ find: /^@testing-library\/react$/, replacement: fileURLToPath(new URL('./src/test/library.jsx', import.meta.url)) }] },
   test: {
     environment: 'jsdom',
     globals: true,

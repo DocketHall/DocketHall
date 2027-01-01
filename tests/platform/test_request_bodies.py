@@ -24,7 +24,8 @@ from fastapi import Body, FastAPI, File, HTTPException, UploadFile
 from fastapi.routing import iter_route_contexts
 from fastapi.testclient import TestClient
 
-from app import body_guard
+from app import registry
+from app.middleware import body_guard
 
 MIB = 1024 * 1024
 RESIDENT = {"id": 1, "role": "applicant", "permissions": ["permits.submit"]}
@@ -104,7 +105,9 @@ def test_every_larger_text_limit_is_for_a_route_that_exists():
         f"{method} {re.sub(r'{[^}]+}', '1', route.path)}"
         for route in iter_route_contexts(app.routes) for method in route.methods or ()
     ]
-    unused = [p.pattern for p, _ in body_guard._STAFF_BODIES if not any(p.fullmatch(route) for route in routes)]
+    patterns = [body_guard._WEB_VERSION.pattern, *(p for m in registry.get_all_registered_modules() for p, _ in m.long_texts)]
+    assert len(patterns) > 3
+    unused = [p for p in patterns if not any(re.fullmatch(p, route) for route in routes)]
     assert unused == []
 
 

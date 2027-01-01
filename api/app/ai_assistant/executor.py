@@ -16,13 +16,13 @@
 """AI Assistant tool execution handlers."""
 from __future__ import annotations
 
-from fastapi import HTTPException
 
-from ..ask_first import AskFirst
+from ..refusals import Refusal
+from ..saving.ask_first import AskFirst
 from ..db import pool
-from ..field_errors import error_text
-from ..rows import Conn
-from ..tool_call import ToolCall, ToolResult
+from ..values.field_errors import error_text
+from ..db.rows import Conn
+from ..registry.tool_call import ToolCall, ToolResult
 from .catalog import check_tool_access, find_tool
 from .proposals import with_defaults
 
@@ -49,6 +49,6 @@ def execute_tool(name: str, args: dict, user: dict) -> ToolResult:
             done = run_table_tool(conn, name, args, user, user["username"])
     except AskFirst:
         raise
-    except HTTPException as exc:
+    except Refusal as exc:
         return {"ok": False, "error": error_text(exc)}, None
     return done or ({"ok": False, "error": f"Unknown tool: {name}"}, None)

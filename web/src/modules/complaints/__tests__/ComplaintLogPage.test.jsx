@@ -36,7 +36,7 @@ describe('ComplaintLogPage', () => {
     routes['GET /api/complaints/public-log'] = () => reply({
       items: [{ id: 3, complaint_number: 'COM-2026-0003', status: 'resolved', conduct_description: 'x', documents: [{ id: 8, filename: 'report.pdf' }], created_at: '2026-12-01T09:00:00Z' }],
     });
-    render(<ComplaintLogPage initialId={3} />);
+    render(<ComplaintLogPage />, { at: '/app/complaints-log/3' });
     const link = await screen.findByRole('link', { name: /report\.pdf/ });
     expect(link).toHaveAttribute('href', '/api/complaints/documents/8/download?complaint_number=COM-2026-0003');
     expect(screen.getByRole('button', { name: 'Request an accessible version of report.pdf (complaint COM-2026-0003)' })).toBeInTheDocument();
@@ -53,7 +53,7 @@ describe('ComplaintLogPage', () => {
     routes['GET /api/complaints/public-log'] = () => reply({
       items: [{ id: 3, complaint_number: 'COM-2026-0003', status: 'notice_of_violation', conduct_description: 'x', documents: [], created_at: '2026-01-06T09:00:00Z', nov_issued_at: '2026-01-07T18:00:00Z', nov_issuing_official: 'Officer', nov_compliance_deadline: '2026-02-05', nov_violation_datetime: happened }],
     });
-    render(<ComplaintLogPage initialId={3} />);
+    render(<ComplaintLogPage />, { at: '/app/complaints-log/3' });
     expect(await screen.findByText(/^Compliance Deadline: /)).toBeInTheDocument();
     if (shown) expect(screen.getByText(shown)).toBeInTheDocument();
     else expect(screen.queryByText(/Date of Violation/)).not.toBeInTheDocument();

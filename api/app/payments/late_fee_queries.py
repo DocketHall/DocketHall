@@ -22,7 +22,7 @@ from datetime import date
 
 from psycopg import sql
 
-from ..rows import Conn, Row, returned_row
+from ..db.rows import Conn, Row, returned_row
 from .bill_status import IS_OPEN
 from .bill_queries import BILL_COLS, NOT_SENT_YET
 
@@ -37,7 +37,8 @@ def _past_due(kinds: Iterable[str], cutoff: date, *, mail_on: bool, not_sent: bo
     return sql.SQL(
         IS_OPEN + " "
         "AND due_date < %s AND bill_type = ANY(%s) "
-        "AND dispute_status NOT IN ('contested', 'dismissed', 'waived') AND "
+        "AND NOT EXISTS (SELECT 1 FROM citation_bills c WHERE c.bill_id = municipal_bills.id "
+        "AND c.dispute_status IN ('contested', 'dismissed', 'waived')) AND "
         + ("" if not_sent else "NOT ") + f"({held}) "
     ), (cutoff, sorted(kinds))
 
@@ -66,11 +67,11 @@ def count_not_sent(conn: Conn, kinds: Iterable[str], cutoff: date, *, mail_on: b
     return returned_row(conn.execute(sql.SQL("SELECT count(*) AS n {}").format(overdue), params))["n"]
 
 
-def overdue_accounts(conn: Conn, kinds: Iterable[str], cutoff: date, *, mail_on: bool) -> list[str]:
+def overdue_accounts(conn: Conn, kinds: Iterable[str], cutoff: date, *, mail_on: bool) -> list[int]:
     """The utility accounts with a bill that a late fee is due on."""
     overdue, params = _overdue(kinds, cutoff, mail_on=mail_on)
-    rows = conn.execute(sql.SQL("SELECT DISTINCT account_number {} AND bill_type = 'utility'").format(overdue), params).fetchall()
-    return [row["account_number"] for row in rows]
+    rows = conn.execute(sql.SQL("SELECT DISTINCT utility_account_id AS id {} AND utility_account_id IS NOT NULL").format(overdue), params).fetchall()
+    return [row["id"] for row in rows]
 
 
 def bills_to_remind(conn: Conn, kinds: Iterable[str], cutoff: date, reminded_by: date, *, mail_on: bool) -> list[Row]:
@@ -79,10 +80,10 @@ def bills_to_remind(conn: Conn, kinds: Iterable[str], cutoff: date, reminded_by:
     return conn.execute(
         sql.SQL(
             "SELECT {} FROM municipal_bills WHERE {} "
-            "AND COALESCE(statement_meta->>'last_delinquency_notice_date', '') <= %s "
+            "AND (last_notice_on IS NULL OR last_notice_on <= %s) "
             "FOR UPDATE SKIP LOCKED"
         ).format(sql.SQL(BILL_COLS), past_due),
-        (*params, reminded_by.isoformat()),
+        (*params, reminded_by),
     ).fetchall()
 
 
@@ -96,12 +97,7 @@ def charge_fee(conn: Conn, bill_id: int, *, due_cents: int, line_items: list[dic
 
 
 def mark_reminded(conn: Conn, bill_id: int, day: date) -> None:
-    conn.execute(
-        "UPDATE municipal_bills SET statement_meta = "
-        "CASE WHEN jsonb_typeof(statement_meta) = 'object' THEN statement_meta ELSE '{}'::jsonb END || %s::jsonb, "
-        "updated_at = now() WHERE id = %s",
-        (json.dumps({"last_delinquency_notice_date": day.isoformat()}), bill_id),
-    )
+    conn.execute("UPDATE municipal_bills SET last_notice_on = %s, updated_at = now() WHERE id = %s", (day, bill_id))
 
 
 def automation_settings(conn: Conn) -> Row | None:

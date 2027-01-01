@@ -15,24 +15,29 @@
 
 """Making an account and verifying its email address."""
 
-from fastapi import APIRouter, Depends, HTTPException, Request, Response
+from fastapi import APIRouter, Depends, Request, Response
 from psycopg.errors import UniqueViolation
 from pydantic import BaseModel, Field
 
+from ..auth.user_queries import username_taken
 from ..auth.usernames import address_taken, refuse_reserved_username, require_plain_username
-from ..bounded_types import Email, RequiredText
-from .. import audit, mail, rate_limit, tenancy
+from ..refusals import Conflict, NotAllowed, Refusal, TooMany
+from ..values.bounded_types import Email, RequiredText
+from .. import audit, tenancy
+from ..limits import rate_limit
+from ..messages import mail
 from ..auth import session_queries
 from ..auth.config import require_not_demo_mode, session_token_hash
 from ..auth.passwords import hash_password, validate_password_strength
 from ..auth.sessions import issue_email_verification_token, require_session_authenticated
 from ..db import pool
-from ..email_addresses import checked_email
+from ..values.email_addresses import checked_email
 from ..registry import get_all_registered_modules
-from ..rows import Conn
+from ..db.rows import Conn
 from . import account_writes
 from .models import SignedInOut
 from .session_cookie import set_session_cookie
+from .answers import EmailVerifiedOut
 
 
 router = APIRouter(prefix="/api")
@@ -61,7 +66,7 @@ def _new_account_names(email: str, raw_username: str) -> tuple[str, str]:
             require_plain_username(raw_username)
         return raw_username or email, email
     if not raw_username:
-        raise HTTPException(status_code=400, detail="Email address is required")
+        raise Refusal("Email address is required")
     if "@" in raw_username:
         address = checked_email(raw_username)
         return address, address
@@ -73,15 +78,14 @@ def _reject_taken(request: Request | None, detail: str) -> None:
     """Answer "already registered" only a few times per client, so it cannot be used to test a list."""
 
     if request is not None and rate_limit.is_rate_limiting_enabled():
-        rule = f"{(tenancy.get_current_tenant_slug() or 'default').lower()}:register_conflict"
+        rule = f"{tenancy.get_current_tenant_slug()}:register_conflict"
         allowed, _, retry_after = rate_limit.rate_limiter.check(rule, rate_limit.get_client_ip(request), 5, 3600)
         if not allowed:
-            raise HTTPException(
-                status_code=429,
-                detail="Too many registration attempts. Please try again later.",
+            raise TooMany(
+                "Too many registration attempts. Please try again later.",
                 headers={"Retry-After": str(retry_after)},
             )
-    raise HTTPException(status_code=409, detail=detail)
+    raise Conflict(detail)
 
 
 def _taken(username: str, clean_email: str) -> str:
@@ -90,14 +94,10 @@ def _taken(username: str, clean_email: str) -> str:
 
 
 def _refuse_taken_names(conn: Conn, request: Request | None, username: str, clean_email: str) -> None:
-        dup_user = conn.execute(
-            "SELECT 1 FROM users WHERE LOWER(username) = LOWER(%s) LIMIT 1",
-            (username,),
-        ).fetchone()
-        if dup_user:
-            _reject_taken(request, _taken(username, clean_email))
-        if address_taken(conn, clean_email):
-            _reject_taken(request, "Email address is already registered")
+    if username_taken(conn, username):
+        _reject_taken(request, _taken(username, clean_email))
+    if address_taken(conn, clean_email):
+        _reject_taken(request, "Email address is already registered")
 
 
 def _create_applicant_account(
@@ -121,8 +121,8 @@ def _create_applicant_account(
     except UniqueViolation as exc:
         constraint = getattr(getattr(exc, "diag", None), "constraint_name", "") or ""
         if "email" in constraint.lower() or "email" in str(exc).lower():
-            raise HTTPException(status_code=409, detail="Email address is already registered") from exc
-        raise HTTPException(status_code=409, detail=_taken(username, clean_email)) from exc
+            raise Conflict("Email address is already registered") from exc
+        raise Conflict(_taken(username, clean_email)) from exc
     return token
 
 
@@ -147,7 +147,7 @@ def register(body: RegisterIn, response: Response, request: Request = None):  # 
     return {"username": username, "role": "applicant"}
 
 
-@router.post("/email-verification/confirm")
+@router.post("/email-verification/confirm", response_model=EmailVerifiedOut, response_model_exclude_unset=True)
 def confirm_email_verification(body: EmailVerificationConfirmIn, user: dict = Depends(require_session_authenticated)):
     """Redeem a one-time email verification token for the signed-in user's own account.
 
@@ -159,26 +159,18 @@ def confirm_email_verification(body: EmailVerificationConfirmIn, user: dict = De
 
     thash = session_token_hash(raw_token)
     with pool.connection() as conn, conn.transaction():
-        trow = conn.execute(
-            "SELECT t.user_id, t.email AS token_email, u.username, u.email "
-            "FROM email_verification_tokens t "
-            "JOIN users u ON u.id = t.user_id "
-            "WHERE t.token_hash = %s AND t.used_at IS NULL AND t.expires_at > now() AND u.is_active = TRUE "
-            "FOR UPDATE OF t",
-            (thash,),
-        ).fetchone()
+        trow = session_queries.lock_verification_token(conn, thash)
         if not trow:
-            raise HTTPException(status_code=400, detail=_BAD_LINK)
+            raise Refusal(_BAD_LINK)
         uid, tok_email, uname, cur_email = trow["user_id"], (trow["token_email"] or "").strip(), trow["username"], (trow["email"] or "").strip()
         if uid != user["id"]:
-            raise HTTPException(
-                status_code=403,
-                detail="This link belongs to a different account. Sign in to that account, then open the link again.",
+            raise NotAllowed(
+                "This link belongs to a different account. Sign in to that account, then open the link again.",
             )
         if not cur_email or not tok_email or cur_email.lower() != tok_email.lower():
-            raise HTTPException(status_code=400, detail="Email address has changed since this verification link was sent")
+            raise Refusal("Email address has changed since this verification link was sent")
         if not session_queries.claim_verification_token(conn, thash):
-            raise HTTPException(status_code=400, detail=_BAD_LINK)
+            raise Refusal(_BAD_LINK)
         account_writes.mark_email_verified(conn, uid, tok_email)
         session_queries.drop_verification_tokens(conn, uid)
 

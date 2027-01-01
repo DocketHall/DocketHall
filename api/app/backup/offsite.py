@@ -18,29 +18,31 @@ import logging
 import os
 import re
 from datetime import datetime, timedelta, UTC
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query, Response
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 from psycopg.types.json import Jsonb
 
-from ..stand_ins import SYSTEM
+from ..refusals import NotFound, OutsideFailure, Refusal
+from ..text.stand_ins import SYSTEM
 from ..env import settings as env_settings
-from ..audit import record_audit
-from ..integration_queries import save_provider
+from ..audit import record_audit, record_event
+from ..integrations.queries import save_provider
 from ..site_settings.queries import record_backup_time
 from ..auth.config import is_demo_mode, require_not_demo_mode
 from ..auth.sessions import require_infra_admin, require_recent_reauth
-from ..crypto import decrypt_secret, encrypt_secret
+from ..credentials.crypto import decrypt_secret, encrypt_secret
 from ..db import pool
-from ..saved_secrets import ask_to_replace_secrets
+from ..credentials.saved_secrets import ask_to_replace_secrets
 from ..storage import BotoS3StorageClient, document_bucket, document_storage, remove_storage_objects, TenantStorage
 from ..tenancy import get_current_tenant_slug, strip_tenant_prefix
 from .s3_endpoint import resolve_s3_endpoint_target
 from .export import build_backup_zip, record_backup_warning, restore_problems
-from . import encrypted
-from ..notification_items import ActionItem
-from ..rows import Conn
+from . import encrypted, queries
+from ..registry.notification_items import ActionItem
+from ..db.rows import Conn
 from .old_records import ask_to_delete_old_records, delete_old_records, deletes_more
+from .answers import BackupPolicyPageOut, OffsiteRunOut, RetentionRunOut, SavedBackupPolicyOut
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -69,9 +71,7 @@ _DEFAULT_BACKUP_POLICY = {
 
 
 def load_backup_policy(conn: Conn) -> tuple[dict, str]:
-    row = conn.execute(
-        "SELECT enabled, api_key, config FROM core_integrations WHERE provider = 'offsite_backup_policy'"
-    ).fetchone()
+    row = queries.offsite_policy(conn)
     cfg = dict(_DEFAULT_BACKUP_POLICY)
     secret = ""
     if row:
@@ -127,7 +127,7 @@ def _get_offsite_s3_client(cfg: dict, secret: str) -> tuple[BotoS3StorageClient 
     prefix = _validate_s3_prefix(cfg.get("s3_prefix") or "backups/")
     if prefix and not prefix.endswith("/"):
         prefix += "/"
-    tenant = get_current_tenant_slug() or "default"
+    tenant = get_current_tenant_slug()
     full_prefix = f"{prefix}{tenant}/"
     target_type = (cfg.get("target_type") or "local_s3").strip()
     if target_type == "s3_compatible":
@@ -172,7 +172,7 @@ class BackupPolicyIn(BaseModel):
     retention_audit_years: int = Field(default=0, ge=0, le=100)
 
 
-@router.get("/policy")
+@router.get("/policy", response_model=BackupPolicyPageOut, response_model_exclude_unset=True)
 def get_backup_policy(_: dict = Depends(require_infra_admin)):
     with pool.connection() as conn:
         cfg, secret = load_backup_policy(conn)
@@ -196,7 +196,7 @@ def get_backup_policy(_: dict = Depends(require_infra_admin)):
     return {"policy": _shown(cfg), "snapshots": snapshots}
 
 
-@router.get("/snapshots/download")
+@router.get("/snapshots/download", response_class=Response)
 def download_offsite_snapshot(
     key: str = Query(..., min_length=1, max_length=512),
     user: dict = Depends(require_infra_admin),
@@ -205,7 +205,7 @@ def download_offsite_snapshot(
     """Download an offsite backup snapshot .zip by object key."""
     require_not_demo_mode("Downloading offsite backup snapshots")
     if any(ord(c) < 32 or c == "\x7f" for c in key) or "\\" in key or ".." in key.strip().split("/"):
-        raise HTTPException(status_code=400, detail="Invalid snapshot key")
+        raise Refusal("Invalid snapshot key")
     with pool.connection() as conn:
         cfg, secret = load_backup_policy(conn)
     client, bucket, full_prefix = _get_offsite_s3_client(cfg, secret)
@@ -215,13 +215,13 @@ def download_offsite_snapshot(
         (not clean_key.startswith(full_prefix) and not stripped_key.startswith(full_prefix))
         or not clean_key.lower().endswith((".zip", f".zip{encrypted.SUFFIX}"))
     ):
-        raise HTTPException(status_code=400, detail="Invalid snapshot key")
+        raise Refusal("Invalid snapshot key")
     try:
         obj = client.get_object(bucket, clean_key)
     except Exception as exc:
-        raise HTTPException(status_code=404, detail="Snapshot not found") from exc
+        raise NotFound("Snapshot not found") from exc
     filename = _SLUG_RE.sub("_", os.path.basename(clean_key)) or "dockethall_backup.zip"
-    record_audit(user["username"], "backup.download_snapshot", "backup", clean_key, f"Downloaded {clean_key}")
+    record_event(user["username"], "backup.download_snapshot", "backup", clean_key, f"Downloaded {clean_key}")
 
     def _iter_chunks():
         try:
@@ -241,7 +241,7 @@ def download_offsite_snapshot(
     )
 
 
-@router.put("/policy")
+@router.put("/policy", response_model=SavedBackupPolicyOut, response_model_exclude_unset=True)
 def update_backup_policy(
     body: BackupPolicyIn,
     user: dict = Depends(require_infra_admin),
@@ -261,28 +261,26 @@ def update_backup_policy(
     s3_ep = body.s3_endpoint.strip()
     allow_private = env_settings.allow_private_s3_endpoint
     if ttype == "s3_compatible" and not body.s3_secure and not allow_private:
-        raise HTTPException(status_code=400, detail="Public S3-compatible backups require TLS (s3_secure=true)")
+        raise Refusal("Public S3-compatible backups require TLS (s3_secure=true)")
     if s3_ep and sent & {"target_type", "s3_endpoint", "s3_secure"}:
         try:
             _validate_s3_endpoint(s3_ep, require_https=not allow_private)
         except ValueError as exc:
-            raise HTTPException(status_code=400, detail=str(exc)) from exc
+            raise Refusal(str(exc)) from exc
     try:
         clean_bucket = _validate_s3_bucket(body.s3_bucket)
         clean_prefix = _validate_s3_prefix(body.s3_prefix)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise Refusal(str(exc)) from exc
     new_password = (body.archive_password or "").strip()
     if new_password and len(new_password) < _SHORTEST_ARCHIVE_PASSWORD:
-        raise HTTPException(
-            status_code=400, detail=f"Archive password must be at least {_SHORTEST_ARCHIVE_PASSWORD} characters"
-        )
+        raise Refusal(f"Archive password must be at least {_SHORTEST_ARCHIVE_PASSWORD} characters")
     with pool.connection() as conn:
         cur_cfg, cur_secret = load_backup_policy(conn)
         archive_password = encrypt_secret(new_password) or cur_cfg.get("archive_password") or ""
         # Other settings, such as how long records are kept, can be saved before anyone has chosen a password.
         if body.encrypt_archives and not archive_password and (body.enabled or "encrypt_archives" in sent):
-            raise HTTPException(status_code=400, detail="Enter an archive password to encrypt offsite backups, or turn encryption off")
+            raise Refusal("Enter an archive password to encrypt offsite backups, or turn encryption off")
         next_secret = body.s3_secret_key.strip() if body.s3_secret_key is not None and body.s3_secret_key.strip() else cur_secret
         next_cfg = {
             **cur_cfg,
@@ -321,7 +319,7 @@ def update_backup_policy(
             "updated_by": user["username"],
         })
         saved_cfg, _ = load_backup_policy(conn)
-    record_audit(user["username"], "backup.update_policy", "backup_policy", "offsite_backup_policy", f"Scheduled={saved_cfg['enabled']}, encrypted={saved_cfg['encrypt_archives']}, retention={saved_cfg['retention_enabled']}")
+        record_audit(user["username"], "backup.update_policy", "backup_policy", "offsite_backup_policy", f"Scheduled={saved_cfg['enabled']}, encrypted={saved_cfg['encrypt_archives']}, retention={saved_cfg['retention_enabled']}", conn=conn)
     return {"policy": _shown(saved_cfg)}
 
 
@@ -365,7 +363,7 @@ def _lacks_s3_settings(cfg: dict, secret: str) -> bool:
 
 def _refuse_offsite_backup(actor_username: str, err_msg: str) -> None:
     _record_offsite_error(actor_username=actor_username, error_msg=err_msg)
-    raise HTTPException(status_code=400, detail=err_msg)
+    raise Refusal(err_msg)
 
 
 def _required_archive_password(cfg: dict, actor_username: str) -> str:
@@ -563,7 +561,7 @@ def run_retention_policies(actor_username: str = SYSTEM, force: bool = False, as
     return {"ran": True, **pruned}
 
 
-@router.post("/run-offsite")
+@router.post("/run-offsite", response_model=OffsiteRunOut, response_model_exclude_unset=True)
 def trigger_offsite_backup(
     user: dict = Depends(require_infra_admin),
     _reauth: dict = Depends(require_recent_reauth),
@@ -571,19 +569,18 @@ def trigger_offsite_backup(
     require_not_demo_mode("Running offsite backups")
     try:
         res = run_scheduled_offsite_backup(actor_username=user["username"], force=True)
-    except HTTPException:
+    except Refusal:
         raise
     except Exception as exc:
         logging.getLogger(__name__).exception("Offsite backup failed")
-        raise HTTPException(
-            status_code=502,
-            detail=f"Offsite backup failed{_refusal(exc)}; check bucket name, credentials, and API logs.",
+        raise OutsideFailure(
+            f"Offsite backup failed{_refusal(exc)}; check bucket name, credentials, and API logs.",
         ) from exc
-    record_audit(user["username"], "backup.run_offsite", "backup", str(res.get("object_key") or ""), f"Uploaded {res.get('object_key')}")
+    record_event(user["username"], "backup.run_offsite", "backup", str(res.get("object_key") or ""), f"Uploaded {res.get('object_key')}")
     return res
 
 
-@router.post("/run-retention")
+@router.post("/run-retention", response_model=RetentionRunOut, response_model_exclude_unset=True)
 def trigger_retention_policies(
     user: dict = Depends(require_infra_admin),
     _reauth: dict = Depends(require_recent_reauth),

@@ -25,8 +25,8 @@ import unittest
 from types import SimpleNamespace
 
 import pytest
-from app import external_search
-from app.external_search import extract_excerpt, html_to_text, normalize_external_urls, validate_public_url
+from app.other_sites import external_search
+from app.other_sites.external_search import extract_excerpt, html_to_text, normalize_external_urls, validate_public_url
 
 from tests.support.assistant import MARK, plain
 
@@ -97,7 +97,7 @@ def test_what_a_site_says_is_marked(pages):
 
 
 def test_no_time_is_left_at_the_deadline_itself(monkeypatch):
-    from app import read_deadline
+    from app.other_sites import read_deadline
 
     monkeypatch.setattr(read_deadline, "time", SimpleNamespace(monotonic=lambda: 100.0))
     assert read_deadline.time_left(100.5) == 0.5

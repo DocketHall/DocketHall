@@ -164,7 +164,7 @@ def test_every_level_a_and_aa_criterion_of_wcag_2_2_has_a_line():
 def test_the_projects_statement_shows_the_saved_results():
     saved = json.loads(report.PUBLISHED.read_text(encoding="utf-8"))
     statement = report.STATEMENT.read_text(encoding="utf-8")
-    assert report.with_table(statement, saved) == statement, "run scripts/generate_a11y_evidence.py --publish"
+    assert report.with_table(statement, saved) == statement, "run e2e/a11y/tools/generate_a11y_evidence.py --publish"
     assert [r["id"] for r in saved["criteria"]] == [c["id"] for c in json.loads(report.CRITERIA.read_text(encoding="utf-8"))]
 
 

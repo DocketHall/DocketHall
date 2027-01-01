@@ -32,7 +32,8 @@ def test_public_and_staff_mail_links_to_the_configured_address(admin_client, ano
 
 
 def test_every_way_to_queue_mail_links_to_the_configured_address(api_client, monkeypatch):
-    from app import mail, subscriptions
+    from app import subscriptions
+    from app.messages import mail
 
     waiting = working_mail(monkeypatch)
     monkeypatch.setattr(mail, "resolve_event_recipients", lambda *_: ["staff@example.com"])
@@ -53,7 +54,7 @@ def test_a_link_to_this_computer_counts_only_when_it_is_configured(monkeypatch):
 
 
 def test_mail_without_an_address_is_sent_without_its_link_and_logged(api_client, monkeypatch, caplog):
-    from app.mail import send_direct_email
+    from app.messages.mail import send_direct_email
 
     waiting = working_mail(monkeypatch)
     monkeypatch.setenv("APP_BASE_URL", "")
@@ -63,7 +64,7 @@ def test_mail_without_an_address_is_sent_without_its_link_and_logged(api_client,
 
 
 def test_a_message_with_no_link_to_make_logs_nothing(api_client, monkeypatch, caplog):
-    from app.mail import send_direct_email
+    from app.messages.mail import send_direct_email
 
     working_mail(monkeypatch)
     monkeypatch.setenv("APP_BASE_URL", "")

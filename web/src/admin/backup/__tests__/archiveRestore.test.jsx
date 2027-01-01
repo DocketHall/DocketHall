@@ -35,7 +35,7 @@ beforeEach(() => {
 
 afterEach(() => vi.restoreAllMocks());
 
-const show = (tab) => render(<><ConfirmDialogHost /><BackupRestorePage reminderDays={0} initialTab={tab} onRefreshBackupBanner={vi.fn()} onRestored={vi.fn()} /></>);
+const show = (tab) => render(<><ConfirmDialogHost /><BackupRestorePage reminderDays={0} onRefreshBackupBanner={vi.fn()} onRestored={vi.fn()} /></>, { at: `/app/preferences-backup/${tab || ''}` });
 
 it('sends the chosen archive as a request the server accepts from this site', async () => {
   answers['/api/backup/import'] = { row_counts: { agendas: 2, users: 1 }, restored_files: 4 };
@@ -51,6 +51,19 @@ it('sends the chosen archive as a request the server accepts from this site', as
   expect(sent.body.get('file').name).toBe('backup.zip');
   expect(sent.body.get('archive_password')).toBe('kept somewhere safe');
   expect(new Headers(sent.headers).get('X-Requested-With')).toBeTruthy();
+});
+
+it('keeps the password that was typed when a restore is refused', async () => {
+  show('manual');
+  globalThis.fetch.mockImplementation(async () => new Response(JSON.stringify({ detail: 'Wrong archive password' }), { status: 400, headers: { 'Content-Type': 'application/json' } }));
+  const input = screen.getByLabelText(/Restore from Archive/);
+  const password = screen.getByLabelText('Archive Password (if encrypted)');
+  fireEvent.change(input, { target: { files: [new File(['x'], 'backup.zip')] } });
+  fireEvent.change(password, { target: { value: 'nearly right' } });
+  fireEvent.submit(input.closest('form'));
+  expect(await screen.findByText('Wrong archive password')).toBeInTheDocument();
+  expect(password).toHaveValue('nearly right');
+  expect(screen.queryByText('Restoring archive…')).not.toBeInTheDocument();
 });
 
 it('lists what a restored archive was made without', async () => {
@@ -95,8 +108,9 @@ it('says that offsite backups are readable until they are encrypted, and sends t
   expect(password).toBeRequired();
   fireEvent.change(password, { target: { value: 'kept somewhere safe' } });
   fireEvent.change(screen.getByLabelText(/^Confirm Archive Password/), { target: { value: 'kept somewhere safe' } });
+  answers['/api/backup/policy'] = { policy: { ...DEFAULT_POLICY, encrypt_archives: true, has_archive_password: true } };
   fireEvent.submit(password.closest('form'));
   await waitFor(() => expect(puts()).toEqual([{ encrypt_archives: true, archive_password: 'kept somewhere safe' }]));
   await waitFor(() => expect(password).toHaveValue(''));
-  expect(password).not.toBeRequired();
+  await waitFor(() => expect(password).not.toBeRequired());
 });

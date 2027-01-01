@@ -37,7 +37,7 @@ def on_the_day(conn_call):
 
 @pytest.mark.parametrize(("ago", "public"), [(1, False), (0, True)])
 def test_a_record_is_public_through_the_day_it_expires(admin_client, ago, public):
-    from app.civic_time import city_today
+    from app.values.civic_time import city_today
     from app.modules.records import pages
     from app.modules.records.documents import is_file_public
 
@@ -83,7 +83,7 @@ def test_a_record_needs_a_title_and_a_known_status(admin_client):
 
 def test_subscribers_hear_of_a_record_only_when_it_becomes_public(admin_client, monkeypatch):
     told = []
-    monkeypatch.setattr("app.announcements.notify_topic_subscribers", lambda topic, subject, *a, **kw: told.append(subject))
+    monkeypatch.setattr("app.subscriptions.announcements.notify_topic_subscribers", lambda topic, subject, *a, **kw: told.append(subject))
     shown = make(admin_client, "Shown", is_public=True)
     hidden = make(admin_client, "Hidden")
     told.clear()
@@ -114,7 +114,7 @@ def test_the_requester_is_told_as_soon_as_the_first_packet_is_ready(admin_client
     sent = []
     ask(anon_client)
     number = sql("SELECT id FROM public_records_requests")[0]
-    monkeypatch.setattr("app.mail.send_direct_email", lambda to, subject, *a, **kw: sent.append(to))
+    monkeypatch.setattr("app.messages.mail.send_direct_email", lambda to, subject, *a, **kw: sent.append(to))
     url = f"/api/records/requests/{number}/fulfillment-file"
     ok(admin_client.post(url, files={"file": ("packet.txt", b"records", "text/plain")}))
     assert sent == [["pat@example.com"]]

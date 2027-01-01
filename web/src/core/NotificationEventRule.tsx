@@ -28,14 +28,15 @@ interface NotificationEventRuleProps {
   event: NotificationEvent;
   rule: NotificationRule;
   users: NotificationUser[];
-  onToggleChannel: (eventKey: string, channel: 'gavel_enabled' | 'email_enabled') => void;
-  onToggleUser: (eventKey: string, userId: number) => void;
-  onExtraEmails: (eventKey: string, value: string) => void;
+  onChange: (rule: NotificationRule) => void;
 }
 
-export default function NotificationEventRule({ moduleId, event: ev, rule, users, onToggleChannel, onToggleUser, onExtraEmails }: NotificationEventRuleProps) {
+export default function NotificationEventRule({ moduleId, event: ev, rule, users, onChange }: NotificationEventRuleProps) {
   const gavelOn = rule.gavel_enabled !== false;
   const emailOn = rule.email_enabled !== false;
+  const toggleUser = (id: number) => onChange({
+    ...rule, user_ids: rule.user_ids.includes(id) ? rule.user_ids.filter((one) => one !== id) : [...rule.user_ids, id],
+  });
   // Whether an email would really go to somebody.
   const emailed = emailOn && Boolean(ev.everyone || rule.user_ids.length || rule.extra_emails.trim());
   const unsent = emailOn && !emailed ? ' (no one chosen for email)' : '';
@@ -70,7 +71,7 @@ export default function NotificationEventRule({ moduleId, event: ev, rule, users
             type="checkbox"
 
             checked={gavelOn}
-            onChange={() => onToggleChannel(ev.key, 'gavel_enabled')}
+            onChange={() => onChange({ ...rule, gavel_enabled: !gavelOn })}
           />
           <span>In-app Gavel notification</span>
         </label>
@@ -79,7 +80,7 @@ export default function NotificationEventRule({ moduleId, event: ev, rule, users
             type="checkbox"
 
             checked={emailOn}
-            onChange={() => onToggleChannel(ev.key, 'email_enabled')}
+            onChange={() => onChange({ ...rule, email_enabled: !emailOn })}
           />
           <span>Email notification</span>
         </label>
@@ -109,7 +110,7 @@ export default function NotificationEventRule({ moduleId, event: ev, rule, users
                   type="checkbox"
 
                   checked={rule.user_ids.includes(u.id)}
-                  onChange={() => onToggleUser(ev.key, u.id)}
+                  onChange={() => toggleUser(u.id)}
                 />
                 <span>
                   {u.username}{!u.has_email && <> <span className="muted">(no email — gavel only)</span></>}
@@ -129,7 +130,7 @@ export default function NotificationEventRule({ moduleId, event: ev, rule, users
           placeholder="e.g. clerk@city.gov, inspector@city.gov"
           value={rule.extra_emails}
           disabled={!emailOn}
-          onChange={(e) => onExtraEmails(ev.key, e.target.value)}
+          onChange={(e) => onChange({ ...rule, extra_emails: e.target.value })}
         />
       </div>
     </div>

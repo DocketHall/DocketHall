@@ -22,7 +22,7 @@ import time
 
 from ...pdf.lists import NestedLists
 from ...pdf.ua import NO_DESCRIPTION_ALT, cell_text, columns_caption, esc, is_placeholder_alt, names_the_rows, rows_that_fit
-from ...render_limits import RenderFailed
+from ...processes.render_limits import RenderFailed
 from .pictures import picture_html
 
 logger = logging.getLogger(__name__)

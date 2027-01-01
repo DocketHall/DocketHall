@@ -24,13 +24,7 @@ const codificationModule = {
   prefNavItems: [],
   routes: [
     {
-      match: (hash: string) => {
-        if (hash === 'codification-admin') return {};
-        const sec = hash.match(/^codification-admin\/sections\/(\d+)$/);
-        if (sec) return { initialTab: 'tree', initialSectionId: Number(sec[1]) };
-        const m = hash.match(/^codification-admin\/([^/?#]+)(?:\/(?:urls|sync))?$/);
-        return m ? { initialTab: m[1] } : null;
-      },
+      path: ['codification-admin/:tab?', 'codification-admin/sections/:id', 'codification-admin/import/:step'],
       permission: 'codification.manage',
       component: CodificationAdminPage,
     },

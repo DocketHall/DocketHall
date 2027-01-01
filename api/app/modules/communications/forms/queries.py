@@ -20,10 +20,10 @@ from datetime import date, timedelta
 
 from psycopg import sql
 
-from ....notification_items import Bell
-from ....search_words import each_word
-from ....rows import Conn, Row, returned_row
-from ....writes import NOW, insert_row, insert_row_if_new, update_row
+from ....registry.notification_items import Bell
+from ....text.search_words import each_word
+from ....db.rows import Conn, Row, returned_row
+from ....saving.writes import NOW, insert_row, insert_row_if_new, update_row
 
 FORM_COLS = (
     "id, slug, title, form_kind, description, fields, allow_anonymous, "

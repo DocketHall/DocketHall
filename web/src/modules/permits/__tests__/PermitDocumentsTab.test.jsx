@@ -23,7 +23,7 @@ import { ToastProvider } from '../../../core/toast.jsx';
 import PermitDocumentsTab from '../tabs/PermitDocumentsTab.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const DOCUMENTS = '/api/permits/42/documents';
 const plan = { id: 5, doc_category: 'Design Plans', title: 'Site plan', filename: 'plan.pdf', size_bytes: 2048, uploaded_by: 'jane', revision_round: 2, is_superseded: false };

@@ -18,7 +18,7 @@ def overdue(admin):
 
 
 def reminded_on(bill):
-    return sql("SELECT statement_meta->>'last_delinquency_notice_date' FROM municipal_bills WHERE id = %s", bill["id"])[0]
+    return sql("SELECT last_notice_on FROM municipal_bills WHERE id = %s", bill["id"])[0]
 
 
 def test_a_screen_can_ask_whether_mail_is_set_up(admin_client, anon_client):
@@ -42,14 +42,14 @@ def test_late_fees_count_no_email_while_mail_is_off(admin_client):
 
 
 def test_a_reminder_that_was_not_queued_is_not_recorded(admin_client):
-    from app import payments
+    from app.payments import late_fees
 
     bill = overdue(admin_client)
     ok(agree(admin_client, "PUT", AUTOMATIC, json=RULE))
-    done = payments.run_daily_late_fees_and_delinquency()
+    done = late_fees.run_daily_late_fees_and_delinquency()
     assert (done["late_fee_emails"], done["delinquency_notices"], reminded_on(bill)) == (0, 0, None)
     mail_settings()
-    assert payments.run_daily_late_fees_and_delinquency()["delinquency_notices"] == 1
+    assert late_fees.run_daily_late_fees_and_delinquency()["delinquency_notices"] == 1
     assert reminded_on(bill)
 
 
@@ -82,8 +82,9 @@ def test_the_daily_digest_is_not_sent_without_recipients(admin_client):
 
 
 def test_code_cases_that_cannot_be_counted_are_unavailable_not_zero(admin_client, monkeypatch):
-    from app.modules.permits import operational_report, parcel_views
-    from app.offers import CodeCases
+    from app.modules.permits.parcels import views as parcel_views
+    from app.modules.permits.reports import operational as operational_report
+    from app.registry.offers import CodeCases
 
     def broken(conn, *_):
         conn.execute("SELECT no_such_column")

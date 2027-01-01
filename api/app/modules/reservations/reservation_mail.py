@@ -20,17 +20,17 @@
 from __future__ import annotations
 
 
-from ... import stripe_api
-from ...mail import send_direct_email, send_notification_email
-from ...money import format_cents
-from ...payment_links import build_external_payment_url
+from ...payments import stripe_api
+from ...messages.mail import send_direct_email, send_notification_email
+from ...values.money import format_cents
+from ...payments.payment_links import build_external_payment_url
 from ...registry import is_public_card_enabled
-from ...rows import Conn
+from ...db.rows import Conn
 from ...site_settings.contact import pay_at_city_hall
 from .links import facility_path
-from ...civic_time import clock_in_words
-from ...dates import in_words
-from ...words import in_sentence, words_for
+from ...values.civic_time import clock_in_words
+from ...values.dates import in_words
+from ...text.words import in_sentence, words_for
 
 CONFIRM_LINK_HOURS = 24
 

@@ -14,25 +14,13 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Runs no tests of its own: it requires the CI run of the same commit to have passed.
   verify:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     permissions:
       contents: read
       actions: read  # to look up the tagged commit's CI run
-    services:
-      postgres:
-        image: mirror.gcr.io/library/postgres:16-alpine@sha256:38fc304aa5b136f221507ef048367b45c83eb46f171b72bb944de128966a79d6
-        env:
-          POSTGRES_DB: dockethall_test
-          POSTGRES_USER: dockethall
-          POSTGRES_PASSWORD: testpassword
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd pg_isready
-          --health-interval 5s
-          --health-timeout 5s
-          --health-retries 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -68,55 +56,31 @@ jobs:
             exit 1
           fi
 
+      - name: Wait for CI to pass on this commit
+        if: ${{ !startsWith(github.ref, 'refs/tags/') }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          for _ in $(seq 1 20); do
+            run="$(gh run list --workflow ci.yml --commit "$GITHUB_SHA" --limit 100 \
+              --json databaseId,event --jq 'map(select(.event != "pull_request")) | .[0].databaseId // empty')"
+            [ -n "$run" ] && break
+            sleep 15
+          done
+          if [ -z "$run" ]; then
+            echo "::error::CI has not run on ${GITHUB_SHA}. Run: gh workflow run ci.yml --ref ${GITHUB_REF_NAME}. Then re-run this job."
+            exit 1
+          fi
+          gh run watch "$run" --exit-status --interval 30 >/dev/null || { echo "::error::CI did not pass on ${GITHUB_SHA}; nothing is published."; exit 1; }
+
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.15"
-          cache: pip
-          cache-dependency-path: api/requirements*.txt
-
-      - name: Install API & dev test dependencies
-        run: pip install --require-hashes -r api/requirements-dev.txt
 
       - name: Refuse a release that is not listed, or whose database and backup were not saved
         if: startsWith(github.ref, 'refs/tags/')
         run: python scripts/supported_releases.py check "$GITHUB_REF_NAME"
-
-      - name: Run static security guard, Ruff SAST & Python dependency audit
-        run: |
-          python scripts/security_guard.py
-          ruff check api/app tests/ scripts/
-          # Temporary: CVE-2026-137940 (GHSA-rr9w-vmjp-9cg9), a crash in Pillow's ImageMath divide/modulo.
-          # No fixed release yet and our code does not call ImageMath. Remove once Pillow ships a fix.
-          pip-audit -r api/requirements.txt --require-hashes --disable-pip --ignore-vuln CVE-2026-137940
-
-      # As in ci.yml: several test cities at once need more locks than the default.
-      - name: Give PostgreSQL room for the locks of several test cities at once
-        env:
-          SERVER: ${{ job.services.postgres.id }}
-        run: |
-          docker exec "$SERVER" psql -U dockethall -d dockethall_test -c "ALTER SYSTEM SET max_locks_per_transaction = 256"
-          docker restart "$SERVER"
-          timeout 60 sh -c 'until docker exec "$SERVER" pg_isready -h 127.0.0.1 -U dockethall -d dockethall_test; do sleep 1; done'
-
-      - name: Run backend tests
-        env:
-          DOCKETHALL_TEST_PG: "1"
-          POSTGRES_HOST: localhost
-          POSTGRES_PORT: "5432"
-          POSTGRES_DB: dockethall_test
-          POSTGRES_USER: dockethall
-          POSTGRES_PASSWORD: testpassword
-        run: pytest -n 4  # one database per process
-
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: "26"
-          cache: npm
-          cache-dependency-path: web/package-lock.json
-
-      - name: Lint, typecheck, audit, test & build frontend bundle
-        working-directory: web
-        run: npm ci && npm run lint && npm run typecheck && npm audit --audit-level=high && npm test && npm run build
 
   # Each kind of processor builds, scans and starts its own images; no emulation.
   build:

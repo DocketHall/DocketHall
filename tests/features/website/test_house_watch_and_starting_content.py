@@ -52,7 +52,7 @@ def test_a_new_site_has_no_note_to_staff_in_public_and_one_way_to_ask_for_record
 
 @pytest.mark.parametrize(("kind", "did"), [("form", "submitting"), ("poll", "voting in")])
 def test_the_confirmation_email_says_what_was_done(admin_client, anon_client, kind, did):
-    from app.crypto import decrypt_secret
+    from app.credentials.crypto import decrypt_secret
     from app.db import pool
     from tests.support.outbox import mail_settings
 

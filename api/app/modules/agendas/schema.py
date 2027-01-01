@@ -20,8 +20,8 @@ import logging
 import re
 from dataclasses import dataclass
 
-from ...separate_process import WORKER, run_job
-from ...rows import Conn
+from ...processes.separate_process import WORKER, run_job
+from ...db.rows import Conn
 
 logger = logging.getLogger(__name__)
 

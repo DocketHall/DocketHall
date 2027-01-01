@@ -19,28 +19,29 @@ from __future__ import annotations
 from collections.abc import Sequence
 from datetime import date
 
-from fastapi import HTTPException, Request
+from fastapi import Request
 
-from ...told import was_told, who_is_told
-from ...ask_first import ask_first, ask_to_delete
+from ...messages.told import was_told, who_is_told
+from ...refusals import Conflict, NotFound, Refusal
+from ...saving.ask_first import ask_first, ask_to_delete
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
-from ...civic_time import city_today, is_federal_holiday
-from ...dates import in_words
+from ...values.civic_time import city_today, is_federal_holiday
+from ...values.dates import in_words
 from ...db import pool
-from ...field_errors import field_error
-from ...lookup_guard import NumberGuard
-from ...payment_receipts import ask_to_settle, email_payment_receipt
-from ...notification_items import ActionItem, Bell
-from ...rows import Conn, Row, require_row
-from ...writes import NOW
+from ...values.field_errors import field_error
+from ...limits.lookup_guard import NumberGuard
+from ...payments.payment_receipts import ask_to_settle, email_payment_receipt
+from ...registry.notification_items import ActionItem, Bell
+from ...db.rows import Conn, Row, require_row
+from ...saving.writes import NOW
 from . import queries
 from .booking_fees import booked_fee
 from .city_use import gathering_during, hours_overlap, unplaced_meetings, when_text
 from .models import ReservationPatch
 from .reservation_mail import tell_new_status
 from .reservation_rules import find_reservation_conflict
-from ...words import in_sentence
+from ...text.words import in_sentence
 
 _NUMBERS = NumberGuard("reservations", r"RES-[0-9]{4}-[0-9]{4,}-[0-9A-F]{8}")
 
@@ -80,10 +81,10 @@ def _read(number: str) -> Row | None:
 def look_up(typed: str, request: Request) -> dict:
     """A reservation by its number, without names, contacts or notes."""
     if not typed.strip():
-        raise HTTPException(status_code=400, detail="Reservation number is required")
+        raise Refusal("Reservation number is required")
     row = _NUMBERS.find(typed, request, _read)
     if not row:
-        raise HTTPException(status_code=404, detail="Reservation not found")
+        raise NotFound("Reservation not found")
     fee = booked_fee(row)
     return {
         "id": row["id"],
@@ -171,11 +172,11 @@ def _lock(conn: Conn, reservation_id: int, *, with_facility: bool) -> Row:
     if with_facility:
         facility_id = queries.facility_of_reservation(conn, reservation_id)
         if facility_id is None:
-            raise HTTPException(status_code=404, detail="Reservation not found")
+            raise NotFound("Reservation not found")
         queries.lock_facility(conn, facility_id)
     row = queries.lock_reservation(conn, reservation_id)
     if not row:
-        raise HTTPException(status_code=404, detail="Reservation not found")
+        raise NotFound("Reservation not found")
     return row
 
 
@@ -194,8 +195,8 @@ def _next_status(row: Row, chosen: str) -> str:
     before = row["status"]
     if chosen != before and chosen not in _NEXT_STATUSES[before]:
         if before in ("declined", "cancelled"):
-            raise HTTPException(status_code=409, detail=f"This reservation was {before}. Restore it before you change its status.")
-        raise HTTPException(status_code=409, detail=f"This reservation is {before}, so it cannot be {chosen}.")
+            raise Conflict(f"This reservation was {before}. Restore it before you change its status.")
+        raise Conflict(f"This reservation is {before}, so it cannot be {chosen}.")
     if chosen == "restored":
         return "approved" if row["approved_before_end"] else "pending"
     return chosen
@@ -208,7 +209,7 @@ def _require_no_conflict(conn: Conn, row: Row, *, restoring: bool) -> None:
         exclude_id=row["id"], include_pending=restoring,
     )
     if conflict:
-        raise HTTPException(status_code=409, detail=f"Cannot {'restore' if restoring else 'approve'}: {row['facility_name']} {conflict[1]}")
+        raise Conflict(f"Cannot {'restore' if restoring else 'approve'}: {row['facility_name']} {conflict[1]}")
 
 
 def _status_changes(before: str, after: str) -> dict:
@@ -305,24 +306,25 @@ def edit_reservation(res_id: int, body: ReservationPatch, user: dict) -> dict:
             today = city_today(conn)
             # Read from before the approval: these are the requests that now lose the time.
             updated |= {**_warnings(conn, saved, today), "other_requests": other_requests(conn, before, today)}
-    record_audit(
-        user["username"],
-        "calendar.reservation_update",
-        "facility_reservations",
-        str(res_id),
-        f"Updated reservation {updated['reservation_number']} ({in_sentence('reservation_status', updated['status'])}, {in_sentence('payment_status', updated['payment_status'])})"
-        + (f"; told the renter: {message}" if message else "")
-        + (f"; approved over a clash: {why}" if why else ""),
-    )
+        record_audit(
+            user["username"],
+            "calendar.reservation_update",
+            "facility_reservations",
+            str(res_id),
+            f"Updated reservation {updated['reservation_number']} ({in_sentence('reservation_status', updated['status'])}, {in_sentence('payment_status', updated['payment_status'])})"
+            + (f"; told the renter: {message}" if message else "")
+            + (f"; approved over a clash: {why}" if why else ""),
+            conn=conn,
+        )
     return updated
 
 
-def delete_reservation(reservation_id: int) -> str:
+def delete_reservation(reservation_id: int, actor: str) -> str:
     """Delete a reservation that is not paid, and tell whoever still counted on it. Returns its number."""
     with pool.connection() as conn, conn.transaction():
         row = _lock(conn, reservation_id, with_facility=False)
         if (row["payment_status"] or "").lower() == "paid":
-            raise HTTPException(status_code=409, detail="Cannot delete a paid reservation")
+            raise Conflict("Cannot delete a paid reservation")
         number = row["reservation_number"]
         open_still = is_open(row, city_today(conn))
         ask_to_delete(f"reservation {number}", because=[
@@ -332,6 +334,7 @@ def delete_reservation(reservation_id: int) -> str:
         if open_still:
             tell_cancelled(conn, [row])
         queries.delete_reservation(conn, reservation_id)
+        record_audit(actor, "calendar.reservation_delete", "facility_reservations", reservation_id, f"Deleted reservation {number}", conn=conn)
     return number
 
 

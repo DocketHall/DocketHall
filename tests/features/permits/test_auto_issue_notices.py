@@ -16,7 +16,7 @@
 """A permit issued on payment sends the same notices as one whose status staff change."""
 import pytest
 
-from app import stripe_api
+from app.payments import stripe_api
 from tests.support.outbox import mail_settings
 from tests.support.payments import WEBHOOK_SECRET, deliver, event, ok, sql, uid
 from tests.support.permits import sign_up
@@ -83,7 +83,7 @@ def test_a_notice_that_cannot_be_saved_leaves_the_payment(admin_client, anon_cli
     def broken(*_, conn, **__):
         conn.execute("SELECT 1 / 0")  # an error that would spoil the whole transaction
 
-    monkeypatch.setattr("app.modules.permits.status_changes.send_direct_email", broken)
+    monkeypatch.setattr("app.modules.permits.status.changes.send_direct_email", broken)
     pay(how, permit, admin_client, anon_client)
     assert sql("SELECT status, payment_status FROM permits WHERE id = %s", permit["id"]) == ("issued", "paid")
     assert status_emails(applicant) == []

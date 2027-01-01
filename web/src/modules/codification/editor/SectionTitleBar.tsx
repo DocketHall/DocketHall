@@ -18,26 +18,25 @@
 
 import React from 'react';
 import type { Ref } from 'react';
-import type { TreeSection } from '../types.js';
-import type { SectionForm } from './useSectionFields.js';
+import type { SectionValues } from '../types.js';
 
 interface SectionTitleBarProps {
-  section: TreeSection;
-  saved: SectionForm['saved'];
+  sectionId: number;
+  saved: SectionValues;
   headingRef: Ref<HTMLHeadingElement>;
   onBack?: () => void;
 }
 
-export default function SectionTitleBar({ section, saved, headingRef, onBack }: SectionTitleBarProps) {
+export default function SectionTitleBar({ sectionId, saved, headingRef, onBack }: SectionTitleBarProps) {
   return (
     <div className="between gap-below">
       <div className="cluster-tight">
         <button type="button" className="btn sm" onClick={onBack}><span aria-hidden="true">←</span> Back to Code Chapters</button>
-        <h1 ref={headingRef} tabIndex={-1} className="flush">Section {saved.fields.section_number} — {saved.fields.title}</h1>
+        <h1 ref={headingRef} tabIndex={-1} className="flush">Section {saved.section_number} — {saved.title}</h1>
       </div>
       <div className="actions">
-        <a className="btn sm" href={`/api/codification/sections/${section.id}/pdf`} target="_blank" rel="noreferrer">View Section PDF<span className="sr-only"> (opens in new tab)</span></a>
-        <a className="btn sm" href={`/code?sec=${encodeURIComponent(saved.fields.section_number)}`} target="_blank" rel="noreferrer">Public Reader<span className="sr-only"> (opens in new tab)</span></a>
+        <a className="btn sm" href={`/api/codification/sections/${sectionId}/pdf`} target="_blank" rel="noreferrer">View Section PDF<span className="sr-only"> (opens in new tab)</span></a>
+        <a className="btn sm" href={`/code?sec=${encodeURIComponent(saved.section_number)}`} target="_blank" rel="noreferrer">Public Reader<span className="sr-only"> (opens in new tab)</span></a>
       </div>
     </div>
   );

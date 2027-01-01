@@ -21,8 +21,8 @@ They import nothing else from this package.
 from collections.abc import Iterator
 from contextlib import contextmanager
 
-from fastapi import HTTPException
 
+from ..refusals import TooMany
 from . import streaming
 from .access import require_ai_module_enabled
 from .conversation import NO_ANSWER, run_command
@@ -41,7 +41,7 @@ def place_for_staff() -> Iterator[None]:
     """Take one of the places that staff conversations use too, or refuse when all are taken."""
     give_back = streaming.STAFF_PLACES.take()
     if not give_back:
-        raise HTTPException(status_code=429, detail="Too many concurrent AI requests. Please try again shortly.")
+        raise TooMany("Too many concurrent AI requests. Please try again shortly.")
     try:
         yield
     finally:

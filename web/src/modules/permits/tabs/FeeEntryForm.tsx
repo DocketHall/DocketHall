@@ -15,81 +15,76 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
+import { useWatch } from 'react-hook-form';
 import Field from '../../../core/Field.jsx';
 import { api } from '../../../core/api.js';
+import { useAppForm } from '../../../core/form.js';
 import { withTold } from '../../../core/mailStatus.js';
 import { centsToAmount } from '../../../core/money.js';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
-import FormError from '../../../core/FormError.jsx';
+import Form from '../../../core/Form.jsx';
 import { paymentMessage } from './feeLedgerFormat.js';
 import type { PermitDetail } from '../detailTypes.js';
 import WordOptions from '../../../core/WordOptions.jsx';
 import { PAID_BY } from '../../../core/words.js';
+import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
 const MOVES_MONEY = ['payment', 'refund', 'escrow_deposit', 'escrow_refund'];
 
+const BLANK = { entry_type: 'fee', category: 'consultant', description: '', amount_dollars: '', payment_method: 'check', reference_number: '' };
+
+/** What is still owed toward this kind of payment, ready to be changed. */
+function owedFor(type: string, { fee_summary }: PermitDetail) {
+  const owed = { payment: fee_summary?.balance_due_cents, escrow_deposit: fee_summary?.escrow_due_cents }[type];
+  return Number(owed || 0) > 0 ? centsToAmount(Number(owed)) : '';
+}
+
 /** Adds one fee, payment, refund, escrow movement or waiver to the ledger. */
-export default function FeeEntryForm({ permit, paymentAsked = 0, busy, setBusy, onUpdated }: {
-  permit: PermitDetail; paymentAsked?: number; busy: boolean; setBusy: (busy: boolean) => void; onUpdated: (permit: PermitDetail) => void;
+export default function FeeEntryForm({ permit, paymentAsked = 0, onUpdated }: {
+  permit: PermitDetail; paymentAsked?: number; onUpdated: (permit: PermitDetail) => void;
 }) {
-  const [entryError, setEntryError] = useState<unknown>(null);
-  const [feeType, setFeeType] = useState('fee');
-  const [feeCategory, setFeeCategory] = useState('consultant');
-  const [feeDesc, setFeeDesc] = useState('');
-  const [feeAmt, setFeeAmt] = useState('');
-  const [feeMethod, setFeeMethod] = useState('check');
-  const [feeRef, setFeeRef] = useState('');
   const showToast = useToast();
-  const amountRef = useRef<HTMLInputElement>(null);
+  const [blank, setBlank] = useState(BLANK);
+  const form = useAppForm({
+    values: blank,
+    record: permit.id,
+    blankAfter: true,
+    send: (values) => api<PermitDetailOut>(`/api/permits/${permit.id}/fees`, {
+      method: 'POST',
+      body: {
+        ...values,
+        category: values.entry_type === 'fee' ? values.category : 'other',
+        description: values.description.trim(),
+        payment_method: MOVES_MONEY.includes(values.entry_type) ? values.payment_method : '',
+        reference_number: values.reference_number.trim(),
+      },
+    }),
+    done: (updated, { entry_type, category, payment_method }) => {
+      setBlank({ ...BLANK, entry_type, category, payment_method });
+      onUpdated(updated);
+      showToast(entry_type === 'payment' || entry_type === 'escrow_deposit' ? withTold(paymentMessage(permit, updated), updated) : 'Ledger entry recorded', 'ok');
+    },
+  });
+  const feeType = useWatch({ control: form.control, name: 'entry_type' });
+  const amountId = `fee-amt-${permit.id}`;
 
-  /** What is still owed toward the chosen kind of payment, ready to be changed. */
-  function chooseType(type: string) {
-    setFeeType(type);
-    const owed = { payment: permit.fee_summary?.balance_due_cents, escrow_deposit: permit.fee_summary?.escrow_due_cents }[type];
-    setFeeAmt(Number(owed || 0) > 0 ? centsToAmount(Number(owed)) : '');
-  }
-
-  const choosePayment = useEffectEvent(() => chooseType('payment'));
+  // The blank form changes too, so that what the page filled in does not count as typing.
+  const choosePayment = useEffectEvent(() => {
+    const filled = { entry_type: 'payment', amount_dollars: owedFor('payment', permit) };
+    form.set('entry_type', filled.entry_type);
+    form.set('amount_dollars', filled.amount_dollars);
+    setBlank((now) => ({ ...now, ...filled }));
+  });
   useEffect(() => {
     if (!paymentAsked) return;
     choosePayment();
-    amountRef.current?.focus();
-  }, [paymentAsked]);
+    document.getElementById(amountId)?.focus();
+  }, [paymentAsked, amountId]);
 
   return (
-    <form
-      className="row entry-form"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        setEntryError(null);
-        setBusy(true);
-        try {
-          const updated = await api<PermitDetail>(`/api/permits/${permit.id}/fees`, {
-            method: 'POST',
-            body: {
-              entry_type: feeType,
-              category: feeType === 'fee' ? feeCategory : 'other',
-              description: feeDesc.trim(),
-              amount_dollars: feeAmt,
-              payment_method: MOVES_MONEY.includes(feeType) ? feeMethod : '',
-              reference_number: feeRef.trim(),
-            },
-          });
-          setFeeDesc('');
-          setFeeAmt('');
-          setFeeRef('');
-          onUpdated(updated);
-          showToast(feeType === 'payment' || feeType === 'escrow_deposit' ? withTold(paymentMessage(permit, updated), updated) : 'Ledger entry recorded', 'ok');
-        } catch (err) {
-          setEntryError(err);
-        } finally {
-          setBusy(false);
-        }
-      }}
-    >
-      <FormError error={entryError} />
+    <Form of={form} className="row entry-form">
       {(feeType === 'refund' || feeType === 'escrow_refund') && (
         <p className="error-msg" role="note">
           This only records the refund. No money is sent back to a card. If the money was paid by card, also refund it in Stripe or your card terminal.
@@ -97,37 +92,37 @@ export default function FeeEntryForm({ permit, paymentAsked = 0, busy, setBusy, 
       )}
       <div className="field field-grow">
         <label htmlFor={`fee-entry-type-${permit.id}`}>Entry Type</label>
-        <select id={`fee-entry-type-${permit.id}`} name="entry_type" value={feeType} onChange={(e) => chooseType(e.target.value)}>
+        <select id={`fee-entry-type-${permit.id}`} {...form.register('entry_type', { onChange: (e) => form.set('amount_dollars', owedFor(e.target.value, permit)) })}>
           <WordOptions kind="fee_entry" only={['fee', 'payment', 'refund', 'escrow_deposit', 'escrow_refund', 'waiver']} />
         </select>
       </div>
       {feeType === 'fee' && (
         <div className="field field-grow">
           <label htmlFor={`fee-cat-${permit.id}`}>Category</label>
-          <select id={`fee-cat-${permit.id}`} name="category" value={feeCategory} onChange={(e) => setFeeCategory(e.target.value)}>
+          <select id={`fee-cat-${permit.id}`} {...form.register('category')}>
             <WordOptions kind="fee_category" />
           </select>
         </div>
       )}
       <Field label="Description" className="field-wide" required>
-        <input id={`fee-desc-${permit.id}`} placeholder="e.g. Application Fee, Engineering Review, Check Payment" name="description" value={feeDesc} onChange={(e) => setFeeDesc(e.target.value)} />
+        <input id={`fee-desc-${permit.id}`} placeholder="e.g. Application Fee, Engineering Review, Check Payment" {...form.register('description')} />
       </Field>
       <Field label="Amount ($)" className="field-short" required>
-        <input id={`fee-amt-${permit.id}`} ref={amountRef} inputMode="decimal" placeholder="0.00" name="amount_dollars" value={feeAmt} onChange={(e) => setFeeAmt(e.target.value)} />
+        <input id={amountId} inputMode="decimal" placeholder="0.00" {...form.register('amount_dollars')} />
       </Field>
       {MOVES_MONEY.includes(feeType) && (
         <div className="field field-grow">
           <label htmlFor={`fee-method-${permit.id}`}>Payment Method</label>
-          <select id={`fee-method-${permit.id}`} name="payment_method" value={feeMethod} onChange={(e) => setFeeMethod(e.target.value)}>
+          <select id={`fee-method-${permit.id}`} {...form.register('payment_method')}>
             <WordOptions kind="payment_method" only={PAID_BY} />
           </select>
         </div>
       )}
       <div className="field field-grow">
         <label htmlFor={`fee-ref-${permit.id}`}>Ref / Check #</label>
-        <input id={`fee-ref-${permit.id}`} placeholder="Ref #" name="reference_number" value={feeRef} onChange={(e) => setFeeRef(e.target.value)} />
+        <input id={`fee-ref-${permit.id}`} placeholder="Ref #" {...form.register('reference_number')} />
       </div>
-      <BusyButton type="submit" className="btn sm primary" busy={busy}>+ Add Fee / Entry</BusyButton>
-    </form>
+      <BusyButton type="submit" className="btn sm primary" busy={form.busy}>+ Add Fee / Entry</BusyButton>
+    </Form>
   );
 }

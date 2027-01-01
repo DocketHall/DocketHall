@@ -19,23 +19,23 @@ from __future__ import annotations
 import secrets
 from datetime import date, timedelta
 
-from fastapi import HTTPException
 from psycopg.errors import UniqueViolation
 
-from ...ask_first import ask_to_delete
+from ...refusals import Conflict, NotFound
+from ...saving.ask_first import ask_to_delete
 from ...audit import record_audit
-from ...civic_time import city_today
-from ...dates import parse_optional_date
+from ...values.civic_time import city_today
+from ...values.dates import parse_optional_date
 from ...db import pool
-from ...field_errors import field_error
-from ...rows import Row
-from ...writes import NOW
-from ...unique_names import first_free
+from ...values.field_errors import field_error
+from ...db.rows import Row
+from ...saving.writes import NOW
+from ...schema_changes.unique_names import first_free
 from . import work_order_queries as queries
 from .models import AssetIn, AssetPatch, WorkOrderIn
 from .work_orders import create_work_order_row
-from ...dates import long_date
-from ...words import counted
+from ...values.dates import long_date
+from ...text.words import counted
 
 _DATES = ("installed_date", "warranty_expires", "last_maintained_at")
 
@@ -109,7 +109,7 @@ def list_assets(category: str, status: str, due_only: bool) -> dict:
     return {"summary": summary, "items": items}
 
 
-def add_asset(body: AssetIn) -> dict:
+def add_asset(body: AssetIn, actor: str) -> dict:
     name = body.name
     dates = {field: _read_date(body, field) for field in _DATES}
     today = city_today()
@@ -134,10 +134,11 @@ def add_asset(body: AssetIn) -> dict:
                 "notes": body.notes.strip(),
             })
         except UniqueViolation as exc:
-            raise HTTPException(status_code=409, detail=f"Asset tag '{tag}' already exists") from exc
+            raise Conflict(f"Asset tag '{tag}' already exists") from exc
         if not tag:
             queries.set_asset_tag(conn, asset_id, first_free(conn, "municipal_assets", "asset_tag", f"AST-{asset_id:04d}"))
         row = queries.asset(conn, asset_id)
+        record_audit(actor, "complaints.asset_create", "municipal_assets", asset_id, f"Created asset {row['asset_tag']} ({row['name']})", conn=conn)
     return _row_to_asset(row, today)
 
 
@@ -156,7 +157,7 @@ def edit_asset(asset_id: int, body: AssetPatch, user: dict) -> dict:
         _refuse_future_dates(changes, city_today(conn))
         saved = queries.lock_maintenance(conn, asset_id)
         if not saved:
-            raise HTTPException(status_code=404, detail="Asset not found")
+            raise NotFound("Asset not found")
         after = {name: changes.get(name, saved[name]) for name in saved.keys()}  # noqa: SIM118 - a row iterates over its values
         next_due = _compute_next_due(
             int(after["maintenance_interval_days"] or 0), after["last_maintained_at"], after["installed_date"], city_today(conn)
@@ -164,7 +165,7 @@ def edit_asset(asset_id: int, body: AssetPatch, user: dict) -> dict:
         try:
             queries.update_asset(conn, asset_id, {**changes, "next_maintenance_due": next_due, "updated_at": NOW})
         except UniqueViolation as exc:
-            raise HTTPException(status_code=409, detail="Asset tag already exists") from exc
+            raise Conflict("Asset tag already exists") from exc
         row = queries.asset(conn, asset_id)
         record_audit(user["username"], "complaints.asset_update", "municipal_assets", str(asset_id), f"Updated asset #{asset_id}", conn=conn)
     return _row_to_asset(row, city_today())
@@ -174,7 +175,7 @@ def delete_asset(asset_id: int, user: dict) -> None:
     with pool.connection() as conn, conn.transaction():
         tag = queries.delete_asset(conn, asset_id)
         if tag is None:
-            raise HTTPException(status_code=404, detail="Asset not found")
+            raise NotFound("Asset not found")
         ask_to_delete(f"asset {tag}", because=["Its work orders are kept."])
         record_audit(
             user["username"],

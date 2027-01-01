@@ -15,137 +15,48 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useState } from 'react';
 import { useEditAddress } from '../../core/useEditAddress.js';
 import { useFeature } from '../../core/features.js';
 import { api } from '../../core/api.js';
+import { listOf, refresh } from '../../core/loaded.js';
+import { useApi } from '../../core/useApi.js';
 import { useToast } from '../../core/toast.jsx';
-import { editedFields } from '../../core/recordForm.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import { useViewFocus } from '../../core/useViewFocus.js';
 import { holdFocus } from '../../core/holdFocus.js';
 import AssetSummary from './AssetSummary.jsx';
 import AssetFormPanel from './AssetFormPanel.jsx';
 import AssetInventory from './AssetInventory.jsx';
-import type { FormEvent } from 'react';
-import type { Asset, AssetSummaryData, Thrown } from './types.js';
+import type { Asset, Thrown } from './types.js';
 import { counted } from '../../core/words.js';
-
-const EMPTY_ASSET = {
-  asset_tag: '',
-  name: '',
-  category: 'Streets & Sidewalks',
-  location: '',
-  status: 'operational',
-  condition: 'good',
-  manufacturer: '',
-  model_serial: '',
-  installed_date: '',
-  warranty_expires: '',
-  maintenance_interval_days: 0 as number | string, // the number input holds text while it is edited
-  last_maintained_at: '',
-  notes: '',
-};
-
-export type AssetForm = typeof EMPTY_ASSET;
-
-// The entries are EMPTY_ASSET's own keys, which TypeScript cannot follow through fromEntries.
-const assetToForm = (a: Asset) => (Object.fromEntries(
-  Object.entries(EMPTY_ASSET).map(([key, empty]) => [key, a[key as keyof AssetForm] || empty]),
-) as AssetForm);
+import type { AssetPageOut, MaintenanceOrdersOut, StaffWorkOrderOut } from '../../core/apiTypes/index.js';
 
 export default function AssetsManageTab({ canDelete }: { canDelete: boolean }) {
   const workOrdersOn = useFeature('complaints', 'work_orders');
   const showToast = useToast();
-  const [summary, setSummary] = useState<AssetSummaryData | null>(null);
-  const [assets, setAssets] = useState<Asset[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
-  const seqRef = useRef(0);
   const [catFilter, setCatFilter] = useState('');
   const [dueOnly, setDueOnly] = useState(false);
 
-  const [editingId, setEditingId] = useState<number | null>(null);
-  const [baseForm, setBaseForm] = useState(EMPTY_ASSET);
-  const [form, setForm] = useState(EMPTY_ASSET);
-  const [saving, setSaving] = useState(false);
+  const [editing, setEditing] = useState<Asset | null>(null);
   const [generatingPm, setGeneratingPm] = useState(false);
-  const [saveErr, setSaveErr] = useState<unknown>(null);
-  const formHeadingRef = useViewFocus(editingId);
+  const formHeadingRef = useViewFocus(editing?.id);
 
-  const loadAssets = useCallback(async () => {
-    const seq = ++seqRef.current;
-    setLoading(true);
-    setLoadError('');
-    try {
-      const qs = new URLSearchParams();
-      if (catFilter) qs.set('category', catFilter);
-      if (dueOnly) qs.set('due_only', 'true');
-      const res = await api<{ summary?: AssetSummaryData; items?: Asset[] }>(`/api/complaints/assets?${qs.toString()}`);
-      if (seq !== seqRef.current) return;
-      setSummary(res.summary || null);
-      setAssets(res.items || []);
-    } catch (err) {
-      if (seq === seqRef.current) setLoadError((err as Thrown).message || 'Failed to load municipal assets');
-    } finally {
-      if (seq === seqRef.current) setLoading(false);
-    }
-  }, [catFilter, dueOnly]);
+  const params = new URLSearchParams();
+  if (catFilter) params.set('category', catFilter);
+  if (dueOnly) params.set('due_only', 'true');
+  const loaded = useApi<AssetPageOut>(`/api/complaints/assets?${params}`, { keep: true, fallback: 'Failed to load municipal assets' });
+  const summary = loaded.data?.summary;
+  const assets = listOf<Asset>(loaded.data?.items);
 
-  useEffect(() => {
-    loadAssets();
-  }, [loadAssets]);
-
-  async function saveAsset(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setSaving(true);
-    setSaveErr(null);
-    try {
-      const payload = editingId ? editedFields(baseForm, form) : { ...form };
-      if ('maintenance_interval_days' in payload) {
-        payload.maintenance_interval_days = Number(payload.maintenance_interval_days || 0);
-      }
-      if (editingId) {
-        await api(`/api/complaints/assets/${editingId}`, {
-          method: 'PATCH',
-          body: JSON.stringify(payload),
-          opened: baseForm,
-        });
-        showToast('Asset updated', 'ok');
-      } else {
-        await api('/api/complaints/assets', {
-          method: 'POST',
-          body: JSON.stringify(payload),
-        });
-        showToast('Asset added to inventory', 'ok');
-      }
-      setEditingId(null);
-      setForm(EMPTY_ASSET);
-      await loadAssets();
-    } catch (err) {
-      setSaveErr(err);
-    } finally {
-      setSaving(false);
-    }
-  }
-
-  function startEdit(a: Asset) {
-    setEditingId(a.id);
-    setBaseForm(assetToForm(a));
-    setForm(assetToForm(a));
-  }
-
-  useEditAddress('asset', {
-    rows: assets, editingId, open: startEdit,
-    close: () => { setEditingId(null); setForm(EMPTY_ASSET); setSaveErr(null); },
-  });
+  useEditAddress('asset', { rows: assets, editingId: editing?.id, open: setEditing, close: () => setEditing(null) });
 
   async function deleteAsset(a: Asset) {
     const restore = holdFocus();
     try {
       await api(`/api/complaints/assets/${a.id}`, { method: 'DELETE' });
       showToast('Asset deleted', 'ok');
-      await loadAssets();
+      await refresh('/api/complaints');
       restore();
     } catch (err) {
       showToast((err as Thrown).message, 'error');
@@ -155,12 +66,12 @@ export default function AssetsManageTab({ canDelete }: { canDelete: boolean }) {
   async function generateDuePm() {
     setGeneratingPm(true);
     try {
-      const res = await api('/api/complaints/assets/generate-pm-orders', {
+      const res = await api<MaintenanceOrdersOut>('/api/complaints/assets/generate-pm-orders', {
         method: 'POST',
         body: JSON.stringify({}),
       });
       showToast(`Generated ${counted(res.created_count || 0, 'preventive maintenance work order')}`, 'ok');
-      await loadAssets();
+      await refresh('/api/complaints');
     } catch (err) {
       showToast((err as Thrown).message || 'Failed to generate PM work orders', 'error');
     } finally {
@@ -171,7 +82,7 @@ export default function AssetsManageTab({ canDelete }: { canDelete: boolean }) {
   async function createWoForAsset(a: Asset) {
     const restore = holdFocus();
     try {
-      const wo = await api('/api/complaints/work-orders', {
+      const wo = await api<StaffWorkOrderOut>('/api/complaints/work-orders', {
         method: 'POST',
         body: JSON.stringify({
           category: a.category || 'Infrastructure',
@@ -183,7 +94,7 @@ export default function AssetsManageTab({ canDelete }: { canDelete: boolean }) {
         }),
       });
       showToast(`Created work order ${wo.work_order_number} for ${a.asset_tag}`, 'ok');
-      await loadAssets();
+      await refresh('/api/complaints');
       restore();
     } catch (err) {
       showToast((err as Thrown).message || 'Failed to create work order', 'error');
@@ -209,19 +120,7 @@ export default function AssetsManageTab({ canDelete }: { canDelete: boolean }) {
         </div>
       )}
 
-      <AssetFormPanel
-        editingId={editingId}
-        assets={assets}
-        formHeadingRef={formHeadingRef}
-        saveAsset={saveAsset}
-        form={form}
-        setForm={setForm}
-        saveErr={saveErr}
-        saving={saving}
-        setEditingId={setEditingId}
-        EMPTY_ASSET={EMPTY_ASSET}
-        setSaveErr={setSaveErr}
-      />
+      <AssetFormPanel editing={editing} savedCount={assets.length} headingRef={formHeadingRef} onClose={() => setEditing(null)} />
 
       <AssetInventory
         assets={assets}
@@ -229,12 +128,12 @@ export default function AssetsManageTab({ canDelete }: { canDelete: boolean }) {
         setCatFilter={setCatFilter}
         dueOnly={dueOnly}
         setDueOnly={setDueOnly}
-        loadError={loadError}
-        loadAssets={loadAssets}
-        loading={loading}
+        loadError={loaded.error}
+        onRetry={loaded.reload}
+        loading={loaded.asking}
         workOrdersOn={workOrdersOn}
         createWoForAsset={createWoForAsset}
-        startEdit={startEdit}
+        startEdit={setEditing}
         deleteAsset={canDelete ? deleteAsset : null}
       />
     </div>

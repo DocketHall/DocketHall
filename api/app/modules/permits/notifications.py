@@ -16,16 +16,16 @@
 """Action items about permits for the notification bell."""
 from __future__ import annotations
 
-from ...search_words import containing
-from ...money import money_text
-from ...dates import in_words
-from ...public_names import STAFF_BYLINE, names_for_public
-from ...notification_items import MOST_OF_A_KIND, ActionItem, Bell, permit_label, snippet
+from ...text.search_words import containing
+from ...values.money import format_cents
+from ...values.dates import in_words
+from ...people.public_names import STAFF_BYLINE, names_for_public
+from ...registry.notification_items import MOST_OF_A_KIND, ActionItem, Bell, permit_label, snippet
 from ...sla import evaluate_sla_alerts
-from .visit_rules import visit_state
+from .inspections.visit_rules import visit_state
 from .schema import FINISHED_PERMIT_STATUSES
 from .links import own_permit_link, staff_contractor_link, staff_permit_link
-from ...words import in_sentence
+from ...text.words import in_sentence
 
 
 def resident_permit_items(bell: Bell, has_messages: bool) -> list[ActionItem]:
@@ -34,7 +34,7 @@ def resident_permit_items(bell: Bell, has_messages: bool) -> list[ActionItem]:
     rows = bell.rows_waiting(
         """
         SELECT id, permit_number, property_address, permit_type_name,
-               status, payment_status, fee_amount, updated_at
+               status, payment_status, fee_amount_cents, updated_at
         FROM permits
         WHERE applicant_user_id = %s
           AND (
@@ -53,7 +53,7 @@ def resident_permit_items(bell: Bell, has_messages: bool) -> list[ActionItem]:
         ptype = row["permit_type_name"]
         status = row["status"]
         pay_status = row["payment_status"]
-        fee = money_text(row["fee_amount"])
+        fee = format_cents(row["fee_amount_cents"])
         updated_at = row["updated_at"]
         label = permit_label(pnum, addr, ptype)
         ts = updated_at.isoformat() if updated_at else ""

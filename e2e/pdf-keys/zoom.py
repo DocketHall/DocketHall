@@ -1,7 +1,7 @@
 """Zoom a PDF to 200% and 400% in one viewer, scroll over a page with the mouse wheel, and say what could not be seen.
 
 usage (inside the container, see zoom.sh): zoom.py <viewer> <pages> <out>
-<pages> is what scripts/pdf_zoom_pages.py wrote. Each screenshot is laid on the page as another program drew it. Every
+<pages> is what e2e/a11y/tools/pdf_zoom_pages.py wrote. Each screenshot is laid on the page as another program drew it. Every
 word must be whole in at least one screenshot, look like the page, and be as sharp. Planted: a page cut off, words
 covered, a blurred page, and a reader who cannot scroll sideways.
 """

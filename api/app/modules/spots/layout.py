@@ -16,19 +16,20 @@
 """The diagrams: maps, their groups of spots, and what may be changed or deleted."""
 from __future__ import annotations
 
-from fastapi import HTTPException
 from psycopg.errors import UniqueViolation
 
 from ... import registry
-from ...ask_first import ask_to_delete
+from ...refusals import Conflict, NotAllowed, NotFound, Refusal
+from ...saving.ask_first import ask_to_delete
+from ...audit import record_audit
 from ...db import pool
-from ...field_errors import field_error
-from ...offers import PermitSales
-from ...rows import Conn
+from ...values.field_errors import field_error
+from ...registry.offers import PermitSales
+from ...db.rows import Conn
 from . import queries
 from .models import GroupIn, GroupPatch, MapIn, MapPatch, SpotPatch
 from .orders import expire_holds
-from ...words import counted
+from ...text.words import counted
 
 MAX_SPOTS_IN_GROUP = 2000
 
@@ -36,7 +37,7 @@ MAX_SPOTS_IN_GROUP = 2000
 def load_map(conn: Conn, map_id: int) -> dict:
     m = queries.map_row(conn, map_id)
     if not m:
-        raise HTTPException(status_code=404, detail="Map not found")
+        raise NotFound("Map not found")
     spots: dict[int, list[dict]] = {}
     for s in queries.spots_on_map(conn, map_id):
         spots.setdefault(s["group_id"], []).append(
@@ -66,31 +67,30 @@ def _check_permit_type(conn: Conn, permit_type_id: int | None) -> None:
         return
     permits = registry.find_offer(PermitSales, even_if_off=True)
     if not permits or not permits.type_exists(conn, permit_type_id):
-        raise HTTPException(status_code=400, detail="Permit type not found")
+        raise Refusal("Permit type not found")
 
 
 def _require_right_to_choose(may_choose: bool) -> None:
     """Every sale on the map issues this permit without a review, so choosing it is a decision about permits."""
     if not may_choose:
-        raise HTTPException(
-            status_code=403,
-            detail="Only staff who manage permits can choose or change the permit that comes with a spot",
-        )
+        raise NotAllowed("Only staff who manage permits can choose or change the permit that comes with a spot")
 
 
-def create_map(body: MapIn, *, may_choose_permit: bool) -> dict:
+def create_map(body: MapIn, actor: str, *, may_choose_permit: bool) -> dict:
     try:
         with pool.connection() as conn, conn.transaction():
             if body.permit_type_id is not None:
                 _require_right_to_choose(may_choose_permit)
             _check_permit_type(conn, body.permit_type_id)
             map_id = queries.insert_map(conn, {**body.model_dump(), "name": body.name})
-            return load_map(conn, map_id)
+            result = load_map(conn, map_id)
+            record_audit(actor, "spot_map.created", "spot_maps", map_id, body.name, conn=conn)
+            return result
     except UniqueViolation:
         raise field_error("A map with that name already exists", "name", status_code=409) from None
 
 
-def update_map(map_id: int, body: MapPatch, *, may_choose_permit: bool) -> dict:
+def update_map(map_id: int, body: MapPatch, actor: str, *, may_choose_permit: bool) -> dict:
     changes = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None or k == "permit_type_id"}
     try:
         with pool.connection() as conn, conn.transaction():
@@ -100,12 +100,14 @@ def update_map(map_id: int, body: MapPatch, *, may_choose_permit: bool) -> dict:
                 _require_right_to_choose(may_choose_permit)
             _check_permit_type(conn, changes.get("permit_type_id"))
             queries.update_map(conn, map_id, changes)
-            return load_map(conn, map_id)
+            result = load_map(conn, map_id)
+            record_audit(actor, "spot_map.updated", "spot_maps", map_id, result["name"], conn=conn)
+            return result
     except UniqueViolation:
         raise field_error("A map with that name already exists", "name", status_code=409) from None
 
 
-def delete_map(map_id: int) -> str:
+def delete_map(map_id: int, actor: str) -> str:
     """Delete a map nobody has reserved a spot on. Returns its name."""
     with pool.connection() as conn, conn.transaction():
         name = load_map(conn, map_id)["name"]
@@ -113,9 +115,10 @@ def delete_map(map_id: int) -> str:
         # Abandoned checkouts are not reservations, so they do not stop a deletion.
         queries.delete_abandoned_bookings(conn, map_id=map_id)
         if queries.has_bookings(conn, map_id=map_id):
-            raise HTTPException(status_code=409, detail="This map has reservations. Block or hide it instead.")
+            raise Conflict("This map has reservations. Block or hide it instead.")
         ask_to_delete(f'the map "{name}" and all its spots')
         queries.delete_map(conn, map_id)
+        record_audit(actor, "spot_map.deleted", "spot_maps", map_id, name, conn=conn)
     return name
 
 
@@ -128,7 +131,7 @@ def _free_place(groups: list, row: int, col: int) -> tuple[int, int]:
     return row, col
 
 
-def add_group(map_id: int, body: GroupIn) -> dict:
+def add_group(map_id: int, body: GroupIn, actor: str) -> dict:
     """Add a block of rows x cols spots, numbered left to right, then top to bottom."""
     if body.rows * body.cols > MAX_SPOTS_IN_GROUP:
         raise field_error(f"A group can hold at most {MAX_SPOTS_IN_GROUP} spots", "rows", "cols")
@@ -146,7 +149,9 @@ def add_group(map_id: int, body: GroupIn) -> dict:
                 "price_cents": body.price_cents,
             })
             queries.insert_spots(conn, map_id, group_id, places)
-            return load_map(conn, map_id)
+            result = load_map(conn, map_id)
+            record_audit(actor, "spot_group.created", "spot_maps", map_id, body.label, conn=conn)
+            return result
     except UniqueViolation:
         raise field_error("Those spot numbers are already used on this map", "first_number", "prefix", status_code=409) from None
 
@@ -154,33 +159,37 @@ def add_group(map_id: int, body: GroupIn) -> dict:
 def _map_of_group(conn: Conn, group_id: int) -> int:
     map_id = queries.map_of_group(conn, group_id)
     if map_id is None:
-        raise HTTPException(status_code=404, detail="Group not found")
+        raise NotFound("Group not found")
     return map_id
 
 
-def update_group(group_id: int, body: GroupPatch) -> dict:
+def update_group(group_id: int, body: GroupPatch, actor: str) -> dict:
     changes = {k: v for k, v in body.model_dump(exclude_unset=True).items() if v is not None or k == "price_cents"}
     with pool.connection() as conn, conn.transaction():
         map_id = _map_of_group(conn, group_id)
         queries.update_group(conn, group_id, changes)
-        return load_map(conn, map_id)
+        result = load_map(conn, map_id)
+        record_audit(actor, "spot_group.updated", "spot_groups", group_id, "", conn=conn)
+        return result
 
 
-def delete_group(group_id: int) -> dict:
+def delete_group(group_id: int, actor: str) -> dict:
     with pool.connection() as conn, conn.transaction():
         map_id = _map_of_group(conn, group_id)
         expire_holds(conn)
         queries.delete_abandoned_bookings(conn, group_id=group_id)
         if queries.has_bookings(conn, group_id=group_id):
-            raise HTTPException(status_code=409, detail="This group has reservations. Block or hide it instead.")
+            raise Conflict("This group has reservations. Block or hide it instead.")
         group = next(g for g in load_map(conn, map_id)["groups"] if g["id"] == group_id)
         named = f'the group "{group["label"]}"' if group["label"] else "this group"
         ask_to_delete(f"{named} and its {counted(len(group['spots']), 'spot')}")
         queries.delete_group(conn, group_id)
-        return load_map(conn, map_id)
+        result = load_map(conn, map_id)
+        record_audit(actor, "spot_group.deleted", "spot_groups", group_id, group["label"], conn=conn)
+        return result
 
 
-def update_spot(spot_id: int, body: SpotPatch) -> dict:
+def update_spot(spot_id: int, body: SpotPatch, actor: str) -> dict:
     changes = {k: v for k, v in body.model_dump().items() if v is not None}
     if "label" in changes:
         changes["label"] = changes["label"].strip()
@@ -188,8 +197,10 @@ def update_spot(spot_id: int, body: SpotPatch) -> dict:
         with pool.connection() as conn, conn.transaction():
             map_id = queries.map_of_spot(conn, spot_id)
             if map_id is None:
-                raise HTTPException(status_code=404, detail="Spot not found")
+                raise NotFound("Spot not found")
             queries.update_spot(conn, spot_id, changes)
-            return load_map(conn, map_id)
+            result = load_map(conn, map_id)
+            record_audit(actor, "spot.updated", "spots", spot_id, "", conn=conn)
+            return result
     except UniqueViolation:
-        raise HTTPException(status_code=409, detail="That spot number is already used on this map") from None
+        raise Conflict("That spot number is already used on this map") from None

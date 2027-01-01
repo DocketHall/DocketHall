@@ -15,43 +15,15 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { fetchAllPages } from '../../core/fetchAllPages.js';
-import type { CalendarEvent, Reservation } from './types.js';
+import { listOf, together } from '../../core/loaded.js';
+import { useRows } from '../../core/useApi.js';
+import type { CalendarEventOut, ReservationOut } from '../../core/apiTypes/index.js';
+
+const SAID = { fallback: 'The calendar could not be loaded' };
 
 /** Reservations (for the chosen status) and city events. */
 export function useCalendarData({ statusFilter, rentalsOn, eventsOn }: { statusFilter: string; rentalsOn: boolean; eventsOn: boolean }) {
-  const [reservations, setReservations] = useState<Reservation[]>([]);
-  const [events, setEvents] = useState<CalendarEvent[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState('');
-  const loadSeqRef = useRef(0);
-
-  const loadAll = useCallback(async () => {
-    const seq = ++loadSeqRef.current;
-    try {
-      const [resList, evList] = await Promise.all([
-        rentalsOn ? fetchAllPages(`/api/calendar/reservations?status=${encodeURIComponent(statusFilter)}`) : Promise.resolve([]),
-        eventsOn ? fetchAllPages('/api/calendar/events') : Promise.resolve([]),
-      ]);
-      if (seq !== loadSeqRef.current) return;
-      setReservations(resList);
-      setEvents(evList);
-      setLoadError('');
-    } catch (err) {
-      if (seq !== loadSeqRef.current) return;
-      setLoadError((err as Error).message || 'The calendar could not be loaded');
-    } finally {
-      if (seq === loadSeqRef.current) setLoading(false);
-    }
-  }, [statusFilter, rentalsOn, eventsOn]);
-
-  useEffect(() => {
-    // Rows of the previous status filter must not stay under the new one.
-    setReservations([]);
-    setLoading(true);
-    loadAll();
-  }, [loadAll]);
-
-  return { reservations, events, loading, loadError, loadAll };
+  const reservations = useRows<ReservationOut>(rentalsOn ? `/api/calendar/reservations?status=${encodeURIComponent(statusFilter)}` : null, SAID);
+  const events = useRows<CalendarEventOut>(eventsOn ? '/api/calendar/events' : null, SAID);
+  return { reservations: listOf(reservations.data), events: listOf(events.data), ...together(reservations, events) };
 }

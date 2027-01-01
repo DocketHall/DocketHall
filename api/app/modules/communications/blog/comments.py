@@ -16,13 +16,15 @@
 """Moderating the comments residents leave on blog posts."""
 from __future__ import annotations
 
-from fastapi import HTTPException, Response
+from fastapi import Response
 
-from ....ask_first import ask_to_delete
+from ....refusals import NotFound
+from ....saving.ask_first import ask_to_delete
+from ....audit import record_audit
 from . import queries
 from .rules import COMMENT_STATUSES
 from ....db import pool
-from ....paging import cut_page
+from ....answers.paging import cut_page
 
 
 def page_of(response: Response, *, status: str, post_id: int | None, limit: int, offset: int) -> dict:
@@ -58,7 +60,8 @@ def moderate(comment_id: int, status: str, username: str) -> dict:
     with pool.connection() as conn:
         row = queries.moderate_comment(conn, comment_id, status, username)
         if not row:
-            raise HTTPException(status_code=404, detail="Comment not found")
+            raise NotFound("Comment not found")
+        record_audit(username, "blog.comment_moderate", "blog_comments", comment_id, f"Set comment #{comment_id} -> {status}", conn=conn)
     return {
         "id": row["id"],
         "post_id": row["post_id"],
@@ -68,11 +71,12 @@ def moderate(comment_id: int, status: str, username: str) -> dict:
     }
 
 
-def remove(comment_id: int) -> str:
+def remove(comment_id: int, actor: str) -> str:
     """Returns the name its author gave."""
     with pool.connection() as conn:
         row = queries.delete_comment(conn, comment_id)
         if not row:
-            raise HTTPException(status_code=404, detail="Comment not found")
+            raise NotFound("Comment not found")
         ask_to_delete(f"the comment by {row['author_name'] or 'this resident'}")
+        record_audit(actor, "blog.comment_delete", "blog_comments", comment_id, f"Deleted comment #{comment_id} by {row['author_name']}", conn=conn)
     return row["author_name"]

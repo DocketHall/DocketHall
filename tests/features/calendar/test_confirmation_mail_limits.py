@@ -26,7 +26,7 @@ from tests.support.payments import ok, sql, uid
 @pytest.fixture()
 def mail(monkeypatch):
     """Working mail and rate limits. Returns the address of each message."""
-    from app import rate_limit
+    from app.limits import rate_limit
     from app.modules.reservations import program_mail, reservation_mail, reservation_requests
 
     sent = []
@@ -79,7 +79,7 @@ def test_a_program_registration(admin_client, anon_client, mail):
 
 
 def test_plus_addresses_share_one_mailboxs_limit(monkeypatch):
-    from app import rate_limit
+    from app.limits import rate_limit
 
     monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
     rate_limit.rate_limiter.reset()

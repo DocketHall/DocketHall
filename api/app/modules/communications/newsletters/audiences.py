@@ -16,12 +16,13 @@
 """Resolve mailing list members and DocketHall groups (roles, boards, departments)."""
 from __future__ import annotations
 
-from fastapi import HTTPException
 
-from .... import newsletter_digests, subscriptions
+from .... import subscriptions
+from ....refusals import NotAllowed, Refusal
+from ....subscriptions import newsletter_digests
 from ....auth.roles import has_permission
 from ....registry import get_enabled_module_ids
-from ....rows import Conn
+from ....db.rows import Conn
 
 ROLE_LABELS: dict[str, str] = {
     "admin": "Admins",
@@ -39,11 +40,11 @@ def check_may_send(user: dict, audience_ids: list[str]) -> None:
     its own module's permission, and its module must be on, as for a bulletin (`subscriptions.bulletin_module`).
     """
     if not audience_ids:
-        raise HTTPException(status_code=400, detail="Choose at least one list or group.")
+        raise Refusal("Choose at least one list or group.")
     for aid in audience_ids:
         if newsletter_digests.is_group_audience(aid):
             if not has_permission(user, "*"):
-                raise HTTPException(status_code=403, detail="Only an administrator may email DocketHall groups")
+                raise NotAllowed("Only an administrator may email DocketHall groups")
         else:
             subscriptions.bulletin_module(aid, user)
 

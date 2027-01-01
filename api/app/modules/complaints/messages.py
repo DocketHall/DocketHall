@@ -16,13 +16,13 @@
 """Messages between staff and the person who complained, and notes staff keep to themselves."""
 from __future__ import annotations
 
-from fastapi import HTTPException
 
-from ... import mail
+from ...messages import mail
 from ...auth.roles import has_permission
 from ...db import pool
-from ...mail import send_notification_email
-from ...rows import Conn, Row
+from ...messages.mail import send_notification_email
+from ...db.rows import Conn, Row
+from ...refusals import Conflict, NotAllowed, NotFound, TooMany
 from . import queries
 from .case_status import CLOSED
 from .case_view import (
@@ -43,14 +43,11 @@ MAX_PUBLIC_COMPLAINT_MESSAGES = 50
 def _check_resident(conn: Conn, row: Row, user: dict) -> None:
     """Residents write only on their own open complaints, and only so often."""
     if row["complainant_user_id"] != user["id"]:
-        raise HTTPException(status_code=403, detail="Access denied")
+        raise NotAllowed("Access denied")
     if (row["status"] or "").strip().lower() in CLOSED:
-        raise HTTPException(status_code=409, detail="Cannot post messages on a closed complaint")
+        raise Conflict("Cannot post messages on a closed complaint")
     if queries.count_messages(conn, row["id"]) >= MAX_PUBLIC_COMPLAINT_MESSAGES:
-        raise HTTPException(
-            status_code=429,
-            detail=f"Maximum number of messages per complaint reached ({MAX_PUBLIC_COMPLAINT_MESSAGES})",
-        )
+        raise TooMany(f"Maximum number of messages per complaint reached ({MAX_PUBLIC_COMPLAINT_MESSAGES})")
 
 
 def _resident_case(conn: Conn, row: Row, user: dict) -> dict:
@@ -114,7 +111,7 @@ def post_message(complaint_id: int, body: ComplaintMessageIn, user: dict) -> dic
     with pool.connection() as conn, conn.transaction():
         row = queries.case_row(conn, complaint_id, lock=True)
         if not row:
-            raise HTTPException(status_code=404, detail="Complaint not found")
+            raise NotFound("Complaint not found")
         if not is_mgr:
             _check_resident(conn, row, user)
         queries.add_message(conn, complaint_id, user, text, is_internal=internal)

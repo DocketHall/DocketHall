@@ -16,11 +16,12 @@
 """Every import reads an uploaded spreadsheet the same way."""
 
 import pytest
-from fastapi import HTTPException
 
 from tests.support.payments import sql
 from tests.support.questions import agree
 from tests.support.uploads import EMPTY, refusal
+
+from app.refusals import Refusal
 
 MB_5 = 5 * 1024 * 1024
 
@@ -71,7 +72,7 @@ def test_a_file_one_byte_too_long_is_refused_and_not_cut_short(admin_client, kin
 
 
 def read(raw):
-    from app.csv_utils import read_csv_upload
+    from app.answers.csv_utils import read_csv_upload
 
     return read_csv_upload(raw)
 
@@ -88,7 +89,7 @@ def test_a_file_of_five_megabytes_is_read():
 
 def test_five_thousand_rows_are_the_most_one_file_may_have():
     assert len(read(b"a\n" + b"x\n" * 5000)) == 5000
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(Refusal) as refused:
         read(b"a\n" + b"x\n" * 5001)
     assert refused.value.detail == "CSV import exceeds maximum of 5000 rows"
 
@@ -99,7 +100,7 @@ def test_five_thousand_rows_are_the_most_one_file_may_have():
     (b"a\nx\n" + b"x" * 200_000 + b"\n", "Row 3 cannot be read as CSV: field larger than field limit (131072)"),
 ])
 def test_a_file_that_cannot_be_read_says_why(raw, detail):
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(Refusal) as refused:
         read(raw)
     assert (refused.value.status_code, refused.value.detail) == (400, detail)
 

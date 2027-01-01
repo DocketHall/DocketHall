@@ -18,6 +18,7 @@
 import React from 'react';
 import Tag from '../../../core/Tag.jsx';
 import { api, formatSize } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import { announce } from '../../../core/announce.js';
 import { holdFocus } from '../../../core/holdFocus.js';
 import type { AgendaDoc, BacklogItem } from '../types.js';
@@ -25,11 +26,9 @@ import type { AgendaDoc, BacklogItem } from '../types.js';
 interface BacklogItemDocsProps {
   it: BacklogItem;
   docs: AgendaDoc[];
-  loadAll: () => Promise<void>;
-  onAgendasChanged?: () => void;
 }
 
-export default function BacklogItemDocs({ it, docs, loadAll, onAgendasChanged }: BacklogItemDocsProps) {
+export default function BacklogItemDocs({ it, docs }: BacklogItemDocsProps) {
   return (
     <ul className="doc-list">
       {docs.map(d => (
@@ -48,8 +47,7 @@ export default function BacklogItemDocs({ it, docs, loadAll, onAgendasChanged }:
               onClick={async (e) => {
                 const restore = holdFocus(e.currentTarget);
                 await api(`/api/agendas/backlog/${it.id}/documents/${d.id}`, { method: 'DELETE' });
-                await loadAll();
-                onAgendasChanged?.();
+                await refresh('/api/agendas');
                 announce(`Removed document ${d.title}`);
                 restore();
               }}

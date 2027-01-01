@@ -15,44 +15,92 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useState } from 'react';
-import { useLoad } from '../../../core/useLoad.js';
-import {
-  loadCatalog, loadDraft, loadLinkCandidates, loadOwnContact, loadOwnContractor, loadRegisteredContractors, takeHandoff,
-} from './loadApplication.js';
+import { useEffect, useEffectEvent, useState } from 'react';
+import { fetchAllPages } from '../../../core/fetchAllPages.js';
+import { listOf, useLoaded } from '../../../core/loaded.js';
+import { useApi } from '../../../core/useApi.js';
+import { applicantOf, contactOf, preselected, takeHandoff } from './loadApplication.js';
 import { useLateContact } from '../../../core/contactPrefill.js';
+import { answersOf, BLANK, draftOf } from './application.js';
+import type { Application, ApplicationForm, Draft } from './application.js';
 import type { Catalog, Me } from '../detailTypes.js';
-import type { ApplicationSetters } from './useApplicationFields.js';
+import type {
+  LinkCandidateOut, MyContractorOut, PermitDetailOut, PermitSummaryOut, RegisteredContractorOut, StaffCatalogOut,
+} from '../../../core/apiTypes/index.js';
 
-/** Loads the catalog and fills in whatever is already known about this application. */
-export function useLoadApplication({ initialTypeId, initialUseId, me, forSomeoneElse, contractorsOn, set }: {
-  initialTypeId?: number | null; initialUseId?: number | null; me?: Me | null; forSomeoneElse: boolean;
-  contractorsOn: boolean; set: ApplicationSetters;
+const NO_CATALOG: Catalog = { settings: {}, types: [], uses: [] };
+
+const loadRegistered = (address: string) => fetchAllPages<RegisteredContractorOut>(address, { firstPageBare: true });
+
+/** What the form chooses from. */
+export function useApplicationLists(contractorsOn: boolean) {
+  // Asked for once: a later answer would undo what was chosen.
+  const catalog = useApi<StaffCatalogOut>('/api/permits/catalog', { once: true });
+  const permits = useApi<LinkCandidateOut[]>('/api/permits/link-candidates');
+  const contractors = useLoaded<RegisteredContractorOut[]>('rows', contractorsOn ? '/api/permits/contractors/registered' : null, loadRegistered);
+  return {
+    catalog: catalog.data ?? NO_CATALOG, linkCandidates: listOf(permits.data), registeredContractors: listOf(contractors.data),
+    failed: [
+      { what: 'Permit types', meanwhile: undefined, ...catalog },
+      { what: 'Your permits', meanwhile: 'None can be linked until then.', ...permits },
+      { what: 'Registered contractors', meanwhile: 'You can also enter the contractor by hand.', ...contractors },
+    ].filter((load) => load.error),
+  };
+}
+
+export type SetStart = ReturnType<typeof useStartingAnswers>['setStart'];
+
+/** What the form starts with: what a link names, what another page hands over, or the draft being continued. */
+export function useStartingAnswers({ contact, catalog, typeId, useId }: {
+  contact: { name: string; email: string; phone: string }; catalog: Catalog; typeId: number | null; useId: number | null;
 }) {
-  const [catalog, setCatalog] = useState<Catalog>({ settings: {}, types: [], uses: [] });
+  const [start, setStart] = useState<{ record: number | null; values: Application }>({
+    record: null, values: { ...BLANK, applicant_name: contact.name, applicant_email: contact.email, applicant_phone: contact.phone },
+  });
+  const [draft, setDraft] = useState<Draft | null>(null);
   const [draftId, setDraftId] = useState<number | null>(null);
-
-  const readCatalog = useCallback(
-    () => loadCatalog({ initialTypeId, initialUseId, setCatalog, set }), [initialTypeId, initialUseId, set],
-  );
-  const readPermits = useCallback(() => loadLinkCandidates(set), [set]);
-  const readContractors = useCallback(async () => { if (contractorsOn) await loadRegisteredContractors(set); }, [contractorsOn, set]);
-  const readDraft = useCallback(async () => { if (draftId) await loadDraft(draftId, set); }, [draftId, set]);
-  const loads: ({ what: string; meanwhile?: string } & ReturnType<typeof useLoad>)[] = [
-    { what: 'The application you were continuing', ...useLoad(readDraft) },
-    { what: 'Permit types', ...useLoad(readCatalog) },
-    { what: 'Your permits', meanwhile: 'None can be linked until then.', ...useLoad(readPermits) },
-    { what: 'Registered contractors', meanwhile: 'You can also enter the contractor by hand.', ...useLoad(readContractors) },
-  ];
+  const loadDraft = useApi<PermitDetailOut>(draftId ? `/api/permits/${draftId}` : null, { once: true });
+  const saved = loadDraft.data;
 
   useEffect(() => {
-    if (contractorsOn && !forSomeoneElse) loadOwnContractor(set);
-    if (!forSomeoneElse) loadOwnContact(set);
-    const handed = takeHandoff(set);
-    if (handed) setDraftId(handed);
-  }, [initialTypeId, initialUseId, forSomeoneElse, contractorsOn, set]);
+    const handed = takeHandoff();
+    if (handed.draftId) setDraftId(handed.draftId);
+    setStart((now) => ({ ...now, values: { ...now.values, ...handed.details } }));
+  }, []);
+  useEffect(() => {
+    // The type of a draft is what was saved with it.
+    setStart((now) => (now.record ? now : { ...now, values: { ...now.values, ...preselected(catalog, typeId, useId) } }));
+  }, [catalog, typeId, useId]);
+  useEffect(() => {
+    if (!saved || !['draft', 'needs_info'].includes(saved.status)) return;
+    setDraft(draftOf(saved));
+    setStart({ record: saved.id, values: answersOf(saved) });
+  }, [saved]);
 
-  useLateContact(forSomeoneElse ? null : me, ({ email }) => set.setApplicantEmail((typed) => typed || email));
+  const failed = [{ what: 'The application you were continuing', meanwhile: undefined, ...loadDraft }].filter((load) => load.error);
+  return { start, setStart, draft, setDraft, failed };
+}
 
-  return { catalog, failed: loads.filter((l) => l.loadError) };
+/** Fills in the applicant's own details where they left a blank. A failure is not told: the blanks can be typed instead. */
+export function useOwnDetails({ form, me, wanted, contractorsOn, setStart }: {
+  form: ApplicationForm; me?: Me | null; wanted: boolean; contractorsOn: boolean; setStart: SetStart;
+}) {
+  const { data: registration } = useApi<MyContractorOut>(wanted && contractorsOn ? '/api/permits/contractors/mine' : null, { once: true });
+  const { data: earlier } = useApi<PermitSummaryOut[]>(wanted ? '/api/permits/mine' : null, { once: true });
+  const own = registration?.contractor;
+  const latest = earlier?.[0];
+
+  const fillFromRegistration = useEffectEvent((contractor: NonNullable<typeof own>) => {
+    form.prefill(contactOf(contractor));
+    const { contractor_id, contractor_name, contractor_license } = form.getValues();
+    if (!contractor.id || contractor_id || contractor_name || contractor_license) return;
+    // Never into a draft, which says itself who does the work.
+    setStart((now) => (now.record ? now : { ...now, values: {
+      ...now.values, contractor_id: String(contractor.id), contractor_name: contractor.business_name || '', contractor_license: contractor.license_number || '',
+    } }));
+  });
+  const fillFromPermit = useEffectEvent((permit: PermitSummaryOut) => form.prefill(applicantOf(permit)));
+  useEffect(() => { if (own) fillFromRegistration(own); }, [own]);
+  useEffect(() => { if (latest) fillFromPermit(latest); }, [latest]);
+  useLateContact(wanted ? me : null, ({ email }) => form.prefill({ applicant_email: email }));
 }

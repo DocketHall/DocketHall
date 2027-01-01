@@ -15,10 +15,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import type { BrandingPayload, JsonAnswer } from './types.js';
+import type { BrandingPayload } from './types.js';
 import { publicFetch } from './publicFetch.js';
 import { setCityZone } from './cityTime.js';
 import { setUploadKinds } from './uploadKinds.js';
+import type { BrandingOut } from './apiTypes/index.js';
 
 type Theme = Partial<Pick<BrandingPayload, 'city_timezone_effective' | 'upload_kinds'>> & Pick<BrandingPayload,
   'theme_primary' | 'theme_secondary' | 'theme_tint' | 'theme_bg' | 'theme_surface' | 'theme_header_bg' | 'theme_footer_bg'>;
@@ -232,12 +233,12 @@ export function loadCachedBranding() {
   return fallback;
 }
 
-export function fetchBrandingWithRetry(onSuccess: (branding: JsonAnswer) => unknown, { delays = [400, 1000, 2000, 4000] } = {}) {
+export function fetchBrandingWithRetry(onSuccess: (branding: BrandingOut) => unknown, { delays = [400, 1000, 2000, 4000] } = {}) {
   let cancelled = false;
   let timerId: ReturnType<typeof setTimeout> | null = null;
 
   const attempt = (idx: number) => {
-    publicFetch('/api/branding', { cache: 'no-store' })
+    publicFetch<BrandingOut>('/api/branding', { cache: 'no-store' })
       .then((b) => {
         if (cancelled || !b || typeof b !== 'object') return;
         try {

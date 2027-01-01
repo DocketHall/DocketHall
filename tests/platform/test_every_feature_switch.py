@@ -185,4 +185,6 @@ def test_a_switch_hides_what_belongs_to_it_on_shared_pages(admin_client, anon_cl
 
 
 def test_every_switch_is_tested():
-    assert set(ROUTES) | set(HIDES) == SWITCHES, "Add a new switch to switched_routes.txt, or to HIDES if it closes no route"
+    menu_only = {"permits.renewals"}  # its two pages: MENU tries them
+    assert menu_only <= {switch for switch, _ in MENU}
+    assert set(ROUTES) | set(HIDES) | menu_only == SWITCHES, "Add a new switch to switched_routes.txt, or to HIDES if it closes no route"

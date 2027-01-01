@@ -23,14 +23,15 @@ Each checks the request and the permission, and records staff changes. The rules
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 
-from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
-from ...paging import cut_page
+from ...answers.paging import cut_page
 from ...registry import require_public_card_enabled
 from . import program_catalog, program_registration, program_roster
 from .answers import ProgramRegistrationOut, PublicProgramOut, RegistrationLookupOut
 from .program_models import ProgramIn, ProgramPatch, PublicProgramRegisterIn, RegistrationPatch
+from ...answers import DeletedOut
+from .staff_answers import ReservationProgramOut, StaffProgramRegistrationOut
 
 router = APIRouter()
 
@@ -76,7 +77,7 @@ def lookup_public_registration(request: Request, registration_number: str = Quer
 # ------------------------------------------------------------------ staff
 
 
-@router.get("/programs")
+@router.get("/programs", response_model=list[ReservationProgramOut], response_model_exclude_unset=True)
 def list_programs(
     response: Response,
     limit: int = Query(default=200, ge=1, le=500),
@@ -86,36 +87,36 @@ def list_programs(
     return cut_page(response, program_catalog.list_programs(limit + 1, offset), limit, offset)
 
 
-@router.post("/programs", status_code=201)
+@router.post("/programs", status_code=201, response_model=ReservationProgramOut, response_model_exclude_unset=True)
 def create_program(body: ProgramIn, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Creating recreation programs")
-    result = program_catalog.create_program(body)
-    record_audit(user["username"], "calendar.program_create", "recreation_programs", str(result["id"]), f"Created program {result['title']}")
-    return result
+    # audit-exempt: create_program calls record_audit()
+    return program_catalog.create_program(body, user["username"])
 
 
-@router.patch("/programs/{program_id}")
+@router.patch("/programs/{program_id}", response_model=ReservationProgramOut, response_model_exclude_unset=True)
 def update_program(
     program_id: int,
     body: ProgramPatch,
     user: dict = Depends(require_permission("calendar.manage")),
 ):
     require_not_demo_mode("Updating recreation programs")
-    result = program_catalog.update_program(program_id, body)
-    promoted = result.get("promoted_registration_numbers")
-    record_audit(user["username"], "calendar.program_update", "recreation_programs", str(program_id), f"Updated program #{program_id}" + (f"; confirmed {len(promoted)} from the waitlist" if promoted else ""))
-    return result
+    # audit-exempt: update_program calls record_audit()
+    return program_catalog.update_program(program_id, body, user["username"])
 
 
-@router.delete("/programs/{program_id}")
+@router.delete("/programs/{program_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_program(program_id: int, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Deleting recreation programs")
-    title = program_catalog.delete_program(program_id)
-    record_audit(user["username"], "calendar.program_delete", "recreation_programs", str(program_id), f"Deleted program {title}")
+    # audit-exempt: delete_program calls record_audit()
+    program_catalog.delete_program(program_id, user["username"])
     return {"deleted": True, "id": program_id}
 
 
-@router.get("/programs/{program_id}/registrations")
+@router.get(
+    "/programs/{program_id}/registrations",
+    response_model=list[StaffProgramRegistrationOut], response_model_exclude_unset=True,
+)
 def list_program_registrations(
     response: Response,
     program_id: int,
@@ -126,7 +127,7 @@ def list_program_registrations(
     return cut_page(response, program_roster.list_registrations(program_id, limit + 1, offset), limit, offset)
 
 
-@router.get("/programs/{program_id}/registrations/export")
+@router.get("/programs/{program_id}/registrations/export", response_class=Response)
 def export_program_roster_csv(
     program_id: int,
     user: dict = Depends(require_permission("calendar.manage")),
@@ -134,13 +135,14 @@ def export_program_roster_csv(
     return program_roster.roster_csv(program_id, user["username"])
 
 
-@router.patch("/programs/registrations/{reg_id}")
+@router.patch(
+    "/programs/registrations/{reg_id}", response_model=StaffProgramRegistrationOut, response_model_exclude_unset=True,
+)
 def update_program_registration(
     reg_id: int,
     body: RegistrationPatch,
     user: dict = Depends(require_permission("calendar.manage")),
 ):
     require_not_demo_mode("Updating program registrations")
-    result = program_roster.update_registration(reg_id, body)
-    record_audit(user["username"], "calendar.registration_update", "program_registrations", str(reg_id), f"Updated registration #{reg_id}")
-    return result
+    # audit-exempt: update_registration calls record_audit()
+    return program_roster.update_registration(reg_id, body, user["username"])

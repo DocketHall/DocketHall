@@ -98,7 +98,7 @@ def test_confirming_the_password_counts_for_ten_minutes(api_client):
 
 @pytest.fixture()
 def fresh_limits():
-    from app.rate_limit import rate_limiter
+    from app.limits.rate_limit import rate_limiter
 
     rate_limiter.reset()
     yield
@@ -195,7 +195,7 @@ def test_an_email_verification_link_does_nothing_after_a_day(newcomer):
 @pytest.mark.parametrize(("age", "answer"), [(9 * MINUTE, "not enabled"), (11 * MINUTE, "Expired")])
 def test_a_microsoft_sign_in_must_come_back_within_ten_minutes_and_once(api_client, age, answer):
     """The first sign-in passes this check and stops at the next one: this city has not set Microsoft up."""
-    from app import sso
+    from app.sign_in import sso
     from app.auth.session_queries import save_oidc_state
     from app.db import pool
 
@@ -222,7 +222,7 @@ SHOWN_AT = datetime(2030, 1, 1, 12, 0, 0, tzinfo=UTC)
 
 @pytest.mark.parametrize(("seconds", "accepted"), [(-31, False), (-30, True), (0, True), (59, True), (60, False), (300, False)])
 def test_a_code_works_for_half_a_minute_either_side(api_client, monkeypatch, seconds, accepted):
-    from app import crypto
+    from app.credentials import crypto
     from app.auth import two_factor
 
     secret = base64.b32encode(secrets.token_bytes(20)).decode()

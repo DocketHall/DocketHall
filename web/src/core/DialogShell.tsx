@@ -15,10 +15,15 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useLayoutEffect, useRef } from 'react';
+import React, { useEffect, useRef } from 'react';
 import type { CSSProperties, KeyboardEvent, MouseEvent, ReactNode, RefObject } from 'react';
-import { createPortal } from 'react-dom';
-import { attachDialogA11y } from './a11y.js';
+import { mergeProps } from 'react-aria/mergeProps';
+import { Overlay } from 'react-aria/Overlay';
+import { useDialog } from 'react-aria/useDialog';
+import { useModalOverlay } from 'react-aria/useModalOverlay';
+import { useOverlayTriggerState } from 'react-stately/useOverlayTriggerState';
+import { addAnnouncer } from './announce.js';
+import { focusWithin } from './a11y.js';
 
 export interface DialogShellProps {
   onClose?: () => void;
@@ -27,75 +32,87 @@ export interface DialogShellProps {
   ariaLabel?: string;
   className?: string;
   style?: CSSProperties;
+  /** False for a panel at the edge of the page, which a press anywhere on the page closes. */
+  coversPage?: boolean;
   children?: ReactNode;
 }
+
+type ShellProps = DialogShellProps & {
+  /** Given by ModalDialog: the element that its forms are in. */
+  fieldsRef?: RefObject<HTMLDivElement | null>;
+};
 
 /** The longest that the two presses of a double click are apart. */
 const DOUBLE_PRESS_MS = 500;
 
 /**
- * Accessible modal dialog overlay providing focus entry, Tab focus trapping,
- * Escape-to-close, focus restoration on unmount, and backdrop dismissal.
+ * A dialog over the page. React Aria keeps the focus inside, gives it back at the end, closes on Escape, and
+ * hides the page behind from screen readers and from scrolling.
  *
  * It closes at once. Only a question uses it as it is, because what is typed there is an answer and
  * not work to lose. Everything else is a ModalDialog, which asks about changes first.
- *
- * Whoever clicks twice, or presses Enter twice, meant the button that opened it. The second press lands
- * on a dialog they have not seen yet, so it neither closes it nor answers it.
- *
- * Rendered through a portal so a dialog opened inside a page <form> is not nested in
- * it, and submit events are stopped here because React bubbles them through portals.
  */
-export default function DialogShell({
-  onClose, ariaLabelledBy, ariaDescribedBy, ariaLabel, className, style, children, fieldsRef,
-}: DialogShellProps & {
-  /** Given by ModalDialog: the element whose fields it watches. */
-  fieldsRef?: RefObject<HTMLDivElement | null>;
-}) {
-  const own = useRef<HTMLDivElement>(null);
-  const ref = fieldsRef || own;
-  const onCloseRef = useRef(onClose);
-  const pressStartedOnBackdrop = useRef(false);
-  const openedAt = useRef(0);
-  const justOpened = () => performance.now() - openedAt.current < DOUBLE_PRESS_MS;
+export default function DialogShell(props: ShellProps) {
+  return <Overlay><Shell {...props} /></Overlay>;
+}
 
-  const skipSecondClick = (e: MouseEvent) => {
+/**
+ * Whoever clicks twice, or presses Enter twice, meant the button that opened the dialog. The second press lands
+ * on a dialog they have not seen yet, so it neither closes it nor answers it.
+ */
+function useSkippedSecondPress() {
+  const openedAt = useRef(0);
+  useEffect(() => { openedAt.current = performance.now(); }, []);
+  const justOpened = () => performance.now() - openedAt.current < DOUBLE_PRESS_MS;
+  const seen = () => { openedAt.current = -Infinity; };
+  const skipClick = (e: MouseEvent) => {
     if (e.detail < 2 || !justOpened()) return;
     e.preventDefault();
     e.stopPropagation();
   };
-  const skipSecondEnter = (e: KeyboardEvent) => {
-    // Another key in between, such as Tab: whoever pressed it has seen the dialog.
-    if (e.key !== 'Enter') openedAt.current = -Infinity;
-    // A held key repeats. In a box of several lines Enter only makes a new line.
-    if (e.key === 'Enter' && (e.repeat || justOpened()) && !(e.target as Element).matches('textarea')) e.preventDefault();
+  return {
+    onInputCapture: seen,
+    onMouseDownCapture: skipClick,
+    onClickCapture: skipClick,
+    onKeyDownCapture: (e: KeyboardEvent) => {
+      // Another key in between, such as Tab: whoever pressed it has seen the dialog.
+      if (e.key !== 'Enter') seen();
+      // A held key repeats. In a box of several lines Enter only makes a new line.
+      if (e.key === 'Enter' && (e.repeat || justOpened()) && !(e.target as Element).matches('textarea')) e.preventDefault();
+    },
   };
+}
 
-  useLayoutEffect(() => {
-    onCloseRef.current = onClose;
-  }, [onClose]);
+function Shell({
+  onClose, ariaLabelledBy, ariaDescribedBy, ariaLabel, className, style, coversPage = true, children, fieldsRef,
+}: ShellProps) {
+  const own = useRef<HTMLDivElement>(null);
+  const ref = fieldsRef || own;
+  const pressStartedOnBackdrop = useRef(false);
+  const close = () => onClose?.();
+  const state = useOverlayTriggerState({ isOpen: true, onOpenChange: close });
 
+  // Before React Aria looks, which would start at the dialog itself instead of its first field.
   useEffect(() => {
-    openedAt.current = performance.now();
-    return attachDialogA11y(ref.current, () => onCloseRef.current?.());
+    if (!ref.current) return;
+    addAnnouncer(ref.current);
+    focusWithin(ref.current);
   }, [ref]);
+  const { modalProps } = useModalOverlay({ isDismissable: !coversPage, isKeyboardDismissDisabled: !onClose }, state, ref);
+  const { dialogProps } = useDialog({
+    'aria-label': ariaLabel, 'aria-labelledby': ariaLabelledBy, 'aria-describedby': ariaDescribedBy,
+  }, ref);
+  const secondPress = useSkippedSecondPress();
 
-  return createPortal(
+  return (
     <div
+      {...mergeProps(modalProps, dialogProps, secondPress)}
       ref={ref}
-      role="dialog"
       aria-modal="true"
-      data-dialog-fields={fieldsRef ? '' : undefined}
-      aria-labelledby={ariaLabelledBy}
-      aria-describedby={ariaDescribedBy}
-      aria-label={ariaLabel}
       className={className}
       style={style}
+      // React passes these on to the page's form or dialog that this one was opened from.
       onSubmit={(e) => e.stopPropagation()}
-      onKeyDownCapture={skipSecondEnter}
-      onInputCapture={() => { openedAt.current = -Infinity; }}
-      onMouseDownCapture={skipSecondClick}
-      onClickCapture={skipSecondClick}
       onMouseDown={(e) => {
         pressStartedOnBackdrop.current = e.target === e.currentTarget;
         // Pressing beside the card would take the focus out of the dialog.
@@ -103,12 +120,11 @@ export default function DialogShell({
       }}
       onClick={(e) => {
         // Ignore a text selection that merely ended on the backdrop.
-        if (e.target === e.currentTarget && pressStartedOnBackdrop.current) onCloseRef.current?.();
+        if (coversPage && e.target === e.currentTarget && pressStartedOnBackdrop.current) close();
         pressStartedOnBackdrop.current = false;
       }}
     >
       {children}
-    </div>,
-    document.body,
+    </div>
   );
 }

@@ -104,35 +104,123 @@ def _search_path(conn):
     return conn.execute("SHOW search_path").fetchone()[0]
 
 
-def test_a_connection_is_handed_back_without_the_citys_schema(city):
-    from app.db import FailedTransactionError, pool
+def test_a_connection_finds_the_tables_of_the_city_it_is_used_for(city, one_connection):
+    from app import tenancy
+    from app.db import FailedTransactionError, pool, raw_connection
 
-    with pool.connection() as conn:
-        assert _search_path(conn) == city[1]
-        conn.execute("INSERT INTO blog_categories (slug, name) VALUES ('parks', 'Parks')")
-    assert _search_path(conn) == "public"
-    conn.commit()
+    add = "INSERT INTO blog_categories (slug, name) VALUES (%s, %s)"
+    with pool.connection() as first:
+        assert _search_path(first) == city[1]
+        first.execute(add, ("parks", "Parks"))
+    with raw_connection() as same:
+        assert same is first and _search_path(same) == "public"
+    with tenancy.tenant_context("default", "public"), pool.connection() as same:
+        assert same is first and _search_path(same) == "public"
+        assert same.execute("SELECT count(*) FROM blog_categories WHERE slug = 'parks'").fetchone()[0] == 0
     assert sql("SELECT count(*) FROM blog_categories WHERE slug = 'parks'")[0] == 1
 
-    with pytest.raises(FailedTransactionError), pool.connection() as conn:
-        conn.execute("INSERT INTO blog_categories (slug, name) VALUES ('lost', 'Lost')")
+    with pytest.raises(FailedTransactionError), pool.connection() as same:
+        same.execute(add, ("lost", "Lost"))
         with pytest.raises(psycopg.Error):
-            conn.execute("SELECT 1/0")
-    assert not conn.closed
-    assert _search_path(conn) == "public"
-    conn.commit()
-    assert sql("SELECT count(*) FROM blog_categories WHERE slug = 'lost'")[0] == 0
+            same.execute("SELECT 1/0")
+    with pool.connection() as same:
+        assert same is first and _search_path(same) == city[1]
+        assert same.execute("SELECT count(*) FROM blog_categories WHERE slug = 'lost'").fetchone()[0] == 0
+
+
+def test_the_same_city_again_needs_no_change_of_the_connection(city, monkeypatch):
+    from app import db
+
+    asked, run = [], db._Connection.execute
+    monkeypatch.setattr(db._Connection, "execute", lambda self, *args: (asked.append(args[0]), run(self, *args))[1])
+    with db._raw_pool.connection() as conn:
+        db._use_schema(conn, city[1])
+        asked.clear()
+        db._use_schema(conn, city[1])
+        assert not asked
+        db._use_schema(conn, "public")
+        assert len(asked) == 1
+
+
+def test_work_without_a_city_is_refused_only_where_there_are_several(api_client, monkeypatch):
+    from app import tenancy
+    from app.db import pool
+    from app.db.tenant_state import NoCityError
+
+    monkeypatch.setenv("MULTI_TENANT", "true")
+    with pytest.raises(NoCityError), pool.connection():
+        pass
+    with pytest.raises(NoCityError):
+        tenancy.tenant_object_key("plans/a.pdf")
+    with tenancy.tenant_context("default", "public"), pool.connection():
+        assert tenancy.tenant_object_key("plans/a.pdf") == "plans/a.pdf"
+    monkeypatch.setenv("MULTI_TENANT", "false")
+    with pool.connection() as conn:
+        assert _search_path(conn) == "public"
 
 
 def test_mail_sent_in_the_background_belongs_to_the_city_that_asked(city, monkeypatch):
-    from app import mail, mail_server, outbox, tenancy
+    from app import tenancy
+    from app.messages import mail, mail_server, outbox
 
     seen = []
     monkeypatch.setattr(mail_server, "send_smtp_mail",
                         lambda *args, **_: seen.append((tenancy.get_current_tenant_slug(), args[5])))
-    monkeypatch.setattr("app.mail_server.get_smtp_config", lambda conn: ("h", 587, "a@b.c", "p", ""))
+    monkeypatch.setattr("app.messages.mail_server.get_smtp_config", lambda conn: ("h", 587, "a@b.c", "p", ""))
     mail.send_direct_email(["pat@example.com"], "From the new city", "Body")
     with tenancy.tenant_context("default", "public"):
         assert outbox.dispatch_due() == 0
     assert outbox.dispatch_due() == 1
     assert seen == [(city[0], "[Oakridge] From the new city")]
+
+
+def test_a_server_with_several_cities_must_be_told_which_one(monkeypatch):
+    from app.db import tenant_state
+
+    monkeypatch.setenv("MULTI_TENANT", "false")
+    assert (tenant_state.has_city(), tenant_state.get_current_tenant_schema()) == (True, "public")
+    monkeypatch.setenv("MULTI_TENANT", "true")
+    assert not tenant_state.has_city()
+    with pytest.raises(tenant_state.NoCityError):
+        tenant_state.get_current_tenant_schema()
+    with tenant_state.tenant_context("oakridge", "tenant_oakridge"):
+        assert (tenant_state.has_city(), tenant_state.get_current_tenant_schema()) == (True, "tenant_oakridge")
+
+
+def test_a_name_that_cannot_be_a_citys_schema_is_never_used():
+    from app.db import tenant_state
+
+    token = tenant_state._current_schema.set("public; DROP SCHEMA public")
+    try:
+        with pytest.raises(RuntimeError):
+            tenant_state.get_current_tenant_schema()
+    finally:
+        tenant_state._current_schema.reset(token)
+
+
+def test_a_server_with_one_city_has_one_address(monkeypatch):
+    from app import tenancy
+
+    for name, value in (("MULTI_TENANT", "false"), ("APP_BASE_URL", "https://city.example.com"), ("TENANT_BASE_DOMAIN", "cities.example.com")):
+        monkeypatch.setenv(name, value)
+    with tenancy.tenant_context("oakridge", "tenant_oakridge"):
+        assert tenancy.resolve_tenant_base_url() == "https://city.example.com"
+
+
+def test_a_connection_that_already_finds_the_citys_tables_is_not_asked_again():
+    from app import db
+
+    class Connection:
+        autocommit = True
+
+        def __init__(self):
+            self.schema, self.asked = "tenant_oakridge", 0
+
+        def execute(self, _query):
+            self.asked += 1
+
+    conn = Connection()
+    db._use_schema(conn, "tenant_oakridge")
+    assert conn.asked == 0
+    db._use_schema(conn, "tenant_elmwood")
+    assert (conn.asked, conn.schema) == (1, "tenant_elmwood")

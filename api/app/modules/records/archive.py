@@ -14,10 +14,10 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Keeping a document from elsewhere, such as an agenda item, in the city's records."""
-from ...civic_time import city_today
-from ...offers import ArchivedRecord, RecordsArchive
-from ...rows import Conn
-from ...tool_helpers import require_screen_limits
+from ...values.civic_time import city_today
+from ...registry.offers import ArchivedRecord, RecordsArchive
+from ...db.rows import Conn
+from ...registry.tool_helpers import require_screen_limits
 from .documents import get_record_or_404, publish_if_shown, refuse_taken_number, require_dates_in_order
 from .queries import insert_record, insert_record_file, number_record
 from .models import RecordCreateIn

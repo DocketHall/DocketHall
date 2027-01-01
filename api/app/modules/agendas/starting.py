@@ -18,13 +18,13 @@ from __future__ import annotations
 
 from datetime import date
 
-from fastapi import HTTPException
 from psycopg.errors import UniqueViolation
 
 from ...audit import record_audit
-from ...civic_time import city_today
+from ...refusals import Conflict, NotFound
+from ...values.civic_time import city_today
 from ...db import pool
-from ...rows import Conn
+from ...db.rows import Conn
 from . import queries
 from .helpers import load_preferences, log_agenda_event
 from .models import AgendaIn
@@ -65,25 +65,22 @@ def start_agenda(body: AgendaIn, user: dict) -> dict:
         if body.template_id is not None:
             template = queries.template(conn, body.template_id)
             if not template:
-                raise HTTPException(status_code=404, detail="Template not found")
+                raise NotFound("Template not found")
             note = f"From template: {template['name']}"
             for position, item in enumerate(template["items"] or [], start=1):
                 queries.insert_item(conn, {"agenda_id": agenda_id, **_template_item(item, position)})
         log_agenda_event(conn, agenda_id, "created", user["username"], note)
         agenda = with_rental_warning(conn, agenda_id, body.meeting_date, meeting_time)
-    record_audit(user["username"], "agenda.created", "agendas", str(agenda_id), f"Created agenda '{agenda['title']}'")
+        record_audit(user["username"], "agenda.created", "agendas", str(agenda_id), f"Created agenda '{agenda['title']}'", conn=conn)
     return agenda
 
 
-def clone_agenda(agenda_id: int, user: dict) -> tuple[dict, str]:
-    """Copy an agenda and its items as a draft. Its files stay with the original, and so does a day that has passed.
-
-    Returns the copy and the title of the original.
-    """
+def clone_agenda(agenda_id: int, user: dict) -> dict:
+    """Copy an agenda and its items as a draft. Its files stay with the original, and so does a day that has passed."""
     with pool.connection() as conn, conn.transaction():
         source = queries.agenda_details(conn, agenda_id)
         if not source:
-            raise HTTPException(status_code=404, detail="Agenda not found")
+            raise NotFound("Agenda not found")
         day = source["meeting_date"]
         if day and day < city_today(conn):
             day = None
@@ -97,19 +94,21 @@ def clone_agenda(agenda_id: int, user: dict) -> tuple[dict, str]:
             queries.insert_item(conn, {"agenda_id": copy_id, "position": item["position"], **texts})
         log_agenda_event(conn, copy_id, "cloned", user["username"], f"Cloned from agenda #{agenda_id}")
         copy = with_rental_warning(conn, copy_id, day, source["meeting_time"])
-        return {**copy, "files_left": queries.count_files(conn, agenda_id)}, source["title"]
+        record_audit(user["username"], "agenda.cloned", "agendas", copy_id, f"Cloned agenda #{agenda_id} as '{source['title']}'", conn=conn)
+        return {**copy, "files_left": queries.count_files(conn, agenda_id)}
 
 
-def save_as_template(agenda_id: int, name: str) -> dict:
+def save_as_template(agenda_id: int, name: str, username: str) -> dict:
     with pool.connection() as conn:
         source = queries.agenda_details(conn, agenda_id)
         if not source:
-            raise HTTPException(status_code=404, detail="Agenda not found")
+            raise NotFound("Agenda not found")
         items = [{text: item[text] for text in ITEM_TEXTS} for item in queries.agenda_items(conn, agenda_id)]
         try:
             template_id = queries.insert_template(
                 conn, name=name, body=source["body"], meeting_time=source["meeting_time"], items=items
             )
         except UniqueViolation:
-            raise HTTPException(status_code=409, detail=f"A meeting template named '{name}' already exists. Use another name.") from None
+            raise Conflict(f"A meeting template named '{name}' already exists. Use another name.") from None
+        record_audit(username, "agenda.template_saved", "agendas", agenda_id, f"Saved agenda #{agenda_id} as template '{name}'", conn=conn)
     return {"id": template_id, "name": name, "item_count": len(items)}

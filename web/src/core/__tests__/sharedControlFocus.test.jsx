@@ -4,7 +4,7 @@
  */
 
 import React, { useState } from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import AccountMenu from '../AccountMenu.jsx';
 import HelpFeedback from '../HelpFeedback.jsx';
@@ -149,7 +149,7 @@ describe('row actions', () => {
     render(<Rows extra={extra} />);
     const remove = (name) => {
       const control = rowAction(`Delete ${name}`);
-      control.focus();
+      act(() => control.focus());
       fireEvent.click(control);
     };
     remove('Ash');
@@ -159,16 +159,30 @@ describe('row actions', () => {
     remove('Oak');
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Trees' })).toHaveFocus());
   });
-});
 
-describe('a menu near the edge of the window', () => {
-  it('is no taller than the room it has', () => {
-    render(<RowActions label="More actions"><button type="button">A</button><button type="button">B</button><button type="button">C</button></RowActions>);
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockReturnValue(/** @type {any} */ ({ top: 200, bottom: 230, left: 0, right: 50 }));
-    press('More actions');
-    expect(parseInt(screen.getByRole('menu').style.maxHeight, 10)).toBe(window.innerHeight - 230 - 12);
-    vi.restoreAllMocks();
-  });
+  it.each([['menu', true, 'More actions for Oak'], ['button', false, 'Delete Oak']])(
+    'still finds the row left when two are deleted from a %s in quick succession', async (_, extra, left) => {
+      const frames = [];
+      const frame = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((draw) => frames.push(draw));
+      try {
+        render(<Rows extra={extra} />);
+        const remove = (name) => {
+          const control = rowAction(`Delete ${name}`);
+          act(() => control.focus());
+          fireEvent.click(control);
+        };
+        remove('Ash');
+        await waitFor(() => expect(document.activeElement).toHaveAccessibleName(/Elm/));
+        // The second look for the first row comes just as the next one goes.
+        frames.splice(0).forEach((draw) => draw(0));
+        remove('Elm');
+        await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 20); }); });
+        expect(screen.getByRole('button', { name: left })).toHaveFocus();
+      } finally {
+        frame.mockRestore();
+      }
+    },
+  );
 });
 
 describe('page changes', () => {

@@ -16,15 +16,17 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NotConfirmed } from '../../../../core/api.js';
+import { ConfirmDialogHost } from '../../../../core/ConfirmDialog.jsx';
 import { ToastProvider } from '../../../../core/toast.jsx';
 import BlogManagePage from '../BlogManagePage.jsx';
 import { findRowAction } from '../../../../test/rowMenu.js';
+import { refresh } from '../../../../core/loaded.js';
 
 const mockApi = vi.fn();
-vi.mock('../../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const category = { id: 1, name: 'News', slug: 'news', comment_policy: 'moderated', rss_policy: 'always_ask', allow_subscriptions: true, is_public: true };
 const post = {
@@ -39,8 +41,9 @@ let postsFail;
 let listed;
 const writes = () => mockApi.mock.calls.filter(([, o]) => o?.method);
 
-function show(props = {}) {
-  return render(<ToastProvider><BlogManagePage {...props} /></ToastProvider>);
+function show(at = '') {
+  if (at) history.replaceState(null, '', `/app/blog-manage${at}`);
+  return render(<ToastProvider><BlogManagePage /><ConfirmDialogHost /></ToastProvider>);
 }
 
 describe('BlogManagePage', () => {
@@ -54,7 +57,7 @@ describe('BlogManagePage', () => {
     mockApi.mockImplementation(async (path, opts) => {
       if (opts?.method) {
         if (path.endsWith('/image') && imageFails) throw new Error('Image is too large');
-        return post;
+        return opts.method === 'DELETE' ? {} : post;
       }
       if (path === '/api/blog/categories') return [category];
       if (path.startsWith('/api/blog/posts')) {
@@ -105,17 +108,18 @@ describe('BlogManagePage', () => {
 
   it('opens a linked post once and does not reopen it after Cancel', async () => {
     history.replaceState(null, '', '/app/blog-manage/posts/5');
-    show({ initialTab: 'posts', initialItemId: 5 });
+    show();
     await screen.findByRole('heading', { name: 'Edit Blog Post' });
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(location.pathname).toBe('/app/blog-manage');
-    window.dispatchEvent(new CustomEvent('dockethall:ai-action'));
+    act(() => { void refresh(); });
     await waitFor(() => expect(mockApi.mock.calls.filter(([p]) => p.startsWith('/api/blog/posts?')).length).toBeGreaterThan(1));
     expect(screen.getByRole('button', { name: '+ New Post' })).toBeInTheDocument();
   });
 
   it('does not create a second post when a failed image is retried', async () => {
     imageFails = true;
+    listed = [post, { ...post, id: 6, slug: 'pool', title: 'Pool hours' }];
     show();
     await screen.findByRole('button', { name: 'Edit post Trail update' });
     fireEvent.click(screen.getByRole('button', { name: '+ New Post' }));
@@ -155,6 +159,29 @@ describe('BlogManagePage', () => {
     expect(screen.queryByText(/Nothing was changed/)).toBeNull();
   });
 
+  it('keeps the text of a post, and the picture chosen for it, when the save is refused', async () => {
+    show('/posts/5');
+    await screen.findByRole('heading', { name: 'Edit Blog Post' });
+    await waitFor(() => expect(document.title).toContain('Editing: Trail update'));
+    fireEvent.change(screen.getByLabelText(/^Full Post Content/), { target: { value: 'New text' } });
+    fireEvent.change(screen.getByLabelText(/Featured Cover Image/), { target: { files: [new File(['x'], 'a.png', { type: 'image/png' })] } });
+    fireEvent.click(screen.getByRole('radio', { name: 'Describe this image' }));
+    fireEvent.change(screen.getByLabelText('Image description (required)'), { target: { value: 'A trail' } });
+    mockApi.mockRejectedValueOnce(new Error('Not allowed'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not allowed');
+    expect(screen.getByLabelText(/^Full Post Content/)).toHaveValue('New text');
+    expect(screen.getByLabelText('Image description (required)')).toHaveValue('A trail');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await screen.findByRole('button', { name: '+ New Post' });
+    const [, [, patch], [path, upload]] = writes();
+    expect(JSON.parse(patch.body)).toEqual({ body: 'New text', image_alt: 'A trail' });
+    expect(path).toBe('/api/blog/posts/5/image');
+    expect(upload.body.get('image_alt')).toBe('A trail');
+    expect(upload.body.get('file').name).toBe('a.png');
+  });
+
   it('closes the editor of a post that is deleted', async () => {
     show();
     fireEvent.click(await screen.findByRole('button', { name: 'Edit post Trail update' }));
@@ -166,7 +193,7 @@ describe('BlogManagePage', () => {
   });
 
   it('says that a category needs a name', async () => {
-    show({ initialTab: 'categories' });
+    show('/categories');
     fireEvent.click(await screen.findByRole('button', { name: '+ Add Category' }));
     fireEvent.change(screen.getByLabelText('Blog Category Name (required)'), { target: { value: '  ' } });
     fireEvent.submit(screen.getByLabelText('Blog Category Name (required)').closest('form'));
@@ -176,6 +203,7 @@ describe('BlogManagePage', () => {
 
   it('drops the message about one post when another is opened', async () => {
     imageFails = true;
+    listed = [post, { ...post, id: 6, slug: 'pool', title: 'Pool hours' }];
     show();
     await screen.findByRole('button', { name: 'Edit post Trail update' });
     fireEvent.click(screen.getByRole('button', { name: '+ New Post' }));
@@ -184,7 +212,10 @@ describe('BlogManagePage', () => {
     fireEvent.click(screen.getByRole('radio', { name: 'Decorative (adds no information)' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save & Publish Post' }));
     await screen.findByText(/image was not uploaded/);
-    fireEvent.click(await screen.findByRole('button', { name: 'Edit post Trail update' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit post Pool hours' }));
+    // The picture is still waiting to be sent.
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
+    await waitFor(() => expect(screen.getByLabelText('Post Title (required)')).toHaveValue('Pool hours'));
     expect(screen.queryByText(/image was not uploaded/)).not.toBeInTheDocument();
   });
 
@@ -200,7 +231,7 @@ describe('BlogManagePage', () => {
   });
 
   it('deletes a comment, which the server asks about', async () => {
-    show({ initialTab: 'comments' });
+    show('/comments');
     fireEvent.click(await findRowAction('Delete comment by Pat'));
     await waitFor(() => expect(writes().map(([path, o]) => `${o.method} ${path}`)).toEqual([`DELETE /api/blog/comments/${comment.id}`]));
   });

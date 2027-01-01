@@ -21,9 +21,9 @@ import urllib.error
 import urllib.request
 
 import pytest
-from fastapi import HTTPException
 
 from app.ai_assistant import providers
+from app.refusals import Refusal
 
 GEMINI, MUSE = "gemini-3.8-flash", "muse-ember-1.1"
 ASK = {"contents": [{"role": "user", "parts": [{"text": "Hello"}]}]}
@@ -58,7 +58,7 @@ def test_a_longer_answer_is_refused(api_client, monkeypatch, model):
     monkeypatch.setattr(providers, "_MAX_UPSTREAM_JSON_BYTES", 100)
     # Padded with spaces, so that any part of it that was kept would still be good JSON.
     answer_with(monkeypatch, b'{"candidates": []}'.ljust(150))
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(Refusal) as refused:
         ask(model)
     assert (refused.value.status_code, refused.value.detail) == (502, "AI provider request failed")
 
@@ -72,7 +72,7 @@ def test_only_the_start_of_an_error_from_the_provider_is_read(api_client, monkey
             return super().read(size)
 
     answer_with(monkeypatch, http_error(500, Body(b"broken")))
-    with pytest.raises(HTTPException):
+    with pytest.raises(Refusal):
         ask(GEMINI)
     assert sizes == [64 * 1024]
 
@@ -80,7 +80,7 @@ def test_only_the_start_of_an_error_from_the_provider_is_read(api_client, monkey
 @pytest.mark.parametrize("code,requests", [(400, 0), (499, 0), (500, 1)])
 def test_only_a_request_the_provider_turned_away_costs_nothing(api_client, monkeypatch, code, requests):
     answer_with(monkeypatch, http_error(code))
-    with pytest.raises(HTTPException, match=f"HTTP {code}"):
+    with pytest.raises(Refusal, match=f"HTTP {code}"):
         ask(GEMINI)
     assert providers.get_today_usage()[1] == requests
 

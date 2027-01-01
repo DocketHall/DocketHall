@@ -114,15 +114,16 @@ def test_an_administrator_cannot_be_deleted_or_demoted(admin_client):
     assert user_field(other["id"], "role") == "admin"
 
 
-@pytest.mark.parametrize("how", ["delete", "demote"])
+@pytest.mark.parametrize("how", ["delete", "demote", "reset the password"])
 def test_someone_made_an_administrator_a_moment_earlier_is_protected(admin_client, how):
     user = make_user("admin_staff")
     call = {
         "delete": lambda: admin_client.delete(f"/api/users/{user['id']}"),
         "demote": lambda: edit(admin_client, user, role="read_only"),
+        "reset the password": lambda: admin_client.post(f"/api/users/{user['id']}/reset-password"),
     }[how]
     [res] = while_changing("UPDATE users SET role = 'admin' WHERE id = %s", (user["id"],), call)
-    assert res.status_code == 400
+    assert res.status_code == (403 if how == "reset the password" else 400)
     assert user_field(user["id"], "role") == "admin"
 
 

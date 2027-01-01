@@ -62,7 +62,7 @@ def test_an_account_stored_in_small_letters_is_updated_not_doubled(admin_client)
 
 
 def test_an_import_over_the_row_limit_saves_nothing(admin_client, monkeypatch):
-    monkeypatch.setattr("app.csv_utils.MAX_UPLOAD_ROWS", 1)
+    monkeypatch.setattr("app.answers.csv_utils.MAX_UPLOAD_ROWS", 1)
     res = upload_confirmed(admin_client, URL, "account_number,customer_name\nROW-1,Pat\nROW-2,Pat\n")
     assert res.status_code == 400
     assert sql("SELECT count(*) FROM utility_accounts WHERE account_number LIKE 'ROW-%%'")[0] == 0
@@ -81,8 +81,8 @@ def test_demo_sites_import_nothing(admin_client, monkeypatch):
 def test_amounts_may_be_written_with_a_currency_sign_or_left_out(text):
     from app.modules.utilities import imports as utility_imports
 
-    assert utility_imports._amount_field({"amt": text}, "amt") == (1234.5 if text else 0.0)
-    assert utility_imports._amount_field({"amt": "1,000,000,000.00"}, "amt") == 1_000_000_000  # the most there may be
+    assert utility_imports._amount_field({"amt": text}, "amt") == (123450 if text else 0)
+    assert utility_imports._amount_field({"amt": "1,000,000,000.00"}, "amt") == 100_000_000_000  # the most there may be
 
 
 READINGS = "account_number,customer_name,meter_id,service_period_from,service_period_to,billing_date,due_date,prev_read,cur_read\n"
@@ -100,13 +100,13 @@ def read_meters(admin, *rows):
 
 def test_the_same_file_twice_bills_once(admin_client, rates):
     first = read_meters(admin_client, SPRING)
-    owed = sql("SELECT previous_balance FROM utility_accounts WHERE account_number = 'W-1'")[0]
+    owed = sql("SELECT previous_balance_cents FROM utility_accounts WHERE account_number = 'W-1'")[0]
     again = read_meters(admin_client, SPRING)
     assert (first["created_count"], again["created_count"]) == (1, 0)
     assert again["errors"] == [{"row": 2, "account_number": "W-1", "error": (
         f"Not billed again: bill {first['bills'][0]['reference_number']} already covers this usage for 2099-01-01 to 2099-03-31. "
         "To replace that bill, delete or waive it first.")}]
-    assert sql("SELECT previous_balance FROM utility_accounts WHERE account_number = 'W-1'")[0] == owed == 9
+    assert sql("SELECT previous_balance_cents FROM utility_accounts WHERE account_number = 'W-1'")[0] == owed == 900
     assert sql("SELECT count(*) FROM municipal_bills WHERE payment_status = 'unpaid'")[0] == 1
 
 
@@ -191,7 +191,7 @@ def test_free_text_on_an_older_statement_stops_no_upload(admin_client, rates):
     made = make_account(admin_client, "W-1")
     ok(agree(admin_client, "POST", "/api/utilities/generate-bill", json={
         "account_id": made["id"], "service_period_from": "2099-01-01", "total_consumption": 1000}), 201)
-    sql("UPDATE municipal_bills SET statement_meta = statement_meta || '{\"service_period\": \"From: last spring To: \"}'")
+    sql("UPDATE utility_statements SET statement_meta = statement_meta || '{\"service_period\": \"From: last spring To: \"}'")
     assert read_meters(admin_client, SPRING)["created_count"] == 1
 
 
@@ -248,7 +248,7 @@ def test_every_row_of_the_template_can_be_imported(admin_client):
     (("1 Main St", "Apt 4", "Oakridge", "MN", ""), ["1 Main St", "Apt 4"]),
 ])
 def test_a_printed_statement_shows_the_whole_address_once(address, lines):
-    from app.payments.bill_pdfs import _utility_statement_section_html
+    from app.modules.utilities.statement_pdfs import _utility_statement_section_html
 
     parts = ("address_line1", "address_line2", "city", "state", "zip")
     page = _utility_statement_section_html({

@@ -20,10 +20,10 @@ from collections.abc import Callable
 import os
 from typing import Any
 
-from fastapi import HTTPException
 
 from ..env import settings as env_settings
-from ..picture_process import picture_opens
+from ..processes.picture_process import picture_opens
+from ..refusals import Refusal
 
 _ACTIVE_TEXT_MARKERS = (
     b"<html",
@@ -227,12 +227,12 @@ def _damage(ext: str, raw: bytes) -> str | None:
     if ext != ".pdf":
         return None
     # Imported here: it needs modules that need this one.
-    from ..separate_process import PdfJobError, opens_as_pdf
+    from ..processes.separate_process import PdfJobError, opens_as_pdf
 
     try:
         return None if opens_as_pdf(raw) else _DAMAGED_PDF
     except PdfJobError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+        raise Refusal(str(exc), status_code=exc.status_code) from exc
 
 
 def validate_document_upload(filename: str, raw: bytes, *, kind: UploadKind) -> str:
@@ -243,8 +243,8 @@ def validate_document_upload(filename: str, raw: bytes, *, kind: UploadKind) -> 
     """
     ext = os.path.splitext(os.path.basename(filename or ""))[1].lower()
     if ext not in kind.exts:
-        raise HTTPException(status_code=400, detail=kind.refusal)
+        raise Refusal(kind.refusal)
     problem = _content_problem(ext, raw) or _damage(ext, raw)
     if problem:
-        raise HTTPException(status_code=400, detail=problem)
+        raise Refusal(problem)
     return _MEDIA_TYPES[ext]

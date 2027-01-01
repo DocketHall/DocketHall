@@ -24,10 +24,11 @@ import ComplaintsManagePage from '../ComplaintsManagePage.jsx';
 import { FeaturesContext } from '../../../core/features.js';
 import { ApiError } from '../../../core/http.js';
 import { rowAction } from '../../../test/rowMenu.js';
+import { refresh } from '../../../core/loaded.js';
 
 const mockApi = vi.fn();
 const mockToast = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../../../core/toast.jsx', () => ({ useToast: () => mockToast }));
 vi.mock('../../../core/ModuleNotificationsCard.jsx', () => ({ default: () => null }));
 
@@ -146,17 +147,15 @@ describe('editing cases', () => {
   });
 
   it('stays closed after a case opened from a link is closed', async () => {
-    window.history.replaceState(null, '', '/app/complaints-manage/11');
-    const { rerender } = render(<ComplaintsManagePage me={me} initialId={11} />);
+    render(<ComplaintsManagePage me={me} />, { at: '/app/complaints-manage/11' });
     fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
     expect(window.location.pathname).toBe('/app/complaints-manage');
-    rerender(<ComplaintsManagePage me={me} initialId={null} />);
-    await act(async () => { window.dispatchEvent(new Event('dockethall:ai-action')); });
+    await act(async () => { refresh(); });
     expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
   });
 
   it('opens a reinspection whose case is not in the loaded list', async () => {
-    handlers['GET /api/complaints/reinspections/queue'] = () => [{ id: 77, complaint_number: 'COM-2026-0077', status: 'open', enforcement_stage: 'nov_issued' }];
+    handlers['GET /api/complaints/reinspections/queue'] = () => [{ id: 77, complaint_number: 'COM-2026-0077', status: 'notice_of_violation', enforcement_stage: 'formal_nov' }];
     handlers['GET /api/complaints/77'] = () => make(77);
     render(<ComplaintsManagePage me={me} />);
     fireEvent.click(await screen.findByRole('tab', { name: /Reinspection/i }));
@@ -220,7 +219,8 @@ describe('editing cases', () => {
     fireEvent.change(search, { target: { value: 'b' } });
     await waitFor(() => expect(waiting.b).toBeDefined());
     await act(async () => waiting.b({ items: [make(22)] }));
-    await act(async () => waiting.a({ items: [make(11)] }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'COM-2026-0011' })).not.toBeInTheDocument());
+    await act(async () => { waiting.a({ items: [make(11)] }); await new Promise((r) => { setTimeout(r, 10); }); });
     expect(screen.getByRole('button', { name: 'COM-2026-0022' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'COM-2026-0011' })).not.toBeInTheDocument();
   });
@@ -232,14 +232,12 @@ describe('enforcement', () => {
     complaint_number: 'COM-2026-0033',
     status: 'submitted',
     enforcement_stage: 'intake',
-    intake_channel: 'web',
+    intake_channel: 'written',
     subject_property_address: '505 Oak Ave',
     subject_person_name: 'Owner Doe',
     ordinance_section: 'Section 618.030 Tall Grass',
     conduct_description: 'Overgrown weeds in front yard',
-    assigned_investigator: '',
     final_resolution: '',
-    docs: [],
     activity: [],
     messages: [],
     reinspections: [],
@@ -320,7 +318,7 @@ describe('enforcement', () => {
 /* Cases as the server sends them to staff who may see private details. */
 const person = { is_anonymous: false, complainant_name: 'Pat Reed', complainant_email: 'pat@home.example', complainant_phone: '555-0100', complainant_address: '9 Birch Ln' };
 const makeCase = (over = {}) => ({
-  id: 41, complaint_number: 'COM-2026-0041', intake_channel: 'web', status: 'submitted', enforcement_stage: 'intake', assigned_to: '', assisting_agency: 'City Staff',
+  id: 41, complaint_number: 'COM-2026-0041', intake_channel: 'written', status: 'submitted', enforcement_stage: 'intake', assigned_to: '', assisting_agency: 'City Staff',
   subject_property_address: '12 Elm St', subject_person_name: '', ordinance_section: 'Noise', conduct_description: 'Loud music at night', date_observed: '',
   investigation_report: '', internal_notes: '', final_resolution: '', council_meeting_date: '', reinspection_date: '', citation_amount: '', nov_compliance_deadline: '',
   code_section_id: null, linked_code_section: null, reinspections: [], documents: [], activity: [], messages: [], restricted_document_count: 0,
@@ -339,10 +337,10 @@ const writes = () => mockApi.mock.calls.filter(([, opts]) => opts?.method && opt
 const sent = (method, path) => sentBodies(mockApi, method, path).at(-1);
 
 /** Open the page on a list of cases. The answers may be changed later. */
-async function openPage(cases, routes = {}, props = {}) {
+async function openPage(cases, routes = {}, { at = '/app/complaints-manage', ...props } = {}) {
   const table = { [BASE]: { items: cases, stats }, ...routes };
   serveApi(mockApi, table);
-  render(<ComplaintsManagePage me={officer} {...props} />);
+  render(<ComplaintsManagePage me={officer} {...props} />, { at });
   await settle();
   return table;
 }
@@ -405,7 +403,7 @@ describe('staff work on complaints', () => {
     const order = { id: 8, work_order_number: 'WO-2026-0008', category: 'Streets', location: 'Elm St', status: 'open' };
 
     it('hides deleting and new work orders from staff who only investigate', async () => {
-      const visit = { id: 3, inspect_date: '2026-04-02', outcome: 'passed', inspector: 'Sam', notes: '' };
+      const visit = { id: 3, inspect_date: '2026-04-02', outcome: 'in_compliance', inspector: 'Sam', notes: '' };
       const file = { id: 4, filename: 'photo.jpg', doc_category: 'evidence', size_bytes: 10 };
       await openCase({ reinspections: [visit], documents: [file] }, {}, may('complaints.manage'));
       expect(screen.getByText('photo.jpg')).toBeInTheDocument();
@@ -414,7 +412,7 @@ describe('staff work on complaints', () => {
     });
 
     it('shows a crew leader the work orders without asking for complaints', async () => {
-      await openPage([], { [`${BASE}/work-orders`]: [order] }, { ...may('complaints.work_orders'), initialTab: 'work_orders' });
+      await openPage([], { [`${BASE}/work-orders`]: [order] }, { ...may('complaints.work_orders'), at: '/app/complaints-manage/work_orders' });
       expect(await screen.findByText('WO-2026-0008')).toBeInTheDocument();
       expect(apiCalls(mockApi, 'GET', BASE)).toHaveLength(0);
       expect(screen.queryByRole('button', { name: /^Delete/ })).not.toBeInTheDocument();
@@ -432,12 +430,12 @@ describe('staff work on complaints', () => {
       expect(total('Avg. Resolution')).toHaveTextContent('6.5d');
       type('Status Filter', 'investigating');
       type(/^Search #, property/, ' elm ');
+      await waitFor(() => expect(apiCalls(mockApi, 'GET', filtered)).toHaveLength(1));
       expect(await screen.findByText('No complaints match the current filters.')).toBeInTheDocument();
-      expect(apiCalls(mockApi, 'GET', filtered)).toHaveLength(1);
     });
 
     it('reports a case from a link that cannot be opened', async () => {
-      await openPage([makeCase()], { [`${BASE}/99`]: new Error('Complaint not found') }, { initialId: 99 });
+      await openPage([makeCase()], { [`${BASE}/99`]: new Error('Complaint not found') }, { at: '/app/complaints-manage/99' });
       expect(await screen.findByText('That complaint could not be opened: Complaint not found')).toBeInTheDocument();
       expect(screen.getByRole('button', { name: 'Try Again' })).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Close' })).not.toBeInTheDocument();
@@ -555,6 +553,30 @@ describe('staff work on complaints', () => {
       await settle();
     });
 
+    it('keeps a half-written notice while its form is closed', async () => {
+      await openCase();
+      press('Issue Notice of Violation');
+      type(/^Required Compliance Action/, 'Quiet');
+      press('Issue Notice of Violation');
+      expect(screen.queryByLabelText(/^Required Compliance Action/)).not.toBeInTheDocument();
+      press('Issue Notice of Violation');
+      expect(screen.getByLabelText(/^Required Compliance Action/)).toHaveValue('Quiet');
+    });
+
+    it('shows the stage that a notice sets', async () => {
+      const { change } = await openCase();
+      expect(within(screen.getByLabelText('Enforcement Stage')).queryByRole('option', { name: /Notice/i })).not.toBeInTheDocument();
+      change(`POST ${CASE}/nov`, { status: 'notice_of_violation', enforcement_stage: 'formal_nov' });
+      press('Issue Notice of Violation');
+      type(/^Date of Violation/, '2026-01-05');
+      type(/^Compliance Deadline/, '2026-04-30');
+      type(/^Observed Violation/, 'x');
+      type(/^Required Compliance Action/, 'Quiet');
+      press(/^Issue This Notice$/);
+      await waitFor(() => expect(screen.getByLabelText('Enforcement Stage')).toHaveValue('formal_nov'));
+      await settle();
+    });
+
     it.each([
       [{ ordinance_section: ' ' }, ['Ordinance Section']],
       [{ subject_property_address: '', subject_person_name: '' }, ['Property / Location, or People Involved']],
@@ -650,6 +672,7 @@ describe('staff work on complaints', () => {
       expect(await screen.findByRole('link', { name: /^photo.jpg/ })).toHaveAttribute('href', '/api/complaints/documents/5/download');
       const form = apiCalls(mockApi, 'POST', `${CASE}/documents`).at(-1)[1].body;
       expect([form.get('doc_category'), form.get('is_confidential'), form.get('title'), form.get('file').name]).toEqual(['evidence', 'true', 'photo.jpg', 'photo.jpg']);
+      await settle();
       fireEvent.click(screen.getByLabelText('Confidential (exclude from public log)'));
       fireEvent.change(screen.getByLabelText('Upload complaint supporting documents'), { target: { files } });
       await waitFor(() => expect(apiCalls(mockApi, 'POST', `${CASE}/documents`).at(-1)[1].body.get('is_confidential')).toBe('false'));
@@ -702,6 +725,7 @@ describe('staff work on complaints', () => {
       expect(sent('POST', `${CASE}/messages`)).toEqual({ body: 'Call the owner', is_internal: true });
       expect(screen.getByLabelText(box)).toHaveValue('');
       expect(screen.getByLabelText(internal)).not.toBeChecked();
+      await settle();
       type(box, 'We visited today');
       press('Send Message');
       await waitFor(() => expect(sent('POST', `${CASE}/messages`)).toEqual({ body: 'We visited today', is_internal: false }));
@@ -732,6 +756,7 @@ describe('staff work on complaints', () => {
       fireEvent.click(screen.getByLabelText(internal));
       fireEvent.click(screen.getByLabelText('Confidential (exclude from public log)'));
       press('COM-2026-0042');
+      await screen.findByRole('heading', { name: 'COM-2026-0042' });
       expect(screen.getByLabelText(internal)).not.toBeChecked();
       expect(screen.getByLabelText('Confidential (exclude from public log)')).toBeChecked();
     });
@@ -806,7 +831,7 @@ describe('staff work on complaints', () => {
     });
 
     it('opens the work order that an email links to', async () => {
-      await openPage([], { [WO]: [order] }, { initialTab: 'work_orders' });
+      await openPage([], { [WO]: [order] }, { at: '/app/complaints-manage/work_orders' });
       await screen.findByText('WO-2026-0008');
       window.history.replaceState(null, '', '/app/complaints-manage/work_orders?edit=order-8');
       fireEvent.popState(window);
@@ -814,7 +839,7 @@ describe('staff work on complaints', () => {
     });
 
     it('edits only the details that changed, and keeps them when refused', async () => {
-      const table = await openPage([], { [WO]: [order], [`PATCH ${WO}/8`]: new Error('Invalid work order priority') }, { initialTab: 'work_orders' });
+      const table = await openPage([], { [WO]: [order], [`PATCH ${WO}/8`]: new Error('Invalid work order priority') }, { at: '/app/complaints-manage/work_orders' });
       fireEvent.click(await screen.findByRole('button', { name: 'Edit work order WO-2026-0008' }));
       const dialog = within(screen.getByRole('dialog', { name: /WO-2026-0008/ }));
       const values = [['Assigned Crew', 'Night crew'], ['Priority', 'high'], ['Asset ID (optional)', 'SIGN-2'], ['Estimated Cost (optional)', '80'], ['Completion / Staff Notes', 'Bring a ladder']];
@@ -832,7 +857,7 @@ describe('staff work on complaints', () => {
     });
 
     it('does not send a cost that is not an amount', async () => {
-      await openPage([], { [WO]: [order] }, { initialTab: 'work_orders' });
+      await openPage([], { [WO]: [order] }, { at: '/app/complaints-manage/work_orders' });
       fireEvent.click(await screen.findByRole('button', { name: 'Edit work order WO-2026-0008' }));
       const dialog = within(screen.getByRole('dialog', { name: /WO-2026-0008/ }));
       fireEvent.change(dialog.getByLabelText('Estimated Cost (optional)'), { target: { value: 'abc' } });
@@ -843,7 +868,7 @@ describe('staff work on complaints', () => {
     });
 
     it('changes a status at once and says who was emailed, and deletes', async () => {
-      await openPage([], { [WO]: [order], [`PATCH ${WO}/8`]: { ...order, status: 'completed', told: 'pat@example.com was emailed.' }, [`DELETE ${WO}/8`]: { deleted: true, id: 8 } }, { initialTab: 'work_orders' });
+      await openPage([], { [WO]: [order], [`PATCH ${WO}/8`]: { ...order, status: 'completed', told: 'pat@example.com was emailed.' }, [`DELETE ${WO}/8`]: { deleted: true, id: 8 } }, { at: '/app/complaints-manage/work_orders' });
       fireEvent.change(await screen.findByLabelText('Status for work order WO-2026-0008'), { target: { value: 'completed' } });
       await waitFor(() => expect(screen.getByLabelText('Status for work order WO-2026-0008')).toHaveValue('completed'));
       expect(sent('PATCH', `${WO}/8`)).toEqual({ status: 'completed' });
@@ -865,9 +890,8 @@ describe('switched-off work orders', () => {
   it('falls back to the queue without asking for work orders', async () => {
     render(
       <FeaturesContext.Provider value={{ complaints: { work_orders: false } }}>
-        <ComplaintsManagePage me={{ role: 'admin', permissions: ['complaints.manage', 'complaints.work_orders'] }} initialTab="work_orders" />
-      </FeaturesContext.Provider>,
-    );
+        <ComplaintsManagePage me={{ role: 'admin', permissions: ['complaints.manage', 'complaints.work_orders'] }} />
+      </FeaturesContext.Provider>, { at: '/app/complaints-manage/work_orders' });
     expect(await screen.findByRole('tab', { name: /Complaint Queue/ })).toHaveAttribute('aria-selected', 'true');
     expect(screen.queryByRole('heading', { name: 'Work Orders' })).not.toBeInTheDocument();
     expect(mockApi.mock.calls.some(([path]) => path.startsWith('/api/complaints/work-orders'))).toBe(false);

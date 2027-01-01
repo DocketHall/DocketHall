@@ -17,7 +17,7 @@
 
 import pytest
 
-from app import stripe_api
+from app.payments import stripe_api
 from tests.support.payments import WEBHOOK_SECRET, account, clerk, deliver, event, make_account, make_bill, ok, sql
 from tests.support.questions import agree, question
 
@@ -164,13 +164,13 @@ def test_an_online_payment_for_a_closed_statement_reaches_the_one_for_nothing(ad
 
     first = statement("50")
     second = statement("10")
-    sql("UPDATE utility_accounts SET previous_balance = -100 WHERE id = %s", made["id"])
+    sql("UPDATE utility_accounts SET previous_balance_cents = -10000 WHERE id = %s", made["id"])
     if open_again:
-        sql("UPDATE municipal_bills SET account_number = 'AWAY' WHERE id = %s", second["id"])
+        sql("UPDATE municipal_bills SET utility_account_id = NULL WHERE id = %s", second["id"])
     last = statement("40")
     assert (last["amount_due"], last["payment_status"]) == ("$0.00", "paid")
     if open_again:
-        sql("UPDATE municipal_bills SET account_number = %s WHERE id = %s", made["account_number"], second["id"])
+        sql("UPDATE municipal_bills SET utility_account_id = %s WHERE id = %s", made["id"], second["id"])
     before = balance(made)
     ok(deliver(anon_client, event("bill", first["id"], 1500)))
     paid = second if open_again else last

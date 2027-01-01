@@ -29,7 +29,7 @@ import argparse
 from collections.abc import Sequence
 import sys
 
-from .stand_ins import SERVER
+from .text.stand_ins import SERVER
 from . import registry, tenancy
 from .audit import record_audit
 from .db import open_pool, pool

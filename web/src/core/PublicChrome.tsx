@@ -15,22 +15,15 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useRef, useState } from 'react';
-import type { ApiError } from './http.js';
-import { publicFetch } from './publicFetch.js';
-import Tag from './Tag.jsx';
-import type { ComponentProps, FormEvent, MouseEvent, MouseEventHandler, ReactNode } from 'react';
+import React from 'react';
+import type { ComponentProps, MouseEvent, MouseEventHandler, ReactNode } from 'react';
 import type { App } from './CivicAppLauncher.jsx';
-import type { ChromeBranding, SearchResult } from './componentTypes.js';
-import { attachDialogA11y } from './a11y.js';
-import BusyButton from './BusyButton.jsx';
+import type { ChromeBranding } from './componentTypes.js';
 import AccountMenu from './AccountMenu.jsx';
 import CivicAppLauncher from './CivicAppLauncher.jsx';
 import { safeHttpUrl } from './safeUrl.js';
 import { FOOTER_LINKS } from './siteParts.js';
 import { todayIso } from './cityTime.js';
-import { counted } from './words.js';
-import { SEARCH_LENGTH } from './searchWords.js';
 
 const ALERT_THEMES: Record<string, { bg: string; border: string; color: string }> = {
   danger: { bg: 'var(--cd-red-50)', border: 'var(--cd-red-500)', color: 'var(--cd-red-800)' },
@@ -124,7 +117,7 @@ interface PublicFooterProps {
 interface FooterLink {
   order: number;
   label: string;
-  href: string;
+  href?: string;
   external?: boolean;
   onClick?: MouseEventHandler;
 }
@@ -345,125 +338,6 @@ export function PublicHeader({
         )}
       </div>
     </header>
-  );
-}
-
-/**
- * Reusable expandable header search overlay calling /api/public/search from any page.
- */
-/** Address of a search result on pages that cannot switch tabs in place. */
-export function searchResultHref(item?: SearchResult | null) {
-  const direct = safeHttpUrl(item?.href);
-  if (direct) return direct;
-  const slug = item?.slug || '';
-  return item?.tab ? `/${encodeURIComponent(item.tab)}${slug ? `/${encodeURIComponent(slug)}` : ''}` : '/';
-}
-
-interface HeaderSearchOverlayProps {
-  open: boolean;
-  onClose: () => void;
-  onSelectResult?: (item: SearchResult) => void;
-}
-
-export function HeaderSearchOverlay({ open, onClose, onSelectResult }: HeaderSearchOverlayProps) {
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [q, setQ] = useState('');
-  const [results, setResults] = useState<SearchResult[] | null>(null);
-  const [searched, setSearched] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [searchError, setSearchError] = useState('');
-  const [hint, setHint] = useState('');
-  const panelRef = useRef<HTMLDivElement>(null);
-  const onCloseRef = useRef(onClose);
-  useEffect(() => { onCloseRef.current = onClose; });
-
-  // Keeps Tab inside the panel, closes on Escape and returns focus to the search button.
-  useEffect(() => {
-    if (!open) return undefined;
-    const detach = attachDialogA11y(panelRef.current, () => onCloseRef.current?.());
-    inputRef.current?.focus();
-    return detach;
-  }, [open]);
-
-  if (!open) return null;
-
-  const runSearch = async (e: FormEvent) => {
-    e.preventDefault();
-    const term = q.trim();
-    if (busy) return;
-    if (term.length < 2) {
-      setHint('Enter at least 2 characters to search.');
-      inputRef.current?.focus();
-      return;
-    }
-    setHint('');
-    setBusy(true);
-    try {
-      const d = await publicFetch(`/api/public/search?q=${encodeURIComponent(term)}`);
-      setSearchError('');
-      setSearched(term);
-      setResults(Array.isArray(d.results) ? d.results : []);
-    } catch (err) {
-      setResults(null);
-      setSearchError((err as ApiError).status === 429 // publicFetch throws nothing else
-        ? 'Too many searches. Please wait a minute and try again.'
-        : 'Search is unavailable right now. Please try again.');
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <div ref={panelRef} className="header-search-overlay" role="dialog" aria-modal="true" aria-label="Search city services">
-      <div className="header-search-inner">
-        <form role="search" onSubmit={runSearch} className="icon-row">
-          <label htmlFor="header-omnibox-input" className="sr-only">Search permits, agendas, code, bills, and records</label>
-          <input
-            ref={inputRef}
-            id="header-omnibox-input"
-            maxLength={SEARCH_LENGTH}
-            type="search"
-            placeholder="Search permits, agendas, city code, bills, or records…"
-            value={q}
-            onChange={(e) => { setQ(e.target.value); if (hint) setHint(''); }}
-            aria-invalid={Boolean(hint) || undefined}
-            aria-describedby={hint ? 'header-omnibox-hint' : undefined}
-            className="grow"
-          />
-          <BusyButton type="submit" className="btn sm primary" busy={busy}>{busy ? 'Searching…' : 'Search'}</BusyButton>
-          <button type="button" className="btn sm" aria-label="Close search" onClick={onClose}>Close</button>
-        </form>
-        {/* Mounted before any result so that screen readers pick up changes. */}
-        <div className="sr-only" role="status">
-          {Array.isArray(results)
-            ? (results.length === 0 ? `No results found for “${searched}”.` : `${counted(Math.min(results.length, 8), 'result')} shown`)
-            : ''}
-        </div>
-        {hint && <p id="header-omnibox-hint" role="alert" className="gap-above flush-bottom">{hint}</p>}
-        {searchError && <p role="alert" className="gap-above flush-bottom">{searchError}</p>}
-        {Array.isArray(results) && (
-          <div className="stack-sm scroll-y gap-above">
-            {results.length === 0 ? (
-              <p className="muted flush">No results found for “{searched}”.</p>
-            ) : results.slice(0, 8).map((item, idx) => (
-              <button
-                key={`${item.module_id}-${item.id || idx}`}
-                type="button"
-                className="item panel"
-                onClick={() => {
-                  onClose?.();
-                  if (onSelectResult) onSelectResult(item);
-                  else window.location.href = safeHttpUrl(searchResultHref(item))!; // searchResultHref gives a safe address
-                }}
-              >
-                <span><strong>{item.title}</strong></span>
-                <Tag>{item.module_label}</Tag>
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-    </div>
   );
 }
 

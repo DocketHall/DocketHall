@@ -16,16 +16,18 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { hasUnsavedChanges } from '../../../core/unsavedChanges.js';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
 import { browserRejections } from '../../../test/unhandled.js';
 import { ApiError } from '../../../core/api.js';
 import { ToastProvider } from '../../../core/toast.jsx';
+import { useApi } from '../../../core/useApi.js';
 import BacklogPage, { CreateTodoModal, isAgendaFinalized, recurrenceLabel } from '../BacklogPage.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const BACKLOG = '/api/agendas/backlog';
 const todo = (id, title, fields = {}) => ({
@@ -34,7 +36,7 @@ const todo = (id, title, fields = {}) => ({
   recurrence_month: null, source_agenda_id: null, source_agenda_title: '', source_item_id: null, completed_at: null,
   folder: '', documents: [], ...fields,
 });
-const memo = { id: 40, position: 1, title: 'Cost memo', filename: 'memo.txt', content_type: 'text/plain', doc_type: 'TXT', size_bytes: 2048 };
+const memo = { id: 40, position: 1, title: 'Cost memo', filename: 'memo.txt', content_type: 'text/plain', doc_type: 'TEXT', size_bytes: 2048 };
 
 let items;
 let routes;
@@ -57,7 +59,7 @@ beforeEach(() => {
     ],
     '/api/agendas/preferences': { bodies: ['Town Council', 'Planning Board'], sections: ['New Business'], categories: [] },
   };
-  serveApi(mockApi, routes);
+  serveApi(mockApi, routes, { anyQuery: true });
 });
 
 afterEach(() => { vi.useRealTimers(); });
@@ -164,6 +166,17 @@ describe('adding a backlog item', () => {
     expect(screen.getByLabelText('Title (required)')).toHaveValue('');
   });
 
+  it('keeps a half-typed item while the list is looked at, and asks before the page is left', async () => {
+    await openForm();
+    fireEvent.click(screen.getByRole('tab', { name: /^Todos & Backlog/ }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: '+ Add Todo Item' }));
+    expect(screen.getByLabelText('Description / Notes')).toHaveValue('Two blocks');
+    fireEvent.click(screen.getByRole('tab', { name: /^Todos & Backlog/ }));
+    expect(hasUnsavedChanges('/app/agendas/queue/add')).toBe(false);
+    expect(hasUnsavedChanges('/app/calendar-manage')).toBe(true);
+  });
+
   it('sends no date or month for a one-time item without a due date', async () => {
     await openForm();
     routes[`POST ${BACKLOG}`] = () => items;
@@ -266,13 +279,14 @@ describe('putting an item on an agenda', () => {
 
   it('moves the item, updates the agendas and offers to open the agenda', async () => {
     const onNavigate = vi.fn();
-    const onAgendasChanged = vi.fn();
     routes[`POST ${assign}`] = () => { items = items.slice(1); return items; };
-    await open({ onNavigate, onAgendasChanged });
+    await open({ onNavigate });
+    const agendasAsked = () => apiCalls(mockApi, 'GET', '/api/agendas?limit=500&offset=0').length;
+    expect(agendasAsked()).toBe(1);
     assignTo('move:7');
     await waitFor(() => expect(titles()).toEqual(['Approve minutes', 'Budget hearing']));
     expect(sentBodies(mockApi, 'POST', assign)).toEqual([{ target_agenda_id: 7, copy: false }]);
-    await waitFor(() => expect(onAgendasChanged).toHaveBeenCalled());
+    await waitFor(() => expect(agendasAsked()).toBe(2));
     fireEvent.click(button('Open'));
     expect(onNavigate).toHaveBeenCalledWith('#agendas/7');
   });
@@ -320,7 +334,7 @@ describe('documents of a backlog item', () => {
     const files = [new File(['x'], 'bad.exe'), new File(['x'], 'good.txt')];
     fireEvent.drop(card('Budget hearing'), { dataTransfer: { files, types: ['Files'] } });
     expect(await screen.findByRole('link', { name: 'Download good.txt (opens in new tab)' })).toBeInTheDocument();
-    expect(screen.getByRole('alert')).toHaveTextContent('Not uploaded: "bad.exe": Type not allowed');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not uploaded: "bad.exe": Type not allowed');
     expect(uploaded()).toEqual(['bad.exe', 'good.txt']);
   });
 
@@ -336,15 +350,19 @@ describe('documents of a backlog item', () => {
 
 describe('creating a todo from an agenda item', () => {
   const context = { title: 'Follow up: Bridge', body: 'Planning Board', agendaId: 7, itemId: 70 };
+  /** The page that the dialog was opened from. */
+  const AgendaOnScreen = () => { useApi('/api/agendas/7'); return null; };
   const openModal = () => {
-    const props = { onClose: vi.fn(), onCreated: vi.fn() };
+    const props = { onClose: vi.fn() };
     render(<ToastProvider><CreateTodoModal context={context} bodies={['Planning Board']} {...props} /></ToastProvider>);
     fill('Description / Notes', 'Call the engineer');
     return props;
   };
 
   it('starts from the item and links the todo to it', async () => {
-    const { onClose, onCreated } = openModal();
+    render(<AgendaOnScreen />);
+    await act(async () => {}); // the agenda is here
+    const { onClose } = openModal();
     expect(screen.getByLabelText('Title (required)')).toHaveValue('Follow up: Bridge');
     fill('Assigned To (optional)', 'Pat');
     fill('Due / Pop-Up Date', '2030-08-01');
@@ -352,7 +370,7 @@ describe('creating a todo from an agenda item', () => {
     fill('Month', '8');
     fireEvent.click(button('Create Todo'));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
-    expect(onCreated).toHaveBeenCalled();
+    await waitFor(() => expect(apiCalls(mockApi, 'GET', '/api/agendas/7')).toHaveLength(2));
     expect(sentBodies(mockApi, 'POST', BACKLOG)).toEqual([{
       title: 'Follow up: Bridge', description: 'Call the engineer', assigned_to: 'Pat', target_body: 'Planning Board',
       target_date: '2030-08-01', recurrence: 'first_agenda_month', recurrence_month: 8, source_agenda_id: 7, source_item_id: 70,
@@ -368,10 +386,11 @@ describe('creating a todo from an agenda item', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('sends nothing when cancelled', () => {
+  it('asks before what was typed is lost, and sends nothing when cancelled', async () => {
     const { onClose } = openModal();
     fireEvent.click(button('Cancel'));
-    expect(onClose).toHaveBeenCalled();
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
     expect(mockApi).not.toHaveBeenCalled();
   });
 });

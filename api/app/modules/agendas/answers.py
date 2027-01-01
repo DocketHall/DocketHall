@@ -22,7 +22,8 @@ from __future__ import annotations
 
 from datetime import date
 
-from ...answers import PublicAnswer
+from ...answers import LEFT_OUT, PublicAnswer
+from .values import AgendaCommentStatus, MediaType, MinutesStatus, SpeakerStance, SpeakerStatus
 
 
 class PublicAgendaSummaryOut(PublicAnswer):
@@ -33,11 +34,11 @@ class PublicAgendaSummaryOut(PublicAnswer):
     meeting_time: str
     status: str
     finalized_at: str | None
-    created_at: str | None
-    updated_at: str | None
+    created_at: str
+    updated_at: str
     media_url: str
-    media_type: str
-    minutes_status: str
+    media_type: MediaType
+    minutes_status: MinutesStatus
     amended_at: str | None
     cancelled_at: str | None
     item_count: int
@@ -73,7 +74,7 @@ class PublicAgendaCommentOut(PublicAnswer):
     item_title: str
     author_name: str
     body: str
-    created_at: str | None
+    created_at: str
 
 
 class PublicAgendaOut(PublicAnswer):
@@ -83,12 +84,12 @@ class PublicAgendaOut(PublicAnswer):
     meeting_date: str | None
     meeting_time: str
     media_url: str
-    media_type: str
+    media_type: MediaType
     media_transcript: str
     has_transcript: bool
     has_captions: bool
     has_uploaded_packet: bool = False
-    minutes_status: str
+    minutes_status: MinutesStatus
     items: list[PublicAgendaItemOut]
     public_comments: list[PublicAgendaCommentOut]
     comments_open: bool
@@ -101,11 +102,12 @@ class PublicAgendaOut(PublicAnswer):
 class SubmittedCommentOut(PublicAnswer):
     id: int
     agenda_item_id: int | None
+    item_position: int | None
     item_title: str
     author_name: str
     body: str
-    created_at: str | None
-    status: str
+    created_at: str
+    status: AgendaCommentStatus
 
 
 class PublicSpeakerOut(PublicAnswer):
@@ -116,16 +118,16 @@ class PublicSpeakerOut(PublicAnswer):
     agenda_item_id: int | None
     speaker_name: str
     organization: str
-    stance: str
+    stance: SpeakerStance
     queue_order: int
     queue_place: int | None
-    status: str
+    status: SpeakerStatus
     speaking_seconds: int
-    created_at: str | None
+    created_at: str
     item_title: str
     item_position: int | None
     # Only in the answer to the person who has just signed up: it takes the sign-up back.
-    cancel_token: str | None = None
+    cancel_token: str = LEFT_OUT
     receipt_held_back: bool = False
 
 
@@ -136,8 +138,8 @@ class VoteTallyOut(PublicAnswer):
 
 
 class RollCallVoteOut(PublicAnswer):
-    member: str | None = None
-    vote: str | None = None
+    member: str
+    vote: str
 
 
 class LiveBoardItemOut(PublicAnswer):

@@ -16,12 +16,8 @@
  */
 
 import React, { lazy } from 'react';
-import type { UserPayload } from '../../core/types.js';
-
-interface SitePage {
-  me?: UserPayload | null;
-  publicFeatures?: Record<string, Record<string, boolean>>;
-}
+import type { SitePage, SitePart } from '../../core/siteParts.js';
+import type { Features } from '../../core/features.js';
 
 const PayBillsPublicTab = lazy(() => import('../../public/PayBillsPublicTab.jsx'));
 
@@ -54,7 +50,7 @@ export default {
       paysBills: true,
       opensAlways: true,
       heading: 'Pay or Contest Citation',
-      wording: (features?: Record<string, Record<string, boolean> | undefined>) => (features?.citations?.online_contest === false ? {
+      wording: (features: Features) => (features?.citations?.online_contest === false ? {
         label: 'Pay Citation',
         heading: 'Pay Citation',
         description: 'Look up a parking or municipal code citation to pay online.',
@@ -64,6 +60,6 @@ export default {
     },
   ],
   footer: [
-    { column: 'Payments', order: 20, label: (features: Record<string, Record<string, boolean> | undefined>) => (features.citations?.online_contest === false ? 'Pay Citation' : 'Pay / Contest Citation'), tab: 'citations' },
+    { column: 'Payments', order: 20, label: (features: Features) => (features.citations?.online_contest === false ? 'Pay Citation' : 'Pay / Contest Citation'), tab: 'citations' },
   ],
-};
+} satisfies SitePart;

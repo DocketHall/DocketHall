@@ -15,18 +15,32 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
+import React, { useState } from 'react';
+import { downloadOffsiteSnapshot } from '../../core/api.js';
 import BusyButton from '../../core/BusyButton.jsx';
 import DataTable from '../../core/DataTable.jsx';
+import { useToast } from '../../core/toast.jsx';
 import type { Snapshot } from './types.js';
 
 interface SnapshotsTableProps {
   snapshots: Snapshot[];
-  downloadingKey: string;
-  downloadSnapshot: (objectKey: string) => void;
 }
 
-export default function SnapshotsTable({ snapshots, downloadingKey, downloadSnapshot }: SnapshotsTableProps) {
+export default function SnapshotsTable({ snapshots }: SnapshotsTableProps) {
+  const showToast = useToast();
+  const [downloadingKey, setDownloadingKey] = useState('');
+
+  const downloadSnapshot = async (objectKey: string) => {
+    setDownloadingKey(objectKey);
+    try {
+      await downloadOffsiteSnapshot(objectKey, showToast);
+    } catch (err) {
+      showToast((err as Error).message || 'Download failed', 'error');
+    } finally {
+      setDownloadingKey('');
+    }
+  };
+
   if (snapshots.length === 0) return null;
   return (
   <div className="gap-above">

@@ -47,7 +47,7 @@ RULES = [
      "update_permit_status schedule_inspection list_permits get_permit_details read_permit_document list_inspections "
      "update_inspection add_permit_fee send_permit_message list_parcels create_parcel"),
     ([("permits", ["permits.manage", "permits.submit"])], "create_permit"),
-    ([("licensing", ["licensing.manage"]), PERMITS],
+    ([("permits", ["licensing.manage"]), PERMITS],
      "add_contractor_license list_contractor_licenses list_compliance_programs update_contractor_license "
      "create_compliance_program record_compliance_inspection"),
     ([("communications", ["notices.manage"])], "create_notice list_notices update_notice"),

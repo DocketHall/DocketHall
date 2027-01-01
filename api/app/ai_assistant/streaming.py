@@ -24,10 +24,10 @@ from collections import Counter
 from collections.abc import AsyncIterator, Callable
 from concurrent.futures import ThreadPoolExecutor
 
-from fastapi import HTTPException
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import StreamingResponse
 
+from ..refusals import Refusal, TooMany
 from ..tenancy import get_current_tenant_schema, get_current_tenant_slug, tenant_context
 from .conversation import run_command
 from .providers import asked_from
@@ -108,7 +108,7 @@ def _converse(events: _Events, city: tuple[str, str], asked: tuple, *, public_mo
         with tenant_context(*city):
             answer = run_command(*asked, public_mode=public_mode, on_event=events.send, cancel_event=events.reader_left)
         events.send("done", answer)
-    except HTTPException as exc:
+    except Refusal as exc:
         # The full message names the city's spending limit, which is for staff.
         detail = PUBLIC_BUSY if public_mode and exc.status_code == 429 else exc.detail
         events.send("error", {"detail": detail, "status_code": exc.status_code})
@@ -123,7 +123,7 @@ def stream_answer(
     """The answer as it is written. ``address`` is where a resident's question came from; see ``ADDRESS_BUDGET_SHARE``."""
     give_back = (PUBLIC_PLACES if public_mode else STAFF_PLACES).take()
     if not give_back:
-        raise HTTPException(status_code=429, detail="Too many concurrent AI streams. Please try again shortly.")
+        raise TooMany("Too many concurrent AI streams. Please try again shortly.")
 
     events = _Events()
     city = (get_current_tenant_slug(), get_current_tenant_schema())

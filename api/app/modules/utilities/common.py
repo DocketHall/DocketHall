@@ -19,7 +19,7 @@ from decimal import Decimal
 
 from fastapi import Depends
 
-from ...dates import day_text
+from ...values.dates import day_text
 from ...auth.sessions import require_permission
 
 
@@ -27,10 +27,10 @@ _SETTINGS_COLS = (
     "utility_name, utility_address_line1, utility_address_line2, "
     "billing_phone, water_emergency_phone, sewer_emergency_phone, "
     "payable_to, remit_to_name, remit_to_address_line1, remit_to_address_line2, "
-    "promo_notice, late_fee_mode, late_penalty_pct, late_fee_flat, late_fee_grace_days, "
-    "tax_cert_min_balance, tax_cert_cutoff_month, tax_cert_admin_fee, tax_cert_county_name, "
-    "water_rate_per_unit, water_unit_divisor, water_min_charge, water_tiers, "
-    "sewer_rate_per_unit, sewer_unit_divisor, sewer_min_charge, fixed_charges, gl_account_code, outside_rates, "
+    "promo_notice, late_fee_mode, late_penalty_pct, late_fee_flat_cents, late_fee_grace_days, "
+    "tax_cert_min_balance_cents, tax_cert_cutoff_month, tax_cert_admin_fee_cents, tax_cert_county_name, "
+    "water_rate_per_unit, water_unit_divisor, water_min_charge_cents, water_tiers, "
+    "sewer_rate_per_unit, sewer_unit_divisor, sewer_min_charge_cents, fixed_charges, gl_account_code, outside_rates, "
     "water_zero_ok, sewer_zero_ok"
 )
 
@@ -39,7 +39,7 @@ _ACCOUNT_COLS = (
     "id, account_number, customer_name, customer_email, "
     "mailing_address_line1, mailing_address_line2, mailing_city, mailing_state, mailing_zip, paperless_only, "
     "service_address, billing_cycle, meter_id, last_read_date, last_read_value, "
-    "previous_balance, gl_account_code, notes, "
+    "previous_balance_cents, gl_account_code, notes, "
     "status, parcel_id, opened_at, closed_at, transferred_from_account_id, "
     "tax_certified_year, tax_certified_at, created_at, updated_at, outside_city"
 )
@@ -62,6 +62,7 @@ def require_utilities_staff(user: dict = Depends(require_permission("utilities.m
 
 
 def row_to_settings(r) -> dict:
+    """The settings as the form shows them: amounts and rates in dollars."""
     return {
         "utility_name": r["utility_name"] or "",
         "utility_address_line1": r["utility_address_line1"] or "",
@@ -76,19 +77,19 @@ def row_to_settings(r) -> dict:
         "promo_notice": r["promo_notice"] or "",
         "late_fee_mode": r["late_fee_mode"],
         "late_penalty_pct": float(r["late_penalty_pct"] or 0),
-        "late_fee_flat": float(r["late_fee_flat"] or 0),
+        "late_fee_flat": r["late_fee_flat_cents"] / 100,
         "late_fee_grace_days": int(r["late_fee_grace_days"] or 0),
-        "tax_cert_min_balance": float(r["tax_cert_min_balance"] or 0),
+        "tax_cert_min_balance": r["tax_cert_min_balance_cents"] / 100,
         "tax_cert_cutoff_month": int(r["tax_cert_cutoff_month"] or 11),
-        "tax_cert_admin_fee": float(r["tax_cert_admin_fee"] or 0),
+        "tax_cert_admin_fee": r["tax_cert_admin_fee_cents"] / 100,
         "tax_cert_county_name": r["tax_cert_county_name"] or "",
         "water_rate_per_unit": float(r["water_rate_per_unit"] or 0),
         "water_unit_divisor": float(r["water_unit_divisor"] or 1000),
-        "water_min_charge": float(r["water_min_charge"] or 0),
+        "water_min_charge": r["water_min_charge_cents"] / 100,
         "water_tiers": r["water_tiers"] if isinstance(r["water_tiers"], list) else [],
         "sewer_rate_per_unit": float(r["sewer_rate_per_unit"] or 0),
         "sewer_unit_divisor": float(r["sewer_unit_divisor"] or 1000),
-        "sewer_min_charge": float(r["sewer_min_charge"] or 0),
+        "sewer_min_charge": r["sewer_min_charge_cents"] / 100,
         "fixed_charges": r["fixed_charges"] if isinstance(r["fixed_charges"], list) else [],
         "gl_account_code": r["gl_account_code"] or "4000-UTIL",
         "outside_rates": r["outside_rates"],
@@ -114,7 +115,8 @@ def row_to_account(r) -> dict:
         "meter_id": r["meter_id"],
         "last_read_date": day_text(r["last_read_date"]),
         "last_read_value": float(r["last_read_value"] or 0),
-        "previous_balance": float(r["previous_balance"] or 0),
+        "previous_balance": r["previous_balance_cents"] / 100,
+        "previous_balance_cents": r["previous_balance_cents"],
         "gl_account_code": r["gl_account_code"],
         "notes": r["notes"],
         "status": r["status"] or "active",

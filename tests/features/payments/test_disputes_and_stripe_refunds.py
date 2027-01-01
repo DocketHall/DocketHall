@@ -18,9 +18,9 @@
 import urllib.parse
 
 import pytest
-from fastapi import HTTPException
 
-from app import stripe_api
+from app.payments import stripe_api
+from app.refusals import OutsideFailure
 from tests.support.payments import clerk, deliver, event, make_bill, make_permit, ok, sql
 from tests.support.questions import agree
 
@@ -37,7 +37,7 @@ class Stripe:
     def request(self, method, path, _key, **_kwargs):
         assert method == "GET"
         if self.down:
-            raise HTTPException(status_code=502, detail="Could not reach Stripe")
+            raise OutsideFailure("Could not reach Stripe")
         url = urllib.parse.urlsplit(path)
         assert urllib.parse.parse_qs(url.query)["payment_intent"] == [INTENT]
         return {"data": {"/v1/checkout/sessions": self.sessions, "/v1/refunds": self.refunds}[url.path]}

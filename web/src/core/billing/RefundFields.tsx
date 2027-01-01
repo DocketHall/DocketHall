@@ -16,18 +16,31 @@
  */
 
 import React from 'react';
-import type { PaymentState } from '../componentTypes.js';
+import { useWatch } from 'react-hook-form';
+import { amountToCents } from '../billPayments.js';
+import type { BillRecord } from '../componentTypes.js';
+import type { AppForm } from '../form.js';
 
-export default function RefundFields({ payment }: { payment: PaymentState }) {
-  const { refundReason, setRefundReason, cancelDebt, setCancelDebt, isFullRefund, paymentBill } = payment;
-  const waived = paymentBill?.payment_status === 'waived';
+export const paidCents = (bill: BillRecord) => amountToCents(bill.amount_paid) || amountToCents(bill.amount_due);
+
+export const isFullRefund = (bill: BillRecord, amount: string) => amountToCents(amount) >= paidCents(bill);
+
+interface RefundFieldsProps {
+  form: AppForm<{ amount: string; method: string; reference: string; reason: string; cancel_debt: boolean }>;
+  bill: BillRecord;
+}
+
+export default function RefundFields({ form, bill }: RefundFieldsProps) {
+  const [amount, cancelDebt] = useWatch({ control: form.control, name: ['amount', 'cancel_debt'] });
+  const full = isFullRefund(bill, amount);
+  const waived = bill.payment_status === 'waived';
   return (
     <div className="field">
       <label htmlFor="pay-modal-reason">Refund Reason (optional)</label>
-      <input id="pay-modal-reason" value={refundReason} onChange={(e) => setRefundReason(e.target.value)} placeholder="e.g. Overpayment / Returned check" />
+      <input id="pay-modal-reason" {...form.register('reason')} placeholder="e.g. Overpayment / Returned check" />
       {!waived && (
         <label className="check-option gap-above-sm">
-          <input type="checkbox" checked={cancelDebt && isFullRefund} disabled={!isFullRefund} onChange={(e) => setCancelDebt(e.target.checked)} />
+          <input type="checkbox" checked={cancelDebt && full} disabled={!full} onChange={(e) => form.set('cancel_debt', e.target.checked)} />
           Also cancel this bill (nothing more is owed)
         </label>
       )}

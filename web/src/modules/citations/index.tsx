@@ -17,6 +17,7 @@
 
 import React from 'react';
 import BillingManagePage from '../../core/BillingManagePage.jsx';
+import { useTab } from '../../core/address.js';
 import CitationsContestsTab from './CitationsContestsTab.jsx';
 
 const CITATION_VIEW_META: Record<string, { title: string; subtitle: string }> = {
@@ -38,17 +39,19 @@ const CITATION_VIEW_META: Record<string, { title: string; subtitle: string }> = 
   },
 };
 
-function CitationsManageWrapper({ initialTab = 'ledger' }: { initialTab?: string }) {
-  if (initialTab === 'contests') {
+const VIEWS = [...Object.keys(CITATION_VIEW_META), 'contests'];
+
+function CitationsManageWrapper() {
+  const [tab] = useTab('citations-manage', VIEWS);
+  if (tab === 'contests') {
     return <CitationsContestsTab />;
   }
-  const meta = CITATION_VIEW_META[initialTab] || CITATION_VIEW_META.ledger;
+  const meta = CITATION_VIEW_META[tab];
   return (
     <BillingManagePage
       fixedBillType="citation"
       pageTitle={meta.title}
       pageSubtitle={meta.subtitle}
-      initialTab={initialTab}
       sectionKey="citations-manage"
       hideTabs
     />
@@ -60,17 +63,7 @@ const citationsModule = {
   advancedSections: ['citations-manage/tools', 'citations-manage/reconciliation'],
   prefNavItems: [],
   routes: [
-    {
-      match: (hash: string) => {
-        if (hash === 'citations-manage') return { initialTab: 'ledger' };
-        if (hash.startsWith('citations-manage/')) {
-          return { initialTab: hash.slice('citations-manage/'.length) };
-        }
-        return null;
-      },
-      permission: 'citations.manage',
-      component: CitationsManageWrapper,
-    },
+    { path: 'citations-manage/:tab?', permission: 'citations.manage', component: CitationsManageWrapper },
   ],
 };
 

@@ -15,11 +15,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useState } from 'react';
-import { notNeeded } from '../../../core/notNeeded.js';
-import { api } from '../../../core/api.js';
+import { useSettled } from '../../../core/loaded.js';
+import { useApi } from '../../../core/useApi.js';
 import { projectValueProblem } from '../permitFees.js';
 import type { PermitUse } from '../detailTypes.js';
+import type { UsePriceOut } from '../../../core/apiTypes/index.js';
 
 const WAIT_MS = 400;
 
@@ -27,19 +27,9 @@ const WAIT_MS = 400;
 export function usePriceForValue(use: PermitUse | null | undefined, value: string) {
   const typed = value.trim();
   const url = use?.asks_value && typed && !projectValueProblem(typed)
-    ? `/api/permits/uses/${use.id}/price?estimated_value=${encodeURIComponent(typed)}` : '';
-  const [priced, setPriced] = useState({ url: '', text: '' });
-
-  useEffect(() => {
-    if (!url) return undefined;
-    let current = true;
-    const timer = setTimeout(() => {
-      api<{ fee_text: string }>(url)
-        .then((res) => { if (current) setPriced({ url, text: res.fee_text }); })
-        .catch(notNeeded('the summary keeps the general wording, and the fee is worked out when the application is sent'));
-    }, WAIT_MS);
-    return () => { current = false; clearTimeout(timer); };
-  }, [url]);
-
-  return url && priced.url === url ? priced.text : '';
+    ? `/api/permits/uses/${use.id}/price?estimated_value=${encodeURIComponent(typed)}` : null;
+  const settled = useSettled(url, WAIT_MS);
+  // Without an answer the summary keeps the general wording, and the fee is worked out when the application is sent.
+  const { data } = useApi<UsePriceOut>(url === settled ? url : null);
+  return data?.fee_text ?? '';
 }

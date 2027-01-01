@@ -25,9 +25,9 @@ import uuid
 import pytest
 from app import ai_assistant
 from app.ai_assistant import confirmations, conversation, providers
-from app.ask_first import AskFirst
+from app.saving.ask_first import AskFirst
 from app.db import pool
-from app.modules.permits import ai_reviews
+from app.modules.permits.review import ai_reviews
 
 from tests.support.assistant import agreed
 from tests.support.days import day
@@ -152,22 +152,22 @@ def test_a_stream_the_reader_leaves_is_charged_once(charges, monkeypatch, model)
 
 @pytest.mark.parametrize("model", [GEMINI, MUSE])
 def test_a_provider_failure_is_charged_once(charges, monkeypatch, model):
-    from fastapi import HTTPException
+    from app.refusals import Refusal
 
     _provider(monkeypatch, _Response([_text(model, "a")], fail=True))
-    with pytest.raises(HTTPException):
+    with pytest.raises(Refusal):
         list(_stream(model))
     _provider(monkeypatch, TimeoutError("slow"))
-    with pytest.raises(HTTPException):
+    with pytest.raises(Refusal):
         providers.call_gemini("key", model, {"contents": []}, enforce_budget=False)
     assert charges == [providers._estimate_reserve_usd(model)] * 2
 
 
 def test_a_request_the_provider_refused_costs_nothing(charges, monkeypatch):
-    from fastapi import HTTPException
+    from app.refusals import Refusal
 
     _provider(monkeypatch, urllib.error.HTTPError("https://x", 403, "no", {}, io.BytesIO(b"{}")))
-    with pytest.raises(HTTPException):
+    with pytest.raises(Refusal):
         list(_stream(GEMINI))
     assert charges == []
 

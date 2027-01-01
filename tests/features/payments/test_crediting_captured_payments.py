@@ -19,7 +19,7 @@ import uuid
 
 import pytest
 
-from tests.support.payments import held, make_bill, make_reservation, ok, sql, uid
+from tests.support.payments import held, make_account, make_bill, make_reservation, ok, sql
 from tests.support.questions import agree
 
 
@@ -89,7 +89,7 @@ def test_part_of_a_bill_is_recorded_as_a_transaction(admin_client):
 
 
 def test_paying_a_rolled_over_statement_credits_the_one_that_carries_it(admin_client):
-    account = f"ACCT-{uid()}"
+    account = make_account(admin_client)["account_number"]
     old, new = (make_bill(admin_client, bill_type="utility", account_number=account, due_date="2099-01-01")
                 for _ in range(2))
     sql("UPDATE municipal_bills SET payment_status = 'rolled_over' WHERE id = %s", old["id"])
@@ -108,7 +108,7 @@ def test_the_audit_log_names_another_bill_only_when_there_was_one(admin_client):
 
 
 def test_money_for_a_rolled_over_statement_never_goes_to_an_older_bill(admin_client):
-    account, session = f"ACCT-{uid()}", _session()
+    account, session = make_account(admin_client)["account_number"], _session()
     older, rolled_over, newest = (make_bill(admin_client, bill_type="utility", account_number=account) for _ in range(3))
     for bill, status in ((older, "unpaid"), (rolled_over, "rolled_over"), (newest, "paid")):
         sql("UPDATE municipal_bills SET payment_status = %s WHERE id = %s", status, bill["id"])
@@ -125,7 +125,7 @@ def test_money_for_something_no_longer_on_file_is_held(admin_client):
 
 
 def test_money_for_a_rolled_over_statement_skips_a_newer_one_that_is_settled(admin_client):
-    account = f"ACCT-{uid()}"
+    account = make_account(admin_client)["account_number"]
     rolled_over, owed, settled = (make_bill(admin_client, bill_type="utility", account_number=account) for _ in range(3))
     for bill, status in ((rolled_over, "rolled_over"), (settled, "paid")):
         sql("UPDATE municipal_bills SET payment_status = %s WHERE id = %s", status, bill["id"])

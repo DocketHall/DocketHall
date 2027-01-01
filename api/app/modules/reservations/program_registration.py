@@ -19,19 +19,20 @@ from __future__ import annotations
 from dataclasses import dataclass
 import secrets
 
-from fastapi import HTTPException, Request
+from fastapi import Request
 
-from ... import webhooks
+from ...messages import webhooks
 from ...auth.roles import has_permission
 from ...auth.sessions import current_user
-from ...civic_time import city_today
+from ...refusals import Conflict, NotFound, Refusal, TooMany
+from ...values.civic_time import city_today
 from ...db import pool
-from ...field_errors import REQUIRED, field_error, require_contact
-from ...lookup_guard import NumberGuard
-from ...payable import is_verified_owner
-from ...public_limits import visitor_key
-from ...rows import Conn, Row
-from ...words import in_sentence
+from ...values.field_errors import REQUIRED, field_error, require_contact
+from ...limits.lookup_guard import NumberGuard
+from ...registry.payable import is_verified_owner
+from ...limits.public_limits import visitor_key
+from ...db.rows import Conn, Row
+from ...text.words import in_sentence
 from . import program_queries as queries
 from .booking_fees import Price, place_fee, program_price
 from .program_mail import email_promotions, email_registrant, tell_staff
@@ -113,32 +114,30 @@ def _clean_request(body: PublicProgramRegisterIn) -> dict:
 def _lock_open_program(conn: Conn, program_id: int) -> Row:
     program = queries.lock_program(conn, program_id)
     if not program or not program["is_public"]:
-        raise HTTPException(status_code=404, detail="Program not found")
+        raise NotFound("Program not found")
     if program["status"] != "open":
-        raise HTTPException(status_code=400, detail=f"Registration is currently {in_sentence('program_status', program['status'])} for this program")
+        raise Refusal(f"Registration is currently {in_sentence('program_status', program['status'])} for this program")
     if program["end_date"] and program["end_date"] < city_today(conn):
-        raise HTTPException(status_code=400, detail="This program has ended")
+        raise Refusal("This program has ended")
     if program["registration_deadline"] and program["registration_deadline"] < city_today(conn):
-        raise HTTPException(status_code=400, detail="Registration deadline has passed")
+        raise Refusal("Registration deadline has passed")
     return program
 
 
 def _refuse_too_many(conn: Conn, program: Row, typed: dict, client_key: str) -> None:
     program_id, capacity = program["id"], program["capacity"]
     if queries.count_for_contact(conn, program_id, typed["contact_email"], typed["contact_phone"]) >= MAX_PER_CONTACT:
-        raise HTTPException(status_code=429, detail="Maximum registrations reached for this contact on this program")
+        raise TooMany("Maximum registrations reached for this contact on this program")
     if client_key and queries.count_unconfirmed_from_client(conn, program_id, client_key) >= MAX_UNCONFIRMED_PER_CLIENT:
-        raise HTTPException(
-            status_code=429,
-            detail="Many registrations from your internet connection are waiting to be confirmed. Open the links we emailed, sign in, or contact city hall.",
+        raise TooMany(
+            "Many registrations from your internet connection are waiting to be confirmed. Open the links we emailed, sign in, or contact city hall.",
         )
     if not client_key or not capacity:
         return
     # Confirmed ones count too, or one person with many mailboxes could take every free place.
     if queries.count_from_client(conn, program_id, client_key) >= max(MAX_UNCONFIRMED_PER_CLIENT, capacity // 2):
-        raise HTTPException(
-            status_code=429,
-            detail="Many places in this program were taken from your internet connection. Sign in, or contact city hall to register.",
+        raise TooMany(
+            "Many places in this program were taken from your internet connection. Sign in, or contact city hall to register.",
         )
     # Nobody can check a phone number here, so made-up ones must not fill a program for a week.
     if not typed["contact_email"] and queries.count_with_phone_only(conn, program_id) >= max(1, capacity // 2):
@@ -154,13 +153,13 @@ def _status_for_newcomer(conn: Conn, program: Row) -> str:
     enrolled = queries.count_registrations(conn, program["id"], "confirmed")
     if not capacity:
         if enrolled >= MAX_WITHOUT_CAPACITY:
-            raise HTTPException(status_code=409, detail="Program registration cap reached")
+            raise Conflict("Program registration cap reached")
         return "confirmed"
     waiting = queries.count_registrations(conn, program["id"], "waitlisted")
     if enrolled < capacity and not waiting:
         return "confirmed"
     if waiting >= max(50, capacity * 2):
-        raise HTTPException(status_code=409, detail="Program waitlist is full")
+        raise Conflict("Program waitlist is full")
     return "waitlisted"
 
 
@@ -216,7 +215,7 @@ def register(program_id: int, body: PublicProgramRegisterIn, request: Request) -
         # Saying so to anyone else would tell them who is enrolled. They get a hold like any other, the
         # email says they are already registered, and its link does not keep a second spot.
         if duplicate and sender.verified:
-            raise HTTPException(status_code=409, detail=_ALREADY_REGISTERED)
+            raise Conflict(_ALREADY_REGISTERED)
         row = _save(conn, program_id, typed, place, sender)
         email_promotions(conn, promoted, program)
         webhooks.dispatch_webhook_event("program.registered", {
@@ -243,12 +242,12 @@ def confirm(program_id: int, token: str) -> dict:
     with pool.connection() as conn, conn.transaction():
         program = queries.lock_program(conn, program_id)
         if program and program["status"] == "cancelled":
-            raise HTTPException(status_code=400, detail="This program was cancelled")
+            raise Refusal("This program was cancelled")
         if queries.has_kept_another_place(conn, program_id, token_hash):
-            raise HTTPException(status_code=409, detail=_ALREADY_REGISTERED)
+            raise Conflict(_ALREADY_REGISTERED)
         row = queries.confirm_by_token(conn, program_id, token_hash, days_to_pay=HOLD_DAYS)
     if not row:
-        raise HTTPException(status_code=404, detail="This confirmation link has expired. Register again, or contact the city.")
+        raise NotFound("This confirmation link has expired. Register again, or contact the city.")
     return {
         "id": row["id"], "registration_number": row["registration_number"], "program_id": program_id,
         "status": row["status"], "program_title": row["title"], "hold_expires_at": hold_until(row),
@@ -266,7 +265,7 @@ def look_up(typed: str, request: Request) -> dict:
     """A registration by its number, without names, contacts or notes."""
     row = _NUMBERS.find(typed, request, _read)
     if not row:
-        raise HTTPException(status_code=404, detail="Registration not found")
+        raise NotFound("Registration not found")
     cancelled = row["program_status"] == "cancelled"
     return {
         "id": row["id"],

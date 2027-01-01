@@ -17,7 +17,7 @@
 
 
 import pytest
-from app.dates import in_words
+from app.values.dates import in_words
 
 from tests.support.clock import set_clock
 from tests.support.complaints import attach, file_complaint, stored

@@ -18,8 +18,8 @@
 import json
 
 import pytest
-from app import stripe_api
-from app import money
+from app.payments import stripe_api
+from app.values import money
 
 from tests.support.paths import REPO
 from tests.support.payments import make_reservation, ok, sql, uid

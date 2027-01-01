@@ -21,18 +21,18 @@ import json
 import logging
 from datetime import datetime
 
-from fastapi import HTTPException
 
-from ...dates import day_text
+from ...refusals import Conflict, Refusal
+from ...values.dates import day_text
 from ... import db, registry, storage
-from ...civic_time import city_timezone
+from ...values.civic_time import city_timezone
 from ...db import pool
-from ...money import format_cents
-from ...offers import MeetingItem, MeetingItems
+from ...values.money import format_cents
+from ...registry.offers import MeetingItem, MeetingItems
 from ...registry import is_feature_enabled
-from ...rows import Conn, Row
-from ...tool_call import ToolCall, ToolResult
-from ...tool_helpers import (
+from ...db.rows import Conn, Row
+from ...registry.tool_call import ToolCall, ToolResult
+from ...registry.tool_helpers import (
     cents_arg,
     INSPECTION_RESULT_ALIASES,
     date_arg,
@@ -41,12 +41,12 @@ from ...tool_helpers import (
     sent_args,
     text_arg,
 )
-from ...untrusted_text import wrap_untrusted
+from ...text.untrusted_text import wrap_untrusted
 from . import queries
-from .visit_rules import state_words
-from .applications import apply_for_permit
-from .fee_ledger import record_fee_entry
-from .inspections import edit_inspection, schedule_inspection
+from .inspections.visit_rules import state_words
+from .applications.applying import apply_for_permit
+from .fees.ledger import record_fee_entry
+from .inspections.visits import edit_inspection, schedule_inspection
 from .related_records import documents_by_permit
 from .messages import add_permit_message
 from .models import (
@@ -58,12 +58,12 @@ from .models import (
     PermitMessageIn,
     PermitPatchIn,
 )
-from .parcels import add_parcel
-from .public_hearing import agenda_text, permit_for_agenda, record_agenda_push
+from .parcels.records import add_parcel
+from .review.public_hearing import agenda_text, permit_for_agenda, record_agenda_push
 from .edits import edit_permit
 from .schema import INSPECTION_RESULTS
-from .sold_permits import refuse_if_sold_by_module
-from ...words import in_sentence
+from .status.sold_permits import refuse_if_sold_by_module
+from ...text.words import in_sentence
 
 logger = logging.getLogger(__name__)
 
@@ -135,7 +135,7 @@ def list_permits_tool(call: ToolCall) -> ToolResult:
     st_f = str(args.get("status") or "").strip().lower()
     rows = queries.search_permits(conn, q, st_f, limit=12, oldest_first=bool(args.get("oldest_first")))
     return (
-        {"ok": True, "permits": [{"permit_number": r["permit_number"], "type": r["permit_type_name"], "use": r["permit_use_name"], "address": wrap_untrusted(r["property_address"]), "status": r["status"], "fee": r["fee_amount"], "submitted_on": _day(conn, r["submitted_at"])} for r in rows]},
+        {"ok": True, "permits": [{"permit_number": r["permit_number"], "type": r["permit_type_name"], "use": r["permit_use_name"], "address": wrap_untrusted(r["property_address"]), "status": r["status"], "fee": format_cents(r["fee_amount_cents"]), "submitted_on": _day(conn, r["submitted_at"])} for r in rows]},
         None,
     )
 
@@ -161,10 +161,10 @@ def get_permit_details_tool(call: ToolCall) -> ToolResult:
                 "property_address": wrap_untrusted(row["property_address"]),
                 "parcel_id": wrap_untrusted(row["parcel_id"]),
                 "project_description": wrap_untrusted(row["project_description"]),
-                "estimated_value": wrap_untrusted(row["estimated_value"]),
+                "estimated_value": format_cents(row["estimated_value_cents"]),
                 "status": row["status"],
                 "submitted_on": _day(conn, row["submitted_at"]),
-                "fee_amount": row["fee_amount"],
+                "fee_amount": format_cents(row["fee_amount_cents"]),
                 "payment_status": row["payment_status"],
                 "review_notes": row["review_notes"],
                 "custom_data": wrap_untrusted(json.dumps(row["custom_data"] or {})),
@@ -243,7 +243,7 @@ def find_permit(pnum: str) -> Row | None:
 
 def _refuse_draft(permit: Row) -> None:
     if permit["status"] == "draft":
-        raise HTTPException(status_code=409, detail=f"{permit['permit_number']} is a draft that the applicant has not submitted yet")
+        raise Conflict(f"{permit['permit_number']} is a draft that the applicant has not submitted yet")
 
 
 def check_submitted(args: dict, _planned: list[dict]) -> dict:
@@ -258,9 +258,8 @@ def check_status_change(args: dict, planned: list[dict]) -> dict:
     check_submitted(args, planned)
     permit = find_permit(text_arg(args, "permit_number"))
     if text_arg(args, "status").lower() == "revoked" or (permit and permit["status"] == "revoked"):
-        raise HTTPException(
-            status_code=409,
-            detail="A permit is revoked or reinstated on its page, with a written reason. The assistant cannot do either.",
+        raise Conflict(
+            "A permit is revoked or reinstated on its page, with a written reason. The assistant cannot do either.",
         )
     return args
 
@@ -315,9 +314,8 @@ def find_permit_choice(args: dict) -> tuple[Row, Row]:
         types = conn.execute("SELECT id, name FROM permit_types WHERE is_active = TRUE ORDER BY sort_order, id").fetchall()
         ptype = next((t for t in types if t["name"].strip().lower() == type_name.lower()), None)
         if not ptype:
-            raise HTTPException(
-                status_code=400,
-                detail=f"Permit type '{type_name}' not found. Available types: {', '.join(t['name'] for t in types) or 'none'}",
+            raise Refusal(
+                f"Permit type '{type_name}' not found. Available types: {', '.join(t['name'] for t in types) or 'none'}",
             )
         refuse_if_sold_by_module(conn, ptype["id"])
         uses = conn.execute(
@@ -329,10 +327,7 @@ def find_permit_choice(args: dict) -> tuple[Row, Row]:
         puse = uses[0]
     if not puse:
         problem = f"Permit use '{use_name}' not found" if use_name else "A permit use is required"
-        raise HTTPException(
-            status_code=400,
-            detail=f"{problem}. Available uses for {ptype['name']}: {', '.join(u['name'] for u in uses) or 'none'}",
-        )
+        raise Refusal(f"{problem}. Available uses for {ptype['name']}: {', '.join(u['name'] for u in uses) or 'none'}")
     return ptype, puse
 
 

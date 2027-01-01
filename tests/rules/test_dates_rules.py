@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Days and moments reach people through `app/dates.py`, and spreadsheets through `csv_moment`."""
+"""Days and moments reach people through `app/values/dates.py`, and spreadsheets through `csv_moment`."""
 
 import ast
 import re
@@ -106,7 +106,7 @@ def test_the_checks_see_a_time_with_24_hours():
 def test_a_time_reads_as_2_30_pm_everywhere():
     server = {str(path.relative_to(_APP)): path.read_text(encoding="utf-8") for path in sorted(_APP.rglob("*.py"))}
     # The value of a date and time box.
-    assert {name for name, text in server.items() if "%H:%M" in text or "%I:%M" in text} == {"dates.py", "modules/spots/periods.py"}, "Use time_of_day()"
+    assert {name for name, text in server.items() if "%H:%M" in text or "%I:%M" in text} == {"values/dates.py", "modules/spots/periods.py"}, "Use time_of_day()"
     assert [f"{name}:{line}" for name, text in server.items() for line in _saved_time_in_text(text)] == [], "Use clock_in_words()"
     pages = {str(p.relative_to(_WEB)): p.read_text(encoding="utf-8") for p in sorted(_WEB.rglob("*.ts*")) if "__tests__" not in p.parts}
     assert {name for name, text in pages.items() if _written_with_24_hours(text)} == {"core/cityTime.ts"}, "Use formatTime() or viewerTime()"

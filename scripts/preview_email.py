@@ -107,7 +107,7 @@ def _load_renderer():
     """Import render_email_html directly without requiring FastAPI/DB deps locally."""
     try:
         sys.path.insert(0, str(API_DIR))
-        from app.email_layout import render_email_html
+        from app.messages.email_layout import render_email_html
         return render_email_html
     except ModuleNotFoundError:
         app_pkg = types.ModuleType("app")
@@ -134,7 +134,7 @@ def _load_renderer():
             "theme_footer_bg": "",
         }
         sys.modules["app.site_settings.queries"] = sq
-        from app.email_layout import render_email_html
+        from app.messages.email_layout import render_email_html
         return render_email_html
 
 

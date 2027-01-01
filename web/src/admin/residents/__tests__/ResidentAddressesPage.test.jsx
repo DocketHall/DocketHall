@@ -21,7 +21,7 @@ import { beforeEach, expect, it, vi } from 'vitest';
 import ResidentAddressesPage from '../ResidentAddressesPage.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const REQUEST = {
   id: 4, name: 'Pat Lee', email: 'pat@example.com', phone: '', address: '12 Oak St, Oakridge, MN 55000', connection: 'renter', lives_there: true,
@@ -33,7 +33,7 @@ const RULES = { enabled: false, connections: ['owner', 'renter'], must_live_ther
 let requests;
 const button = (name) => screen.getByRole('button', { name });
 const writes = () => mockApi.mock.calls.filter(([, o]) => o?.method).map(([path, o]) => [o.method, path, JSON.parse(o.body)]);
-const show = (tab, props = {}) => render(<main><ResidentAddressesPage canVerifyAddresses canManageSettings initialTab={tab} {...props} /></main>);
+const show = (tab, props = {}) => render(<main><ResidentAddressesPage canVerifyAddresses canManageSettings {...props} /></main>, { at: `/app/resident-addresses/${tab || ''}` });
 
 beforeEach(() => {
   window.history.replaceState(null, '', '/app/resident-addresses');
@@ -41,7 +41,7 @@ beforeEach(() => {
   mockApi.mockReset();
   mockApi.mockImplementation(async (path, options) => {
     if (options?.method === 'PUT') return JSON.parse(options.body);
-    if (options?.method) { requests = []; return { expires_on: '2031-01-11' }; }
+    if (options?.method) { requests = []; return path.endsWith('/approve') ? { expires_on: '2031-01-11' } : {}; }
     if (path.startsWith('/api/residency/requests')) return { requests };
     if (path.startsWith('/api/residency/verified')) return { people: [PERSON] };
     return RULES;
@@ -89,6 +89,32 @@ it('saves who counts as a resident', async () => {
   fireEvent.change(screen.getByLabelText(/for owners/), { target: { value: '5' } });
   fireEvent.click(button('Save Rules'));
   await waitFor(() => expect(writes()).toEqual([['PUT', '/api/residency/settings', { ...RULES, enabled: true, connections: ['owner'], owner_years: 5 }]]));
+});
+
+it.each([
+  ['requests', 'Decline Pat Lee', 'Decline'],
+  ['verified', 'End the verification of Pat Lee', 'End verification'],
+])('keeps the reason when it was refused (%s)', async (tab, open, send) => {
+  show(tab);
+  fireEvent.click(await screen.findByRole('button', { name: open }));
+  fireEvent.change(screen.getByLabelText(/^Reason/), { target: { value: 'The lease has ended' } });
+  mockApi.mockRejectedValueOnce(new Error('Somebody has already decided'));
+  fireEvent.click(button(send));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Somebody has already decided');
+  expect(screen.getByLabelText(/^Reason/)).toHaveValue('The lease has ended');
+});
+
+it('keeps the rules as chosen when they are refused, or name nobody', async () => {
+  show('rules');
+  fireEvent.click(await screen.findByLabelText('People who rent it'));
+  mockApi.mockRejectedValueOnce(new Error('Not now'));
+  fireEvent.click(button('Save Rules'));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Not now');
+  expect(screen.getByLabelText('People who rent it')).not.toBeChecked();
+  fireEvent.click(screen.getByLabelText('People who own it'));
+  fireEvent.click(button('Save Rules'));
+  expect(await screen.findByText(/Choose at least one group/)).toBeInTheDocument();
+  expect(writes()).toHaveLength(1);
 });
 
 it('shows each person the tabs they may use', async () => {

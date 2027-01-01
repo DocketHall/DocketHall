@@ -19,7 +19,7 @@ import pytest
 
 from app import ai_assistant
 from app.ai_assistant import confirmations
-from app.words import in_sentence
+from app.text.words import in_sentence
 from tests.support.days import day
 from tests.support.payments import make_permit, ok, sql
 from tests.support.permits import catch_mail, make_expiring_license, permit_with_status, set_status, sign_up

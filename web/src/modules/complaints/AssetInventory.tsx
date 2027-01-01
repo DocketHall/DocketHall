@@ -34,7 +34,7 @@ export default function AssetInventory({
   dueOnly,
   setDueOnly,
   loadError,
-  loadAssets,
+  onRetry,
   loading,
   workOrdersOn,
   createWoForAsset,
@@ -47,7 +47,7 @@ export default function AssetInventory({
   dueOnly: boolean;
   setDueOnly: (dueOnly: boolean) => void;
   loadError: string;
-  loadAssets: () => void;
+  onRetry: () => unknown;
   loading: boolean;
   workOrdersOn: boolean;
   createWoForAsset: (asset: Asset) => void;
@@ -71,7 +71,7 @@ export default function AssetInventory({
         </div>
       </div>
 
-      {loadError && <LoadError message={loadError} onRetry={loadAssets} />}
+      {loadError && <LoadError message={loadError} onRetry={onRetry} />}
       {loading && !assets.length ? (
         <LoadingSkeleton variant="table" label="Loading assets…" />
       ) : assets.length === 0 ? !loadError && (

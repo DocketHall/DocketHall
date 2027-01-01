@@ -21,14 +21,13 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import HelpDocsPage from '../HelpDocsPage.jsx';
 import { guideSections } from '../HelpMarkdown.jsx';
 import { ToastProvider } from '../toast.jsx';
-import { watchUnsavedChanges } from '../unsavedChanges.js';
 
 const mockApi = vi.fn();
-vi.mock('../api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../api.js', async (original) => ({ ...(await original()), api: (await import('../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const admin = { username: 'admin', role: 'admin', permissions: ['*'] };
 const guide = {
-  id: 7, slug: 'intro', title: 'Intro guide', category: 'General', audience: 'all', sort_order: 0, body: 'Hello', is_published: true,
+  slug: 'intro', title: 'Intro guide', category: 'General', audience: 'all', sort_order: 0, body: 'Hello', is_published: true,
 };
 
 describe('HelpDocsPage', () => {
@@ -58,7 +57,7 @@ describe('HelpDocsPage', () => {
   });
 
   it.each([[['all', 'all'], []], [['all', 'staff'], ['', 'all', 'staff']]])('offers only audiences that have a guide (%s)', async (written, offered) => {
-    mockApi.mockResolvedValue(written.map((audience, n) => ({ ...guide, id: n, slug: `g${n}`, audience })));
+    mockApi.mockResolvedValue(written.map((audience, n) => ({ ...guide, slug: `g${n}`, audience })));
     show();
     await screen.findByText('Hello');
     const filter = screen.queryByRole('combobox', { name: 'Filter help topics by audience' });
@@ -87,7 +86,6 @@ describe('HelpDocsPage guides', () => {
   });
 
   it('asks before another guide replaces an edited one, and keeps the edit when told to stay', async () => {
-    const stop = watchUnsavedChanges();
     render(<ToastProvider><main><HelpDocsPage me={admin} /></main></ToastProvider>);
     fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
     const title = screen.getByDisplayValue('First guide');
@@ -100,7 +98,6 @@ describe('HelpDocsPage guides', () => {
     fireEvent.click(screen.getByRole('button', { name: /^Second guide/ }));
     fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
     expect(await screen.findByRole('heading', { level: 2, name: 'Second guide' })).toBeInTheDocument();
-    stop();
   });
 
   it('opens a linked guide at its own address and renders tables, not raw HTML', async () => {

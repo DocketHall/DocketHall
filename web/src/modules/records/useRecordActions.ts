@@ -17,65 +17,31 @@
 
 import { useState } from 'react';
 import { api } from '../../core/api.js';
-import { editedFields } from '../../core/recordForm.js';
+import { refresh } from '../../core/loaded.js';
 import { nameFailed, sendEach } from '../../core/sendEach.js';
 import { counted } from '../../core/words.js';
 import { warnPdf } from '../../core/warnPdf.js';
-import { renewalDays } from './recordFields.js';
-import type { FormEvent } from 'react';
 import type { useToast } from '../../core/toast.jsx';
-import type { useSelectedRecord } from './useSelectedRecord.js';
 import type { RepositoryRecord, Thrown } from './types.js';
+import type { StaffRecordOut } from '../../core/apiTypes/index.js';
+import { uploadFile } from '../../core/uploadFile.js';
 
-/** Saving, deleting and file changes for the open record. */
-export function useRecordActions({ record, loadRecords, closeDetail, uploadFile, showToast }: {
-  record: ReturnType<typeof useSelectedRecord>;
-  loadRecords: () => unknown;
+/** Deleting the open record, and changing its files. */
+export function useRecordActions({ selected, applyRecord, isOpen, closeDetail, showToast }: {
+  selected: RepositoryRecord | null;
+  applyRecord: (updated: RepositoryRecord) => void;
+  isOpen: (id: number) => boolean;
   closeDetail: () => void;
-  uploadFile: (url: string, file: File, fields: Record<string, string>) => Promise<RepositoryRecord>;
   showToast: ReturnType<typeof useToast>;
 }) {
-  const { selected, edit, setEditError, selectedIdRef, applyRecord } = record;
-  const [savingEdit, setSavingEdit] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [dragOver, setDragOver] = useState(false);
 
-  async function handleSaveEdit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    setEditError(null);
-    if (!selected || !edit) return;
-    const changes = editedFields(edit.base, edit.form);
-    if (!Object.keys(changes).length) {
-      showToast('No changes to save', 'ok');
-      return;
-    }
-    setSavingEdit(true);
-    try {
-      const updated = await api<RepositoryRecord>(`/api/records/${selected.id}`, {
-        method: 'PATCH',
-        body: JSON.stringify(
-          'renewal_notice_days' in changes
-            ? { ...changes, renewal_notice_days: renewalDays(changes.renewal_notice_days) }
-            : changes,
-        ),
-        opened: edit.opened ?? edit.base,
-      });
-      showToast('Record updated', 'ok');
-      applyRecord(updated, changes);
-      await loadRecords();
-    } catch (err) {
-      setEditError(err);
-    } finally {
-      setSavingEdit(false);
-    }
-  }
-
-  async function handleDeleteRecord(rec: RepositoryRecord) {
+  async function deleteRecord(rec: RepositoryRecord) {
     try {
       await api(`/api/records/${rec.id}`, { method: 'DELETE' });
       showToast('Record deleted', 'ok');
-      if (selectedIdRef.current === rec.id) closeDetail();
-      await loadRecords();
+      if (isOpen(rec.id)) closeDetail();
+      await refresh('/api/records');
     } catch (err) {
       showToast((err as Thrown).message || 'Failed to delete record', 'error');
     }
@@ -88,33 +54,30 @@ export function useRecordActions({ record, loadRecords, closeDetail, uploadFile,
     try {
       const failed = await sendEach(files, async (file) => {
         await warnPdf(file, showToast);
-        applyRecord(await uploadFile(`/api/records/${selected.id}/files`, file, { title: file.name }));
+        applyRecord(await uploadFile<StaffRecordOut>(`/api/records/${selected.id}/files`, file, { title: file.name }));
       });
       const sent = files.length - failed.length;
       if (sent) showToast(`${counted(sent, 'file')} uploaded`, 'ok');
       if (failed.length) showToast(`Not uploaded: ${nameFailed(failed)}`, 'error');
-      if (sent) await loadRecords();
+      if (sent) await refresh('/api/records');
     } finally {
       setUploading(false);
     }
   }
 
-  async function handleDeleteFile(fileId: number) {
+  async function deleteFile(fileId: number) {
     if (!selected) return;
     try {
-      const updated = await api<RepositoryRecord>(`/api/records/${selected.id}/files/${fileId}`, {
+      const updated = await api<StaffRecordOut>(`/api/records/${selected.id}/files/${fileId}`, {
         method: 'DELETE',
       });
       applyRecord(updated);
       showToast('File removed', 'ok');
-      await loadRecords();
+      await refresh('/api/records');
     } catch (err) {
       showToast((err as Thrown).message || 'Failed to remove file', 'error');
     }
   }
 
-  return {
-    savingEdit, uploading, dragOver, setDragOver,
-    handleSaveEdit, handleDeleteRecord, uploadFiles, handleDeleteFile,
-  };
+  return { uploading, deleteRecord, uploadFiles, deleteFile };
 }

@@ -15,10 +15,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useState } from 'react';
+import React from 'react';
 import Field from '../Field.jsx';
+import Form from '../Form.jsx';
+import { useAppForm } from '../form.js';
 import BusyButton from '../BusyButton.jsx';
-import type { FormEvent } from 'react';
 import ModalDialog from '../ModalDialog.jsx';
 import CloseDialogButton from '../CloseDialogButton.jsx';
 import { sameSiteImageSrc } from '../safeUrl.js';
@@ -31,30 +32,21 @@ interface ImageUrlDialogProps {
 }
 
 export default function ImageUrlDialog({ fieldId, onInsert, onClose }: ImageUrlDialogProps) {
-  const [imageUrlInput, setImageUrlInput] = useState('/');
-  const [imageAltInput, setImageAltInput] = useState('');
-  const [imageUrlErr, setImageUrlErr] = useState('');
-
-  const handleInsertImageUrlSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    const cleanUrl = sameSiteImageSrc(imageUrlInput);
-    const cleanAlt = imageAltInput.trim();
-    if (!imageUrlInput.trim()) {
-      setImageUrlErr('Please enter an image URL.');
-      return;
-    }
-    if (!cleanUrl) {
+  const form = useAppForm({
+    values: { url: '/', alt: '' },
+    send: async ({ url, alt }) => {
+      const cleanUrl = sameSiteImageSrc(url);
+      if (!url.trim()) throw new Error('Please enter an image URL.');
       // No other address is shown as a picture; see sameSiteImageSrc.
-      setImageUrlErr('Use an image stored on this site, such as /api/gallery/public/photos/12/image. To use a picture from elsewhere, upload it to the Photo Gallery first.');
-      return;
-    }
-    if (!cleanAlt) {
-      setImageUrlErr('Alternative (Alt) text is required so screen readers can describe the image.');
-      return;
-    }
-    onClose();
-    onInsert(cleanUrl, cleanAlt);
-  };
+      if (!cleanUrl) throw new Error('Use an image stored on this site, such as /api/gallery/public/photos/12/image. To use a picture from elsewhere, upload it to the Photo Gallery first.');
+      if (!alt.trim()) throw new Error('Alternative (Alt) text is required so screen readers can describe the image.');
+      return cleanUrl;
+    },
+    done: (url, { alt }) => {
+      onClose();
+      onInsert(url, alt.trim());
+    },
+  });
 
   return (
     <ModalDialog className="modal-backdrop" ariaLabel="Insert Image by URL" onClose={onClose}>
@@ -63,26 +55,23 @@ export default function ImageUrlDialog({ fieldId, onInsert, onClose }: ImageUrlD
           <h2 className="card-title">Insert Image by URL</h2>
           <CloseDialogButton className="btn sm">Close</CloseDialogButton>
         </div>
-        <form onSubmit={handleInsertImageUrlSubmit}>
+        <Form of={form}>
           <Field label="Image address on this site (/...)" className="gap-below" required>
             <input id={`${fieldId}-img-url`}
               type="text"
-              value={imageUrlInput}
-              onChange={(e) => { setImageUrlInput(e.target.value); setImageUrlErr(''); }} />
+              {...form.register('url')} />
           </Field>
           <Field label="Alternative (Alt) Text" className="gap-below" required>
             <input id={`${fieldId}-img-alt`}
               type="text"
               placeholder="Describe the image for screen readers..."
-              value={imageAltInput}
-              onChange={(e) => { setImageAltInput(e.target.value); setImageUrlErr(''); }} />
+              {...form.register('alt')} />
           </Field>
-          {imageUrlErr && <div role="alert" className="error-msg gap-below-sm">{imageUrlErr}</div>}
           <div className="actions actions-end gap-above-sm">
             <CloseDialogButton />
-            <BusyButton type="submit" className="btn primary" busy={false}>Insert Image</BusyButton>
+            <BusyButton type="submit" className="btn primary" busy={form.busy}>Insert Image</BusyButton>
           </div>
-        </form>
+        </Form>
       </div>
     </ModalDialog>
   );

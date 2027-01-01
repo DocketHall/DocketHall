@@ -21,7 +21,7 @@ import os
 import unittest
 from unittest.mock import patch
 
-from app import crypto as crypto_mod
+from app.credentials import crypto as crypto_mod
 from cryptography.fernet import Fernet
 
 
@@ -42,7 +42,7 @@ class EncryptionTests(unittest.TestCase):
             self.assertEqual(crypto_mod.decrypt_secret(crypto_mod.encrypt_secret(of_another_city)), of_another_city)
 
     def test_a_stored_secret_that_is_not_encrypted_is_reported_and_not_used(self) -> None:
-        with self.assertLogs("app.crypto", "WARNING") as log:
+        with self.assertLogs("app.credentials.crypto", "WARNING") as log:
             self.assertEqual(crypto_mod.decrypt_secret("plain-key"), "")
         self.assertIn("not encrypted", log.output[0])
         self.assertNotIn("plain-key", log.output[0])

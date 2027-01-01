@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """The table of site settings, which has one row."""
-from ..rows import Conn
+from ..db.rows import Conn
 
 TABLES = """
 CREATE TABLE site_settings (

@@ -17,20 +17,21 @@
 
 import React, { useState } from 'react';
 import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import { errorFields } from '../../../core/FormError.jsx';
 import { KEEP_DRAFT } from '../../../core/useRowDraft.js';
 import { useToast } from '../../../core/toast.jsx';
-import type { Facility } from '../types.js';
+import type { StaffFacility } from '../types.js';
 
 type FeeKey = 'daily_fee' | 'hourly_fee' | 'deposit_amount';
 
 /** Saving a fee typed into the facility table, and showing why one was refused. */
-export default function useFacilityFees(load: () => Promise<void>) {
+export default function useFacilityFees() {
   const showToast = useToast();
   // Refused fees in the table, by input id.
   const [feeErrors, setFeeErrors] = useState<Record<string, string>>({});
 
-  const saveFee = async (next: string, was: string, fac: Facility, key: FeeKey, label: string) => {
+  const saveFee = async (next: string, was: string, fac: StaffFacility, key: FeeKey, label: string) => {
     const cell = `facility-${fac.id}-${key}`;
     setFeeErrors((errors) => ({ ...errors, [cell]: '' }));
     try {
@@ -38,22 +39,22 @@ export default function useFacilityFees(load: () => Promise<void>) {
       showToast(`Updated ${fac.name} ${label}`, 'ok');
     } catch (err) {
       // A fee the server cannot read stays in its box, with the reason under it, to be corrected.
-      if (errorFields(err).some((f) => f!.name === key)) { // errorFields has dropped the nulls
+      if (errorFields(err).some((f) => f.name === key)) { // errorFields has dropped the nulls
         setFeeErrors((errors) => ({ ...errors, [cell]: (err as Error).message }));
         return KEEP_DRAFT;
       }
       showToast(`${fac.name} ${label} was not changed: ${(err as Error).message}`, 'error');
       return null;
     }
-    await load();
+    await refresh('/api/calendar');
     return null;
   };
 
-  const feeErrorProps = (fac: Facility, key: FeeKey) => {
+  const feeErrorProps = (fac: StaffFacility, key: FeeKey) => {
     const cell = `facility-${fac.id}-${key}`;
     return feeErrors[cell] ? { 'aria-invalid': true, 'aria-describedby': `${cell}-error` } : {};
   };
-  const feeError = (fac: Facility, key: FeeKey) => {
+  const feeError = (fac: StaffFacility, key: FeeKey) => {
     const cell = `facility-${fac.id}-${key}`;
     return feeErrors[cell] ? <div id={`${cell}-error`} className="form-error" role="alert">{feeErrors[cell]}</div> : null;
   };

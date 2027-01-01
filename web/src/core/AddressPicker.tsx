@@ -29,6 +29,8 @@ interface AddressPickerProps {
   name: string;
   value: string;
   onChange: (text: string) => void;
+  /** Takes the address that is filled in without being asked for, so that it does not count as typing. */
+  onPrefill?: (text: string) => void;
   required?: boolean;
   prefill?: boolean;
   maxLength?: number;
@@ -51,7 +53,7 @@ const DIFFERENT = 'different';
  * somebody else's, as in a complaint: the saved ones are offered and none is chosen.
  */
 export default function AddressPicker({
-  me = null, use = 'property', label, question = QUESTIONS[use], hint, name, value, onChange, required = false, prefill = true,
+  me = null, use = 'property', label, question = QUESTIONS[use], hint, name, value, onChange, onPrefill = onChange, required = false, prefill = true,
   maxLength = 300, className = 'input',
 }: AddressPickerProps) {
   const saved = me?.addresses;
@@ -64,8 +66,8 @@ export default function AddressPicker({
     if (!prefill || touched.current || value) return;
     const mailing = use === 'mailing' && choices.find((c) => c.address.is_mailing);
     const start = mailing || (choices.length === 1 ? choices[0] : null);
-    if (start) onChange(start.text);
-  }, [choices, use, prefill, value, onChange]);
+    if (start) onPrefill(start.text);
+  }, [choices, use, prefill, value, onPrefill]);
 
   const type = (text: string) => {
     touched.current = true;

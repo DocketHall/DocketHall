@@ -21,7 +21,6 @@ import subprocess
 
 import pymupdf
 import pytest
-from fastapi import HTTPException
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 from app.db import pool
@@ -29,6 +28,7 @@ from app.pdf import document_worker, ocr
 from app.pdf.check import check_pdf_compliance, plain_problems
 from app.pdf.ua import render_pdf_ua
 from app.pdf_accessibility import companions, remediate
+from app.refusals import Refusal
 from tests.support.scans import STAMP, tagged
 
 needs_tesseract = pytest.mark.skipif(not shutil.which("tesseract"), reason="tesseract is not installed")
@@ -122,7 +122,7 @@ def test_strict_refuses_a_stamped_scan_and_says_what_to_do(policy, turn):
     policy("strict")
     raw = tagged(letter().rotate(turn, expand=True))
     assert check_pdf_compliance(raw)["strict_compliant"]  # nothing else is wrong with it
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(Refusal) as refused:
         upload(raw)
     assert refused.value.status_code == 422
     assert "cannot read the words in the picture" in refused.value.detail and "See page 1." in refused.value.detail

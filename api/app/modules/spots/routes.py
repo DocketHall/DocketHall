@@ -25,26 +25,30 @@ import os
 from typing import Annotated
 import urllib.parse
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile
+from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
 from fastapi.responses import HTMLResponse, Response
 
-from ...money import format_cents
-from ...audit import record_audit
+from ...refusals import NotFound, Refusal
+from ...values.money import format_cents
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
-from ...confirm_pages import email_link_page
-from ...dates import shown_date
+from ...messages.confirm_pages import email_link_page
+from ...values.dates import shown_date
 from ...db import pool
-from ...field_errors import field_error
-from ...offers import PermitSales
-from ...paging import Limit, Offset, Search, cut_page
+from ...values.field_errors import field_error
+from ...registry.offers import PermitSales
+from ...answers.paging import Limit, Offset, Search, cut_page
 from ...registry import find_offer, get_hidden_home_cards
-from ...storage import SPOT_APPLICATION, read_upload_now, validate_document_upload
+from ...storage import SPOT_APPLICATION, read_upload, validate_document_upload
 from . import buying, layout, periods, staff_orders
 from .answers import PublicSpotMapOut, PublicSpotOrderOut, ReleasedOut, SpotPeriodsOut
 from .models import (
     BookingPatch, CancelIn, GroupIn, GroupPatch, HoldIn, MapIn, MapPatch, PaymentIn, PeriodIn, SpotPatch, StaffOrderIn,
+)
+from ...answers import DeletedOut
+from .staff_answers import (
+    PermitTypeChoiceOut, SavedTagOut, SpotMapOut, SpotOrderOut, SpotsReleasedOut, StaffSpotPeriodOut,
 )
 
 router = APIRouter(prefix="/api/calendar/spots", tags=["spots"])
@@ -54,7 +58,7 @@ router = APIRouter(prefix="/api/calendar/spots", tags=["spots"])
 def _require_shown() -> None:
     """The public side is part of Reservations & Rentals, so it is hidden with that card."""
     if "reservations" in get_hidden_home_cards():
-        raise HTTPException(status_code=404, detail='Public feature "reservations" is disabled')
+        raise NotFound('Public feature "reservations" is disabled')
 
 
 _PUBLIC = [Depends(_require_shown)]
@@ -125,7 +129,7 @@ def _read_application(payload: str) -> buying.Application:
             answers={int(k): dict(v) for k, v in (data.get("answers") or {}).items()},
         )
     except (ValueError, TypeError, AttributeError):
-        raise HTTPException(status_code=400, detail="Invalid application details") from None
+        raise Refusal("Invalid application details") from None
     if len(application.address) > 300:
         raise field_error("Address must be 300 characters or fewer", "address")
     return application
@@ -134,11 +138,11 @@ def _read_application(payload: str) -> buying.Application:
 def _read_attachment(file: UploadFile | None) -> buying.Attachment | None:
     if file is None or not file.filename:
         return None
-    raw = read_upload_now(file, SPOT_APPLICATION)
+    raw = read_upload(file, SPOT_APPLICATION)
     filename = os.path.basename(file.filename)[:200]
     try:
         content_type = validate_document_upload(filename, raw, kind=SPOT_APPLICATION)
-    except HTTPException as exc:
+    except Refusal as exc:
         raise field_error(str(exc.detail), "file", status_code=exc.status_code) from None
     return buying.Attachment(filename, raw, content_type)
 
@@ -197,7 +201,7 @@ def confirm_order(token: str = Query("", max_length=128)):
     require_not_demo_mode("Online reservations")
     try:
         order = buying.confirm(token)
-    except HTTPException as exc:
+    except Refusal as exc:
         return email_link_page("Spots Not Reserved", f"{exc.detail}.", status_code=exc.status_code)
     if not order:
         return _confirm_link_invalid()
@@ -214,12 +218,12 @@ def confirm_order(token: str = Query("", max_length=128)):
 # ------------------------------------------------------------------ staff: layout
 
 
-@router.get("/maps")
+@router.get("/maps", response_model=list[SpotMapOut], response_model_exclude_unset=True)
 def list_maps(_: dict = Depends(require_permission("calendar.manage"))):
     return layout.list_maps()
 
 
-@router.get("/permit-types")
+@router.get("/permit-types", response_model=list[PermitTypeChoiceOut], response_model_exclude_unset=True)
 def list_permit_type_choices(_: dict = Depends(require_permission("calendar.manage"))):
     permits = find_offer(PermitSales, even_if_off=True)
     if not permits:
@@ -228,110 +232,102 @@ def list_permit_type_choices(_: dict = Depends(require_permission("calendar.mana
         return [{"id": r["id"], "name": r["name"]} for r in permits.active_types(conn)]
 
 
-@router.post("/maps", status_code=201)
+@router.post("/maps", status_code=201, response_model=SpotMapOut, response_model_exclude_unset=True)
 def create_map(body: MapIn, user: dict = Depends(require_permission("calendar.manage"))):
-    result = layout.create_map(body, may_choose_permit=has_permission(user, "permits.manage"))
-    record_audit(user["username"], "spot_map.created", "spot_maps", result["id"], body.name)
-    return result
+    # audit-exempt: create_map calls record_audit()
+    return layout.create_map(body, user["username"], may_choose_permit=has_permission(user, "permits.manage"))
 
 
-@router.patch("/maps/{map_id}")
+@router.patch("/maps/{map_id}", response_model=SpotMapOut, response_model_exclude_unset=True)
 def update_map(map_id: int, body: MapPatch, user: dict = Depends(require_permission("calendar.manage"))):
-    result = layout.update_map(map_id, body, may_choose_permit=has_permission(user, "permits.manage"))
-    record_audit(user["username"], "spot_map.updated", "spot_maps", map_id, result["name"])
-    return result
+    # audit-exempt: update_map calls record_audit()
+    return layout.update_map(map_id, body, user["username"], may_choose_permit=has_permission(user, "permits.manage"))
 
 
-@router.delete("/maps/{map_id}")
+@router.delete("/maps/{map_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_map(map_id: int, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Deleting spot maps")
-    name = layout.delete_map(map_id)
-    record_audit(user["username"], "spot_map.deleted", "spot_maps", map_id, name)
+    # audit-exempt: delete_map calls record_audit()
+    layout.delete_map(map_id, user["username"])
     return {"deleted": True}
 
 
-@router.post("/maps/{map_id}/groups", status_code=201)
+@router.post("/maps/{map_id}/groups", status_code=201, response_model=SpotMapOut, response_model_exclude_unset=True)
 def add_group(map_id: int, body: GroupIn, user: dict = Depends(require_permission("calendar.manage"))):
     """Add a block of rows x cols spots, numbered left to right, then top to bottom."""
-    result = layout.add_group(map_id, body)
-    record_audit(user["username"], "spot_group.created", "spot_maps", map_id, body.label)
-    return result
+    # audit-exempt: add_group calls record_audit()
+    return layout.add_group(map_id, body, user["username"])
 
 
-@router.patch("/groups/{group_id}")
+@router.patch("/groups/{group_id}", response_model=SpotMapOut, response_model_exclude_unset=True)
 def update_group(group_id: int, body: GroupPatch, user: dict = Depends(require_permission("calendar.manage"))):
-    result = layout.update_group(group_id, body)
-    record_audit(user["username"], "spot_group.updated", "spot_groups", group_id, "")
-    return result
+    # audit-exempt: update_group calls record_audit()
+    return layout.update_group(group_id, body, user["username"])
 
 
-@router.delete("/groups/{group_id}")
+@router.delete("/groups/{group_id}", response_model=SpotMapOut, response_model_exclude_unset=True)
 def delete_group(group_id: int, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Deleting spot groups")
-    result = layout.delete_group(group_id)
-    record_audit(user["username"], "spot_group.deleted", "spot_groups", group_id, "")
-    return result
+    # audit-exempt: delete_group calls record_audit()
+    return layout.delete_group(group_id, user["username"])
 
 
-@router.patch("/spots/{spot_id}")
+@router.patch("/spots/{spot_id}", response_model=SpotMapOut, response_model_exclude_unset=True)
 def update_spot(spot_id: int, body: SpotPatch, user: dict = Depends(require_permission("calendar.manage"))):
-    result = layout.update_spot(spot_id, body)
-    record_audit(user["username"], "spot.updated", "spots", spot_id, "")
-    return result
+    # audit-exempt: update_spot calls record_audit()
+    return layout.update_spot(spot_id, body, user["username"])
 
 
 # ------------------------------------------------------------------ staff: periods
 
 
-@router.get("/periods")
+@router.get("/periods", response_model=list[StaffSpotPeriodOut], response_model_exclude_unset=True)
 def list_periods(_: dict = Depends(require_permission("calendar.manage"))):
     return periods.list_periods()
 
 
-@router.post("/periods", status_code=201)
+@router.post("/periods", status_code=201, response_model=StaffSpotPeriodOut, response_model_exclude_unset=True)
 def create_period(body: PeriodIn, user: dict = Depends(require_permission("calendar.manage"))):
-    result = periods.create_period(body)
-    record_audit(user["username"], "spot_period.created", "spot_periods", result["id"], body.name)
-    return result
+    # audit-exempt: create_period calls record_audit()
+    return periods.create_period(body, user["username"])
 
 
-@router.put("/periods/{period_id}")
+@router.put("/periods/{period_id}", response_model=StaffSpotPeriodOut, response_model_exclude_unset=True)
 def replace_period(period_id: int, body: PeriodIn, user: dict = Depends(require_permission("calendar.manage"))):
-    result = periods.replace_period(period_id, body)
-    record_audit(user["username"], "spot_period.updated", "spot_periods", period_id, body.name)
-    return result
+    # audit-exempt: replace_period calls record_audit()
+    return periods.replace_period(period_id, body, user["username"])
 
 
-@router.post("/periods/{period_id}/copy", status_code=201)
+@router.post(
+    "/periods/{period_id}/copy", status_code=201,
+    response_model=StaffSpotPeriodOut, response_model_exclude_unset=True,
+)
 def copy_period(period_id: int, user: dict = Depends(require_permission("calendar.manage"))):
     """Next year's period: same maps, price and form, every date moved one year on."""
-    result = periods.copy_period(period_id)
-    record_audit(user["username"], "spot_period.copied", "spot_periods", result["id"], result["name"])
-    return result
+    # audit-exempt: copy_period calls record_audit()
+    return periods.copy_period(period_id, user["username"])
 
 
-@router.delete("/periods/{period_id}")
+@router.delete("/periods/{period_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_period(period_id: int, user: dict = Depends(require_permission("calendar.manage"))):
     require_not_demo_mode("Deleting reservation periods")
-    name = periods.delete_period(period_id)
-    record_audit(user["username"], "spot_period.deleted", "spot_periods", period_id, name)
+    # audit-exempt: delete_period calls record_audit()
+    periods.delete_period(period_id, user["username"])
     return {"deleted": True}
 
 
-@router.post("/periods/{period_id}/release-unpaid")
+@router.post("/periods/{period_id}/release-unpaid", response_model=SpotsReleasedOut, response_model_exclude_unset=True)
 def release_unpaid_orders(period_id: int, user: dict = Depends(require_permission("calendar.manage"))):
     """Put the spots of every reservation of a period that awaits payment back on sale."""
     require_not_demo_mode("Releasing reservations")
-    released = staff_orders.release_all_unpaid(period_id)
-    for order_id, number in released:
-        record_audit(user["username"], "spot_order.released", "spot_orders", order_id, number)
-    return {"released": len(released)}
+    # audit-exempt: release_all_unpaid calls record_audit()
+    return {"released": staff_orders.release_all_unpaid(period_id, user["username"])}
 
 
 # ------------------------------------------------------------------ staff: orders
 
 
-@router.get("/orders")
+@router.get("/orders", response_model=list[SpotOrderOut], response_model_exclude_unset=True)
 def list_orders(
     response: Response,
     period_id: int,
@@ -344,32 +340,30 @@ def list_orders(
     return cut_page(response, staff_orders.list_orders(period_id, q, limit + 1, offset), limit, offset)
 
 
-@router.post("/orders", status_code=201)
+@router.post("/orders", status_code=201, response_model=SpotOrderOut, response_model_exclude_unset=True)
 def create_staff_order(body: StaffOrderIn, user: dict = Depends(require_permission("calendar.manage"))):
     """Record a paper application. The spots are taken only with both application and payment."""
-    result = staff_orders.create_order(body, user["username"])
-    record_audit(user["username"], "spot_order.counter_sale", "spot_orders", result["id"], result["order_number"])
-    return result
+    # audit-exempt: create_order calls record_audit()
+    return staff_orders.create_order(body, user["username"])
 
 
-@router.post("/orders/{order_id}/payment")
+@router.post("/orders/{order_id}/payment", response_model=SpotOrderOut, response_model_exclude_unset=True)
 def record_payment(order_id: int, body: PaymentIn, user: dict = Depends(require_permission("calendar.manage"))):
     """The check or cash promised online has arrived: the spots are now taken and permits issue."""
-    result = staff_orders.record_payment(order_id, body, user["username"])
-    record_audit(user["username"], "spot_order.payment_recorded", "spot_orders", order_id, result["order_number"])
-    return result
+    # audit-exempt: record_payment calls record_audit()
+    return staff_orders.record_payment(order_id, body, user["username"])
 
 
-@router.post("/orders/{order_id}/release")
+@router.post("/orders/{order_id}/release", response_model=SpotsReleasedOut, response_model_exclude_unset=True)
 def release_unpaid_order(order_id: int, user: dict = Depends(require_permission("calendar.manage"))):
     """Put the spots of an unpaid reservation back on sale."""
     require_not_demo_mode("Releasing reservations")
-    number = staff_orders.release(order_id)
-    record_audit(user["username"], "spot_order.released", "spot_orders", order_id, number)
+    # audit-exempt: release calls record_audit()
+    staff_orders.release(order_id, user["username"])
     return {"released": True}
 
 
-@router.get("/orders/{order_id}/attachment")
+@router.get("/orders/{order_id}/attachment", response_class=Response)
 def download_attachment(order_id: int, _: dict = Depends(require_permission("calendar.manage"))):
     name, data = staff_orders.read_attachment(order_id)
     return Response(
@@ -382,21 +376,17 @@ def download_attachment(order_id: int, _: dict = Depends(require_permission("cal
     )
 
 
-@router.patch("/bookings/{booking_id}")
+@router.patch("/bookings/{booking_id}", response_model=SavedTagOut, response_model_exclude_unset=True)
 def update_booking(booking_id: int, body: BookingPatch, user: dict = Depends(require_permission("calendar.manage"))):
     tag_number = body.tag_number.strip()
-    staff_orders.tag_booking(booking_id, tag_number)
-    record_audit(user["username"], "spot_booking.tagged", "spot_bookings", booking_id, body.tag_number)
+    # audit-exempt: tag_booking calls record_audit()
+    staff_orders.tag_booking(booking_id, tag_number, user["username"])
     return {"id": booking_id, "tag_number": tag_number}
 
 
-@router.post("/bookings/{booking_id}/cancel")
+@router.post("/bookings/{booking_id}/cancel", response_model=SpotOrderOut, response_model_exclude_unset=True)
 def cancel_booking(booking_id: int, body: CancelIn, user: dict = Depends(require_permission("calendar.manage"))):
     """Free the spot, revoke its permit and, if asked, refund that spot's price."""
     require_not_demo_mode("Cancelling reservations")
-    result, refunded = staff_orders.cancel_booking(booking_id, body, user["username"])
-    record_audit(
-        user["username"], "spot_booking.cancelled", "spot_bookings", booking_id,
-        f"{result['order_number']}: refunded {format_cents(refunded)}" if refunded else result["order_number"],
-    )
-    return result
+    # audit-exempt: cancel_booking calls record_audit()
+    return staff_orders.cancel_booking(booking_id, body, user["username"])

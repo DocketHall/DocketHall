@@ -17,7 +17,7 @@
 """The renewals list and property history respect permissions and switched-off features."""
 
 import pytest
-from tests.support.payments import clerk, ok, sql, turn_off
+from tests.support.payments import clerk, ok, sql
 from tests.support.questions import agree
 
 URL = "/api/permits/renewals/upcoming?days=60"
@@ -41,7 +41,7 @@ def test_renewals_and_their_bills_are_for_licensing_staff(billed_contractor):
 
 
 def test_contractors_leave_the_list_when_licensing_is_off(billed_contractor):
-    turn_off("licensing")
+    sql("""UPDATE core_modules SET features = features || '{"contractors": false}'::jsonb WHERE module_id = 'permits'""")
     assert ok(clerk("permits.manage", "licensing.manage").get(URL))["items"] == []
 
 
@@ -53,5 +53,5 @@ def test_property_history_leaves_out_inspection_programs_when_they_are_off(api_c
         return ok(client.get("/api/permits/parcels/profile?address=12 Oak St"))["compliance_programs"]
 
     assert len(programs()) == 1
-    sql("""UPDATE core_modules SET features = features || '{"compliance_programs": false}'::jsonb WHERE module_id = 'licensing'""")
+    sql("""UPDATE core_modules SET features = features || '{"compliance_programs": false}'::jsonb WHERE module_id = 'permits'""")
     assert programs() == []

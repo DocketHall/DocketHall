@@ -139,6 +139,47 @@ describe('reservations and programs', () => {
     await waitFor(() => expect(screen.getByRole('heading', { name: 'Your reservation number is RES-1' })).toHaveFocus());
   });
 
+  it('sends the hours and the contact details, and keeps those details for the next request', async () => {
+    sessionStorage.clear();
+    routes['/api/calendar/public'] = reply({ facilities: [facility, { ...facility, id: 2, name: 'Barn', hourly_fee: '$10.00' }], items: [], booked_slots: [] });
+    routes['/api/calendar/facilities/public/2/price'] = reply({ total_cents: 3500, total_text: '$35.00', detail: '' });
+    routes['/api/calendar/reservations/public'] = reply({ reservation_number: 'RES-2', facility_name: 'Barn', event_date: '2099-02-03' }, 201);
+    render(<CalendarPublicTab />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Select Barn' }));
+    const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    type(/^Event Date/, '2099-02-03');
+    type('Rental Type', 'hourly');
+    type(/^End Time/, '12:30');
+    type(/^Event Type/, ' Picnic ');
+    type(/^Your Name/, 'Pat');
+    type('Phone', '555-010-0100');
+    expect(await screen.findByText(/^Total for this request/)).toHaveTextContent('$35.00');
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Reservation Request' }));
+    await screen.findByRole('heading', { name: 'Your reservation number is RES-2' });
+    expect(JSON.parse(requests('/api/calendar/reservations/public')[0][1].body)).toEqual({
+      facility_id: 2, event_date: '2099-02-03', rental_mode: 'hourly', start_time: '09:00', end_time: '12:30',
+      event_title: 'Picnic', requester_name: 'Pat', requester_email: '', requester_phone: '555-010-0100', notes: '',
+    });
+    // The kept details come back just after the confirmation is drawn.
+    expect(await screen.findByLabelText(/^End Time/)).toHaveValue('12:30');
+    expect(screen.getByLabelText(/^Event Type/)).toHaveValue('');
+    expect(screen.getByLabelText(/^Your Name/)).toHaveValue('Pat');
+    expect(screen.getByLabelText('Reservation number (required)')).toHaveValue('RES-2');
+  });
+
+  it('does not send a request for hours that are taken', async () => {
+    routes['/api/calendar/public'] = reply({
+      facilities: [facility], items: [], booked_slots: [{ facility_id: 1, event_date: '2099-02-03', rental_mode: 'full_day', start_time: '', end_time: '' }],
+    });
+    render(<CalendarPublicTab />);
+    const date = await screen.findByLabelText(/^Event Date/);
+    fireEvent.change(date, { target: { value: '2099-02-03' } });
+    expect(screen.getByRole('alert')).toHaveTextContent('Hall is taken all day');
+    fireEvent.submit(date.closest('form'));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Submit Reservation Request' })).toBeInTheDocument());
+    expect(requests('/api/calendar/reservations/public')).toEqual([]);
+  });
+
   it('shows which days of one facility are open, and takes the date from the day pressed', async () => {
     vi.useFakeTimers({ toFake: ['Date'], now: new Date(2030, 4, 10, 12) });
     try {
@@ -199,7 +240,7 @@ describe('reservations and programs', () => {
   });
 
   it('offers payment for a confirmed program registration', async () => {
-    routes['/api/calendar/programs/public'] = reply([{ id: 4, title: 'Camp', category: 'Camp', start_date: '2099-01-01', capacity: 5, is_full: true, status: 'open', fee_text: '$20.00', total_cents: 2000 }]);
+    routes['/api/calendar/programs/public'] = reply([{ id: 4, title: 'Camp', category: 'Camp', start_date: '2099-01-01', capacity: 5, is_full: true, status: 'open', fee_text: '$20.00' }]);
     routes['/api/calendar/programs/registrations/public-lookup'] = reply({ id: 6, registration_number: 'REG-6', program_title: 'Camp', status: 'confirmed', payment_status: 'unpaid', fee_text: '$20.00', total_cents: 2000 });
     render(<CalendarPublicTab />);
     expect(await screen.findByText('Full (Waitlist open)')).toBeInTheDocument();

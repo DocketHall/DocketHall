@@ -16,7 +16,10 @@
  */
 
 import React from 'react';
-import type { GalleryPicker } from '../componentTypes.js';
+import type { GalleryAlbumOut, GalleryPhotoOut } from '../apiTypes/index.js';
+import { fetchAllPages } from '../fetchAllPages.js';
+import { listOf, useLoaded } from '../loaded.js';
+import { useApi } from '../useApi.js';
 import ModalDialog from '../ModalDialog.jsx';
 import CloseDialogButton from '../CloseDialogButton.jsx';
 import GalleryGrid from './GalleryGrid.jsx';
@@ -25,33 +28,34 @@ import LiveStatus from '../LiveStatus.jsx';
 
 interface PhotoPickerDialogProps {
   fieldId: string;
-  picker: GalleryPicker;
-  insertImageMarkdown: (url: string, alt?: string, caption?: string) => void;
+  /** What the photos are filtered by. */
+  query: string;
+  setQuery: (query: string) => void;
+  onPick: (photo: { image_url: string; alt_text?: string; caption?: string }) => void;
   onUseUrl: () => void;
+  onClose: () => void;
 }
 
-export default function PhotoPickerDialog({ fieldId, picker, insertImageMarkdown, onUseUrl }: PhotoPickerDialogProps) {
-  const {
-    setPickerOpen, pickerLoading, galleryPhotos, galleryAlbums, galleryQuery, setGalleryQuery, galleryUnavailable,
-  } = picker;
+const loadPhotos = (address: string) => fetchAllPages<GalleryPhotoOut>(address, { firstPageBare: true });
+
+export default function PhotoPickerDialog({ fieldId, query, setQuery, onPick, onUseUrl, onClose }: PhotoPickerDialogProps) {
+  const photos = useLoaded('rows', '/api/gallery/photos', loadPhotos);
+  const albums = listOf(useApi<GalleryAlbumOut[]>('/api/gallery/albums').data);
   return (
-    <ModalDialog className="modal-backdrop" ariaLabel="Insert Photo from Gallery" onClose={() => setPickerOpen(false)}>
+    <ModalDialog className="modal-backdrop" ariaLabel="Insert Photo from Gallery" onClose={onClose}>
       <div className="modal-card md">
         <div className="between gap-below">
           <h2 className="card-title">Insert Picture</h2>
           <CloseDialogButton className="btn sm">Close</CloseDialogButton>
         </div>
 
-        {galleryUnavailable ? (
+        {photos.error ? (
           <div>
             <p className="muted">Photo Gallery module is not enabled or accessible. You can still insert an image by URL:</p>
             <button
               type="button"
               className="btn primary"
-              onClick={() => {
-                setPickerOpen(false);
-                onUseUrl();
-              }}
+              onClick={onUseUrl}
             >
               Insert Image URL
             </button>
@@ -63,25 +67,18 @@ export default function PhotoPickerDialog({ fieldId, picker, insertImageMarkdown
               <input
                 id={`${fieldId}-gal-search`}
                 placeholder="Filter by title, alt text, or album..."
-                value={galleryQuery}
-                onChange={(e) => setGalleryQuery(e.target.value)}
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
               />
             </div>
 
-            {pickerLoading ? (
+            {photos.loading ? (
               <LiveStatus className="muted">Loading gallery photos…</LiveStatus>
             ) : (
-              <GalleryGrid
-                photos={galleryPhotos}
-                query={galleryQuery}
-                onPick={(p) => {
-                  insertImageMarkdown(p.image_url, p.alt_text, p.caption);
-                  setPickerOpen(false);
-                }}
-              />
+              <GalleryGrid photos={listOf(photos.data)} query={query} onPick={onPick} />
             )}
 
-            {galleryAlbums.length > 0 && <QuickUploadForm fieldId={fieldId} picker={picker} />}
+            {albums.length > 0 && <QuickUploadForm fieldId={fieldId} albums={albums} onUploaded={onPick} />}
           </>
         )}
       </div>

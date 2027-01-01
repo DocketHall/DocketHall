@@ -17,6 +17,7 @@
 
 import React from 'react';
 import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import { InlineEditable } from '../../../core/InlineEditable.jsx';
 import { useToast } from '../../../core/toast.jsx';
 import BacklogItemActions from './BacklogItemActions.jsx';
@@ -35,13 +36,11 @@ interface BacklogItemCardProps {
   dragOverId: number | null;
   setDragOverId: Dispatch<SetStateAction<number | null>>;
   uploadDoc: (itemId: number, file: File) => Promise<void>;
-  loadAll: () => Promise<void>;
-  onAgendasChanged?: () => void;
   onNavigate: (hash: string) => void;
 }
 
 export default function BacklogItemCard({
-  it, today, agendas, dragOverId, setDragOverId, uploadDoc, loadAll, onAgendasChanged, onNavigate,
+  it, today, agendas, dragOverId, setDragOverId, uploadDoc, onNavigate,
 }: BacklogItemCardProps) {
   const fitFiles = useFileCheck('agenda_file');
   const showToast = useToast();
@@ -72,13 +71,11 @@ export default function BacklogItemCard({
       }}
     >
       <div className="between align-top gap-below">
-        <BacklogItemHeading it={it} isDone={isDone} isDue={isDue} loadAll={loadAll} onAgendasChanged={onAgendasChanged} />
+        <BacklogItemHeading it={it} isDone={isDone} isDue={isDue} />
         <BacklogItemActions
           it={it}
           isDone={isDone}
           agendas={agendas}
-          loadAll={loadAll}
-          onAgendasChanged={onAgendasChanged}
           onNavigate={onNavigate}
         />
       </div>
@@ -92,11 +89,11 @@ export default function BacklogItemCard({
         className="muted small-text gap-below"
         onSave={async (next, was) => {
           await api(`/api/agendas/backlog/${it.id}`, { method: 'PATCH', body: JSON.stringify({ description: next }), opened: { description: was } });
-          await loadAll();
+          await refresh('/api/agendas');
         }}
       />
 
-      {docs.length > 0 && <BacklogItemDocs it={it} docs={docs} loadAll={loadAll} onAgendasChanged={onAgendasChanged} />}
+      {docs.length > 0 && <BacklogItemDocs it={it} docs={docs} />}
 
       <div className="drop-zone">
         Drag &amp; drop files here or{' '}

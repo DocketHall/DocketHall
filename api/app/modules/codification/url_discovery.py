@@ -24,11 +24,11 @@ from urllib.parse import unquote, urljoin, urlparse
 import zipfile
 import zlib
 
-from fastapi import APIRouter, Depends, HTTPException
-from fastapi.concurrency import run_in_threadpool
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from ...auth.sessions import require_permission
+from ...refusals import Refusal
 from ...storage import CODE_PDF
 from .parser import (
     infer_section_info_from_filename,
@@ -39,11 +39,12 @@ from .schema import (
     MAX_ZIP_UNCOMPRESSED_BYTES,
 )
 from ...auth import config as auth_config
-from ... import external_search, http_client
-from ...untrusted_text import storable_text
-from ...words import counted
+from ...other_sites import external_search, http_client
+from ...text.untrusted_text import storable_text
+from ...text.words import counted
 import logging
 import urllib.request
+from .staff_answers import DiscoveredPdfsOut
 
 router = APIRouter()
 
@@ -327,19 +328,19 @@ def _discover_urls_worker(body: DiscoverUrlsIn) -> dict:
     return {"page_title": page_title[:_MAX_ITEM_TEXT_CHARS], "items": usable, "warnings": warnings}
 
 
-@router.post("/discover-urls")
-async def discover_code_pdf_urls(
+@router.post("/discover-urls", response_model=DiscoveredPdfsOut, response_model_exclude_unset=True)
+def discover_code_pdf_urls(
     body: DiscoverUrlsIn,
     _: dict = Depends(require_permission("codification.manage")),
 ):
     # audit-exempt: read-only URL discovery endpoint
     auth_config.require_not_demo_mode("External URL discovery")
     if not (body.page_url or "").strip() and not (body.urls_text or "").strip():
-        raise HTTPException(status_code=400, detail="Enter a webpage URL or paste PDF URLs")
+        raise Refusal("Enter a webpage URL or paste PDF URLs")
     try:
-        return await run_in_threadpool(_discover_urls_worker, body)
+        return _discover_urls_worker(body)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise Refusal(str(exc)) from exc
     except Exception as exc:
         logging.getLogger(__name__).warning("URL discovery scan failed", exc_info=True)
-        raise HTTPException(status_code=400, detail="Could not scan URL") from exc
+        raise Refusal("Could not scan URL") from exc

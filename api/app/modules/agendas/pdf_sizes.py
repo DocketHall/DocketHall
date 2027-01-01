@@ -21,7 +21,7 @@ a size that is missing is noted again when somebody opens the PDF.
 
 from typing import Literal
 
-from ...rows import Conn
+from ...db.rows import Conn
 
 PdfKind = Literal["summary", "packet", "minutes"]
 

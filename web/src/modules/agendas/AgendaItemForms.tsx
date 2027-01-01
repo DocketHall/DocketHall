@@ -16,17 +16,26 @@
  */
 
 
-import React, { useRef, useState } from 'react';
+import React, { useState } from 'react';
+import { useWatch } from 'react-hook-form';
 import Field from '../../core/Field.jsx';
 import RequiredMark from '../../core/RequiredMark.jsx';
 import { isAgendaFinalized } from './backlog/agendaRules.js';
 import { api, formatDateOnly, todayIso } from '../../core/api.js';
 import { useConfirmDialog } from '../../core/ConfirmDialog.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
-import FormError from '../../core/FormError.jsx';
+import Form from '../../core/Form.jsx';
+import { useAppForm } from '../../core/form.js';
 import type { Agenda, AgendaItem, DocumentTemplate, UpdateAgenda } from './types.js';
 import { useSpokenMessage } from '../../core/useSpokenMessage.js';
 import { inWords, counted } from '../../core/words.js';
+import type {
+  AdoptedToCodeOut,
+  AgendaDetailOut,
+  CodeAdminOut,
+  DocTemplateOut,
+  FiledInRecordsOut,
+} from '../../core/apiTypes/index.js';
 
 /** What each form for an item of an agenda is given. */
 interface ItemFormProps {
@@ -42,43 +51,26 @@ interface CodeChapterChoice {
 }
 
 export function InlineTextDocForm({ agendaId, itemId, onUploaded }: { agendaId: number; itemId: number; onUploaded: UpdateAgenda }) {
-  const [title, setTitle] = useState('');
-  const [body, setBody] = useState('');
-  const [err, setErr] = useState<unknown>('');
-  const [busy, setBusy] = useState(false);
+  const form = useAppForm({
+    values: { title: '', content: '' },
+    blankAfter: true,
+    send: ({ title, content }) => api<AgendaDetailOut>(`/api/agendas/${agendaId}/items/${itemId}/text-documents`, {
+      method: 'POST',
+      body: JSON.stringify({ title: title.trim(), content }),
+    }),
+    done: (updated) => onUploaded(updated),
+  });
 
   return (
-    <form
-      className="gap-above-sm"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        if (busy) return;
-        setErr('');
-        setBusy(true);
-        try {
-          const updated = await api(`/api/agendas/${agendaId}/items/${itemId}/text-documents`, {
-            method: 'POST',
-            body: JSON.stringify({ title: title.trim(), content: body }),
-          });
-          setTitle('');
-          setBody('');
-          onUploaded(updated);
-        } catch (error) {
-          setErr(error);
-        } finally {
-          setBusy(false);
-        }
-      }}
-    >
+    <Form of={form} className="gap-above-sm">
       <Field label="Document title" className="gap-below" required>
-        <input id={`textdoc-title-${itemId}`} placeholder="Document title (e.g. Staff Report)" value={title} onChange={(e) => setTitle(e.target.value)} />
+        <input placeholder="Document title (e.g. Staff Report)" {...form.register('title')} />
       </Field>
       <Field label="Document text content" className="gap-below" required>
-        <textarea id={`textdoc-body-${itemId}`} rows={3} placeholder="Enter text content (will be converted to PDF in the packet)..." value={body} onChange={(e) => setBody(e.target.value)} />
+        <textarea rows={3} placeholder="Enter text content (will be converted to PDF in the packet)..." {...form.register('content')} />
       </Field>
-      <BusyButton type="submit" className="btn sm" busy={busy}>Add Text Document</BusyButton>
-      <FormError error={err} fields={{ title: `textdoc-title-${itemId}`, content: `textdoc-body-${itemId}` }} />
-    </form>
+      <BusyButton type="submit" className="btn sm" busy={form.busy}>Add Text Document</BusyButton>
+    </Form>
   );
 }
 
@@ -86,36 +78,37 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormPro
   const [templates, setTemplates] = useState<DocumentTemplate[]>([]);
   const [selectedTplId, setSelectedTplId] = useState('');
   const [loaded, setLoaded] = useState(false);
-  const [docKind, setDocKind] = useState('resolution');
-  const [docNumber, setDocNumber] = useState(item.ordinance_number || '');
-  const [title, setTitle] = useState(item.title || '');
-  const [effectiveDate, setEffectiveDate] = useState('');
-  const [body, setBody] = useState('');
-  // What is in the box now, for the templates that load while someone types, and the text a template put there.
-  const bodyRef = useRef('');
-  const templateTextRef = useRef('');
-  const [busy, setBusy] = useState(false);
+  // What the last template put into the form. It does not count as typing.
+  const [start, setStart] = useState({ doc_kind: 'resolution', body: '' });
   const [tplMsg, setTplMsg] = useState('');
-  const [err, setErr] = useState<unknown>('');
   useSpokenMessage(tplMsg);
   const { askConfirm, confirmDialog } = useConfirmDialog();
-
-  function changeBody(text: string) {
-    bodyRef.current = text;
-    setBody(text);
-  }
+  const form = useAppForm({
+    values: { ...start, doc_number: item.ordinance_number || '', title: item.title || '', effective_date: '' },
+    record: item.id,
+    send: ({ doc_kind, doc_number, title, body, effective_date }) => {
+      setTplMsg('');
+      return api<AgendaDetailOut>(`/api/agendas/${agenda.id}/items/${item.id}/generate-document`, {
+        method: 'POST',
+        body: JSON.stringify({ doc_kind, doc_number: doc_number.trim(), title: title.trim(), body, effective_date }),
+      });
+    },
+    done: (updated) => onGenerated(updated),
+  });
 
   function fillFrom(template: DocumentTemplate) {
-    templateTextRef.current = template.body_template || '';
+    const filled = { doc_kind: template.doc_kind || 'resolution', body: template.body_template || '' };
     setSelectedTplId(String(template.id));
-    setDocKind(template.doc_kind || 'resolution');
-    changeBody(templateTextRef.current);
+    setStart(filled);
+    form.set('doc_kind', filled.doc_kind);
+    form.set('body', filled.body);
   }
 
   async function chooseTemplate(id: string) {
     const template = templates.find((t) => String(t.id) === id);
     if (!template) { setSelectedTplId(id); return; }
-    const typed = bodyRef.current.trim() && bodyRef.current !== templateTextRef.current;
+    const { body } = form.getValues();
+    const typed = body.trim() && body !== start.body;
     if (typed && !(await askConfirm({
       title: `Replace the text with the template “${template.name}”?`,
       message: 'What you typed in Body is lost.',
@@ -128,12 +121,12 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormPro
     if (loaded) return;
     setLoaded(true);
     try {
-      const list = await api('/api/agendas/doc-templates');
+      const list = await api<DocTemplateOut[]>('/api/agendas/doc-templates');
       setTemplates(list || []);
-      if (list?.length && !bodyRef.current) fillFrom(list[0]);
+      if (list?.length && !form.getValues().body) fillFrom(list[0]);
     } catch (error) {
       setLoaded(false);
-      setErr(error);
+      form.setError(error);
     }
   }
 
@@ -143,77 +136,58 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormPro
       promptLabel: 'New template name',
       promptRequired: true,
       promptPlaceholder: 'e.g. Street Closure Resolution',
-      promptDefault: title || 'Custom Template',
+      promptDefault: form.getValues().title || 'Custom Template',
       confirmLabel: 'Save Template',
     });
     if (!name) return;
-    setErr('');
+    const { doc_kind, body } = form.getValues();
+    form.setError(null);
     setTplMsg('');
     try {
-      const created = await api('/api/agendas/doc-templates', {
+      const created = await api<DocTemplateOut>('/api/agendas/doc-templates', {
         method: 'POST',
         body: JSON.stringify({
           name: name.trim(),
-          doc_kind: docKind,
+          doc_kind,
           description: '',
           body_template: body,
         }),
       });
       setTemplates((prev) => [...prev, created]);
       setSelectedTplId(String(created.id));
-      templateTextRef.current = body;
+      setStart({ doc_kind, body });
       setTplMsg(`Saved template "${created.name}".`);
     } catch (error) {
-      setErr(error);
+      form.setError(error);
     }
   }
 
   async function handleUpdateSelectedTemplate() {
     if (!selectedTplId) return;
-    setErr('');
+    const { doc_kind, body } = form.getValues();
+    form.setError(null);
     setTplMsg('');
     try {
-      const updated = await api(`/api/agendas/doc-templates/${selectedTplId}`, {
+      const updated = await api<DocTemplateOut>(`/api/agendas/doc-templates/${selectedTplId}`, {
         method: 'PATCH',
-        body: JSON.stringify({ doc_kind: docKind, body_template: body }),
+        body: JSON.stringify({ doc_kind, body_template: body }),
         opened: { body_template: templates.find((t) => String(t.id) === selectedTplId)?.body_template },
       });
       setTemplates((prev) => prev.map((t) => (t.id === updated.id ? updated : t)));
-      templateTextRef.current = body;
+      setStart({ doc_kind, body });
       setTplMsg(`Updated template "${updated.name}".`);
     } catch (error) {
-      setErr(error);
+      form.setError(error);
     }
   }
 
   return (
     <>
-    <form
+    <Form
+      of={form}
+      fields={{ doc_kind: `tpl-sel-${item.id}`, body_template: `tpl-body-${item.id}` }}
       className="gap-above-sm box-pad surface"
       onFocus={ensureTemplates}
-      onSubmit={async (e) => {
-        e.preventDefault();
-        setErr('');
-        setTplMsg('');
-        setBusy(true);
-        try {
-          const updated = await api(`/api/agendas/${agenda.id}/items/${item.id}/generate-document`, {
-            method: 'POST',
-            body: JSON.stringify({
-              doc_kind: docKind,
-              doc_number: docNumber.trim(),
-              title: title.trim(),
-              body,
-              effective_date: effectiveDate.trim(),
-            }),
-          });
-          onGenerated(updated);
-        } catch (error) {
-          setErr(error);
-        } finally {
-          setBusy(false);
-        }
-      }}
     >
       <div className="row gap-below">
         <div className="field field-sm">
@@ -232,23 +206,23 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormPro
         </div>
         <div className="field field-sm">
           <label htmlFor={`tpl-num-${item.id}`}>Document Number</label>
-          <input id={`tpl-num-${item.id}`} placeholder="e.g. ORD-2026-04 or RES-2026-12" value={docNumber} onChange={(e) => setDocNumber(e.target.value)} />
+          <input id={`tpl-num-${item.id}`} placeholder="e.g. ORD-2026-04 or RES-2026-12" {...form.register('doc_number')} />
         </div>
         <div className="field field-sm">
           <label htmlFor={`tpl-date-${item.id}`}>Effective Date (optional)</label>
-          <input id={`tpl-date-${item.id}`} type="date" value={effectiveDate} onChange={(e) => setEffectiveDate(e.target.value)} />
+          <input id={`tpl-date-${item.id}`} type="date" {...form.register('effective_date')} />
         </div>
       </div>
       <Field label="Document Title" className="gap-below" required>
-        <input id={`tpl-title-${item.id}`} value={title} onChange={(e) => setTitle(e.target.value)} />
+        <input id={`tpl-title-${item.id}`} {...form.register('title')} />
       </Field>
       <div className="field gap-below">
         <label htmlFor={`tpl-body-${item.id}`}>Body (supports {'{{city_name}}'}, {'{{doc_number}}'}, {'{{title}}'}, {'{{meeting_date}}'}, {'{{effective_date}}'}, {'{{passed_date}}'}, {'{{effective_clause}}'}, {'{{city_name_caps}}'})<RequiredMark /></label>
-        <textarea id={`tpl-body-${item.id}`} rows={7} required value={body} onChange={(e) => changeBody(e.target.value)} />
+        <textarea id={`tpl-body-${item.id}`} rows={7} required {...form.register('body')} />
       </div>
       <div className="actions wraps">
-        <BusyButton type="submit" className="btn sm primary" busy={busy}>
-          {busy ? 'Generating PDF…' : 'Generate & Attach PDF'}
+        <BusyButton type="submit" className="btn sm primary" busy={form.busy}>
+          {form.busy ? 'Generating PDF…' : 'Generate & Attach PDF'}
         </BusyButton>
         {selectedTplId && (
           <button type="button" className="btn sm" onClick={handleUpdateSelectedTemplate}>
@@ -260,8 +234,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormPro
         </button>
       </div>
       {tplMsg && <div className="ok-msg">{tplMsg}</div>}
-      <FormError error={err} fields={{ doc_kind: `tpl-sel-${item.id}`, doc_number: `tpl-num-${item.id}`, title: `tpl-title-${item.id}`, body: `tpl-body-${item.id}`, body_template: `tpl-body-${item.id}`, effective_date: `tpl-date-${item.id}` }} />
-    </form>
+    </Form>
     {confirmDialog}
     </>
   );
@@ -270,65 +243,58 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormPro
 export function AdoptToCodeForm({ agenda, item, onCodified }: ItemFormProps & { onCodified: UpdateAgenda }) {
   const [chapters, setChapters] = useState<CodeChapterChoice[]>([]);
   const [loaded, setLoaded] = useState(false);
-  const [chapterId, setChapterId] = useState('');
-  const [sectionNumber, setSectionNumber] = useState('');
-  const [sectionTitle, setSectionTitle] = useState(item.title || '');
-  const [ordinanceNumber, setOrdinanceNumber] = useState(item.ordinance_number || '');
-  const [effectiveDate, setEffectiveDate] = useState(agenda.meeting_date || '');
-  // Blank on purpose: the agenda summary is not code text, and a blank body keeps an existing section's text.
-  const [body, setBody] = useState('');
-  const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
   useSpokenMessage(statusMsg);
-  const [err, setErr] = useState<unknown>('');
+  const form = useAppForm({
+    values: {
+      chapter_id: '',
+      section_number: '',
+      section_title: item.title || '',
+      ordinance_number: item.ordinance_number || '',
+      effective_date: agenda.meeting_date || '',
+      // Blank on purpose: the agenda summary is not code text, and a blank body keeps an existing section's text.
+      body: '',
+    },
+    record: item.id,
+    send: ({ chapter_id, section_number, section_title, ordinance_number, effective_date, body }) => {
+      setStatusMsg('');
+      return api<AdoptedToCodeOut>(`/api/agendas/${agenda.id}/items/${item.id}/adopt-to-code`, {
+        method: 'POST',
+        body: JSON.stringify({
+          chapter_id: Number(chapter_id),
+          section_number: section_number.trim(),
+          section_title: section_title.trim(),
+          ordinance_number: ordinance_number.trim(),
+          effective_date,
+          body,
+        }),
+      });
+    },
+    done: async (res) => {
+      setStatusMsg(`Code section ${res.section_number} ${res.action} and tagged with Ordinance ${res.ordinance_ref}.`);
+      onCodified(await api<AgendaDetailOut>(`/api/agendas/${agenda.id}`));
+    },
+  });
+  const effectiveDate = useWatch({ control: form.control, name: 'effective_date' });
 
   async function ensureChapters() {
     if (loaded) return;
     setLoaded(true);
     try {
-      const res = await api('/api/codification/admin');
+      const res = await api<CodeAdminOut>('/api/codification/admin');
       const list = res?.chapters || [];
       setChapters(list);
     } catch (error) {
       setLoaded(false);
-      setErr(error);
+      form.setError(error);
     }
   }
 
   return (
-    <form
-      className="gap-above-sm box-pad box-success"
-      onFocus={ensureChapters}
-      onSubmit={async (e) => {
-        e.preventDefault();
-        setErr('');
-        setStatusMsg('');
-        if (busy) return;
-        setBusy(true);
-        try {
-          const res = await api(`/api/agendas/${agenda.id}/items/${item.id}/adopt-to-code`, {
-            method: 'POST',
-            body: JSON.stringify({
-              chapter_id: Number(chapterId),
-              section_number: sectionNumber.trim(),
-              section_title: sectionTitle.trim(),
-              ordinance_number: ordinanceNumber.trim(),
-              effective_date: effectiveDate.trim(),
-              body,
-            }),
-          });
-          setStatusMsg(`Code section ${res.section_number} ${res.action} and tagged with Ordinance ${res.ordinance_ref}.`);
-          onCodified(await api(`/api/agendas/${agenda.id}`));
-        } catch (error) {
-          setErr(error);
-        } finally {
-          setBusy(false);
-        }
-      }}
-    >
+    <Form of={form} className="gap-above-sm box-pad box-success" onFocus={ensureChapters}>
       <div className="row gap-below">
         <Field label="Code Chapter" className="field-sm" required>
-          <select id={`agendaitemforms-code-chapter-${item.id}`} value={chapterId} onClick={ensureChapters} onChange={(e) => setChapterId(e.target.value)}>
+          <select id={`agendaitemforms-code-chapter-${item.id}`} onClick={ensureChapters} {...form.register('chapter_id')}>
             <option value="">-- Select chapter --</option>
             {chapters.map((c) => (
               <option key={c.id} value={c.id}>{c.code_prefix} — {c.title}</option>
@@ -336,25 +302,25 @@ export function AdoptToCodeForm({ agenda, item, onCodified }: ItemFormProps & { 
           </select>
         </Field>
         <Field label="Section Number" className="field-sm" required>
-          <input id={`agendaitemforms-section-number-${item.id}`} placeholder="e.g. 301.05" value={sectionNumber} onChange={(e) => setSectionNumber(e.target.value)} />
+          <input id={`agendaitemforms-section-number-${item.id}`} placeholder="e.g. 301.05" {...form.register('section_number')} />
         </Field>
         <Field label="Ordinance Number" className="field-sm" required>
-          <input id={`agendaitemforms-ordinance-number-${item.id}`} placeholder="e.g. ORD-2026-04" value={ordinanceNumber} onChange={(e) => setOrdinanceNumber(e.target.value)} />
+          <input id={`agendaitemforms-ordinance-number-${item.id}`} placeholder="e.g. ORD-2026-04" {...form.register('ordinance_number')} />
         </Field>
       </div>
       <div className="row gap-below">
         <div className="field field-main">
           <label htmlFor={`agendaitemforms-code-section-title-${item.id}`}>Code Section Title</label>
-          <input id={`agendaitemforms-code-section-title-${item.id}`} value={sectionTitle} onChange={(e) => setSectionTitle(e.target.value)} />
+          <input id={`agendaitemforms-code-section-title-${item.id}`} {...form.register('section_title')} />
         </div>
         <div className="field field-sm">
           <label htmlFor={`agendaitemforms-effective-date-${item.id}`}>Effective Date</label>
-          <input id={`agendaitemforms-effective-date-${item.id}`} type="date" value={effectiveDate} onChange={(e) => setEffectiveDate(e.target.value)} />
+          <input id={`agendaitemforms-effective-date-${item.id}`} type="date" {...form.register('effective_date')} />
         </div>
       </div>
       <div className="field gap-below">
         <label htmlFor={`agendaitemforms-adopted-code-text-${item.id}`}>Adopted Code Text</label>
-        <textarea aria-describedby={`agendaitemforms-adopted-hint-${item.id}`} id={`agendaitemforms-adopted-code-text-${item.id}`} rows={4} value={body} onChange={(e) => setBody(e.target.value)} />
+        <textarea aria-describedby={`agendaitemforms-adopted-hint-${item.id}`} id={`agendaitemforms-adopted-code-text-${item.id}`} rows={4} {...form.register('body')} />
         <span id={`agendaitemforms-adopted-hint-${item.id}`} className="muted small-text">Required for a new section. Leave blank to keep the text of an existing section.</span>
       </div>
       {effectiveDate > todayIso() && (
@@ -362,62 +328,54 @@ export function AdoptToCodeForm({ agenda, item, onCodified }: ItemFormProps & { 
           Residents see this text as soon as you adopt it, marked as not in effect until {formatDateOnly(effectiveDate)}. To keep the current text on the website until then, adopt it on that day.
         </p>
       )}
-      <BusyButton type="submit" className="btn sm primary" busy={busy}>Adopt &amp; Tag City Code</BusyButton>
+      <BusyButton type="submit" className="btn sm primary" busy={form.busy}>Adopt &amp; Tag City Code</BusyButton>
       {statusMsg && <div className="ok-msg">{statusMsg}</div>}
-      <FormError error={err} fields={{ chapter_id: `agendaitemforms-code-chapter-${item.id}`, section_number: `agendaitemforms-section-number-${item.id}`, ordinance_number: `agendaitemforms-ordinance-number-${item.id}`, section_title: `agendaitemforms-code-section-title-${item.id}`, effective_date: `agendaitemforms-effective-date-${item.id}`, body: `agendaitemforms-adopted-code-text-${item.id}` }} />
-    </form>
+    </Form>
   );
 }
 
 export function ArchiveToRecordsForm({ agenda, item, onArchived }: ItemFormProps & { onArchived: UpdateAgenda }) {
-  const [category, setCategory] = useState('Resolution');
-  const [docNumber, setDocNumber] = useState(item.ordinance_number || '');
-  const [title, setTitle] = useState(item.title || '');
-  const [counterparty, setCounterparty] = useState('');
-  const [effectiveDate, setEffectiveDate] = useState(agenda.meeting_date || '');
-  const [expirationDate, setExpirationDate] = useState('');
   const finalized = isAgendaFinalized(agenda);
-  const [publishChoice, setIsPublic] = useState(true);
-  const isPublic = finalized && publishChoice;
-  const [busy, setBusy] = useState(false);
   const [statusMsg, setStatusMsg] = useState('');
   useSpokenMessage(statusMsg);
-  const [err, setErr] = useState<unknown>('');
+  const form = useAppForm({
+    values: {
+      category: 'Resolution',
+      doc_number: item.ordinance_number || '',
+      title: item.title || '',
+      counterparty: '',
+      effective_date: agenda.meeting_date || '',
+      expiration_date: '',
+      is_public: finalized,
+    },
+    record: item.id,
+    send: ({ category, doc_number, title, counterparty, effective_date, expiration_date, is_public }) => {
+      setStatusMsg('');
+      return api<FiledInRecordsOut>(`/api/agendas/${agenda.id}/items/${item.id}/archive-to-records`, {
+        method: 'POST',
+        body: JSON.stringify({
+          category,
+          doc_number: doc_number.trim(),
+          title: title.trim(),
+          counterparty: counterparty.trim(),
+          effective_date,
+          expiration_date,
+          is_public: finalized && is_public,
+        }),
+      });
+    },
+    done: async (res) => {
+      setStatusMsg(`Archived "${res.title}" to Public Records (${res.category}, ${counted(res.copied_files, 'attached file')} copied).`);
+      onArchived(await api<AgendaDetailOut>(`/api/agendas/${agenda.id}`));
+    },
+  });
 
   return (
-    <form
-      className="gap-above-sm box-pad box-info"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        setErr('');
-        setStatusMsg('');
-        setBusy(true);
-        try {
-          const res = await api(`/api/agendas/${agenda.id}/items/${item.id}/archive-to-records`, {
-            method: 'POST',
-            body: JSON.stringify({
-              category,
-              doc_number: docNumber.trim(),
-              title: title.trim(),
-              counterparty: counterparty.trim(),
-              effective_date: effectiveDate.trim(),
-              expiration_date: expirationDate.trim(),
-              is_public: isPublic,
-            }),
-          });
-          setStatusMsg(`Archived "${res.title}" to Public Records (${res.category}, ${counted(res.copied_files, 'attached file')} copied).`);
-          onArchived(await api(`/api/agendas/${agenda.id}`));
-        } catch (error) {
-          setErr(error);
-        } finally {
-          setBusy(false);
-        }
-      }}
-    >
+    <Form of={form} className="gap-above-sm box-pad box-info">
       <div className="row gap-below">
         <div className="field field-sm">
           <label htmlFor={`agendaitemforms-record-category-${item.id}`}>Record Category</label>
-          <select id={`agendaitemforms-record-category-${item.id}`} value={category} onChange={(e) => setCategory(e.target.value)}>
+          <select id={`agendaitemforms-record-category-${item.id}`} {...form.register('category')}>
             <option value="Resolution">Resolution</option>
             <option value="Contract">Contract</option>
             <option value="Agreement">Agreement</option>
@@ -430,34 +388,33 @@ export function ArchiveToRecordsForm({ agenda, item, onArchived }: ItemFormProps
         </div>
         <div className="field field-sm">
           <label htmlFor={`agendaitemforms-document-number-${item.id}`}>Document Number</label>
-          <input id={`agendaitemforms-document-number-${item.id}`} placeholder="e.g. RES-2026-09 or CTR-2026-04" value={docNumber} onChange={(e) => setDocNumber(e.target.value)} />
+          <input id={`agendaitemforms-document-number-${item.id}`} placeholder="e.g. RES-2026-09 or CTR-2026-04" {...form.register('doc_number')} />
         </div>
         <div className="field field-sm">
           <label htmlFor={`agendaitemforms-counterparty-vendor-optional-${item.id}`}>Counterparty / Vendor (optional)</label>
-          <input id={`agendaitemforms-counterparty-vendor-optional-${item.id}`} placeholder="e.g. Heartland Electric" value={counterparty} onChange={(e) => setCounterparty(e.target.value)} />
+          <input id={`agendaitemforms-counterparty-vendor-optional-${item.id}`} placeholder="e.g. Heartland Electric" {...form.register('counterparty')} />
         </div>
       </div>
       <div className="row gap-below">
         <Field label="Record Title" className="field-main" required>
-          <input id={`agendaitemforms-record-title-${item.id}`} value={title} onChange={(e) => setTitle(e.target.value)} />
+          <input id={`agendaitemforms-record-title-${item.id}`} {...form.register('title')} />
         </Field>
         <div className="field field-sm">
           <label htmlFor={`agendaitemforms-effective-date-2-${item.id}`}>Effective Date</label>
-          <input id={`agendaitemforms-effective-date-2-${item.id}`} type="date" value={effectiveDate} onChange={(e) => setEffectiveDate(e.target.value)} />
+          <input id={`agendaitemforms-effective-date-2-${item.id}`} type="date" {...form.register('effective_date')} />
         </div>
         <div className="field field-sm">
           <label htmlFor={`agendaitemforms-expiration-date-optional-${item.id}`}>Expiration Date (optional)</label>
-          <input id={`agendaitemforms-expiration-date-optional-${item.id}`} type="date" value={expirationDate} onChange={(e) => setExpirationDate(e.target.value)} />
+          <input id={`agendaitemforms-expiration-date-optional-${item.id}`} type="date" {...form.register('expiration_date')} />
         </div>
       </div>
       <div className="between">
         <label className="check-option">
           <input
             type="checkbox"
-            checked={isPublic}
             disabled={!finalized}
             aria-describedby={finalized ? undefined : `agendaitemforms-publish-hint-${item.id}`}
-            onChange={(e) => setIsPublic(e.target.checked)}
+            {...form.register('is_public')}
             className="fit-width"
           />
           <span>Publish to Public Records portal</span>
@@ -465,13 +422,12 @@ export function ArchiveToRecordsForm({ agenda, item, onArchived }: ItemFormProps
         {!finalized && (
           <span id={`agendaitemforms-publish-hint-${item.id}`} className="muted fine-print">Items can be published once the agenda is published.</span>
         )}
-        <BusyButton type="submit" className="btn sm primary" busy={busy}>
-          {busy ? 'Archiving…' : 'Archive to Public Records'}
+        <BusyButton type="submit" className="btn sm primary" busy={form.busy}>
+          {form.busy ? 'Archiving…' : 'Archive to Public Records'}
         </BusyButton>
       </div>
       {statusMsg && <div className="ok-msg">{statusMsg}</div>}
-      <FormError error={err} fields={{ category: `agendaitemforms-record-category-${item.id}`, doc_number: `agendaitemforms-document-number-${item.id}`, title: `agendaitemforms-record-title-${item.id}`, counterparty: `agendaitemforms-counterparty-vendor-optional-${item.id}`, effective_date: `agendaitemforms-effective-date-2-${item.id}`, expiration_date: `agendaitemforms-expiration-date-optional-${item.id}` }} />
-    </form>
+    </Form>
   );
 }
 

@@ -18,34 +18,17 @@
 /* The links that move the sign-in dialog from one step to another. */
 
 import React from 'react';
-import type { Dispatch, SetStateAction } from 'react';
+import type { AppForm } from '../core/form.js';
+import type { AuthValues } from './authRequests.js';
 import type { AuthMode } from './types.js';
 
-type SetText = Dispatch<SetStateAction<string>>;
-
-export default function AuthStepLinks({
-  mode,
-  setMode,
-  username,
-  setUsername,
-  email,
-  setEmail,
-  identifier,
-  setIdentifier,
-  setError,
-  setInfo,
-}: {
+export default function AuthStepLinks({ form, mode, onStep }: {
+  form: AppForm<AuthValues>;
   mode: AuthMode;
-  setMode: Dispatch<SetStateAction<AuthMode>>;
-  username: string;
-  setUsername: SetText;
-  email: string;
-  setEmail: SetText;
-  identifier: string;
-  setIdentifier: SetText;
-  setError: (error: string) => void;
-  setInfo: (info: string) => void;
+  onStep: (mode: AuthMode) => void;
 }) {
+  /** What was typed is carried to the next step, so nobody types it twice. */
+  const typed = (name: keyof AuthValues) => form.getValues(name).trim();
   return (
     <div className="link-list gap-above">
       {mode === 'login' && (
@@ -53,11 +36,8 @@ export default function AuthStepLinks({
           type="button"
           className="link-btn"
           onClick={() => {
-            // What was typed is carried to the next step, so nobody types it twice.
-            setIdentifier((prev) => prev || username.trim());
-            setMode('forgot');
-            setError('');
-            setInfo('');
+            form.prefill({ identifier: typed('username') });
+            onStep('forgot');
           }}
         >
           Forgot password?
@@ -68,10 +48,8 @@ export default function AuthStepLinks({
           type="button"
           className="link-btn"
           onClick={() => {
-            setUsername((prev) => prev || identifier.trim());
-            setMode('login');
-            setError('');
-            setInfo('');
+            form.prefill({ username: typed('identifier') });
+            onStep('login');
           }}
         >
           Back to Sign In
@@ -81,11 +59,9 @@ export default function AuthStepLinks({
           type="button"
           className="link-btn"
           onClick={() => {
-            if (mode === 'register') setUsername((prev) => prev || email.trim());
-            else if (username.includes('@')) setEmail((prev) => prev || username.trim());
-            setMode((v) => (v === 'register' ? 'login' : 'register'));
-            setError('');
-            setInfo('');
+            if (mode === 'register') form.prefill({ username: typed('email') });
+            else if (typed('username').includes('@')) form.prefill({ email: typed('username') });
+            onStep(mode === 'register' ? 'login' : 'register');
           }}
         >
           {mode === 'register' ? 'Already have an account? Sign in' : 'New here? Create an account'}

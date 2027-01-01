@@ -19,24 +19,25 @@ import tempfile
 from datetime import datetime, timedelta, UTC
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Request, UploadFile
-from fastapi.concurrency import run_in_threadpool
+from fastapi import APIRouter, Depends, File, Form, Request, Response, UploadFile
 from fastapi.responses import FileResponse
 from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 
-from ..audit import record_audit
+from ..audit import record_audit, record_event
 from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_admin, require_infra_admin, require_recent_reauth
 from ..db import pool
-from ..rows import Conn
+from ..db.rows import Conn
+from ..refusals import TooLarge
 from ..site_settings.queries import load_backup_reminder, record_backup_time, save_preference_columns
 from .export import build_backup_zip, record_backup_warning, restore_problems
 from .restore import open_encrypted, restore_archive
 from .spool import SPOOL_PREFIX, spool_dir
-from ..ask_first import ask_first
+from ..saving.ask_first import ask_first
 from ..storage import BACKUP_ARCHIVE
-from ..words import counted
+from ..text.words import counted
+from .answers import BackupStatusOut, RestoreResultOut
 
 
 router = APIRouter()
@@ -67,31 +68,32 @@ def load_backup_status(conn: Conn) -> dict:
     }
 
 
-@router.get("/status")
+@router.get("/status", response_model=BackupStatusOut, response_model_exclude_unset=True)
 def get_backup_status(_: dict = Depends(require_admin)):
     """Return backup reminder settings and whether a backup is currently overdue."""
     with pool.connection() as conn:
         return load_backup_status(conn)
 
 
-@router.put("/settings")
+@router.put("/settings", response_model=BackupStatusOut, response_model_exclude_unset=True)
 def update_backup_settings(body: BackupSettingsIn, admin: dict = Depends(require_admin)):
     """Update the backup reminder interval in days (0 disables the reminder)."""
     require_not_demo_mode("Updating backup settings")
     with pool.connection() as conn:
         save_preference_columns(conn, {"backup_reminder_days": body.reminder_days})
         status = load_backup_status(conn)
-    record_audit(
-        admin["username"],
-        "backup.settings_updated",
-        "backup",
-        "settings",
-        f"Updated backup reminder interval to {counted(body.reminder_days, 'day')}",
-    )
+        record_audit(
+            admin["username"],
+            "backup.settings_updated",
+            "backup",
+            "settings",
+            f"Updated backup reminder interval to {counted(body.reminder_days, 'day')}",
+            conn=conn,
+        )
     return status
 
 
-@router.get("/export")
+@router.get("/export", response_class=Response)
 def export_archive(
     request: Request,
     include_users: bool = True,
@@ -105,7 +107,7 @@ def export_archive(
     with pool.connection() as conn:
         record_backup_time(conn)
         record_backup_warning(conn, restore_problems(tmp_path))
-    record_audit(user["username"], "backup.exported", "backup", "archive", "Exported full backup archive")
+        record_audit(user["username"], "backup.exported", "backup", "archive", "Exported full backup archive", conn=conn)
 
     stamp = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
     return FileResponse(
@@ -131,8 +133,8 @@ def _ask_to_replace_everything() -> None:
     )
 
 
-@router.post("/import")
-async def import_archive(
+@router.post("/import", response_model=RestoreResultOut, response_model_exclude_unset=True)
+def import_archive(
     file: UploadFile = File(...),
     user: dict = Depends(require_infra_admin),
     _reauth: dict = Depends(require_recent_reauth),
@@ -146,7 +148,7 @@ async def import_archive(
         nonlocal tmp_path
         tmp_path = open_encrypted(tmp_path, archive_password.strip())
         result = restore_archive(tmp_path, user, _ask_to_replace_everything)
-        record_audit(
+        record_event(
             user["username"],
             "backup.imported",
             "backup",
@@ -160,13 +162,13 @@ async def import_archive(
         with tempfile.NamedTemporaryFile(delete=False, prefix=SPOOL_PREFIX, suffix=".zip", dir=spool_dir()) as tmp:
             tmp_path = tmp.name
             total_written = 0
-            while chunk := await file.read(1024 * 1024):
+            while chunk := file.file.read(1024 * 1024):
                 total_written += len(chunk)
                 if total_written > BACKUP_ARCHIVE.max_bytes:
-                    raise HTTPException(status_code=413, detail=BACKUP_ARCHIVE.too_large)
+                    raise TooLarge(BACKUP_ARCHIVE.too_large)
                 tmp.write(chunk)
 
-        return await run_in_threadpool(_restore_and_audit)
+        return _restore_and_audit()
     finally:
         if os.path.exists(tmp_path):
             os.unlink(tmp_path)

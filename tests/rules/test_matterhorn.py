@@ -102,5 +102,5 @@ def test_the_document_and_the_results_say_the_same():
 
 def test_the_step_uses_the_verapdf_that_ci_uses():
     pinned = r"verapdf/cli:v[\w.]+@sha256:\w+"
-    step, samples = ((REPO / "scripts" / name).read_text(encoding="utf-8") for name in ("wcag-step-pdf-85-matterhorn.sh", "make-pdf-samples.sh"))
+    step, samples = ((REPO / "e2e/a11y/tools" / name).read_text(encoding="utf-8") for name in ("wcag-step-pdf-85-matterhorn.sh", "make-pdf-samples.sh"))
     assert re.findall(pinned, step) == re.findall(pinned, samples)

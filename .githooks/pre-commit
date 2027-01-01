@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Pre-commit checks, installed via scripts/install-hooks.sh. See CONTRIBUTING.md.
+# Quick checks before a commit: no tests, which CI runs. Installed by scripts/install-hooks.sh. See CONTRIBUTING.md.
 set -euo pipefail
 
 ROOT="$(git rev-parse --show-toplevel)"
@@ -10,57 +10,54 @@ if [ -x "$ROOT/.venv/bin/python" ]; then
   PATH="$ROOT/.venv/bin:$PATH"
 fi
 
-has_modern_python=0
-if command -v python3 >/dev/null 2>&1 && python3 -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 12) else 1)' >/dev/null 2>&1; then
-  has_modern_python=1
-fi
+LOGS="$(mktemp -d)"
+trap 'rm -rf "$LOGS"' EXIT
+names=()
+pids=()
 
-run_static_in_docker=0
-if [ "$has_modern_python" -eq 0 ] && command -v docker >/dev/null 2>&1; then
-  run_static_in_docker=1
-fi
+# The checks do not depend on each other, so they run side by side. Only one that fails shows what it said.
+start() {
+  local name="$1"
+  shift
+  "$@" >"$LOGS/${#names[@]}" 2>&1 &
+  names+=("$name")
+  pids+=("$!")
+}
 
-if [ "$has_modern_python" -eq 1 ]; then
-  echo "==> [pre-commit] Security guard"
-  python3 scripts/security_guard.py
+skip() {
+  echo "==> [pre-commit] $1 is not installed; CI will run it."
+}
 
-  if command -v ruff >/dev/null 2>&1; then
-    echo "==> [pre-commit] Ruff"
-    ruff check api/app tests/ scripts/
-  else
-    echo "==> [pre-commit] Ruff is not installed; CI will run it."
-  fi
-
-  if command -v mypy >/dev/null 2>&1; then
-    echo "==> [pre-commit] Python types"
-    mypy
-  else
-    echo "==> [pre-commit] mypy is not installed; CI will run it."
-  fi
-elif [ "$run_static_in_docker" -eq 1 ]; then
-  echo "==> [pre-commit] Host python3 is older than 3.12; running security guard, ruff, and mypy in Docker"
+if python3 -c 'import sys; raise SystemExit(0 if sys.version_info >= (3, 12) else 1)' >/dev/null 2>&1; then
+  start "Security guard" python3 scripts/security_guard.py
+  if command -v ruff >/dev/null 2>&1; then start "Ruff" ruff check api/app tests/ scripts/; else skip Ruff; fi
+  if command -v mypy >/dev/null 2>&1; then start "Python types" mypy; else skip mypy; fi
+elif command -v docker >/dev/null 2>&1; then
+  # The host's Python is too old to read this code.
   if ! docker image inspect dockethall-api-test:latest >/dev/null 2>&1; then
     docker build -q -t dockethall-api-test:latest --target dev api >/dev/null
   fi
-  docker run --rm -v "$ROOT":/workspace -w /workspace dockethall-api-test:latest \
+  start "Security guard, Ruff and Python types" docker run --rm -v "$ROOT":/workspace -w /workspace dockethall-api-test:latest \
     sh -c 'python scripts/security_guard.py && ruff check api/app tests/ scripts/ && mypy'
 else
-  echo "==> [pre-commit] Host python3 is older than 3.12 and Docker is not available; CI will run static checks."
-fi
-
-if command -v docker >/dev/null 2>&1; then
-  echo "==> [pre-commit] Backend tests (./scripts/test-docker.sh)"
-  ./scripts/test-docker.sh
-elif python3 -c 'import pytest, fastapi, psycopg' >/dev/null 2>&1; then
-  echo "==> [pre-commit] Docker is not installed; running backend tests that need no database"
-  python3 -m pytest -m "not db" -q -p no:randomly
-else
-  echo "==> [pre-commit] Docker and backend test packages are not installed; CI will run the tests."
+  echo "==> [pre-commit] Python 3.12 or later is not installed, nor Docker; CI will run the backend checks."
 fi
 
 if [ -d web/node_modules ]; then
-  echo "==> [pre-commit] Frontend lint and types"
-  (cd web && npm run lint && npm run typecheck)
+  start "Web lint" npm --prefix web run lint
+  start "Web types" npm --prefix web run typecheck
 else
-  echo "==> [pre-commit] web/node_modules is missing; CI will lint the frontend."
+  echo "==> [pre-commit] web/node_modules is missing; CI will check the web app."
 fi
+
+failed=0
+for i in "${!pids[@]}"; do
+  if wait "${pids[$i]}"; then
+    echo "==> [pre-commit] ${names[$i]}: passed"
+  else
+    failed=1
+    echo "==> [pre-commit] ${names[$i]}: FAILED"
+    cat "$LOGS/$i"
+  fi
+done
+exit "$failed"

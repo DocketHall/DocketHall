@@ -26,7 +26,7 @@ interface DirectoryTabProps {
   users: DirectoryUser[];
   loadError: string;
   loaded: boolean;
-  loadUsers: () => Promise<void>;
+  onRetry: () => void;
   filters: {
     userSearch: string;
     setUserSearch: (value: string) => void;
@@ -37,7 +37,7 @@ interface DirectoryTabProps {
   rowProps: Pick<UserRowProps, 'permByKey' | 'openGrantsModal' | 'changeRole' | 'showPassword'>;
 }
 
-export default function DirectoryTab({ users, loadError, loaded, loadUsers, filters, me, rowProps }: DirectoryTabProps) {
+export default function DirectoryTab({ users, loadError, loaded, onRetry, filters, me, rowProps }: DirectoryTabProps) {
   const { userSearch, setUserSearch, roleFilter, setRoleFilter } = filters;
   const filteredUsers = useMemo(() => {
     return users.filter(u => {
@@ -94,12 +94,12 @@ export default function DirectoryTab({ users, loadError, loaded, loadUsers, filt
         <tbody>
             {loadError ? (
             <tr>
-              <td colSpan={6}><LoadError what="Users" message={loadError} onRetry={() => loadUsers().catch(() => {})} /></td>
+              <td colSpan={6}><LoadError what="Users" message={loadError} onRetry={onRetry} /></td>
             </tr>
             ) : filteredUsers.length === 0 ? (
             <tr><td colSpan={6} className="muted">{loaded ? 'No users match your search or filter.' : <span role="status">Loading…</span>}</td></tr>
             ) : filteredUsers.map(u => (
-              <UserRow key={u.id} user={u} me={me} loadUsers={loadUsers} {...rowProps} />
+              <UserRow key={u.id} user={u} me={me} {...rowProps} />
             ))}
         </tbody>
       </table>

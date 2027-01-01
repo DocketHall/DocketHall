@@ -68,6 +68,7 @@ export default function WebVersionEditor({ value, onChange }: { value: string; o
       <textarea
         id={id}
         ref={ref}
+        name="html_content"
         rows={14}
         value={shown}
         onChange={(e) => emit(e.target.value)}

@@ -39,11 +39,11 @@ class Ledger:
     def bills(self) -> list[dict]:
         return sql(
             "SELECT COALESCE(json_agg(json_build_object('id', id, 'status', payment_status, 'due', amount_due_cents, "
-            "'account', account_number, 'paid', COALESCE(amount_paid_cents, 0), 'given', COALESCE((statement_meta->>'credit_given_cents')::int, 0)) ORDER BY id), '[]') "
+            "'account', account_number, 'paid', COALESCE(amount_paid_cents, 0), 'given', COALESCE((SELECT credit_given_cents FROM utility_statements WHERE bill_id = id), 0)) ORDER BY id), '[]') "
             "FROM municipal_bills WHERE bill_type = 'utility'")[0]
 
     def balance(self) -> int:
-        return int(sql("SELECT SUM(previous_balance) * 100 FROM utility_accounts")[0])
+        return int(sql("SELECT SUM(previous_balance_cents) FROM utility_accounts")[0])
 
     # ---- the actions. Each gives the response, and notes in the ledger what the action means
 
@@ -158,7 +158,7 @@ class Ledger:
         self.taken_back += max(0, given - sum(self.given(b) for b in self.bills()))
         self.steps.append(f"{name}: {res.status_code}{'' if res.status_code < 300 else ' ' + str(res.json()['detail'])}")
         if res.status_code < 300:
-            self.steps.append("    " + str(sql("SELECT array_agg(account_number || ' ' || previous_balance ORDER BY id) FROM utility_accounts")[0]) + str([tuple(b.values()) for b in self.bills()]))
+            self.steps.append("    " + str(sql("SELECT array_agg(account_number || ' ' || previous_balance_cents ORDER BY id) FROM utility_accounts")[0]) + str([tuple(b.values()) for b in self.bills()]))
 
     @staticmethod
     def given(bill) -> int:

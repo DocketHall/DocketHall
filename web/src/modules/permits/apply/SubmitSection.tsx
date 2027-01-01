@@ -15,23 +15,20 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
-import type { ApplicationForm } from './useApplicationFields.js';
 
 /** The end of the form. Nothing is sent from here: the next page shows the answers first. */
-export default function SubmitSection({ form, unavailable, canSaveDraft, onSaveDraft }: {
-  form: ApplicationForm; unavailable?: boolean;  canSaveDraft: boolean; onSaveDraft: () => void;
+export default function SubmitSection({ busy, correcting, unavailable, canSaveDraft, onSaveDraft }: {
+  busy: boolean; correcting: boolean; unavailable?: boolean; canSaveDraft: boolean; onSaveDraft: () => void;
 }) {
-  const { submitting, correcting } = form;
   return (
     <div className="form-actions">
-      <BusyButton type="submit" className="btn primary" busy={submitting} unavailable={unavailable}>
+      <BusyButton type="submit" className="btn primary" busy={busy} unavailable={unavailable}>
         Check Your Answers
       </BusyButton>
       {canSaveDraft && (
-        <BusyButton type="button" className="btn" busy={submitting} unavailable={unavailable} onClick={onSaveDraft}>
-          {submitting ? 'Saving…' : correcting ? 'Save for Later' : 'Save Draft'}
+        <BusyButton type="button" className="btn" busy={busy} unavailable={unavailable} onClick={onSaveDraft}>
+          {busy ? 'Saving…' : correcting ? 'Save for Later' : 'Save Draft'}
         </BusyButton>
       )}
     </div>

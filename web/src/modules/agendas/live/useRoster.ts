@@ -15,21 +15,19 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useState } from 'react';
-import { api } from '../../../core/api.js';
+import { listOf } from '../../../core/loaded.js';
+import { useApi } from '../../../core/useApi.js';
+import type { CouncilRosterOut } from '../../../core/apiTypes/index.js';
 
 /** The council members who can move, second and vote. */
 export default function useRoster(body = '') {
-  const [roster, setRoster] = useState<string[]>([]);
-  const [rosterErr, setRosterErr] = useState('');
-  // Whether these are the body's own seats, so that there cannot be more votes than names.
-  const [seated, setSeated] = useState(false);
-  const loadRoster = useCallback(() => {
-    setRosterErr('');
-    api(`/api/agendas/council-members?body=${encodeURIComponent(body)}`)
-      .then((d) => { setRoster(d.members || []); setSeated(Boolean(d.seated)); })
-      .catch((err) => setRosterErr(err.message || 'The council roster could not be loaded.'));
-  }, [body]);
-  useEffect(() => { loadRoster(); }, [loadRoster]);
-  return { roster, rosterErr, loadRoster, seated };
+  const { data, error, reload } = useApi<CouncilRosterOut>(
+    `/api/agendas/council-members?body=${encodeURIComponent(body)}`, { fallback: 'The council roster could not be loaded.' },
+  );
+  return {
+    roster: listOf(data?.members),
+    // Whether these are the body's own seats, so that there cannot be more votes than names.
+    seated: Boolean(data?.seated),
+    rosterErr: error, loadRoster: reload,
+  };
 }

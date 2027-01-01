@@ -24,16 +24,16 @@ import os
 from typing import Any
 import uuid
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
-from fastapi.concurrency import run_in_threadpool
+from fastapi import APIRouter, Depends, File, Form, UploadFile
 from fastapi.responses import Response, StreamingResponse
 
-from ...file_use import remove_unused_files
-from ...ask_first import ask_to_delete
+from ...refusals import Conflict, NotFound
+from ...registry.file_use import remove_unused_files
+from ...saving.ask_first import ask_to_delete
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
-from ...dates import date_text, in_words, passed_date
-from ...words import words_for
+from ...values.dates import date_text, in_words, passed_date
+from ...text.words import words_for
 from ...db import pool
 from ...pdf_accessibility import companions as pdf_companions
 from ...storage import (
@@ -48,23 +48,26 @@ from ...storage import (
     StoredFileResponse,
 )
 from ...tenancy import tenant_object_key
-from ...rows import returned_row
-from ...field_errors import field_error
+from ...values.field_errors import field_error
 from ...pdf.ua import is_placeholder_alt
-from . import late_items
+from . import item_document_queries, item_queries, late_items
 from .agenda_pdf import render_legislative_document_pdf, render_single_document_pdf
 from .finality import require_agenda_not_finalized
 from .helpers import load_agenda, load_preferences, renumber_docs, touch_agenda, validate_doc, get_staff_user
 from .models import GenerateDocIn, TextDocIn
 from .schema import AGENDA_IMAGE, _SAFE_NAME_RE
 from .services import files_of
+from .staff_answers import AgendaDetailOut
 
 
 router = APIRouter()
 
 
-@router.post("/{agenda_id}/items/{item_id}/documents", status_code=201)
-async def upload_document(
+@router.post(
+    "/{agenda_id}/items/{item_id}/documents", status_code=201,
+    response_model=AgendaDetailOut, response_model_exclude_unset=True,
+)
+def upload_document(
     agenda_id: int,
     item_id: int,
     file: UploadFile = File(...),
@@ -73,8 +76,8 @@ async def upload_document(
     user: dict = Depends(get_staff_user),
 ):
     require_not_demo_mode("Uploading agenda documents")
-    data = await read_upload(file, AGENDA_FILE)
-    safe_name, content_type = await run_in_threadpool(validate_doc, file.filename or "", data)
+    data = read_upload(file, AGENDA_FILE)
+    safe_name, content_type = validate_doc(file.filename or "", data)
     doc_title = title.strip() or safe_name
     digest = hashlib.sha256(data).hexdigest()
 
@@ -85,11 +88,8 @@ async def upload_document(
                 when = "is published, so residents see it at once" if goes_out.public else "publishes by itself, so nothing asks for it later"
                 raise field_error(f"Describe the picture. This agenda {when}.", "alt_text")
             # harmless: the locked check below refuses an item of another agenda before anything is saved
-            if not conn.execute(
-                "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s",
-                (item_id, agenda_id),
-            ).fetchone():
-                raise HTTPException(status_code=404, detail="Agenda item not found")
+            if not item_queries.is_on_agenda(conn, agenda_id, item_id):
+                raise NotFound("Agenda item not found")
             is_pdf = content_type == "application/pdf"
             check: dict[str, Any] | None
             doc_a11y_ok: bool | None
@@ -118,48 +118,38 @@ async def upload_document(
         ):
             # Published or scheduled in the meantime: the file has not had the checks of a public one.
             if late_items.require_item_takes_files(conn, agenda_id, item_id) != goes_out:
-                raise HTTPException(status_code=409, detail="This agenda was just published, scheduled or reopened. Upload the file again.")
-            if not conn.execute(
-                "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
-                (item_id, agenda_id),
-            ).fetchone():
-                raise HTTPException(status_code=404, detail="Agenda item not found")
-            next_pos = returned_row(conn.execute(
-                "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
-                (item_id,),
-            ))[0]
-            doc_id = returned_row(conn.execute(
-                "INSERT INTO agenda_documents "
-                "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, "
-                "uploaded_by, alt_text, accessibility_ok) "
-                "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
-                (
-                    item_id,
-                    next_pos,
-                    doc_title,
-                    safe_name,
-                    content_type,
-                    len(data),
-                    digest,
-                    object_key,
-                    user["id"],
-                    alt_text.strip() if isinstance(alt_text, str) else "",
-                    doc_a11y_ok,
-                ),
-            ))["id"]
+                raise Conflict("This agenda was just published, scheduled or reopened. Upload the file again.")
+            if not item_queries.lock_item(conn, agenda_id, item_id):
+                raise NotFound("Agenda item not found")
+            doc_id = item_document_queries.insert_document(conn, {
+                "agenda_item_id": item_id,
+                "position": item_document_queries.next_document_position(conn, item_id),
+                "title": doc_title,
+                "filename": safe_name,
+                "content_type": content_type,
+                "size_bytes": len(data),
+                "sha256": digest,
+                "object_key": object_key,
+                "uploaded_by": user["id"],
+                "alt_text": alt_text.strip() if isinstance(alt_text, str) else "",
+                "accessibility_ok": doc_a11y_ok,
+            })
             pdf_companions.record_override(conn, user, "agenda_document", doc_id, check)
             touch_agenda(conn, agenda_id)
             if goes_out.public:
                 late_items.note_late_file(conn, agenda_id, doc_id, doc_title, user)
             loaded = load_agenda(conn, agenda_id)
             if loaded is None:
-                raise HTTPException(status_code=404, detail="Agenda not found")
+                raise NotFound("Agenda not found")
             return {**loaded, "upload_check": check}
 
-    return await run_in_threadpool(_store_document)
+    return _store_document()
 
 
-@router.post("/{agenda_id}/items/{item_id}/text-documents", status_code=201)
+@router.post(
+    "/{agenda_id}/items/{item_id}/text-documents", status_code=201,
+    response_model=AgendaDetailOut, response_model_exclude_unset=True,
+)
 def create_text_document(
     agenda_id: int,
     item_id: int,
@@ -178,11 +168,8 @@ def create_text_document(
     with pool.connection() as conn:
         require_agenda_not_finalized(conn, agenda_id)
         # harmless: the locked check below refuses an item of another agenda with the same answer
-        if not conn.execute(
-            "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s",
-            (item_id, agenda_id),
-        ).fetchone():
-            raise HTTPException(status_code=404, detail="Agenda item not found")
+        if not item_queries.is_on_agenda(conn, agenda_id, item_id):
+            raise NotFound("Agenda item not found")
 
     object_key = tenant_object_key(f"agendas/{agenda_id}/{item_id}/{uuid.uuid4().hex[:12]}_{safe_name}")
     with (
@@ -198,36 +185,27 @@ def create_text_document(
         conn.transaction(),
     ):
         require_agenda_not_finalized(conn, agenda_id)
-        if not conn.execute(
-            "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
-            (item_id, agenda_id),
-        ).fetchone():
-            raise HTTPException(status_code=404, detail="Agenda item not found")
-        next_pos = returned_row(conn.execute(
-            "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
-            (item_id,),
-        ))[0]
-        conn.execute(
-            "INSERT INTO agenda_documents "
-            "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)",
-            (
-                item_id,
-                next_pos,
-                doc_title,
-                safe_name,
-                "text/plain; charset=utf-8",
-                len(data),
-                digest,
-                object_key,
-                user["id"],
-            ),
-        )
+        if not item_queries.lock_item(conn, agenda_id, item_id):
+            raise NotFound("Agenda item not found")
+        item_document_queries.insert_document(conn, {
+            "agenda_item_id": item_id,
+            "position": item_document_queries.next_document_position(conn, item_id),
+            "title": doc_title,
+            "filename": safe_name,
+            "content_type": "text/plain; charset=utf-8",
+            "size_bytes": len(data),
+            "sha256": digest,
+            "object_key": object_key,
+            "uploaded_by": user["id"],
+        })
         touch_agenda(conn, agenda_id)
         return load_agenda(conn, agenda_id)
 
 
-@router.post("/{agenda_id}/items/{item_id}/generate-document", status_code=201)
+@router.post(
+    "/{agenda_id}/items/{item_id}/generate-document", status_code=201,
+    response_model=AgendaDetailOut, response_model_exclude_unset=True,
+)
 def generate_document_from_template(
     agenda_id: int,
     item_id: int,
@@ -243,19 +221,13 @@ def generate_document_from_template(
 
     with pool.connection() as conn:
         require_agenda_not_finalized(conn, agenda_id)
-        ag_row = conn.execute(
-            "SELECT meeting_date FROM agendas WHERE id = %s",
-            (agenda_id,),
-        ).fetchone()
+        ag_row = item_queries.agenda_date(conn, agenda_id)
         # harmless: require_agenda_not_finalized has already refused an agenda that does not exist
         if not ag_row:
-            raise HTTPException(status_code=404, detail="Agenda not found")
+            raise NotFound("Agenda not found")
         # harmless: the locked check below refuses an item of another agenda with the same answer
-        if not conn.execute(
-            "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s",
-            (item_id, agenda_id),
-        ).fetchone():
-            raise HTTPException(status_code=404, detail="Agenda item not found")
+        if not item_queries.is_on_agenda(conn, agenda_id, item_id):
+            raise NotFound("Agenda item not found")
 
         prefs = load_preferences(conn)
 
@@ -322,37 +294,22 @@ def generate_document_from_template(
         conn.transaction(),
     ):
         require_agenda_not_finalized(conn, agenda_id)
-        if not conn.execute(
-            "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
-            (item_id, agenda_id),
-        ).fetchone():
-            raise HTTPException(status_code=404, detail="Agenda item not found")
-        next_pos = returned_row(conn.execute(
-            "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_documents WHERE agenda_item_id = %s",
-            (item_id,),
-        ))[0]
-        doc_id = returned_row(conn.execute(
-            "INSERT INTO agenda_documents "
-            "(agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key, uploaded_by, accessibility_ok) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id",
-            (
-                item_id,
-                next_pos,
-                label,
-                safe_name,
-                "application/pdf",
-                len(pdf_bytes),
-                digest,
-                object_key,
-                user["id"],
-                True,
-            ),
-        ))["id"]
+        if not item_queries.lock_item(conn, agenda_id, item_id):
+            raise NotFound("Agenda item not found")
+        doc_id = item_document_queries.insert_document(conn, {
+            "agenda_item_id": item_id,
+            "position": item_document_queries.next_document_position(conn, item_id),
+            "title": label,
+            "filename": safe_name,
+            "content_type": "application/pdf",
+            "size_bytes": len(pdf_bytes),
+            "sha256": digest,
+            "object_key": object_key,
+            "uploaded_by": user["id"],
+            "accessibility_ok": True,
+        })
         if doc_num:
-            conn.execute(
-                "UPDATE agenda_items SET ordinance_number = %s WHERE id = %s AND agenda_id = %s",
-                (doc_num, item_id, agenda_id),
-            )
+            item_queries.set_ordinance_number(conn, agenda_id, item_id, doc_num)
         touch_agenda(conn, agenda_id)
         record_audit(
             user["username"],
@@ -365,7 +322,10 @@ def generate_document_from_template(
         return load_agenda(conn, agenda_id)
 
 
-@router.delete("/{agenda_id}/items/{item_id}/documents/{doc_id}")
+@router.delete(
+    "/{agenda_id}/items/{item_id}/documents/{doc_id}",
+    response_model=AgendaDetailOut, response_model_exclude_unset=True,
+)
 def delete_document(
     agenda_id: int, item_id: int, doc_id: int, user: dict = Depends(get_staff_user)
 ):
@@ -373,18 +333,10 @@ def delete_document(
     with pool.connection() as conn, conn.transaction():
         public = late_items.require_item_takes_files(conn, agenda_id, item_id).public
         # harmless: only takes a lock; the delete below checks the item and its agenda itself
-        conn.execute(
-            "SELECT 1 FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
-            (item_id, agenda_id),
-        ).fetchone()
-        row = conn.execute(
-            "DELETE FROM agenda_documents d USING agenda_items i "
-            "WHERE d.id = %s AND d.agenda_item_id = i.id AND i.id = %s AND i.agenda_id = %s "
-            "RETURNING d.id, d.object_key, d.title, d.filename",
-            (doc_id, item_id, agenda_id),
-        ).fetchone()
+        item_queries.lock_item(conn, agenda_id, item_id)
+        row = item_document_queries.delete_document(conn, agenda_id, item_id, doc_id)
         if not row:
-            raise HTTPException(status_code=404, detail="Document not found")
+            raise NotFound("Document not found")
         name = row["title"] or row["filename"]
         ask_to_delete(f"the document “{name}”", because=["Residents can read it now."] if public else [])
         renumber_docs(conn, item_id)
@@ -405,24 +357,18 @@ def delete_document(
     return agenda
 
 
-@router.get("/{agenda_id}/documents/{doc_id}/download")
+@router.get("/{agenda_id}/documents/{doc_id}/download", response_class=Response)
 def download_document(agenda_id: int, doc_id: int, _: dict = Depends(get_staff_user)):
     with pool.connection() as conn:
-        row = conn.execute(
-            "SELECT d.filename, d.content_type, d.object_key "
-            "FROM agenda_documents d "
-            "JOIN agenda_items i ON i.id = d.agenda_item_id "
-            "WHERE d.id = %s AND i.agenda_id = %s",
-            (doc_id, agenda_id),
-        ).fetchone()
+        row = item_document_queries.document_on_agenda(conn, agenda_id, doc_id)
     if not row:
-        raise HTTPException(status_code=404, detail="Document not found")
+        raise NotFound("Document not found")
 
     filename, content_type, object_key = row["filename"], row["content_type"], row["object_key"]
     try:
         obj = document_storage().get_object(document_bucket(), object_key)
     except Exception as exc:
-        raise HTTPException(status_code=404, detail="Document file not found") from exc
+        raise NotFound("Document file not found") from exc
 
     head = obj.read(4096)
     effective_ctype = (
@@ -457,13 +403,13 @@ def _item_and_document(agenda_id: int, doc_id: int) -> tuple[dict, dict]:
     with pool.connection() as conn:
         agenda = load_agenda(conn, agenda_id)
     if not agenda:
-        raise HTTPException(status_code=404, detail="Agenda not found")
+        raise NotFound("Agenda not found")
 
     for item in agenda["items"]:
         for doc in item["documents"]:
             if doc["id"] == doc_id:
                 return item, doc
-    raise HTTPException(status_code=404, detail="Document not found")
+    raise NotFound("Document not found")
 
 
 def _open_document(doc: dict) -> StoredFile:
@@ -485,7 +431,7 @@ def document_as_pdf(agenda_id: int, doc_id: int) -> bytes:
     return _made_into_pdf(*_item_and_document(agenda_id, doc_id))
 
 
-@router.get("/{agenda_id}/documents/{doc_id}/pdf")
+@router.get("/{agenda_id}/documents/{doc_id}/pdf", response_class=Response)
 def view_document_as_pdf(agenda_id: int, doc_id: int, _: dict = Depends(get_staff_user)):
     item, doc = _item_and_document(agenda_id, doc_id)
     raw_base = os.path.splitext(os.path.basename(doc["filename"] or "document"))[0]

@@ -21,6 +21,7 @@ Only the fields listed here are sent; see ``app.answers``.
 from __future__ import annotations
 
 from ....answers import PublicAnswer
+from .values import CommentPolicy, PostCommentPolicy, PostState, RssPolicy
 
 
 class PublicBlogCategoryOut(PublicAnswer):
@@ -32,14 +33,14 @@ class PublicBlogCategoryOut(PublicAnswer):
     has_image: bool
     image_url: str
     image_filename: str
-    comment_policy: str
+    comment_policy: CommentPolicy
     allow_subscriptions: bool
-    rss_policy: str
+    rss_policy: RssPolicy
     show_on_home: bool
     sort_order: int
     is_public: bool
-    created_at: str | None
-    updated_at: str | None
+    created_at: str
+    updated_at: str
     post_count: int
     published_count: int
 
@@ -62,21 +63,21 @@ class PublicBlogPostOut(PublicAnswer):
     image_decorative: bool
     is_featured: bool
     is_published: bool
-    publish_at: str | None
+    publish_at: str
     expires_at: str | None
     include_in_rss: bool
     in_rss: bool
-    comment_policy_override: str
-    effective_comment_policy: str
-    created_at: str | None
-    updated_at: str | None
+    comment_policy_override: PostCommentPolicy
+    effective_comment_policy: CommentPolicy
+    created_at: str
+    updated_at: str
     category_slug: str
     category_name: str
-    category_comment_policy: str
-    category_rss_policy: str
+    category_comment_policy: CommentPolicy
+    category_rss_policy: RssPolicy
     category_allow_subscriptions: bool
     category_is_public: bool
-    computed_status: str
+    computed_status: PostState
     approved_comment_count: int
     notify_on_publish: bool | None = None
 

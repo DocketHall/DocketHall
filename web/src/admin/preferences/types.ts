@@ -15,6 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import type { AppForm } from '../../core/form.js';
+import type { BrandingOut, SystemUpdateInfoOut } from '../../core/apiTypes/index.js';
+
 /** The general settings the preferences page edits, by their API names (api/app/branding_models.py). */
 
 export type ThemeKey =
@@ -34,80 +37,18 @@ export interface BrandingForm extends Record<TextKey | ThemeKey, string> {
   home_hidden_cards: string[];
 }
 
-/** The saved general settings (api/app/site_settings/queries.py, `load_site_settings`). */
-export interface SiteSettings extends Record<Exclude<TextKey, 'city_timezone'> | ThemeKey, string> {
-  alert_enabled: boolean;
-  alert_level: string;
-  home_hidden_cards: string[];
-  home_blog_enabled: boolean;
-  home_blog_count: number;
-  home_blog_style: 'cards' | 'full';
-  home_blog_position: 'above_services' | 'below_services';
-  home_blog_heading: string;
-  has_city_logo: boolean;
-  has_hero_image: boolean;
-}
-
-/** Where the images are stored. Sent after a change, but not by `GET /api/branding`. */
-export interface StoredSiteSettings extends SiteSettings {
-  city_logo_key: string;
-  hero_image_key: string;
-}
-
-interface TimeZoneSettings {
-  /** "" when none is chosen. */
-  city_timezone: string;
-  /** What dates use now, including the default. */
-  city_timezone_effective: string;
-}
-
 /** `GET /api/branding`. */
-export interface BrandingAnswer extends SiteSettings, TimeZoneSettings {
-  demo_mode: boolean;
-  managed_hosting: boolean;
-}
-
-/** `PUT /api/branding`. */
-export interface SavedBranding extends StoredSiteSettings, TimeZoneSettings {}
+export type BrandingAnswer = BrandingOut;
 
 /** The part of the settings that fills the form. */
 export type BrandingSettings = Partial<BrandingForm>;
 
-export type SetField = <K extends keyof BrandingForm>(key: K, value: BrandingForm[K]) => void;
-
-export type SetForm = (update: (prev: BrandingForm) => BrandingForm) => void;
+export type PrefsForm = AppForm<BrandingForm>;
 
 export interface StatusLine {
   text: string;
   isError: boolean;
 }
 
-/** What `onBrandingChange` is told, so the shell's header can follow. */
-export interface BrandingChange {
-  cityTitle: string | undefined;
-  hasLogo: boolean;
-  logoVer: number;
-}
-
-export interface RecentCommit {
-  sha: string;
-  full_sha: string;
-  message: string;
-  date: string;
-  url: string;
-}
-
 /** `/api/system/updates` (api/app/updates.py). */
-export interface SystemUpdateInfo {
-  repo: string;
-  current_commit: string;
-  latest_commit: string;
-  latest_message: string;
-  latest_date: string;
-  update_available: boolean;
-  recent_commits: RecentCommit[];
-  github_error: string;
-  upgrade_supported: boolean;
-  /** What the host's updater last wrote, or `idle`. */
-  upgrade_status: { state?: string; message?: string; requested_by?: string; requested_at?: string; interrupted?: boolean };
-}
+export type SystemUpdateInfo = SystemUpdateInfoOut;

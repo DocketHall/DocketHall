@@ -18,27 +18,27 @@ from __future__ import annotations
 
 from datetime import datetime
 
-from fastapi import HTTPException
 
-from ....web_addresses import web_address
-from ....announcements import STILL_PUBLIC
-from ....ask_first import ask_to_delete, goes_too
+from ....refusals import NotFound, Refusal
+from ....values.web_addresses import web_address
+from ....subscriptions.announcements import STILL_PUBLIC
+from ....saving.ask_first import ask_to_delete, goes_too
 from . import queries
 from .attachments import ALT_REQUIRED, is_picture, uploaded_url
 from .listings import shown_notice
 from .models import NoticeIn, NoticePatch
 from .publishing import announce, ask_to_publish
-from ....file_use import remove_unused_files
+from ....registry.file_use import remove_unused_files
 from ....audit import record_audit
 from ....auth.config import require_not_demo_mode
-from ....civic_time import require_day_on_show
-from ....dates import parse_optional_date, parse_optional_timestamp
+from ....values.civic_time import require_day_on_show
+from ....values.dates import parse_optional_date, parse_optional_timestamp
 from ....db import pool
 from .categories import require_notice_category
 from ....pdf.ua import is_placeholder_alt
 from ....pdf_accessibility.companions import forget_originals, mark_companion_stale_if_changed
-from ....rows import Conn, Row, require_row
-from ....writes import NOW
+from ....db.rows import Conn, Row, require_row
+from ....saving.writes import NOW
 
 _TEXTS = ("title", "summary", "body", "department", "contact_info")
 
@@ -95,7 +95,7 @@ def add_notice(body: NoticeIn, user: dict) -> dict:
             ask_to_publish(conn, row)
         if is_published:
             announce(conn, row, "A new", actor=user["username"])
-    record_audit(user["username"], "notice.create", "city_notices", str(row["id"]), f"[{body.category}] {title}")
+        record_audit(user["username"], "notice.create", "city_notices", str(row["id"]), f"[{body.category}] {title}", conn=conn)
     return shown_notice(row)
 
 
@@ -139,7 +139,7 @@ def _require_picture_described(prev: Row, body: NoticePatch, schedule: datetime 
     scheduling = schedule is not None and schedule != prev["scheduled_publish_at"]
     description = prev["attachment_alt"] if body.attachment_alt is None else body.attachment_alt
     if (publishing or scheduling) and prev["attachment_key"] and is_picture(prev["attachment_filename"]) and is_placeholder_alt(description):
-        raise HTTPException(status_code=400, detail=ALT_REQUIRED)
+        raise Refusal(ALT_REQUIRED)
 
 
 def _attachment_changes(body: NoticePatch, new_url: str | None, *, drop_file: bool) -> dict:
@@ -169,7 +169,7 @@ def edit_notice(notice_id: int, body: NoticePatch, user: dict) -> dict:
     with pool.connection() as conn, conn.transaction():
         prev = queries.lock_notice(conn, notice_id)
         if not prev:
-            raise HTTPException(status_code=404, detail="Notice not found")
+            raise NotFound("Notice not found")
         new_url = web_address(body.attachment_url, "attachment_url", or_page=True) if body.attachment_url is not None else None
         drop_file = bool(prev["attachment_key"]) and new_url is not None and new_url != uploaded_url(notice_id)
         now_or_later = _publishing_changes(conn, prev, body, changes.get("publish_at"))
@@ -187,20 +187,21 @@ def edit_notice(notice_id: int, body: NoticePatch, user: dict) -> dict:
             originals = forget_originals(conn, "notice", [notice_id])
         if row["is_published"] and not prev["is_published"]:
             announce(conn, row, "A", actor=user["username"])
+        record_audit(user["username"], "notice.update", "city_notices", notice_id, f"Updated notice #{notice_id}", conn=conn)
     if drop_file:
         remove_unused_files([prev["attachment_key"], *originals])
-    record_audit(user["username"], "notice.update", "city_notices", str(notice_id), f"Updated notice #{notice_id}")
     return shown_notice(row)
 
 
-def remove_notice(notice_id: int) -> str:
+def remove_notice(notice_id: int, actor: str) -> str:
     """Remove a notice with its attachment. Returns its title."""
     with pool.connection() as conn:
         answers = queries.count_responses(conn, notice_id)
         row = queries.delete_notice(conn, notice_id)
         if not row:
-            raise HTTPException(status_code=404, detail="Notice not found")
+            raise NotFound("Notice not found")
         ask_to_delete(f"“{row['title']}”", because=[STILL_PUBLIC if row["is_public_now"] else "", goes_too((answers, "response"))])
         originals = forget_originals(conn, "notice", [notice_id])
+        record_audit(actor, "notice.delete", "city_notices", notice_id, f"Deleted notice #{notice_id}: {row['title']}", conn=conn)
     remove_unused_files([row["attachment_key"], *originals])
     return row["title"]

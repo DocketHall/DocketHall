@@ -1,6 +1,6 @@
 # Instructions to the AI judge of reflowed PDFs
 
-`scripts/pdf_layout.py check` copies everything below the line into each batch folder as `instructions.md`.
+`e2e/a11y/tools/pdf_layout.py check` copies everything below the line into each batch folder as `instructions.md`.
 For each folder, start a fresh agent (model: Claude Opus) with only these words, and nothing else about the files:
 
 > Read instructions.md in <the batch folder> and do what it says. Read and write only inside that folder.

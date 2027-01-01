@@ -21,7 +21,7 @@ import uuid
 
 import pytest
 
-from app import stripe_api
+from app.payments import stripe_api
 from app.payments import stripe_routes
 from tests.support.payments import sql
 

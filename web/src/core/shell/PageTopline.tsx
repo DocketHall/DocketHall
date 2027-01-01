@@ -20,8 +20,10 @@ import type { Navigate } from '../componentTypes.js';
 import type { UserPayload } from '../types.js';
 import type { ActiveNavMeta } from '../componentTypes.js';
 import Breadcrumb from '../Breadcrumb.jsx';
-import GettingStartedCard from '../GettingStartedCard.jsx';
+import OnDemand from '../OnDemand.jsx';
 import { isAdministrator } from '../roles.js';
+
+const GettingStartedCard = React.lazy(() => import('../GettingStartedCard.jsx'));
 
 interface PageToplineProps {
   activeNavMeta?: ActiveNavMeta | null;
@@ -29,10 +31,10 @@ interface PageToplineProps {
   navigate: Navigate;
   me?: UserPayload | null;
   cityTitle?: string;
-  hash: string;
+  path: string;
 }
 
-export default function PageTopline({ activeNavMeta, activeSection, navigate, me, cityTitle, hash }: PageToplineProps) {
+export default function PageTopline({ activeNavMeta, activeSection, navigate, me, cityTitle, path }: PageToplineProps) {
   return (
     <div className="page-topline">
       <Breadcrumb
@@ -47,13 +49,13 @@ export default function PageTopline({ activeNavMeta, activeSection, navigate, me
         ].filter((it) => it.label)}
       />
       {!activeNavMeta?.recordId && (
-        <GettingStartedCard section={activeSection} onNavigate={navigate} me={me} isAdmin={isAdministrator(me)} setupDone={Boolean(cityTitle)} />
+        <OnDemand><GettingStartedCard section={activeSection} onNavigate={navigate} me={me} isAdmin={isAdministrator(me)} setupDone={Boolean(cityTitle)} /></OnDemand>
       )}
       {activeSection !== 'help' && (
         // A new tab, so that a half-filled form stays as it is.
         <a
           className="btn sm"
-          href={`/app/help?screen=${encodeURIComponent(hash.split('?')[0] || activeSection)}`}
+          href={`/app/help?screen=${encodeURIComponent(path || activeSection)}`}
           target="_blank"
           rel="noreferrer"
           title="Help for this screen"

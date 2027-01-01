@@ -16,6 +16,7 @@
  */
 
 import { api } from './api.js';
+import type { FileProblemsOut } from './apiTypes/index.js';
 
 // The files the server can check. It takes a few at a time, so they are asked about one after another.
 const CHECKED = /\.(pdf|docx?|xlsx?|pptx?)$/i;
@@ -31,7 +32,7 @@ export const isCheckedFile = (name: string | null | undefined) => CHECKED.test(n
 export function fileProblems(url: string, name?: string): Promise<string[]> {
   const key = `${url} ${name}`;
   if (!answers.has(key)) {
-    const answer = queue.then(() => api(url)).then((res) => res?.problems || []);
+    const answer = queue.then(() => api<FileProblemsOut>(url)).then((res) => res.problems);
     queue = answer.catch(() => {});
     answer.catch(() => answers.delete(key));
     answers.set(key, answer);

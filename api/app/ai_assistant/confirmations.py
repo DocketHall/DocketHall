@@ -23,10 +23,10 @@ import secrets
 import time
 from typing import Any
 
-from fastapi import HTTPException
 
-from ..ask_first import AskFirst
-from ..audit import record_audit
+from ..refusals import Conflict, NotAllowed, Refusal
+from ..saving.ask_first import AskFirst
+from ..audit import record_event
 from ..auth.platform_support import platform_signing_key
 from ..tenancy import get_current_tenant_slug
 from . import queries
@@ -35,7 +35,7 @@ from .catalog import find_tool
 from .executor import execute_tool
 from .models import AiPendingActionIn
 from .proposals import action_details, resolve_action
-from ..words import counted
+from ..text.words import counted
 
 logger = logging.getLogger(__name__)
 
@@ -43,7 +43,7 @@ _AI_CONFIRM_TTL_SEC = 900
 
 
 def _ai_confirm_payload(tool: str, args: dict[str, Any], user: dict, exp: int, jti: str) -> str:
-    slug = (get_current_tenant_slug() or "default").strip().lower()
+    slug = get_current_tenant_slug()
     uid = str(user.get("id", ""))
     uname = str(user.get("username", ""))
     canonical_args = json.dumps(args or {}, sort_keys=True, separators=(",", ":"))
@@ -99,7 +99,7 @@ def propose_action(name: str, args: dict, user: dict, pending_actions: list[dict
     """Queue a write action for the user to confirm, and return what the model is told about it."""
     try:
         final_args, record, visibility = resolve_action(name, args, pending_actions)
-    except HTTPException as exc:
+    except Refusal as exc:
         return {"ok": False, "error": str(exc.detail)}
     except (TypeError, ValueError):
         return {"ok": False, "error": f"Invalid arguments for {name}"}
@@ -125,16 +125,12 @@ def _verified(pending: list[AiPendingActionIn], user: dict) -> list[tuple[int, s
     for item in pending:
         parsed = verify_action(item.tool, item.args, item.confirm_token, user)
         if parsed is None:
-            raise HTTPException(
-                status_code=403,
-                detail="Invalid or expired confirmation token. Please re-run the AI command to review and confirm the action.",
+            raise NotAllowed(
+                "Invalid or expired confirmation token. Please re-run the AI command to review and confirm the action.",
             )
         _, jti = parsed
         if jti in seen_jtis:
-            raise HTTPException(
-                status_code=409,
-                detail="Duplicate confirmation token in request. Please re-run the AI command to confirm again.",
-            )
+            raise Conflict("Duplicate confirmation token in request. Please re-run the AI command to confirm again.")
         seen_jtis.add(jti)
         verified.append(parsed)
     return verified
@@ -166,5 +162,5 @@ def run_confirmed_actions(pending: list[AiPendingActionIn], user: dict) -> dict:
         parts.append("Done: " + "; ".join(a["summary"] for a in actions))
     if errors:
         parts.append("Errors: " + "; ".join(errors))
-    record_audit(user["username"], "ai.confirm", "ai_action", "", f"Confirmed {counted(len(actions), 'action')}, {counted(len(errors), 'error')}")
+    record_event(user["username"], "ai.confirm", "ai_action", "", f"Confirmed {counted(len(actions), 'action')}, {counted(len(errors), 'error')}")
     return {"reply": "\n".join(parts) or "No changes made.", "actions": actions}

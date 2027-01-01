@@ -32,7 +32,7 @@ def test_only_a_long_key_shows_its_ends(key, shown):
 
 
 def test_no_part_of_the_email_password_is_shown(admin_client):
-    from app.crypto import encrypt_secret
+    from app.credentials.crypto import encrypt_secret
 
     password = "a-very-long-mailbox-password"
     sql("INSERT INTO core_integrations (provider, enabled, api_key, project_id, config) VALUES ('gmail_smtp', TRUE, %s, '', '{}') "

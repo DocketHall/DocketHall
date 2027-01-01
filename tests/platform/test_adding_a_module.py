@@ -21,10 +21,12 @@ import zipfile
 
 import pytest
 
-from app import ai_assistant, background, city_modules, migrations, rate_limit, registry, startup, storage, tenancy
+from app import ai_assistant, background, city_modules, migrations, registry, storage, tenancy
+from app.limits import rate_limit
+from app.setup import startup
 from app.ai_assistant import catalog
 from app.db import pool
-from app.module_parts import EmbeddedFiles, Files, LinkPreview, PublicCard, ReadableCopy
+from app.registry.module_parts import EmbeddedFiles, Files, LinkPreview, PublicCard, ReadableCopy
 from tests.support import assistant
 from tests.support.backup import download_archive, restore
 from tests.support.integrations import audits, staff
@@ -130,7 +132,8 @@ def test_only_the_named_city_gets_it(monkeypatch):
     with another_city(monkeypatch) as (slug, schema):
         city_modules.change("give", "garden_plots", slug)
         assert _given() == [f"garden_plots: {slug}"]
-        assert not registry.is_module_enabled("garden_plots")
+        with tenancy.tenant_context("default", "public"):
+            assert not registry.is_module_enabled("garden_plots")
         with tenancy.tenant_context(slug, schema):
             assert registry.is_module_enabled("garden_plots")
 

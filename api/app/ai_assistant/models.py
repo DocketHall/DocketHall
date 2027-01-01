@@ -25,7 +25,7 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, Field, field_validator
 
 from ..answers import PublicAnswer
-from ..bounded_types import validate_jsonb_payload
+from ..values.bounded_types import validate_jsonb_payload
 from .providers import DEFAULT_GEMINI_MODEL
 
 

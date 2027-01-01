@@ -84,7 +84,10 @@ def test_the_city_logo_can_be_replaced_and_removed(admin_client, anon_client):
     ok(admin_client.post("/api/branding/logo", files={"file": ("logo.png", picture(), "image/png")}))
     shown = anon_client.get(public)
     assert (shown.status_code, shown.headers["content-type"], shown.content[:4]) == (200, "image/png", b"\x89PNG")
-    ok(admin_client.delete("/api/branding/logo"))
+    first = ok(anon_client.get("/api/branding"))["logo_version"]
+    replaced = ok(admin_client.post("/api/branding/logo", files={"file": ("logo.png", picture(), "image/png")}))["logo_version"]
+    assert "" not in {first, replaced} and first != replaced  # or a browser would go on showing the old one
+    assert ok(admin_client.delete("/api/branding/logo"))["logo_version"] == ""
     assert anon_client.get(public).status_code == 404
 
 

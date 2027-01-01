@@ -3,18 +3,15 @@
  * Licensed under the GNU Affero General Public License v3.0+
  */
 
-import { describe, expect, it } from 'vitest';
+import { expect, it } from 'vitest';
 import calendarModule from '../../calendar/index.jsx';
+import { movedAddress, resolveRoute } from '../../../core/shell/resolveRoute.js';
 import spotsModule from '../index.jsx';
 
-const open = (module, hash) => module.routes.map((r) => r.match(hash)).find(Boolean) || null;
-
-describe('staff addresses', () => {
-  it('opens each view, also from links in emails sent when it was a calendar tab', () => {
-    expect(open(spotsModule, 'spots')).toEqual({ initialTab: '' });
-    expect(open(spotsModule, 'spots/maps')).toEqual({ initialTab: 'maps' });
-    expect(open(spotsModule, 'calendar-manage/spots')).toEqual({ initialTab: '' });
-    expect(open(calendarModule, 'calendar-manage/spots')).toBeNull();
-    expect(open(calendarModule, 'calendar-manage/programs')).toEqual({ initialTab: 'programs' });
-  });
+it('opens each view, also from links in emails sent when it was a calendar tab', () => {
+  const routes = [...calendarModule.routes, ...spotsModule.routes];
+  const page = (path) => resolveRoute(path, routes, { permissions: ['*'] })?.component;
+  expect(page('spots/maps')).toBe(page('spots'));
+  expect(page('calendar-manage/programs')).not.toBe(page('spots'));
+  expect(movedAddress('calendar-manage/spots', routes)).toBe('spots');
 });

@@ -7,7 +7,7 @@ const mockApi = vi.fn();
 
 vi.mock('../api.js', async (importOriginal) => ({
   ...(await importOriginal()),
-  api: (...args) => mockApi(...args),
+  api: (await import('../../test/checkAnswer.js')).checked((...args) => mockApi(...args)),
   hasPermission: () => true,
   roleLabel: (r) => r,
   ROLE_LABELS: { admin: 'Administrator', applicant: 'Resident' },
@@ -24,11 +24,11 @@ vi.mock('../registry.js', () => ({
       advancedSections: ['preferences-permits'],
       routes: [
         {
-          match: (h) => (h.startsWith('permits-review') ? {} : null),
+          path: 'permits-review/:id?',
           component: () => <div data-testid="staff-permits-view">Staff Permits</div>,
         },
         {
-          match: (h) => (h === 'my-permits' ? {} : null),
+          path: 'my-permits',
           component: () => <div data-testid="resident-permits-view">Resident Permits</div>,
         },
       ],
@@ -77,7 +77,7 @@ describe('CoreShell navigation, Admin split, Simple/Full & Staff/Resident switch
               ],
             },
             {
-              id: 'licensing',
+              id: 'permits',
               name: 'Licensing & Compliance',
               nav_groups: [
                 {
@@ -104,7 +104,7 @@ describe('CoreShell navigation, Admin split, Simple/Full & Staff/Resident switch
     const header = within(container.querySelector('header'));
     fireEvent.click(header.getByRole('button', { name: /account/i }));
     expect(screen.getByRole('link', { name: 'My Account' })).toBeInTheDocument();
-    fireEvent.keyDown(document, { key: 'Escape' });
+    fireEvent.keyDown(document.activeElement, { key: 'Escape' });
 
     const sidebar = within(container.querySelector('nav'));
 

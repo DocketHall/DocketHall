@@ -124,7 +124,7 @@ def test_a_first_column_names_its_rows_in_every_part_on_every_page(columns, name
 
 
 def test_notes_with_a_typed_list_are_read_in_order_and_leave_the_list_they_belong_to():
-    from app.modules.permits.printed import noted_list_html
+    from app.modules.permits.documents.printed import noted_list_html
     from app.pdf.lists import typed_html
     from app.pdf.ua import render_pdf_ua
 

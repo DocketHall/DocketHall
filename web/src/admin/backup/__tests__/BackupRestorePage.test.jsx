@@ -28,7 +28,7 @@ const mockToast = vi.fn();
 const mockDownloadOffsiteSnapshot = vi.fn();
 vi.mock('../../../core/api.js', async (importOriginal) => ({
   ...(await importOriginal()),
-  api: (...args) => mockApi(...args),
+  api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)),
   downloadBackupArchive: vi.fn(),
   downloadOffsiteSnapshot: (...args) => mockDownloadOffsiteSnapshot(...args),
 }));
@@ -86,10 +86,11 @@ describe('policies and restore', () => {
   it('saves an archive password only when it is typed the same way twice', async () => {
     serve({ '/api/backup/policy': { policy: { ...policy, encrypt_archives: false }, snapshots: [] } });
     render(<BackupRestorePage reminderDays={0} />);
+    expect(await screen.findByText(/over the limit for a restore/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('tab', { name: /Offsite/ }));
-    fireEvent.click(await screen.findByRole('checkbox', { name: 'Encrypt Offsite Backups' }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Encrypt Offsite Backups' }));
     const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
-    type(/^Archive Password/, 'correct horse battery');
+    type(/^Archive Password \(at least/, 'correct horse battery');
     type('Confirm Archive Password (required)', 'correct horse batery');
     const save = () => fireEvent.submit(screen.getByLabelText(/^Confirm Archive Password/).closest('form'));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Save Offsite Policy' })).not.toHaveAttribute('aria-disabled'));
@@ -103,6 +104,40 @@ describe('policies and restore', () => {
     await waitFor(() => expect(calls('PUT', '/api/backup/policy')).toHaveLength(1));
     expect(sentBody('PUT', '/api/backup/policy')).toMatchObject({ encrypt_archives: true, archive_password: 'correct horse battery' });
     expect(sentBody('PUT', '/api/backup/policy')).not.toHaveProperty('archive_password_confirm');
+  });
+
+  it('saves the reminder, and keeps what was typed when that is refused', async () => {
+    const routes = { '/api/backup/status': { reminder_days: 7 }, 'PUT /api/backup/settings': new Error('Try later') };
+    serve(routes);
+    render(<BackupRestorePage />);
+    const days = await screen.findByLabelText(/^Backup Reminder Interval/);
+    await waitFor(() => expect(days).toHaveValue(7));
+    fireEvent.change(days, { target: { value: '30' } });
+    fireEvent.submit(days.closest('form'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Try later');
+    expect(days).toHaveValue(30);
+    expect(hasUnsavedChanges()).toBe(true);
+    routes['PUT /api/backup/settings'] = {};
+    routes['/api/backup/status'] = { reminder_days: 30 };
+    fireEvent.submit(days.closest('form'));
+    await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Backup reminder set to every 30 days', 'ok'));
+    expect(sentBody('PUT', '/api/backup/settings')).toEqual({ reminder_days: 30 });
+    expect(hasUnsavedChanges()).toBe(false);
+  });
+
+  it('keeps retention settings that were refused, also while another tab is shown', async () => {
+    serve({ '/api/backup/policy': { policy, snapshots: [] }, 'PUT /api/backup/policy': new Error('Try later') });
+    render(<BackupRestorePage />);
+    fireEvent.click(screen.getByRole('tab', { name: /Retention/ }));
+    const years = screen.getByLabelText('Audit Log Entries (Years)');
+    await waitFor(() => expect(years).toHaveValue(3));
+    fireEvent.change(years, { target: { value: '10' } });
+    fireEvent.submit(years.closest('form'));
+    await waitFor(() => expect(sentBody('PUT', '/api/backup/policy')).toEqual({ retention_audit_years: 10 }));
+    expect(await screen.findByText('Try later')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('tab', { name: /Offsite/ }));
+    fireEvent.click(screen.getByRole('tab', { name: /Retention/ }));
+    expect(screen.getByLabelText('Audit Log Entries (Years)')).toHaveValue(10);
   });
 
   it('blocks saving a policy that could not be loaded', async () => {
@@ -134,8 +169,6 @@ describe('launch checklist and offsite snapshots', () => {
     mockApi.mockImplementation(async (path) => {
       if (path === '/api/backup/readiness') {
         return {
-          ready_count: 2,
-          total_count: 2,
           checks: [
             { id: 'admin_pw', label: 'Admin password changed', done: true, route: '/app/my-account' },
             { id: 'smtp', label: 'Email configured', done: true, route: '/app/integrations' },
@@ -144,7 +177,7 @@ describe('launch checklist and offsite snapshots', () => {
         };
       }
       if (path === '/api/backup/policy') {
-        return { enabled: false, retention_days: 30, prefix: 'backups/' };
+        return { policy: { enabled: false, s3_prefix: 'backups/' }, snapshots: [] };
       }
       return {};
     });

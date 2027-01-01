@@ -15,27 +15,22 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import type { Dispatch, SetStateAction } from 'react';
-import type { PortalSettings, ValuationBracket } from '../detailTypes.js';
+import type { ValuationBracket } from '../detailTypes.js';
 
-export default function BracketRow({ b, idx, setSettings }: {
-  b: ValuationBracket; idx: number; setSettings: Dispatch<SetStateAction<PortalSettings>>;
+export default function BracketRow({ bracket: b, number, onChange, onRemove }: {
+  bracket: ValuationBracket; number: number; onChange: (patch: Partial<ValuationBracket>) => void; onRemove: () => void;
 }) {
-  const updateRow = (patch: Partial<ValuationBracket>) => setSettings(s => ({
-    ...s,
-    valuation_brackets: (s.valuation_brackets || []).map((row, i) => (i === idx ? { ...row, ...patch } : row)),
-  }));
   return (
-    <tr key={idx}>
+    <tr>
       <td>
         <input
           type="number"
           min="1"
           step="any"
-          aria-label={`Bracket ${idx + 1} max valuation`}
+          aria-label={`Bracket ${number} max valuation`}
           placeholder="And up"
           value={b.max_valuation ?? ''}
-          onChange={(e) => updateRow({ max_valuation: e.target.value === '' ? null : Number(e.target.value) })}
+          onChange={(e) => onChange({ max_valuation: e.target.value === '' ? null : Number(e.target.value) })}
         />
       </td>
       <td>
@@ -43,9 +38,9 @@ export default function BracketRow({ b, idx, setSettings }: {
           type="number"
           min="0"
           step="0.01"
-          aria-label={`Bracket ${idx + 1} base fee`}
+          aria-label={`Bracket ${number} base fee`}
           value={b.base_fee ?? 0}
-          onChange={(e) => updateRow({ base_fee: Number(e.target.value) || 0 })}
+          onChange={(e) => onChange({ base_fee: Number(e.target.value) || 0 })}
         />
       </td>
       <td>
@@ -53,9 +48,9 @@ export default function BracketRow({ b, idx, setSettings }: {
           type="number"
           min="0"
           step="any"
-          aria-label={`Bracket ${idx + 1} excess over`}
+          aria-label={`Bracket ${number} excess over`}
           value={b.excess_over ?? 0}
-          onChange={(e) => updateRow({ excess_over: Number(e.target.value) || 0 })}
+          onChange={(e) => onChange({ excess_over: Number(e.target.value) || 0 })}
         />
       </td>
       <td>
@@ -63,9 +58,9 @@ export default function BracketRow({ b, idx, setSettings }: {
           type="number"
           min="0"
           step="0.01"
-          aria-label={`Bracket ${idx + 1} rate per unit`}
+          aria-label={`Bracket ${number} rate per unit`}
           value={b.rate_per_unit ?? 0}
-          onChange={(e) => updateRow({ rate_per_unit: Number(e.target.value) || 0 })}
+          onChange={(e) => onChange({ rate_per_unit: Number(e.target.value) || 0 })}
         />
       </td>
       <td>
@@ -73,28 +68,25 @@ export default function BracketRow({ b, idx, setSettings }: {
           type="number"
           min="1"
           step="any"
-          aria-label={`Bracket ${idx + 1} unit size`}
+          aria-label={`Bracket ${number} unit size`}
           value={b.unit_size ?? 1000}
-          onChange={(e) => updateRow({ unit_size: Math.max(1, Number(e.target.value) || 1000) })}
+          onChange={(e) => onChange({ unit_size: Math.max(1, Number(e.target.value) || 1000) })}
         />
       </td>
       <td>
         <input
           type="checkbox"
-          aria-label={`Bracket ${idx + 1} round up fraction`}
+          aria-label={`Bracket ${number} round up fraction`}
           checked={Boolean(b.round_up_fraction)}
-          onChange={(e) => updateRow({ round_up_fraction: e.target.checked })}
+          onChange={(e) => onChange({ round_up_fraction: e.target.checked })}
         />
       </td>
       <td>
         <button
           type="button"
           className="btn sm danger"
-          aria-label={`Remove bracket ${idx + 1}`}
-          onClick={() => setSettings(s => ({
-            ...s,
-            valuation_brackets: (s.valuation_brackets || []).filter((_, i) => i !== idx),
-          }))}
+          aria-label={`Remove bracket ${number}`}
+          onClick={onRemove}
         >
           Remove
         </button>

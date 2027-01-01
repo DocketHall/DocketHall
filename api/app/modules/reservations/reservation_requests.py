@@ -23,21 +23,22 @@ import secrets
 from urllib.parse import urlencode
 import uuid
 
-from fastapi import HTTPException, Request
+from fastapi import Request
 
 from ...auth.config import is_demo_mode
 from ...auth.roles import has_permission
 from ...auth.sessions import current_user, in_person
-from ...civic_time import city_today
-from ...dates import parse_date
+from ...refusals import Conflict, Refusal, TooMany
+from ...values.civic_time import city_today
+from ...values.dates import parse_date
 from ...db import pool
-from ...field_errors import field_error, require_contact
-from ...mail import email_base_url
-from ...mail_server import get_smtp_config
-from ...money import format_cents
-from ...public_limits import enforce_visitor_limit, visitor_key
-from ...rate_limit import check_public_confirm_email_rate_limit
-from ...rows import Conn, Row, require_row
+from ...values.field_errors import field_error, require_contact
+from ...messages.mail import email_base_url
+from ...messages.mail_server import get_smtp_config
+from ...values.money import format_cents
+from ...limits.public_limits import enforce_visitor_limit, visitor_key
+from ...limits.rate_limit import check_public_confirm_email_rate_limit
+from ...db.rows import Conn, Row, require_row
 from . import queries
 from .booking_fees import fee_text, rental_price
 from .models import PublicReservationIn
@@ -137,9 +138,9 @@ def _identify(request: Request, email: str) -> _Sender:
 
 def _require_offered(facility: Row | None, rental_mode: str) -> Row:
     if not facility or not facility["is_active"]:
-        raise HTTPException(status_code=400, detail="Selected facility is not available for reservation")
-    if rental_mode == "hourly" and not (facility["hourly_fee"] or "").strip():
-        raise HTTPException(status_code=400, detail=f"{facility['name']} only supports full-day rentals")
+        raise Refusal("Selected facility is not available for reservation")
+    if rental_mode == "hourly" and not facility["hourly_fee"].strip():
+        raise Refusal(f"{facility['name']} only supports full-day rentals")
     return facility
 
 
@@ -159,9 +160,8 @@ def quote(facility_id: int, rental_mode: str, start_time: str, end_time: str) ->
 
 def _refuse_too_many_mails(email: str) -> None:
     if not check_public_confirm_email_rate_limit(email, "reservation"):
-        raise HTTPException(
-            status_code=429,
-            detail=f"We already sent several confirmation emails to {email}. Check your inbox and spam folder, or try again in an hour.",
+        raise TooMany(
+            f"We already sent several confirmation emails to {email}. Check your inbox and spam folder, or try again in an hour.",
         )
 
 
@@ -248,7 +248,7 @@ def confirm(token: str) -> dict | None:
         if not facility or not row:
             return None
         if not facility["is_active"] or row["event_date"] < city_today(conn):
-            raise HTTPException(status_code=409, detail=f"{facility['name']} is no longer available on that date")
+            raise Conflict(f"{facility['name']} is no longer available on that date")
         waiting = reservation_dict(row)
         require_slot_available(
             conn, facility["id"], facility["name"], row["event_date"], waiting["rental_mode"], waiting["start_time"],

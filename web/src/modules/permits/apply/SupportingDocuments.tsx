@@ -15,37 +15,35 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import Tag from '../../../core/Tag.jsx';
 import Field from '../../../core/Field.jsx';
 import { formatSize } from '../../../core/api.js';
 import DocumentChecklist from '../DocumentChecklist.jsx';
 import { documentChecklist } from './missingDocuments.js';
 import type { ChecklistItem, PermitUse } from '../detailTypes.js';
-import type { ApplicationForm } from './useApplicationFields.js';
+import type { ApplicationForm, DraftDoc, QueuedDoc } from './application.js';
 import FileInput from '../../../core/FileInput.jsx';
 import { useFileCheck } from '../../../core/uploadKinds.js';
 
-export default function SupportingDocuments({ form, selectedUse }: { form: ApplicationForm; selectedUse?: PermitUse | null }) {
-  const { queuedDocs, setQueuedDocs, draftDocs, performedBy, contractorCheck } = form;
-  const contractorInsured = performedBy === 'contractor' && contractorCheck?.contractor?.coi_on_file;
+export default function SupportingDocuments({ form, files, uploaded, contractorInsured, selectedUse }: {
+  form: ApplicationForm; files: QueuedDoc[]; uploaded: DraftDoc[]; contractorInsured: boolean; selectedUse?: PermitUse | null;
+}) {
   const [docCategory, setDocCategory] = useState('Certificate of Insurance');
   const [dropActive, setDropActive] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const fitFiles = useFileCheck('permit_document');
 
-  const addFiles = (files: FileList | File[] | null) => {
-    const list = Array.from(files || []);
-    if (!list.length) return;
-    setQueuedDocs(prev => [...prev, ...list.map(file => ({ file, category: docCategory }))]);
+  const add = (added: QueuedDoc[]) => form.set('files', [...form.getValues().files, ...added]);
+  const addFiles = (list: FileList | File[] | null) => {
+    if (list?.length) add(Array.from(list, (file) => ({ file, category: docCategory })));
   };
 
-  const attached = [...draftDocs, ...queuedDocs];
+  const attached = [...uploaded, ...files];
   const checklist = documentChecklist(selectedUse, attached.map((d) => d.category), contractorInsured, attached.map((d) => d.item));
-  const addFor = (item: ChecklistItem, files: File[]) => setQueuedDocs((prev) => [
-    ...prev,
-    ...files.map((file) => ({ file, category: item.built_in ? item.name : 'Other', ...(item.built_in ? {} : { item: item.name }) })),
-  ]);
+  const addFor = (item: ChecklistItem, list: File[]) => add(
+    list.map((file) => ({ file, category: item.built_in ? item.name : 'Other', ...(item.built_in ? {} : { item: item.name }) })),
+  );
 
   return (
     <>
@@ -76,16 +74,16 @@ export default function SupportingDocuments({ form, selectedUse }: { form: Appli
       >
         Drag &amp; drop supporting documents here (tagged as &ldquo;{docCategory}&rdquo;)
       </div>
-      {queuedDocs.length > 0 && (
+      {files.length > 0 && (
         <div className="cluster">
-          {queuedDocs.map((q, idx) => (
+          {files.map((q, idx) => (
             <Tag key={`${q.file.name}-${idx}`} className="icon-label">
               <span>[{q.item || q.category}] {q.file.name} ({formatSize(q.file.size)})</span>
               <button
                 type="button"
                 aria-label={`Remove ${q.file.name}`}
                 className="icon-button"
-                onClick={() => setQueuedDocs(prev => prev.filter((_, i) => i !== idx))}
+                onClick={() => form.set('files', files.filter((_, i) => i !== idx))}
               >
                 &times;
               </button>

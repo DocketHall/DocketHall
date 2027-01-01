@@ -15,6 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { useState } from 'react';
 import ReportCutShort from './ReportCutShort.jsx';
 import LoadError from '../../../core/LoadError.jsx';
 import StatusBadge from '../../../core/StatusBadge.jsx';
@@ -23,10 +24,20 @@ import { formatDateOnly } from '../../../core/api.js';
 import DataTable from '../../../core/DataTable.jsx';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
-import type { PermitReports } from './usePermitReports.js';
+import { listOf, useSettled } from '../../../core/loaded.js';
+import { useApi } from '../../../core/useApi.js';
+import type { InspectorReportOut } from '../../../core/apiTypes/index.js';
 
-export default function InspectionSummary({ vm }: { vm: PermitReports }) {
-  const { inspectorQs, inspFilter, setInspFilter, inspStatus, setInspStatus, inspStart, setInspStart, inspEnd, setInspEnd, inspLoading, listErrors, loadInspector, inspRows, inspCut } = vm;
+export default function InspectionSummary() {
+  const [inspector, setInspector] = useState('');
+  const [status, setStatus] = useState('all');
+  const [start, setStart] = useState('');
+  const [end, setEnd] = useState('');
+  const query = new URLSearchParams({
+    inspector: useSettled(inspector.trim(), 200), status, start_date: start, end_date: end,
+  }).toString();
+  const { data, loading, error, reload } = useApi<InspectorReportOut>(`/api/permits/reports/inspector?${query}`);
+  const rows = listOf(data?.rows);
   return (
     <div className="card report-card">
       <div className="between card-heading">
@@ -37,20 +48,20 @@ export default function InspectionSummary({ vm }: { vm: PermitReports }) {
           </p>
         </div>
         <div className="actions">
-          <a className="btn sm primary" href={`/api/permits/reports/inspector.pdf?${inspectorQs}`} target="_blank" rel="noreferrer">
+          <a className="btn sm primary" href={`/api/permits/reports/inspector.pdf?${query}`} target="_blank" rel="noreferrer">
             Export PDF
           <span className="sr-only"> (opens in new tab)</span></a>
-          <CsvLink className="btn sm" href={`/api/permits/reports/inspector.csv?${inspectorQs}`}>Export CSV</CsvLink>
+          <CsvLink className="btn sm" href={`/api/permits/reports/inspector.csv?${query}`}>Export CSV</CsvLink>
         </div>
       </div>
       <div className="row report-filters">
         <div className="field field-roomy">
           <label htmlFor="permitsreportspage-assigned-inspector">Assigned Inspector</label>
-          <input id="permitsreportspage-assigned-inspector" placeholder="All inspectors" value={inspFilter} onChange={(e) => setInspFilter(e.target.value)} />
+          <input id="permitsreportspage-assigned-inspector" placeholder="All inspectors" value={inspector} onChange={(e) => setInspector(e.target.value)} />
         </div>
         <div className="field field-roomy">
           <label htmlFor="permitsreportspage-status-filter">Status Filter</label>
-          <select id="permitsreportspage-status-filter" value={inspStatus} onChange={(e) => setInspStatus(e.target.value)}>
+          <select id="permitsreportspage-status-filter" value={status} onChange={(e) => setStatus(e.target.value)}>
             <option value="all">All Active</option>
             <option value="issued">Issued</option>
             <option value="inspection_requested">Inspection Requested</option>
@@ -59,18 +70,18 @@ export default function InspectionSummary({ vm }: { vm: PermitReports }) {
         </div>
         <div className="field">
           <label htmlFor="permitsreportspage-from-optional">From (Optional)</label>
-          <input id="permitsreportspage-from-optional" type="date" value={inspStart} onChange={(e) => setInspStart(e.target.value)} />
+          <input id="permitsreportspage-from-optional" type="date" value={start} onChange={(e) => setStart(e.target.value)} />
         </div>
         <div className="field">
           <label htmlFor="permitsreportspage-to-optional">To (Optional)</label>
-          <input id="permitsreportspage-to-optional" type="date" value={inspEnd} onChange={(e) => setInspEnd(e.target.value)} />
+          <input id="permitsreportspage-to-optional" type="date" value={end} onChange={(e) => setEnd(e.target.value)} />
         </div>
       </div>
-      {inspLoading ? (
+      {loading ? (
         <LoadingSkeleton variant="table" label="Loading inspection summary…" />
-      ) : listErrors.inspector ? (
-        <LoadError message={listErrors.inspector} onRetry={loadInspector} />
-      ) : !inspRows.length ? (
+      ) : error ? (
+        <LoadError message={error} onRetry={reload} />
+      ) : !rows.length ? (
         <EmptyState>No active permits match the selected inspection filters.</EmptyState>
       ) : (
         <div role="region" aria-label="Active Building Inspection Summary" tabIndex={0} className="table-scroll">
@@ -82,7 +93,7 @@ export default function InspectionSummary({ vm }: { vm: PermitReports }) {
               </tr>
             </thead>
             <tbody>
-              {inspRows.slice(0, 25).map((r) => (
+              {rows.slice(0, 25).map((r) => (
                 <tr key={r.permit_number}>
                   <td><strong>{r.permit_number}</strong></td>
                   <td>{r.property_address || '—'}</td>
@@ -95,10 +106,10 @@ export default function InspectionSummary({ vm }: { vm: PermitReports }) {
               ))}
             </tbody>
           </DataTable>
-          {inspCut && <ReportCutShort count={inspRows.length} />}
-          {inspRows.length > 25 && (
+          {data?.cut_short && <ReportCutShort count={rows.length} />}
+          {rows.length > 25 && (
             <p className="muted truncated-note">
-              Showing first 25 of {inspRows.length} rows — use Export PDF or Export CSV for the full list.
+              Showing first 25 of {rows.length} rows — use Export PDF or Export CSV for the full list.
             </p>
           )}
         </div>

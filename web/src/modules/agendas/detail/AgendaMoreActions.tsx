@@ -20,16 +20,17 @@ import { api } from '../../../core/api.js';
 import { useCloneAgenda } from '../rentalWarning.js';
 import HeaderMenu from './HeaderMenu.jsx';
 import PublishedActions from './PublishedActions.jsx';
-import type { Dispatch, SetStateAction } from 'react';
 import type { UserPayload } from '../../../core/types.js';
-import type { Agenda, AgendaCategory, FormMessage, UpdateAgenda } from '../types.js';
+import type { Agenda, AgendaCategory, UpdateAgenda } from '../types.js';
 
 interface AgendaMoreActionsProps {
   me?: UserPayload | null;
   agenda: Agenda;
   setAgenda: UpdateAgenda;
   configuredCategories: AgendaCategory[];
-  setSaveMsg: Dispatch<SetStateAction<FormMessage>>;
+  /** Shows what was done. */
+  say: (text: string) => void;
+  fail: (error: unknown) => void;
   runOnce: (action: () => Promise<void>) => Promise<void>;
   askConfirm: (options: { title: string; promptLabel: string; promptRequired?: boolean; promptDefault: string; confirmLabel: string }) => Promise<unknown>;
   onNavigate: (hash: string) => void;
@@ -37,7 +38,7 @@ interface AgendaMoreActionsProps {
 
 /** What is done to a whole agenda now and then. Its PDFs have a menu of their own. */
 export default function AgendaMoreActions({
-  me = null, agenda, setAgenda, configuredCategories, setSaveMsg, runOnce, askConfirm, onNavigate,
+  me = null, agenda, setAgenda, configuredCategories, say, fail, runOnce, askConfirm, onNavigate,
 }: AgendaMoreActionsProps) {
   const clone = useCloneAgenda(onNavigate);
   return (
@@ -73,10 +74,9 @@ export default function AgendaMoreActions({
                 await api(`/api/agendas/${agenda.id}/save-template`, {
                   method: 'POST', body: JSON.stringify({ name: name.trim() }),
                 });
-                setSaveMsg({ text: 'Template saved.', isError: false });
+                say('Template saved.');
               } catch (err) {
-                // What a failed request or upload throws is an Error.
-                setSaveMsg({ text: (err as Error).message, isError: true });
+                fail(err);
               }
             }}
           >

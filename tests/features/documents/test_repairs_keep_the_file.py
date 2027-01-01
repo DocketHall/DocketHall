@@ -20,7 +20,6 @@ import shutil
 
 import pymupdf
 import pytest
-from fastapi import HTTPException
 from PIL import Image, ImageDraw, ImageFont
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import ArrayObject, DictionaryObject, NameObject, NumberObject, TextStringObject
@@ -28,6 +27,7 @@ from pypdf.generic import ArrayObject, DictionaryObject, NameObject, NumberObjec
 from app.pdf.check_tags import analyze_structure
 from app.pdf.ua import render_pdf_ua
 from app.pdf_accessibility import remediate
+from app.refusals import Refusal
 from tests.support.integrations import stored
 from tests.support.payments import ok, sql
 from tests.support.questions import agree
@@ -136,7 +136,7 @@ def signature_pdf(signed: bool, nested: bool = False) -> bytes:
 
 @pytest.mark.parametrize("nested", [False, True])
 def test_a_signed_file_is_not_changed(nested):
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(Refusal) as refused:
         remediate.remediate_pdf_bytes(signature_pdf(True, nested), title="Agreement")
     assert refused.value.status_code == 400 and SIGNED in refused.value.detail
 
@@ -171,7 +171,7 @@ def test_an_empty_signature_field_does_not_stop_a_repair():
 
 def test_a_repair_that_would_pass_the_size_limit_changes_nothing(monkeypatch):
     limit_size(monkeypatch, "PDF_TO_CHECK", 100)
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(Refusal) as refused:
         remediate.remediate_pdf_bytes(titled(""), title="Agreement")
     assert refused.value.status_code == 413
 

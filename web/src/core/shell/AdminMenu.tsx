@@ -18,10 +18,22 @@
 import React from 'react';
 import ServiceIcon from '../ServiceIcon.jsx';
 import NavLink from './NavLink.jsx';
+import type { Navigate, OpenSubmenus, Setter } from '../componentTypes.js';
 import { adminGroups, shownAdminItems } from './menuMatches.js';
-import type { AdminGroupData, AdminMenuProps } from './menuMatches.js';
+import type { AdminGroupData } from './menuMatches.js';
+import type { MenuAccess } from './menuAccess.js';
 
-function AdminGroup({ grp, idx, menuFilter, uiMode, activeSection, openSubmenus, setOpenSubmenus, navigate }: AdminMenuProps & { grp: AdminGroupData; idx: number }) {
+interface AdminMenuProps {
+  access: MenuAccess;
+  menuFilter: string;
+  uiMode: string;
+  activeSection: string;
+  openSubmenus: OpenSubmenus;
+  setOpenSubmenus: Setter<OpenSubmenus>;
+  navigate: Navigate;
+}
+
+function AdminGroup({ grp, idx, menuFilter, uiMode, activeSection, openSubmenus, setOpenSubmenus, navigate }: Omit<AdminMenuProps, 'access'> & { grp: AdminGroupData; idx: number }) {
   const q = menuFilter.trim();
   const visibleItems = shownAdminItems(grp, { menuFilter, uiMode, activeSection });
   if (visibleItems.length === 0) return null;
@@ -57,6 +69,6 @@ function AdminGroup({ grp, idx, menuFilter, uiMode, activeSection, openSubmenus,
 }
 
 /** Site administration, below the modules in the staff menu. */
-export default function AdminMenu(props: AdminMenuProps) {
-  return adminGroups(props).map((grp, idx) => <AdminGroup key={grp.id} {...props} grp={grp} idx={idx} />);
+export default function AdminMenu({ access, ...props }: AdminMenuProps) {
+  return adminGroups(access).map((grp, idx) => <AdminGroup key={grp.id} {...props} grp={grp} idx={idx} />);
 }

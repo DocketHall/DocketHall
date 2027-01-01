@@ -18,102 +18,77 @@
 import { useState } from 'react';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api } from '../../core/api.js';
-import type { BrandingChange, StoredSiteSettings, StatusLine } from './types.js';
+import type { Loaded } from '../../core/loaded.js';
+import type { StatusLine } from './types.js';
+import type { BrandingOut, SavedBrandingOut } from '../../core/apiTypes/index.js';
 
-/** The city logo and hero banner, which are saved as soon as they are chosen. */
-export function useBrandingImages({ cityTitle, setMsg, onBrandingChange }: {
-  cityTitle: string;
+export interface BrandingImageProps {
+  branding: Loaded<BrandingOut>;
   setMsg: (msg: StatusLine) => void;
-  onBrandingChange?: (change: BrandingChange) => void;
-}) {
-  const [hasLogo, setHasLogo] = useState(false);
-  const [logoVer, setLogoVer] = useState(() => Date.now());
-  const [logoLoadErr, setLogoLoadErr] = useState(false);
-  const [hasHero, setHasHero] = useState(false);
-  const [heroVer, setHeroVer] = useState(() => Date.now());
-  const [heroLoadErr, setHeroLoadErr] = useState(false);
-
-  const uploadLogoFile = async (file: File | undefined) => {
-    if (!file) return;
-    if (hasLogo && !(await confirmAction({
-      title: 'Replace the city logo?',
-      message: 'The picture that is there now is deleted. To go back to it, you need to upload it again.',
-      confirmLabel: 'Replace',
-      danger: true,
-    }))) return;
-    setMsg({ text: 'Uploading logo...', isError: false });
-    try {
-      const fd = new FormData();
-      fd.append('file', file);
-      const data = await api<StoredSiteSettings>('/api/branding/logo', { method: 'POST', body: fd });
-      const ver = Date.now();
-      setHasLogo(!!data.has_city_logo);
-      setLogoVer(ver);
-      setLogoLoadErr(false);
-      setMsg({ text: 'City logo uploaded.', isError: false });
-      onBrandingChange?.({ cityTitle: data.city_title ?? cityTitle, hasLogo: !!data.has_city_logo, logoVer: ver });
-    } catch (err) {
-      setMsg({ text: (err as Error).message, isError: true });
-    }
-  };
-
-  const uploadHeroFile = async (file: File | undefined) => {
-    if (!file) return;
-    if (hasHero && !(await confirmAction({
-      title: 'Replace the hero banner image?',
-      message: 'The picture that is there now is deleted. To go back to it, you need to upload it again.',
-      confirmLabel: 'Replace',
-      danger: true,
-    }))) return;
-    setMsg({ text: 'Uploading hero banner...', isError: false });
-    try {
-      const fd = new FormData();
-      fd.append('file', file);
-      const data = await api<StoredSiteSettings>('/api/branding/hero', { method: 'POST', body: fd });
-      const ver = Date.now();
-      setHasHero(!!data.has_hero_image);
-      setHeroVer(ver);
-      setHeroLoadErr(false);
-      setMsg({ text: 'Hero banner image uploaded.', isError: false });
-    } catch (err) {
-      setMsg({ text: (err as Error).message, isError: true });
-    }
-  };
-
-  const handleRemoveHero = async () => {
-    if (!(await confirmAction({ title: 'Remove the hero banner image?', message: 'You will need to upload it again to restore it.', confirmLabel: 'Remove', danger: true }))) return;
-    setMsg({ text: '', isError: false });
-    try {
-      const saved = await api<StoredSiteSettings>('/api/branding/hero', { method: 'DELETE' });
-      setHasHero(!!saved.has_hero_image);
-      setHeroVer(Date.now());
-      setHeroLoadErr(false);
-      setMsg({ text: 'Hero banner image removed.', isError: false });
-    } catch (err) {
-      setMsg({ text: (err as Error).message, isError: true });
-    }
-  };
-
-  const handleRemoveLogo = async () => {
-    if (!(await confirmAction({ title: 'Remove the city logo?', message: 'You will need to upload it again to restore it.', confirmLabel: 'Remove', danger: true }))) return;
-    setMsg({ text: '', isError: false });
-    try {
-      const saved = await api<StoredSiteSettings>('/api/branding/logo', { method: 'DELETE' });
-      const ver = Date.now();
-      setHasLogo(!!saved.has_city_logo);
-      setLogoVer(ver);
-      setLogoLoadErr(false);
-      setMsg({ text: 'City logo removed.', isError: false });
-      onBrandingChange?.({ cityTitle: saved.city_title ?? cityTitle, hasLogo: !!saved.has_city_logo, logoVer: ver });
-    } catch (err) {
-      setMsg({ text: (err as Error).message, isError: true });
-    }
-  };
-
-  return {
-    hasLogo, setHasLogo, logoVer, logoLoadErr, setLogoLoadErr, hasHero, setHasHero, heroVer,
-    heroLoadErr, setHeroLoadErr, uploadLogoFile, uploadHeroFile, handleRemoveHero, handleRemoveLogo,
-  };
 }
 
-export type BrandingImages = ReturnType<typeof useBrandingImages>;
+interface Picture extends BrandingImageProps {
+  path: string;
+  /** As in "City logo uploaded." and "Remove the city logo?". */
+  name: string;
+  uploading: string;
+  /** What a save answers about this picture. */
+  savedPart: (answer: SavedBrandingOut) => Partial<BrandingOut>;
+}
+
+/** One of the city's pictures, which is saved as soon as it is chosen. */
+function useBrandingImage({ branding, setMsg, path, name, uploading, savedPart, saved }: Picture & { saved: boolean }) {
+  const [broken, setBroken] = useState(false);
+  const say = (what: string) => setMsg({ text: `${name[0].toUpperCase()}${name.slice(1)} ${what}.`, isError: false });
+
+  const send = async (options: RequestInit) => {
+    try {
+      const answer = await api<SavedBrandingOut>(path, options);
+      branding.change((now) => ({ ...now, ...savedPart(answer) }));
+      setBroken(false);
+      say(options.method === 'DELETE' ? 'removed' : 'uploaded');
+    } catch (err) {
+      setMsg({ text: (err as Error).message, isError: true });
+    }
+  };
+
+  const upload = async (file: File | undefined) => {
+    if (!file) return;
+    if (saved && !(await confirmAction({
+      title: `Replace the ${name}?`,
+      message: 'The picture that is there now is deleted. To go back to it, you need to upload it again.',
+      confirmLabel: 'Replace',
+      danger: true,
+    }))) return;
+    setMsg({ text: uploading, isError: false });
+    const body = new FormData();
+    body.append('file', file);
+    await send({ method: 'POST', body });
+  };
+
+  const remove = async () => {
+    if (!(await confirmAction({ title: `Remove the ${name}?`, message: 'You will need to upload it again to restore it.', confirmLabel: 'Remove', danger: true }))) return;
+    setMsg({ text: '', isError: false });
+    await send({ method: 'DELETE' });
+  };
+
+  return { saved, broken, setBroken, upload, remove };
+}
+
+export const useCityLogo = (props: BrandingImageProps) => useBrandingImage({
+  ...props,
+  path: '/api/branding/logo',
+  name: 'city logo',
+  uploading: 'Uploading logo...',
+  saved: Boolean(props.branding.data?.has_city_logo),
+  savedPart: ({ has_city_logo, logo_version }) => ({ has_city_logo, logo_version }),
+});
+
+export const useHeroImage = (props: BrandingImageProps) => useBrandingImage({
+  ...props,
+  path: '/api/branding/hero',
+  name: 'hero banner image',
+  uploading: 'Uploading hero banner...',
+  saved: Boolean(props.branding.data?.has_hero_image),
+  savedPart: ({ has_hero_image, hero_version }) => ({ has_hero_image, hero_version }),
+});

@@ -19,19 +19,19 @@ import io
 import re
 import uuid
 
-from fastapi import HTTPException
 from fastapi.responses import RedirectResponse, Response
 
 from ... import tenancy
-from ...file_use import remove_unused_files
-from ...ask_first import ask_first, ask_to_delete, ask_to_replace
+from ...refusals import Busy, NotFound, Refusal, TooMany
+from ...registry.file_use import remove_unused_files
+from ...saving.ask_first import ask_first, ask_to_delete, ask_to_replace
 from ...audit import record_audit
 from ...db import pool
 from ...pdf import check as pdf_check
 from ...pdf.check import _TENANT_CHECK_LIMITER, check_office_compliance, check_pdf_compliance
 from ...pdf_accessibility import companions as pdf_companions, exemptions
 from ...pdf_accessibility.file_problems import file_problems as problems_in, stored_file_problems
-from ...rows import Row
+from ...db.rows import Row
 from ...storage import (
     RECORD_FILE,
     StoredFileResponse,
@@ -77,7 +77,7 @@ def _file_or_404(file_id: int) -> Row:
     with pool.connection() as conn:
         row = find_file(conn, file_id)
     if not row:
-        raise HTTPException(status_code=404, detail="File not found")
+        raise NotFound("File not found")
     return row
 
 
@@ -101,7 +101,7 @@ def send_public_file(file_id: int) -> Response:
     with pool.connection() as conn:
         row = readable_file(conn, file_id, include_internal=False)
         if not row:
-            raise HTTPException(status_code=404, detail="File not found")
+            raise NotFound("File not found")
         page = exemptions.archive_entry(conn, "record", file_id) or pdf_companions.web_only_url(conn, "record", file_id)
     if page:
         # Archived, or retired in favour of a web page; staff still have the PDF, and it is given on request
@@ -116,12 +116,12 @@ def send_staff_file(file_id: int) -> Response:
 def check_file(file_id: int) -> dict:
     """What a screen reader would have trouble with in this file. Only a few checks run at once."""
     row = _file_or_404(file_id)
-    tenant_slug = tenancy.get_current_tenant_slug() or "default"
+    tenant_slug = tenancy.get_current_tenant_slug()
     if not _TENANT_CHECK_LIMITER.acquire(tenant_slug):
-        raise HTTPException(status_code=429, detail="Too many concurrent PDF compliance checks for this organization. Please retry shortly.")
+        raise TooMany("Too many concurrent PDF compliance checks for this organization. Please retry shortly.")
     try:
         if not pdf_check._PDF_CHECK_SEMAPHORE.acquire(blocking=False):
-            raise HTTPException(status_code=503, detail="PDF compliance checker is busy. Please retry shortly.")
+            raise Busy("PDF compliance checker is busy. Please retry shortly.")
         try:
             data = _read(row["object_key"])
             name = row["filename"] or f"file_{file_id}.pdf"
@@ -148,7 +148,7 @@ def check_record_exists(doc_id: int) -> None:
 def _save_file(doc_id: int, values: dict, check: dict | None, user: dict) -> dict:
     with pool.connection() as conn, conn.transaction():
         if not share_lock_record(conn, doc_id):
-            raise HTTPException(status_code=404, detail="Repository record not found")
+            raise NotFound("Repository record not found")
         file_id = insert_record_file(conn, {"document_id": doc_id, **values, "uploaded_by": user["username"]})
         pdf_companions.record_override(conn, user, "record", file_id, check)
         record_changed(conn, doc_id)
@@ -185,7 +185,7 @@ def remove_file(doc_id: int, file_id: int, user: dict) -> dict:
     with pool.connection() as conn, conn.transaction():
         row = delete_file_row(conn, doc_id, file_id)
         if not row:
-            raise HTTPException(status_code=404, detail="File not found")
+            raise NotFound("File not found")
         ask_to_delete(f"the file {row['filename']}")
         originals = pdf_companions.forget_originals(conn, "record", [file_id])
         record_audit(user["username"], "records.file_deleted", "repository_documents", doc_id, f"Deleted file '{row['filename']}' from record #{doc_id}", conn=conn)
@@ -201,7 +201,7 @@ def _hard_to_read(filename: str, raw: bytes) -> list[str]:
         return ["DocketHall cannot check the files inside a ZIP file."]
     try:
         return problems_in(filename, lambda: raw)
-    except HTTPException as exc:  # the checker is busy, which is no reason to keep the answer back
+    except Refusal as exc:  # the checker is busy, which is no reason to keep the answer back
         return [f"The file could not be checked. {exc.detail}"]
 
 
@@ -213,17 +213,18 @@ def _ask_to_send(old: str, new: str, problems: list[str]) -> None:
         ask_first("send_unreadable", f"Send {new} although some people may not be able to read it?", button="Send Anyway", because=problems)
 
 
-def _replace_request_file(req_id: int, object_key: str, filename: str, problems: list[str]) -> tuple[Row, str, str]:
+def _replace_request_file(req_id: int, object_key: str, filename: str, problems: list[str], user: dict) -> tuple[Row, str, str]:
     """The changed request, where its earlier file is stored, and whether the requester was emailed."""
     with pool.connection() as conn, conn.transaction():
         locked = lock_request(conn, req_id)
         if not locked:
-            raise HTTPException(status_code=404, detail="Records request not found")
+            raise NotFound("Records request not found")
         _ask_to_send(locked["fulfillment_filename"] if locked["fulfillment_object_key"] else "", filename, problems)
         row = save_request_file(conn, req_id, object_key, filename)
         # A first file for a request already answered is news too. A replacement is not.
         first_file = row["status"] in ("ready", "fulfilled") and not locked["fulfillment_object_key"]
         told = email_requester(row, conn=conn) if row["status"] != locked["status"] or first_file else ""
+        record_audit(user["username"], "records.foia_upload", "public_records_requests", row["id"], f"{row['request_number']}: {filename}", conn=conn)
         return row, locked["fulfillment_object_key"], told
 
 
@@ -231,22 +232,21 @@ def store_request_file(req_id: int, filename: str | None, raw: bytes, user: dict
     """Keep the answer to a request in place of any earlier one. A request still open becomes ready, and the requester is told."""
     with pool.connection() as conn:
         if not find_request(conn, req_id):
-            raise HTTPException(status_code=404, detail="Records request not found")
+            raise NotFound("Records request not found")
     orig_name = (filename or "fulfillment.pdf").strip() or "fulfillment.pdf"
     ctype = validate_document_upload(orig_name, raw, kind=RECORD_FILE)
     problems = _hard_to_read(orig_name, raw)
     obj_key = tenancy.tenant_object_key(f"foia/{req_id}/{uuid.uuid4().hex[:12]}_{_safe_name(orig_name, 'fulfillment')}")
     with staged_object(document_storage(), document_bucket(), obj_key, io.BytesIO(raw), length=len(raw), content_type=ctype):
-        row, old_key, told = _replace_request_file(req_id, obj_key, orig_name, problems)
+        row, old_key, told = _replace_request_file(req_id, obj_key, orig_name, problems, user)
     if old_key and old_key != obj_key:
         remove_unused_files([old_key])
-    record_audit(user["username"], "records.foia_upload", "public_records_requests", row["id"], f"{row['request_number']}: {orig_name}")
     return {**request_answer(row), "told": told}
 
 
 def send_request_file(row: Row | None) -> Response:
     if not row or not row["fulfillment_object_key"]:
-        raise HTTPException(status_code=404, detail="Fulfillment file not available")
+        raise NotFound("Fulfillment file not available")
     return StoredFileResponse(
         open_stored_file(
             row["fulfillment_object_key"], RECORD_FILE.max_bytes,

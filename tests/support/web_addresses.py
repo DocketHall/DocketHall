@@ -22,6 +22,9 @@ from pathlib import Path
 
 # `const BASE = '/api/...'`, whose uses are written `${BASE}/...`.
 _CONSTANT = re.compile(r"""^(?:export )?const (\w+) = (['"])(/api/[^'"]*)\2;""", re.MULTILINE)
+# What to ask for again is named by how its addresses begin: `refresh('/api/blog', '/api/notices')`, or `area: '/api/blog'`
+# for a hook that refreshes it.
+_REFRESH = re.compile(r"""\b(?:refresh\(|area: )((?:\s*['"]/api/[^'"]*['"],?)+)\s*\)?""")
 _START = re.compile(r"""(['"`])(?=/api/)""")
 
 
@@ -43,6 +46,7 @@ def _read_literal(text: str, pos: int, quote: str) -> str:
 
 def addresses_in(source: str) -> list[str]:
     """Every API address written in one JavaScript file."""
+    source = _REFRESH.sub("", re.sub(r"/\*.*?\*/", "", source, flags=re.DOTALL))
     constants = {name: value for name, _, value in _CONSTANT.findall(source)}
     text = _CONSTANT.sub("", source)
     for name, value in constants.items():
@@ -51,14 +55,19 @@ def addresses_in(source: str) -> list[str]:
     return [a for a in found if not a.endswith("...")]  # example text, such as a placeholder
 
 
-def web_addresses(src: Path) -> dict[str, list[str]]:
+def refreshed_in(source: str) -> list[str]:
+    """How the addresses begin that a file asks for again."""
+    return [start for given in _REFRESH.findall(source) for start in re.findall(r"/api/[^'\"]*", given)]
+
+
+def web_addresses(src: Path, read=addresses_in) -> dict[str, list[str]]:
     """Address -> the files under ``src`` that call it. Tests are left out."""
     found: dict[str, list[str]] = {}
     for path in sorted(src.rglob("*.[jt]s*")):
         rel = path.relative_to(src)
         if rel.parts[0] == "test" or "__tests__" in rel.parts or ".test." in path.name:
             continue
-        for address in addresses_in(path.read_text(encoding="utf-8")):
+        for address in read(path.read_text(encoding="utf-8")):
             found.setdefault(address, []).append(rel.as_posix())
     return found
 

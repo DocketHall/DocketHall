@@ -61,7 +61,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab }:
   // Toggling the broadcast sends its own update; this one follows the clerk from item to item,
   // so it reads whether the board is broadcasting without running again when that changes.
   const followItem = useEffectEvent((itemId: typeof activeItemId) => {
-    if (broadcasting) syncLiveBoard({ live_item_id: itemId });
+    if (broadcasting) void syncLiveBoard({ live_item_id: itemId });
   });
   useEffect(() => { followItem(activeItemId); }, [activeItemId, syncLiveBoard]);
 

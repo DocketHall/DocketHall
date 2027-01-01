@@ -20,67 +20,38 @@ import TabList from '../../core/TabList.jsx';
 import Tag from '../../core/Tag.jsx';
 import { useState } from 'react';
 import { api } from '../../core/api.js';
-import { validationError } from '../../core/http.js';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
 import { usePageTitle } from '../../core/pageTitle.js';
-import { useRegister } from './useRegister.js';
+import { refresh } from '../../core/loaded.js';
+import { useToast } from '../../core/toast.jsx';
+import { useRegisterEntry, useRegisterList, useSendReminders } from './useRegister.js';
 import RecordInspectionDialog from './RecordInspectionDialog.jsx';
-import ComplianceProgramForm from './ComplianceProgramForm.jsx';
+import ComplianceProgramForm, { PROGRAMS } from './ComplianceProgramForm.jsx';
 import ComplianceProgramList from './ComplianceProgramList.jsx';
 import type { UserPayload } from '../../core/types.js';
-import type { ComplianceForm, ComplianceProgram } from './types.js';
+import type { ComplianceProgram } from './types.js';
 import MailOffNote from '../../core/MailOffNote.jsx';
 
-const EMPTY_FORM: ComplianceForm = {
-  program_type: 'Rental Housing',
-  property_address: '',
-  parcel_id: '',
-  unit_count: 1,
-  owner_name: '',
-  local_agent_name: '',
-  local_agent_phone: '',
-  local_agent_email: '',
-  cycle_months: 12,
-  last_inspected_date: '',
-  next_inspection_date: '',
-  last_result: 'pending',
-  inspector: '',
-  certificate_number: '',
-  status: 'active',
-  notes: '',
-};
-
-/** "required" lets spaces through, so say what is wrong here. */
-const check = (form: ComplianceForm) => (
-  form.property_address.trim() ? null : validationError([{ loc: ['body', 'property_address'], msg: 'Enter the property address' }])
-);
-
-const toSend = (form: ComplianceForm) => ({
-  unit_count: Math.max(1, Number(form.unit_count) || 1),
-  cycle_months: Math.max(1, Number(form.cycle_months) || 12),
-});
+const TAB_TITLES: Record<string, string> = { directory: 'Registered Properties', add: 'Register Property' };
 
 interface ComplianceProgramsPageProps {
-  initialTab?: string;
   me?: UserPayload | null;
 }
 
-export default function ComplianceProgramsPage({ initialTab = '', me = null }: ComplianceProgramsPageProps) {
+export default function ComplianceProgramsPage({ me = null }: ComplianceProgramsPageProps) {
   const keepRef = useKeepFocus();
-  const {
-    items, loading, loadError, reload, tab, setTab, showToast, filter, setFilter, form, setForm, editId, editHeadingRef, open, backToList, save,
-    saveError, busy, sendReminders,
-  } = useRegister<ComplianceProgram, ComplianceForm>({
-    url: '/api/permits/compliance-programs', page: 'compliance-programs', entry: 'program', emptyForm: EMPTY_FORM, initialTab, check, toSend,
-    added: 'Compliance program added', updated: 'Compliance program updated',
-  });
+  const list = useRegisterList<ComplianceProgram>(PROGRAMS);
+  const { items } = list;
+  const { tab, setTab, editing, headingRef, open, backToList } = useRegisterEntry('compliance-programs', 'program', items);
+  const sendReminders = useSendReminders(PROGRAMS);
+  const showToast = useToast();
   const [recording, setRecording] = useState<ComplianceProgram | null>(null);
 
   const issueAnyway = async (p: ComplianceProgram) => {
     try {
-      await api(`/api/permits/compliance-programs/${p.id}/certificate`, { method: 'POST' });
+      await api(`${PROGRAMS}/${p.id}/certificate`, { method: 'POST' });
       showToast('Certificate issued. Open it from the list.', 'ok');
-      await reload();
+      await refresh(PROGRAMS);
     } catch (err) {
       showToast((err as Error).message, 'error'); // api() rejects with an Error
     }
@@ -89,8 +60,7 @@ export default function ComplianceProgramsPage({ initialTab = '', me = null }: C
   const overdueCount = items.filter((i) => i.due_status === 'overdue').length;
   const dueSoonCount = items.filter((i) => i.due_status === 'due_soon').length;
 
-  const tabTitles: Record<string, string> = { directory: 'Registered Properties', add: 'Register Property' };
-  usePageTitle(editId ? `Editing: ${form.property_address}` : tabTitles[tab]);
+  usePageTitle(editing ? `Editing: ${editing.property_address}` : TAB_TITLES[tab]);
 
   return (
     <section ref={keepRef} id="section-compliance-programs">
@@ -123,23 +93,17 @@ export default function ComplianceProgramsPage({ initialTab = '', me = null }: C
         onTab={setTab}
         tabs={[
           ['directory', `Registered Directory (${items.length})`],
-          ['add', editId ? 'Edit Program' : '+ Register Property'],
+          ['add', editing ? 'Edit Program' : '+ Register Property'],
         ]}
       />
 
       {tab === 'add' && (
         <ComplianceProgramForm
-          form={form} setForm={setForm} editId={editId} headingRef={editHeadingRef} saveError={saveError} busy={busy} onSubmit={save}
-          onCancel={backToList}
+          key={editing?.id ?? 'new'} editing={editing} headingRef={headingRef} onSaved={() => backToList({ saved: true })} onCancel={() => backToList()}
         />
       )}
 
-      {tab === 'directory' && (
-        <ComplianceProgramList
-          items={items} me={me} filter={filter} setFilter={setFilter} loading={loading} loadError={loadError} load={reload}
-          onRecord={setRecording} onEdit={open} onIssueAnyway={issueAnyway}
-        />
-      )}
+      {tab === 'directory' && <ComplianceProgramList {...list} me={me} onRecord={setRecording} onEdit={open} onIssueAnyway={issueAnyway} />}
 
       {recording && (
         <RecordInspectionDialog
@@ -148,7 +112,7 @@ export default function ComplianceProgramsPage({ initialTab = '', me = null }: C
           onSaved={async (result, answer) => {
             setRecording(null);
             showToast(result === 'passed' ? 'Inspection passed & next due date advanced' : withTold(`Inspection recorded as ${result}`, answer), 'ok');
-            await reload();
+            await refresh(PROGRAMS);
           }}
         />
       )}

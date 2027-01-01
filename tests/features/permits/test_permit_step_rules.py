@@ -17,7 +17,7 @@
 
 import pytest
 
-from app.dates import in_words
+from app.values.dates import in_words
 from tests.support.assistant import ADMIN, act
 from tests.support.days import day
 from tests.support.mail import collect, to
@@ -127,7 +127,7 @@ def test_a_permit_is_closed_over_unfinished_inspections_only_on_purpose(admin_cl
     assert ok(admin_client.get(f"/api/permits/{permit['id']}"))["closing_inspection_issues"] == issues
     assert ok(applicant_client.get(f"/api/permits/{permit['id']}"))["closing_inspection_issues"] == []
     sql("DELETE FROM permit_fee_entries WHERE permit_id = %s", permit["id"])
-    sql("UPDATE permits SET fee_amount = '' WHERE id = %s", permit["id"])
+    sql("UPDATE permits SET fee_amount_cents = NULL WHERE id = %s", permit["id"])
     asked = change(admin_client, permit, status="closed")
     assert asked.status_code == (409 if issue else 200) and issue in asked.text, asked.text
     if issue:

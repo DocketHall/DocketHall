@@ -16,33 +16,29 @@
  */
 
 
-import React from 'react';
+import { useState } from 'react';
+import { useWatch } from 'react-hook-form';
 import Tag from '../../../core/Tag.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
-import FormError from '../../../core/FormError.jsx';
+import Form from '../../../core/Form.jsx';
 import StatusBadge from '../../../core/StatusBadge.jsx';
 import { api } from '../../../core/api.js';
-import type { LinkedPermit as Link, PermitDetail, ShowToast } from '../detailTypes.js';
+import { NOT_SENT, useAppForm } from '../../../core/form.js';
+import { useToast } from '../../../core/toast.jsx';
+import type { LinkedPermit as Link, PermitDetail } from '../detailTypes.js';
 import { inWords } from '../../../core/words.js';
 import WordOptions from '../../../core/WordOptions.jsx';
+import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
 const DIRECTIONS: Record<string, string> = { prerequisite: 'Prerequisite (Must Approve First)', enables: 'Enables Follow-Up Permit' };
 
+type Candidates = Pick<PermitDetail, 'id' | 'permit_number' | 'permit_type_name' | 'property_address' | 'status'>[];
+
 interface Panel {
-  permit: PermitDetail; busy: boolean; setBusy: (busy: boolean) => void; onUpdated?: (permit: PermitDetail) => void; showToast: ShowToast;
+  permit: PermitDetail; within: string; linkCandidates: Candidates; onUpdated: (permit: PermitDetail) => void;
 }
 
-interface Linking {
-  linkCandidates: Pick<PermitDetail, 'id' | 'permit_number' | 'permit_type_name' | 'property_address' | 'status'>[];
-  linkError: unknown;
-  setLinkError: (error: unknown) => void;
-  linkTargetId: string;
-  setLinkTargetId: (id: string) => void;
-  linkRel: string;
-  setLinkRel: (relationship: string) => void;
-}
-
-function LinkedPermit({ lp, permit, busy, setBusy, onUpdated, showToast }: Panel & { lp: Link }) {
+function LinkedPermit({ lp, busy, onUnlink }: { lp: Link; busy: boolean; onUnlink: () => void }) {
   const dirLabel = DIRECTIONS[lp.direction] || 'Related Project Permit';
   return (
     <div
@@ -60,18 +56,7 @@ function LinkedPermit({ lp, permit, busy, setBusy, onUpdated, showToast }: Panel
         className="btn sm danger"
         busy={busy}
         aria-label={`Unlink permit ${lp.permit_number}`}
-        onClick={async () => {
-          setBusy(true);
-          try {
-            const updated = await api<PermitDetail>(`/api/permits/${permit.id}/links/${lp.link_id}`, { method: 'DELETE' });
-            onUpdated?.(updated);
-            showToast('Link removed', 'ok');
-          } catch (err) {
-            showToast((err as Error).message, 'error');
-          } finally {
-            setBusy(false);
-          }
-        }}
+        onClick={onUnlink}
       >
         Unlink
       </BusyButton>
@@ -79,45 +64,36 @@ function LinkedPermit({ lp, permit, busy, setBusy, onUpdated, showToast }: Panel
   );
 }
 
-function LinkForm({
-  permit, linkCandidates, linkError, setLinkError, linkTargetId, setLinkTargetId, linkRel, setLinkRel, busy, setBusy, onUpdated, showToast,
-}: Panel & Linking) {
+function LinkForm({ permit, within, linkCandidates, onUpdated }: Panel) {
+  const showToast = useToast();
+  const [blank, setBlank] = useState({ relationship: 'enabled_by', related_permit_id: '' });
+  const form = useAppForm({
+    values: blank,
+    record: permit.id,
+    blankAfter: true,
+    within,
+    send: async ({ related_permit_id, relationship }) => (related_permit_id ? api<PermitDetailOut>(`/api/permits/${permit.id}/links`, {
+      method: 'POST',
+      body: JSON.stringify({ related_permit_id: Number(related_permit_id), relationship }),
+    }) : NOT_SENT),
+    done: (updated, { relationship }) => {
+      setBlank({ relationship, related_permit_id: '' });
+      onUpdated(updated);
+      showToast('Permits linked', 'ok');
+    },
+  });
+  const chosen = useWatch({ control: form.control, name: 'related_permit_id' });
   return (
-    <form
-      className="row inline-entry"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        setLinkError(null);
-        if (!linkTargetId) return;
-        setBusy(true);
-        try {
-          const updated = await api<PermitDetail>(`/api/permits/${permit.id}/links`, {
-            method: 'POST',
-            body: JSON.stringify({
-              related_permit_id: Number(linkTargetId),
-              relationship: linkRel,
-            }),
-          });
-          setLinkTargetId('');
-          onUpdated?.(updated);
-          showToast('Permits linked', 'ok');
-        } catch (err) {
-          setLinkError(err);
-        } finally {
-          setBusy(false);
-        }
-      }}
-    >
-      <FormError error={linkError} />
+    <Form of={form} className="row inline-entry">
       <div className="field field-wide">
         <label htmlFor="permitdetailworkspace-relationship">Relationship</label>
-        <select id="permitdetailworkspace-relationship" name="relationship" value={linkRel} onChange={(e) => setLinkRel(e.target.value)}>
+        <select id="permitdetailworkspace-relationship" {...form.register('relationship')}>
           <WordOptions kind="permit_link" />
         </select>
       </div>
       <div className="field field-wide">
         <label htmlFor="permitdetailworkspace-select-permit">Select Permit</label>
-        <select id="permitdetailworkspace-select-permit" name="related_permit_id" value={linkTargetId} onChange={(e) => setLinkTargetId(e.target.value)}>
+        <select id="permitdetailworkspace-select-permit" {...form.register('related_permit_id')}>
           <option value="">Choose a permit...</option>
           {linkCandidates.map((c) => (
             <option key={c.id} value={String(c.id)}>
@@ -126,15 +102,28 @@ function LinkForm({
           ))}
         </select>
       </div>
-      <BusyButton type="submit" className="btn sm primary" busy={busy || !linkTargetId}>
+      <BusyButton type="submit" className="btn sm primary" busy={form.busy || !chosen}>
         + Link Permit
       </BusyButton>
-    </form>
+    </Form>
   );
 }
 
-export default function LinkedPermits(props: Panel & Linking) {
-  const { permit, busy, setBusy, onUpdated, showToast } = props;
+export default function LinkedPermits(props: Panel) {
+  const { permit, onUpdated } = props;
+  const showToast = useToast();
+  const [busy, setBusy] = useState(false);
+  const unlink = async (linkId: number) => {
+    setBusy(true);
+    try {
+      onUpdated(await api<PermitDetailOut>(`/api/permits/${permit.id}/links/${linkId}`, { method: 'DELETE' }));
+      showToast('Link removed', 'ok');
+    } catch (err) {
+      showToast((err as Error).message, 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
   return (
     <details open={(permit.linked_permits || []).length > 0} className="divided-section">
       <summary className="disclosure-summary">
@@ -147,7 +136,7 @@ export default function LinkedPermits(props: Panel & Linking) {
       ) : (
         <div className="item-stack">
           {(permit.linked_permits || []).map((lp) => (
-            <LinkedPermit key={lp.link_id} lp={lp} permit={permit} busy={busy} setBusy={setBusy} onUpdated={onUpdated} showToast={showToast} />
+            <LinkedPermit key={lp.link_id} lp={lp} busy={busy} onUnlink={() => unlink(lp.link_id)} />
           ))}
         </div>
       )}

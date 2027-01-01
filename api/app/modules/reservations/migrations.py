@@ -21,10 +21,10 @@ from collections.abc import Callable
 from psycopg import sql
 
 from ...audit import record_audit
-from ...migration import Migration
-from ...money import format_cents, parse_fee_cents
-from ...rows import Conn, Row
-from ...stand_ins import SYSTEM
+from ...migrations import Migration
+from ...values.money import format_cents, parse_fee_cents
+from ...db.rows import Conn, Row
+from ...text.stand_ins import SYSTEM
 from . import booking_fees
 
 _BOOKINGS = ("facility_reservations", "program_registrations")
@@ -126,10 +126,12 @@ class _FeesAsAmounts(Migration):
         for table in _BOOKINGS:
             conn.execute(sql.SQL("ALTER TABLE {} ADD COLUMN IF NOT EXISTS fee_amount TEXT NOT NULL DEFAULT ''").format(sql.Identifier(table)))
 
+    def older_columns(self, table: str) -> list[str]:
+        return ["fee_amount"] if table in _BOOKINGS else []
+
 
 MIGRATIONS: tuple[Migration, ...] = (
     _FeesAsAmounts(
         version="0001", name="fees_as_amounts", up="", repeat_on_restore=True,
-        old_columns=tuple((table, "fee_amount") for table in _BOOKINGS),
     ),
 )

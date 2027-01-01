@@ -52,8 +52,8 @@ def _staff(admin):
 @pytest.fixture()
 def smtp(db, monkeypatch):
     """Working email settings, with messages collected instead of sent."""
-    from app import mail_server
-    from app.crypto import encrypt_secret
+    from app.messages import mail_server
+    from app.credentials.crypto import encrypt_secret
 
     sent = []
     monkeypatch.setattr(mail_server, "send_smtp_mail", lambda *a, **k: sent.append(a))
@@ -89,7 +89,7 @@ def test_saving_one_preference_keeps_the_others(admin_client):
 
 
 def test_city_time_zone_is_checked_saved_and_used(admin_client, db):
-    from app.civic_time import city_timezone
+    from app.values.civic_time import city_timezone
     from app.db import pool
 
     bad = admin_client.put("/api/branding", json={"city_timezone": "Mars/Olympus"})
@@ -240,7 +240,7 @@ def test_a_key_that_cannot_be_one_does_not_keep_the_others(admin_client):
 
 
 def test_release_check_is_not_repeated_on_every_poll(monkeypatch):
-    from app import updates
+    from app.setup import updates
 
     calls = []
     monkeypatch.setattr(updates, "_fetch_github_commits", lambda repo: (calls.append(repo), ([], ""))[1])
@@ -251,12 +251,12 @@ def test_release_check_is_not_repeated_on_every_poll(monkeypatch):
 
 
 def test_email_that_cannot_be_saved_is_not_counted_as_queued(smtp, api_client, monkeypatch):
-    from app import mail
+    from app.messages import mail
 
     def cannot_save(*_, **__):
         raise RuntimeError("cannot save the message")
 
-    monkeypatch.setattr("app.outbox.enqueue", cannot_save)
+    monkeypatch.setattr("app.messages.outbox.enqueue", cannot_save)
     assert mail.send_direct_email(["a@example.com"], "Hi", "Body") == 0
 
 
@@ -290,3 +290,49 @@ def test_the_city_names_its_own_public_records_law(admin_client, anon_client):
     assert admin_client.put("/api/branding", json={"records_law_name": "x" * 101}).status_code == 422
     ok(admin_client.put("/api/branding", json={"records_law_name": ""}))
     assert law() == ""
+
+
+def test_a_digest_that_fails_halfway_has_sent_nothing_and_can_be_tried_again(admin_client, db, smtp, monkeypatch):
+    from app import sla
+    from tests.support.outbox import waiting_mail
+
+    rule_key = next(iter(sla._load_rules_map(_conn(db))))
+    late = {"rule_key": rule_key, "severity": "overdue", "reference": "P-1", "title": "Deck", "due_date": "2020-01-01", "days_remaining": -5}
+    monkeypatch.setattr(sla, "evaluate_sla_alerts", lambda _conn: {"alerts": [late], "summary": {"overdue": 1, "warning": 0}})
+    monkeypatch.setattr(sla, "is_module_enabled", lambda *_: True)
+    db("UPDATE core_sla_rules SET enabled = TRUE, auto_escalate = TRUE, escalation_email = 'chief@example.com' WHERE rule_key = %s", (rule_key,))
+
+    def waiting():
+        return len([subject for _, subject, _ in waiting_mail() if "SLA Escalation" in subject])
+
+    with monkeypatch.context() as failing:
+        failing.setattr(sla, "send_notification_email", lambda *_a, **_k: 1 / 0)
+        with pytest.raises(ZeroDivisionError):
+            sla.run_sla_escalation_digest()
+    assert waiting() == 0
+    assert sla.run_sla_escalation_digest()["emailed_rules"] == [rule_key]
+    assert waiting() == 1
+
+
+def test_the_mail_settings_are_told_apart_from_those_of_other_services(db):
+    from app.db import pool
+    from app.integrations import settings_queries
+
+    db("DELETE FROM core_integrations")
+    db("INSERT INTO core_integrations (provider, enabled, project_id, last_status) VALUES ('stripe', TRUE, 'other', 'fine')")
+    with pool.connection() as conn:
+        assert settings_queries.mail_settings_to_test(conn) is None
+        settings_queries.save_mail_settings(conn, enabled=True, password="", sender="city@example.com", config={}, username="admin")
+        assert settings_queries.mail_settings_to_test(conn)["project_id"] == "city@example.com"
+        settings_queries.note_test_email_failed(conn, "refused", "admin")
+    assert dict(tuple(row) for row in db("SELECT provider, last_status FROM core_integrations")) == {"stripe": "fine", "gmail_smtp": "refused"}
+
+
+def test_the_google_key_is_told_apart_from_those_of_other_services(db):
+    from app.db import pool
+    from app.integrations import settings_queries
+
+    db("DELETE FROM core_integrations")
+    db("INSERT INTO core_integrations (provider, api_key) VALUES ('stripe', 'other')")
+    with pool.connection() as conn:
+        assert settings_queries.google_cloud_key(conn) is settings_queries.google_cloud_settings(conn) is None

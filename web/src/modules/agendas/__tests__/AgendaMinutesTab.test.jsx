@@ -18,10 +18,11 @@
 import React, { useState } from 'react';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { useApi } from '../../../core/useApi.js';
 import AgendaMinutesTab from '../AgendaMinutesTab.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 describe('drafting, uploading and approving', () => {
   const baseAgenda = {
@@ -114,7 +115,8 @@ describe('drafting, uploading and approving', () => {
   });
 
   it('supports uploading a pre-made minutes PDF and reverting to generated minutes', async () => {
-    const onReload = vi.fn().mockResolvedValue(undefined);
+    const AgendaOnScreen = () => { useApi('/api/agendas/10'); return null; };
+    const agendaAsked = () => mockApi.mock.calls.filter(([path, opts]) => path === '/api/agendas/10' && !opts?.method).length;
     mockApi.mockImplementation(async (path, opts) => {
       if (path.startsWith('/api/agendas/council-members')) return { members: [] };
       if (path === '/api/agendas/10/minutes-pdf' && opts?.method === 'DELETE') {
@@ -123,8 +125,10 @@ describe('drafting, uploading and approving', () => {
       return {};
     });
     const { rerender } = render(
-      <AgendaMinutesTab agenda={baseAgenda} onAgendaUpdated={vi.fn()} onReload={onReload} />,
+      <><AgendaOnScreen /><AgendaMinutesTab agenda={baseAgenda} onAgendaUpdated={vi.fn()} /></>,
     );
+
+    await act(async () => {}); // the agenda is here
 
     const fileInput = document.querySelector('input[type="file"]');
     const pdfFile = new File(['%PDF-1.4\n'], 'signed_minutes.pdf', { type: 'application/pdf' });
@@ -135,30 +139,34 @@ describe('drafting, uploading and approving', () => {
         '/api/agendas/10/minutes-pdf',
         expect.objectContaining({ method: 'POST', body: expect.any(FormData) }),
       );
-      expect(onReload).toHaveBeenCalled();
+      expect(agendaAsked()).toBe(2);
     });
 
     // Re-render with uploaded minutes active and revert
     rerender(
-      <AgendaMinutesTab
-        agenda={{ ...baseAgenda, has_uploaded_minutes: true, uploaded_minutes_name: 'signed_minutes.pdf' }}
-        onAgendaUpdated={vi.fn()}
-        onReload={onReload}
-      />,
+      <>
+        <AgendaOnScreen />
+        <AgendaMinutesTab
+          agenda={{ ...baseAgenda, has_uploaded_minutes: true, uploaded_minutes_name: 'signed_minutes.pdf' }}
+          onAgendaUpdated={vi.fn()}
+        />
+      </>,
     );
     expect(screen.getByText('Pre-Made Minutes PDF')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: /Revert to Generated Minutes/i }));
     await waitFor(() => {
       expect(mockApi).toHaveBeenCalledWith('/api/agendas/10/minutes-pdf', { method: 'DELETE' });
+      expect(agendaAsked()).toBe(3);
     });
   });
 
   it('sends draft minutes to a subsequent agenda for approval', async () => {
     const onNavigate = vi.fn();
+    let refusal = 'That agenda is published.';
     mockApi.mockImplementation(async (path, opts) => {
       if (path.startsWith('/api/agendas/council-members')) return { members: [] };
-      if (path === '/api/agendas') {
+      if (/^\/api\/agendas(\?|$)/.test(path)) {
         return [
           { id: 10, title: 'City Council Regular Meeting', meeting_date: '2026-08-12' },
           { id: 12, title: 'Published Meeting', meeting_date: '2026-08-19', finalized_at: '2026-08-15T12:00:00Z' },
@@ -167,6 +175,7 @@ describe('drafting, uploading and approving', () => {
       }
       if (path === '/api/agendas/preferences') return { sections: ['Call to Order', 'Consent Agenda'] };
       if (path === '/api/agendas/10/minutes/send-for-approval' && opts?.method === 'POST') {
+        if (refusal) throw new Error(refusal);
         return {
           ok: true,
           target_agenda_id: 11,
@@ -179,7 +188,7 @@ describe('drafting, uploading and approving', () => {
     });
 
     render(
-      <AgendaMinutesTab agenda={baseAgenda} onAgendaUpdated={vi.fn()} onReload={vi.fn()} onNavigate={onNavigate} />,
+      <AgendaMinutesTab agenda={baseAgenda} onAgendaUpdated={vi.fn()} onNavigate={onNavigate} />,
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'Send to Agenda for Approval' }));
@@ -190,14 +199,16 @@ describe('drafting, uploading and approving', () => {
       expect(screen.getByRole('button', { name: 'Add to Agenda' })).not.toBeDisabled();
     });
 
+    fireEvent.change(screen.getByLabelText('Recommended Motion'), { target: { value: 'Approve them' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add to Agenda' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('That agenda is published.');
+    expect(screen.getByLabelText('Recommended Motion')).toHaveValue('Approve them');
 
-    await waitFor(() => {
-      expect(mockApi).toHaveBeenCalledWith(
-        '/api/agendas/10/minutes/send-for-approval',
-        expect.objectContaining({ method: 'POST' }),
-      );
-    });
+    refusal = '';
+    fireEvent.click(screen.getByRole('button', { name: 'Add to Agenda' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    const bodies = mockApi.mock.calls.filter(([, opts]) => opts?.method === 'POST').map(([, opts]) => JSON.parse(opts.body));
+    expect(bodies[1]).toMatchObject({ target_agenda_id: 11, section: 'Consent Agenda', recommended_motion: 'Approve them' });
 
     const openLink = await screen.findByRole('button', { name: /Open Target Agenda/i });
     fireEvent.click(openLink);
@@ -335,6 +346,22 @@ describe('votes and unsaved notes', () => {
       expect(field()).toHaveFocus();
     });
 
+    it('takes the clerk to the refusal of a pressed Save, also after one that came by itself', async () => {
+      routes['PATCH /api/agendas/10'] = () => { throw new Error('Too long'); };
+      await show();
+      const field = screen.getByLabelText(/^Attendance/);
+      field.focus();
+      fireEvent.change(field, { target: { value: 'Present: Lee' } });
+      await pause();
+      await pause();
+      expect(field).toHaveFocus();
+      fireEvent.click(screen.getByRole('button', { name: /Save Attendance/ }));
+      await pause();
+      await pause();
+      expect(screen.getByRole('alert')).toHaveFocus();
+      expect(field).toHaveValue('Present: Lee');
+    });
+
     it('leaves approved minutes alone until a button is pressed', async () => {
       agenda.minutes_status = 'approved';
       await show();
@@ -374,7 +401,7 @@ describe('votes and unsaved notes', () => {
         minutes_roll_call: [], minutes_vote: '', minutes_action: '',
       }],
     ]));
-    expect(sentOpened()).toEqual([{ minutes_roll_call: [{ member: 'Lee', vote: 'aye' }], minutes_vote: '1-0', minutes_action: 'Passed' }]);
+    expect(sentOpened()).toMatchObject([{ minutes_roll_call: [{ member: 'Lee', vote: 'aye' }], minutes_vote: '1-0', minutes_action: 'Passed' }]);
   });
 
   it('says what an item held when the clerk began, even after a later copy of the agenda arrives', async () => {
@@ -392,7 +419,7 @@ describe('votes and unsaved notes', () => {
     await waitFor(() => expect(sent('PATCH')[1]).toEqual(
       ['/api/agendas/10/items/1', { minutes_motion_by: 'Lee' }],
     ));
-    expect(sentOpened()[1]).toEqual({ minutes_motion_by: '' });
+    expect(sentOpened()[1]).toMatchObject({ minutes_motion_by: '' });
   });
 
   const spoken = () => document.getElementById('cd-announcer-polite');

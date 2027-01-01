@@ -24,18 +24,18 @@ from dataclasses import dataclass
 from datetime import date, datetime
 from typing import NamedTuple
 
-from fastapi import HTTPException
 
-from ...ask_first import ask_first
+from ...refusals import NotAllowed, NotFound, Refusal
+from ...saving.ask_first import ask_first
 from ...audit import record_audit
 from ...auth.sessions import is_full_admin
-from ...civic_time import city_now, city_today, clock_in_words
-from ...dates import in_words, parse_optional_timestamp
+from ...values.civic_time import city_now, city_today, clock_in_words
+from ...values.dates import in_words, parse_optional_timestamp
 from ...db import pool
-from ...field_errors import field_error
+from ...values.field_errors import field_error
 from ...pdf_accessibility import companions as pdf_companions
-from ...rows import Conn, Row, require_row
-from ...writes import NOW
+from ...db.rows import Conn, Row, require_row
+from ...saving.writes import NOW
 from . import queries
 from .captions import ask_to_drop_captions
 from .finality import final_category_names, is_final, is_public, means_final, named_finalized, require_minutes_unlocked
@@ -46,14 +46,6 @@ from .helpers import (
 from .models import AgendaPatch
 from .publishing import ask_to_publish, finalize_agenda, require_meeting_date, withdraw_agenda
 from .services import ask_about_meeting_day, loaded_agenda, rental_warning, require_clock_time, require_configured_body
-
-
-@dataclass(frozen=True)
-class EditedAgenda:
-    agenda: dict
-    reopened: bool
-    minutes_approved: bool
-    minutes_reverted: bool
 
 
 @dataclass(frozen=True)
@@ -119,7 +111,7 @@ def _check_category(conn: Conn, prev: Row, body: AgendaPatch) -> _CategoryChange
     if governing_body is not None and governing_body != prev["body"]:
         require_configured_body(prefs, governing_body)
     if status and status not in [c["name"] for c in prefs["categories"]]:
-        raise HTTPException(status_code=400, detail="Category must be one of the configured agenda categories")
+        raise Refusal("Category must be one of the configured agenda categories")
     return _CategoryChange(
         status, was_final=is_final(conn, prev), is_final=means_final(status, final_category_names(conn)),
         was_public=is_public(prev),
@@ -227,7 +219,7 @@ def _require_public_recording_ready(conn: Conn, agenda_id: int, before: _Recordi
     now = _Recording(*media_row(conn, agenda_id))
     changed = (now.url, now.kind) != (before.url, before.kind)
     if now.problem and (changed or scheduling or not before.problem):
-        raise HTTPException(status_code=400, detail=now.problem)
+        raise Refusal(now.problem)
 
 
 def _ask_what_cannot_be_undone(prev: Row, changes: dict) -> None:
@@ -267,15 +259,15 @@ def _move(conn: Conn, agenda_id: int, prev_status: str, change: _CategoryChange,
     return loaded_agenda(conn, agenda_id)
 
 
-def edit_agenda(agenda_id: int, body: AgendaPatch, user: dict) -> EditedAgenda:
+def edit_agenda(agenda_id: int, body: AgendaPatch, user: dict) -> dict:
     """Save what was sent and leave the rest. Publishing and its messages are saved in the same transaction."""
     with pool.connection() as conn, conn.transaction():
         prev = queries.lock_agenda(conn, agenda_id)
         if not prev:
-            raise HTTPException(status_code=404, detail="Agenda not found")
+            raise NotFound("Agenda not found")
         category = _check_category(conn, prev, body)
         if category.reopens and not is_full_admin(user):
-            raise HTTPException(status_code=403, detail="Only an administrator can take a published agenda off the website")
+            raise NotAllowed("Only an administrator can take a published agenda off the website")
         _require_approved_minutes_unchanged(prev, body, user)
         url, kind = validate_media(body.media_url, body.media_type)
         recording = _Recording(*media_row(conn, agenda_id))
@@ -310,11 +302,18 @@ def edit_agenda(agenda_id: int, body: AgendaPatch, user: dict) -> EditedAgenda:
             )
         rescheduled = (details.meeting_date, details.meeting_time) != (before.meeting_date, before.meeting_time)
         warning = rental_warning(conn, details.meeting_date, details.meeting_time) if rescheduled else ""
-        agenda = {**agenda, "rental_warning": warning}
-    minutes_changed = body.minutes_status is not None and body.minutes_status != prev["minutes_status"]
-    return EditedAgenda(
-        agenda,
-        reopened=category.reopens,
-        minutes_approved=minutes_changed and body.minutes_status == "approved",
-        minutes_reverted=minutes_changed and prev["minutes_status"] == "approved",
-    )
+        _record_status(conn, agenda_id, agenda["title"], prev["minutes_status"], body.minutes_status, user, reopened=category.reopens)
+        return {**agenda, "rental_warning": warning}
+
+
+def _record_status(
+    conn: Conn, agenda_id: int, title: str, before: str, minutes: str | None, user: dict, *, reopened: bool
+) -> None:
+    """Record what became of the agenda and its minutes. Publishing and amendments are recorded where they are made."""
+    if reopened:
+        record_audit(user["username"], "agenda.unfinalized", "agendas", agenda_id, f"Un-finalized agenda '{title}'", conn=conn)
+    if minutes == "approved" != before:
+        record_audit(user["username"], "agenda.minutes_approved", "agendas", agenda_id, f"Approved minutes for '{title}'", conn=conn)
+    elif before == "approved" and minutes not in (None, before):
+        summary = f"Reverted approved minutes for '{title}' to '{minutes}'"
+        record_audit(user["username"], "agenda.minutes_reverted", "agendas", agenda_id, summary, conn=conn)

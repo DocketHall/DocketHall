@@ -16,42 +16,28 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api } from '../../../core/api.js';
+import { useApi } from '../../../core/useApi.js';
 import { scrollBehavior } from '../../../core/a11y.js';
-import type { PublicAgenda } from '../types.js';
+import type { ApiError } from '../../../core/api.js';
+import type { PublicAgendaOut } from '../../../core/apiTypes/index.js';
 
 /** The meeting whose items and comments are open; follows the address. */
-export function useAgendaDetail(initialItemId: string | number | null | undefined, onOpen: () => void) {
+export function useAgendaDetail(initialItemId: string | number | null | undefined) {
   const [selectedAgendaId, setSelectedAgendaId] = useState<number | null>(null);
-  const [agendaDetail, setAgendaDetail] = useState<PublicAgenda | null>(null);
-  const [detailLoading, setDetailLoading] = useState(false);
-  const [detailErr, setDetailErr] = useState('');
   const [missing, setMissing] = useState(false);
-  const detailRequestRef = useRef(0);
+  const { data, loading, error, failure, reload, change } = useApi<PublicAgendaOut>(
+    selectedAgendaId ? `/api/agendas/public/${selectedAgendaId}` : null, { fallback: 'Unable to load agenda items and comments.' },
+  );
+  if (selectedAgendaId && (failure as ApiError | null)?.status === 404) {
+    setMissing(true);
+    setSelectedAgendaId(null);
+  }
 
-  const openAgendaDetail = useCallback(async (agendaId: number) => {
-    const request = ++detailRequestRef.current;
+  const openAgendaDetail = useCallback((agendaId: number) => {
     setSelectedAgendaId(agendaId);
-    setAgendaDetail(null);
-    setDetailLoading(true);
-    setDetailErr('');
     setMissing(false);
-    onOpen();
     window.scrollTo?.({ top: 0, behavior: scrollBehavior() });
-    try {
-      const d = await api(`/api/agendas/public/${agendaId}`);
-      if (request === detailRequestRef.current) setAgendaDetail(d);
-    } catch (e) {
-      // What a failed request or upload throws is an Error.
-      if (request !== detailRequestRef.current) return;
-      if ((e as { status?: number }).status === 404) {
-        setMissing(true);
-        setSelectedAgendaId(null);
-      } else setDetailErr((e as Error).message || 'Unable to load agenda items and comments.');
-    } finally {
-      if (request === detailRequestRef.current) setDetailLoading(false);
-    }
-  }, [onOpen]);
+  }, []);
 
   const prevInitialIdRef = useRef(initialItemId);
   useEffect(() => {
@@ -65,5 +51,5 @@ export function useAgendaDetail(initialItemId: string | number | null | undefine
     prevInitialIdRef.current = initialItemId;
   }, [initialItemId, openAgendaDetail]);
 
-  return { selectedAgendaId, setSelectedAgendaId, agendaDetail, setAgendaDetail, detailLoading, detailErr, missing, openAgendaDetail };
+  return { selectedAgendaId, setSelectedAgendaId, agendaDetail: data, changeDetail: change, detailLoading: loading, detailErr: error, retry: reload, missing, openAgendaDetail };
 }

@@ -4,7 +4,8 @@ import io
 
 import pytest
 
-from app import background, residency_routes, storage
+from app import background, storage
+from app.accounts import residency_routes
 from app.storage import document_bucket, document_storage, staged_object
 from tests.support.backup import store
 from tests.support.payments import ok, sql, uid

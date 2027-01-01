@@ -13,23 +13,24 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""The server's question before it goes on (`app/ask_first.py`)."""
+"""The server's question before it goes on (`app/saving/ask_first.py`)."""
 
 import json
 
 import pytest
-from app import ask_first
+from app.answers.refused import answer_refusals
+from app.saving import ask_first
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from tests.support.questions import agree, yes
 
 
 @pytest.fixture()
-def asking(api_app):
+def asking():
     """A small app that asks as the real one does. `facts` can change between two requests."""
     app = FastAPI()
     app.add_middleware(ask_first.HeadersMiddleware)
-    app.add_exception_handler(ask_first.AskFirst, api_app.exception_handlers[ask_first.AskFirst])
+    answer_refusals(app)
     app.state.people = 5
 
     @app.post("/email")

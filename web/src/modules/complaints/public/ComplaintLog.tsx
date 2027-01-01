@@ -24,18 +24,19 @@ import StatusLookup from '../../../core/StatusLookup.jsx';
 import { useStatusLookup } from '../../../core/useStatusLookup.js';
 import ComplaintCard from './ComplaintCard.jsx';
 import ComplaintDetail from './ComplaintDetail.jsx';
-import type { Complaint } from '../types.js';
+import type { PublicComplaint } from '../types.js';
 import type { useComplaintLog } from './useComplaintLog.js';
 import { wordChoices } from '../../../core/words.js';
 import NotFoundNote from '../../../core/NotFoundNote.jsx';
 import { SEARCH_LENGTH } from '../../../core/searchWords.js';
+import type { PublicComplaintOut } from '../../../core/apiTypes/index.js';
 
 type LogState = ReturnType<typeof useComplaintLog>;
 type ItemChange = (slug: string) => void;
 
 /** What it finds opens beside the log. */
 function ComplaintLookup({ log, onItemChange }: { log: LogState; onItemChange?: ItemChange }) {
-  const lookup = useStatusLookup<Complaint>('/api/complaints/public-lookup', 'number', (found) => {
+  const lookup = useStatusLookup<PublicComplaintOut>('/api/complaints/public-lookup', 'number', (found) => {
     log.setSelected(found);
     onItemChange?.(found.complaint_number);
   });
@@ -70,7 +71,7 @@ export default function ComplaintLog({ state, onItemChange }: { state: LogState;
   const { selected, setSelected, log, items, pg, detailHeadingRef } = state;
 
   /** Opens a complaint beside the log and in the address; null closes it. */
-  function open(complaint: Complaint | null) {
+  function open(complaint: PublicComplaint | null) {
     setSelected(complaint);
     onItemChange?.(complaint ? complaint.complaint_number || String(complaint.id) : '');
   }

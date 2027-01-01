@@ -16,7 +16,7 @@
 """What staff and residents send."""
 from pydantic import BaseModel, Field, field_validator
 
-from ...bounded_types import Email, Phone, RequiredText
+from ...values.bounded_types import Email, Phone, RequiredText
 
 
 class RecordCreateIn(BaseModel):

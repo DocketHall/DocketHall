@@ -21,11 +21,11 @@ import shutil
 
 import pymupdf
 import pytest
-from fastapi import HTTPException
 from PIL import Image, ImageDraw, ImageFont
 
 from app.pdf import ocr
 from app.pdf_accessibility import remediate
+from app.refusals import Refusal
 
 needs_tesseract = pytest.mark.skipif(not shutil.which("tesseract"), reason="tesseract is not installed")
 
@@ -159,7 +159,7 @@ def test_a_locked_file_is_refused_with_what_to_do(password):
     with pymupdf.open() as doc:
         doc.new_page().insert_text((60, 80), "A made-up agreement about a fence.")
         raw = doc.tobytes(encryption=pymupdf.PDF_ENCRYPT_AES_256, **password)
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(Refusal) as refused:
         remediate.remediate_pdf_bytes(raw)
     assert refused.value.status_code == 400 and "without a password or restrictions" in refused.value.detail
 
@@ -169,7 +169,7 @@ def test_a_file_with_too_many_pages_is_refused():
         for _ in range(501):
             doc.new_page()
         raw = doc.tobytes()
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(Refusal) as refused:
         remediate.remediate_pdf_bytes(raw)
     assert refused.value.status_code == 413 and "500 pages" in refused.value.detail
 

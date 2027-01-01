@@ -16,18 +16,19 @@
  */
 
 import { api } from '../api.js';
+import { refresh } from '../loaded.js';
 import { withTold } from '../mailStatus.js';
 import { useToast } from '../toast.jsx';
 import type { BillRecord } from '../componentTypes.js';
 
 /** Reopen, mark paid, waive and delete. The server asks before each of them. */
-export function useBillActions(loadBills: () => unknown) {
+export function useBillActions() {
   const showToast = useToast();
 
   const act = async (path: string, options: object, done: (saved: BillRecord) => string, failed: string) => {
     try {
       showToast(done(await api<BillRecord>(`/api/payments/bills/${path}`, options)), 'ok');
-      await loadBills();
+      await refresh('/api/payments');
     } catch (err) {
       showToast((err as Error).message || failed, 'error');
     }

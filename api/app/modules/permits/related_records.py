@@ -15,12 +15,12 @@
 
 """What hangs off a set of permits, each read in one query and grouped by permit."""
 
-from ...dates import day_text
-from ...public_names import STAFF_BYLINE, names_for_public
-from ...rows import Conn
-from ...stand_ins import same_person
-from .fees import listed_fee_words
-from .visit_rules import state_words, visit_state
+from ...values.dates import day_text
+from ...people.public_names import STAFF_BYLINE, names_for_public
+from ...db.rows import Conn
+from ...text.stand_ins import same_person
+from .fees.totals import ListedFee
+from .inspections.visit_rules import state_words, visit_state
 
 
 _ANOTHER_APPLICANTS_PERMIT = {
@@ -104,10 +104,10 @@ def links_by_permit(conn: Conn, ids: list[int], include_internal: bool, owners: 
 
 
 def listed_fees_by_use(conn: Conn, use_ids: list[int]) -> dict[int, str]:
-    """The fee each catalog item shows the public."""
+    """What each catalog item says it costs, in words. Blank for one that is free or says nothing."""
     # harmless: the fee is looked up by item id, so reading more items changes nothing
-    rows = conn.execute("SELECT id, fee_amount, fee_note FROM permit_uses WHERE id = ANY(%s)", (use_ids,)).fetchall()
-    return {r["id"]: listed_fee_words(r["fee_amount"], r["fee_note"]) for r in rows}
+    rows = conn.execute("SELECT id, fee_amount_cents, fee_is_yearly, fee_note FROM permit_uses WHERE id = ANY(%s)", (use_ids,)).fetchall()
+    return {r["id"]: ListedFee.of(r).in_words(r["fee_note"]) if r["fee_amount_cents"] != 0 else "" for r in rows}
 
 
 def checklists_by_use(conn: Conn, use_ids: list[int]) -> dict[int, list[dict]]:

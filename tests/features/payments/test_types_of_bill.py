@@ -18,14 +18,15 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from fastapi import HTTPException
 
 from app import registry
 from app.modules.citations.queries import search_citations
 from app.modules.utilities.queries import search_statements
 from app.payments import bill_checkout
-from app.payments.bill_kinds import bill_kinds, find_bill_kind, public_bill_types
+from app.payments.bill_kinds import bill_kinds, bill_name, find_bill_kind, public_bill_types
+from app.payments.bill_pdfs import render_bill_pdf
 from app.payments.bills import ALL_BILL_TYPES, bill_ledger_route, bill_types_allowed_for, lookup_hint
+from app.refusals import Refusal
 from tests.support.assistant import act
 from tests.support.payments import make_bill, ok, turn_off, upload
 from tests.support.rows import row
@@ -33,10 +34,17 @@ from tests.support.rows import row
 BILLS = "/api/payments/bills"
 
 
+def test_a_bill_of_a_type_that_no_module_issues_is_a_plain_bill(monkeypatch):
+    monkeypatch.setattr(registry, "_REGISTERED", {})
+    assert bill_name("citation", "CIT-1") == "bill CIT-1"
+    pdf = render_bill_pdf({"reference_number": "CIT-1", "bill_type": "citation", "payment_status": "unpaid", "amount_due": "$5.00", "payer_name": "Pat"})
+    assert pdf.startswith(b"%PDF")
+
+
 def test_every_type_is_described_once_by_the_module_that_issues_it():
     assert sorted(kind.bill_type for kind in bill_kinds()) == sorted(ALL_BILL_TYPES)
     assert {kind.bill_type: kind.module for kind in bill_kinds() if kind.module} == {
-        "utility": "utilities", "citation": "citations", "license": "licensing",
+        "utility": "utilities", "citation": "citations", "license": "permits",
     }
     for module in registry.get_all_registered_modules():
         assert {kind.module for kind in module.billing.bill_kinds} <= {module.id}
@@ -59,7 +67,7 @@ def test_bills_of_a_module_that_is_not_installed_are_left_to_administrators(with
     assert bill_types_allowed_for({"permissions": ["citations.manage"]}) == set()
     assert public_bill_types() == {"utility", "license", "misc"}
     bill = row(id=1, reference_number="CIT-1", bill_type="citation", payer_email="pat@example.com")
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(Refusal) as refused:
         bill_checkout._require_bill_payer(None, bill, "CIT-1")
     assert refused.value.status_code == 404
 
@@ -93,7 +101,7 @@ def test_a_bill_without_a_number_gets_one_for_its_type(admin_client, bill_type, 
     assert make_bill(admin_client, bill_type=bill_type)["reference_number"].startswith(f"{prefix}-")
 
 
-@pytest.mark.parametrize(("module", "bill_type"), [("utilities", "utility"), ("citations", "citation"), ("licensing", "license")])
+@pytest.mark.parametrize(("module", "bill_type"), [("utilities", "utility"), ("citations", "citation"), ("permits", "license")])
 def test_staff_still_handle_the_bills_of_a_module_that_is_off(admin_client, module, bill_type):
     bill = make_bill(admin_client, bill_type=bill_type)
     turn_off(module)
@@ -102,7 +110,7 @@ def test_staff_still_handle_the_bills_of_a_module_that_is_off(admin_client, modu
     assert paid["payment_status"] == "paid"
 
 
-@pytest.mark.parametrize(("module", "bill_type"), [("utilities", "utility"), ("citations", "citation"), ("licensing", "license")])
+@pytest.mark.parametrize(("module", "bill_type"), [("utilities", "utility"), ("citations", "citation"), ("permits", "license")])
 def test_no_bills_are_added_for_a_module_that_is_off(admin_client, module, bill_type):
     fee = make_bill(admin_client, bill_type="misc")
     turn_off(module)
@@ -117,7 +125,7 @@ def test_no_bills_are_added_for_a_module_that_is_off(admin_client, module, bill_
 def test_no_bills_are_added_for_a_module_that_is_not_installed(without_citations):
     from app.payments.bill_access import refuse_new_bills_while_off
 
-    with pytest.raises(HTTPException, match="Citation bills cannot be added") as refused:
+    with pytest.raises(Refusal, match="Citation bills cannot be added") as refused:
         refuse_new_bills_while_off("citation")
     assert refused.value.status_code == 404
 

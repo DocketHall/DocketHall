@@ -20,12 +20,12 @@ from datetime import datetime
 
 from psycopg import sql
 
-from ....search_words import containing, each_word
-from ....civic_time import CITY_TODAY_SQL, on_show
+from ....text.search_words import containing, each_word
+from ....values.civic_time import CITY_TODAY_SQL, on_show
 from .categories import off_notice_categories
-from ....notification_items import Bell
-from ....rows import Conn, Row, returned_row
-from ....writes import NOW, insert_row, update_row
+from ....registry.notification_items import Bell
+from ....db.rows import Conn, Row, returned_row
+from ....saving.writes import NOW, insert_row, update_row
 
 NOTICE_COLS = (
     "id, title, category, summary, body, department, contact_info, attachment_url, "

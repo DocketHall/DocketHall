@@ -19,18 +19,20 @@ import { api } from '../../core/api.js';
 import LoadError from '../../core/LoadError.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
-import { usePermitReports } from './reports/usePermitReports.js';
 import SummaryCards from './reports/SummaryCards.jsx';
 import InspectorFeeReport from './reports/InspectorFeeReport.jsx';
 import AssessorLog from './reports/AssessorLog.jsx';
 import InspectionSummary from './reports/InspectionSummary.jsx';
 import MailOffNote from '../../core/MailOffNote.jsx';
 import { mailIsSetUp } from '../../core/mailStatus.js';
+import { useToast } from '../../core/toast.jsx';
+import { useApi } from '../../core/useApi.js';
+import type { DigestSentOut, PermitReportSummaryOut } from '../../core/apiTypes/index.js';
 
 export default function PermitsReportsPage({ onNavigate }: { onNavigate: (section: string) => void }) {
   const keepRef = useKeepFocus();
-  const vm = usePermitReports();
-  const { data, loading, loadError, load, showToast } = vm;
+  const showToast = useToast();
+  const { data, loading, error: loadError, reload: load } = useApi<PermitReportSummaryOut>('/api/permits/reports/summary', { fallback: 'The report could not be loaded.' });
 
   if (loadError) {
     return (
@@ -64,7 +66,7 @@ export default function PermitsReportsPage({ onNavigate }: { onNavigate: (sectio
             className="btn sm"
             onClick={async () => {
               try {
-                const res = await api<{ sent?: boolean; items?: number }>('/api/permits/reports/send-daily-digest', { method: 'POST' });
+                const res = await api<DigestSentOut>('/api/permits/reports/send-daily-digest', { method: 'POST' });
                 if (res.sent) showToast('Daily compliance digest sent to staff recipients', 'ok');
                 else if (res.items) {
                   showToast(await mailIsSetUp() === false
@@ -89,11 +91,11 @@ export default function PermitsReportsPage({ onNavigate }: { onNavigate: (sectio
 
       <SummaryCards data={data} onNavigate={onNavigate} />
 
-      <InspectorFeeReport vm={vm} />
+      <InspectorFeeReport />
 
-      <AssessorLog vm={vm} />
+      <AssessorLog />
 
-      <InspectionSummary vm={vm} />
+      <InspectionSummary />
     </section>
   );
 }

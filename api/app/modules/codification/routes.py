@@ -24,17 +24,16 @@ from __future__ import annotations
 import logging
 
 
-from fastapi import APIRouter, Depends, File, HTTPException, Request, UploadFile
-from fastapi.concurrency import run_in_threadpool
+from fastapi import APIRouter, Depends, File, Request, UploadFile
 from fastapi.responses import RedirectResponse, Response
 
-from ...paging import Search
-from ...audit import record_audit
+from ...answers.paging import Search
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
 from ...auth.sessions import current_user, require_permission
 from ...db import pool
 from ...pdf_accessibility.exemptions import moved_to_archive
+from ...refusals import NotFound
 from ...registry import is_public_card_enabled, require_public_card_enabled
 from ...storage import WEB_PICTURE, read_upload, safe_inline_media_type, StoredFile, StoredFileResponse
 from . import bulk_actions, bulk_import, bulk_workers, code_pdfs, pictures, queries, section_text, services, url_discovery
@@ -45,6 +44,8 @@ from .schema import _SAFE_FILENAME_RE
 from .services import add_chapter, add_section, edit_section
 from .tree import load_tree
 from ...pdf.file_names import named_for, named_for_title
+from ...answers import DeletedOut
+from .staff_answers import CodeAdminOut, CodeSectionAddedOut, SavedChapterOut, SavedCodeSectionOut, SectionImageOut
 
 logger = logging.getLogger(__name__)
 
@@ -65,7 +66,7 @@ def get_public_code(q: Search = ""):
         return {"chapters": load_tree(conn, published_only=True, q=q)}
 
 
-@router.get("/public/full.pdf", dependencies=[Depends(require_public_card_enabled("codification"))])
+@router.get("/public/full.pdf", dependencies=[Depends(require_public_card_enabled("codification"))], response_class=Response)
 def get_full_code_pdf(download: bool = False):
     """Compile all published City Code chapters and hierarchical sections into a single PDF."""
     title, pdf = code_pdfs.full_code_pdf()
@@ -78,7 +79,7 @@ def get_full_code_pdf(download: bool = False):
     return Response(content=pdf, media_type="application/pdf", headers=headers)
 
 
-@router.get("/sections/{section_id}/pdf")
+@router.get("/sections/{section_id}/pdf", response_class=Response)
 def get_section_pdf(section_id: int, request: Request):
     """Section PDF: open to everyone once published, and to code managers while it is a draft."""
     section = code_pdfs.find_section(section_id, lambda: _manages_code(request))
@@ -107,56 +108,55 @@ def get_section_pdf(section_id: int, request: Request):
 
 
 # ------------------------------------------------------------------ staff endpoints
-@router.get("/admin")
+@router.get("/admin", response_model=CodeAdminOut, response_model_exclude_unset=True)
 def get_admin_code(q: Search = "", _: dict = Depends(require_permission("codification.manage"))):
     with pool.connection() as conn:
         return {"chapters": load_tree(conn, published_only=False, q=q)}
 
 
-@router.post("/chapters", status_code=201)
+@router.post("/chapters", status_code=201, response_model=SavedChapterOut, response_model_exclude_unset=True)
 def create_chapter(body: ChapterIn, user: dict = Depends(require_permission("codification.manage"))):
     # audit-exempt: add_chapter calls record_audit()
     return add_chapter(body, user)
 
 
-@router.patch("/chapters/{chapter_id}")
+@router.patch("/chapters/{chapter_id}", response_model=SavedChapterOut, response_model_exclude_unset=True)
 def update_chapter(chapter_id: int, body: ChapterPatch, user: dict = Depends(require_permission("codification.manage"))):
     require_not_demo_mode("Updating code chapters")
-    chapter = services.change_chapter(chapter_id, body)
-    record_audit(user["username"], "codification.chapter_updated", "code_chapters", chapter["id"], f"Updated chapter {chapter['code_prefix']}: {chapter['title']}")
-    return chapter
+    # audit-exempt: change_chapter calls record_audit()
+    return services.change_chapter(chapter_id, body, user["username"])
 
 
-@router.delete("/chapters/{chapter_id}")
+@router.delete("/chapters/{chapter_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_chapter(chapter_id: int, user: dict = Depends(require_permission("codification.manage"))):
     require_not_demo_mode("Deleting code chapters")
-    removed = services.remove_chapter(chapter_id)
-    record_audit(user["username"], "codification.chapter_deleted", "code_chapters", chapter_id, f"Deleted chapter {removed['code_prefix']}: {removed['title']}")
+    # audit-exempt: remove_chapter calls record_audit()
+    services.remove_chapter(chapter_id, user["username"])
     return {"deleted": True, "id": chapter_id}
 
 
-@router.post("/sections", status_code=201)
+@router.post("/sections", status_code=201, response_model=CodeSectionAddedOut, response_model_exclude_unset=True)
 def create_section(body: SectionIn, user: dict = Depends(require_permission("codification.manage"))):
     # audit-exempt: add_section calls record_audit()
     return add_section(body, user)
 
 
-@router.patch("/sections/{section_id}")
+@router.patch("/sections/{section_id}", response_model=SavedCodeSectionOut, response_model_exclude_unset=True)
 def update_section(section_id: int, body: SectionPatch, user: dict = Depends(require_permission("codification.manage"))):
     # audit-exempt: edit_section calls record_audit()
     return edit_section(section_id, body, user)
 
 
-@router.delete("/sections/{section_id}")
+@router.delete("/sections/{section_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_section(section_id: int, user: dict = Depends(require_permission("codification.manage"))):
     require_not_demo_mode("Deleting code sections")
-    removed = services.remove_section(section_id)
-    record_audit(user["username"], "codification.section_deleted", "code_sections", section_id, f"Deleted section {removed['section_number']}: {removed['title']}")
+    # audit-exempt: remove_section calls record_audit()
+    services.remove_section(section_id, user["username"])
     return {"deleted": True, "id": section_id}
 
 
-@router.post("/sections/{section_id}/images")
-async def upload_section_image(
+@router.post("/sections/{section_id}/images", response_model=SectionImageOut, response_model_exclude_unset=True)
+def upload_section_image(
     section_id: int,
     file: UploadFile = File(...),
     user: dict = Depends(require_permission("codification.manage")),
@@ -164,29 +164,29 @@ async def upload_section_image(
     """Upload a PNG, JPEG, GIF, or WEBP image for embedding in a City Code section."""
     # audit-exempt: store_picture calls record_audit()
     require_not_demo_mode("Uploading code section images")
-    data = await read_upload(file, WEB_PICTURE)
-    return await run_in_threadpool(pictures.store_picture, section_id, data, user)
+    data = read_upload(file, WEB_PICTURE)
+    return pictures.store_picture(section_id, data, user)
 
 
-@router.get("/images/{section_id}/{filename}")
+@router.get("/images/{section_id}/{filename}", response_class=Response)
 def serve_section_image(section_id: int, filename: str, request: Request):
     """Serve an uploaded City Code section image (public if section is published, or for managers)."""
     ext = pictures.file_extension(filename)
     if not ext:
-        raise HTTPException(status_code=404, detail="Image not found")
+        raise NotFound("Image not found")
     with pool.connection() as conn:
         row = queries.published_flags(conn, section_id)
         if not row:
-            raise HTTPException(status_code=404, detail="Image not found")
+            raise NotFound("Image not found")
         published = bool(row["is_published"] and row["chapter_published"]) and ancestors_published(conn, section_id)
     is_public = published and is_public_card_enabled("codification")
     if not is_public and not _manages_code(request):
-        raise HTTPException(status_code=404, detail="Image not found")
+        raise NotFound("Image not found")
     try:
         stored = pictures.open_picture(section_id, filename)
     except Exception as exc:
         logger.warning("Could not read a stored picture", exc_info=True)
-        raise HTTPException(status_code=404, detail="Image not found") from exc
+        raise NotFound("Image not found") from exc
     return StoredFileResponse(
         stored,
         media_type=pictures.MEDIA_TYPES[ext],

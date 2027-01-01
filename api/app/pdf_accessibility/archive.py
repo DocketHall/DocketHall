@@ -19,17 +19,19 @@ import os
 import re
 from typing import Any
 
-from fastapi import APIRouter, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Query, Request, Response
 from fastapi.responses import RedirectResponse
 
-from ..dates import in_words, long_date
+from ..refusals import NotFound, Refusal
+from ..values.dates import in_words, long_date
 from ..db import pool
-from ..paging import PAGE_SIZE, Limit, Offset, cut_page
-from ..rows import Conn
+from ..answers.paging import PAGE_SIZE, Limit, Offset, cut_page
+from ..db.rows import Conn
 from ..storage import StoredFileResponse, open_stored_file, safe_inline_media_type
 from .companions import web_only_url
 from .exemptions import archive_entry, file_url, is_public_document
 from .models import ArchiveOut
+from .queries import exempt_files
 from .request_emails import is_reachable
 from .remediation_requests import request_link
 from .stored_files import resolve_single_target, stored_pdf_kind
@@ -68,7 +70,7 @@ def _entry(conn: Conn, source_type: str, source_id: int, kind: str, made: str) -
         return None
     try:
         title = resolve_single_target(conn, source_type, source_id)["default_title"]
-    except HTTPException:
+    except Refusal:
         return None
     page = web_only_url(conn, source_type, source_id)
     usual = page or stored_pdf_kind(source_type).public_url(conn, source_id)
@@ -87,15 +89,10 @@ def _entry(conn: Conn, source_type: str, source_id: int, kind: str, made: str) -
 
 
 def _entries(conn: Conn, only: tuple[str, int] | None) -> list[dict[str, Any]]:
-    rows = conn.execute(
-        "SELECT source_type, source_id, exemption_type, document_date FROM pdf_triage_status "
-        "WHERE triage_status = 'archived_exempt' AND exemption_type <> '' "
-        "ORDER BY exemption_type, document_date DESC NULLS LAST, source_type, source_id"
-    ).fetchall()
     found = (
         _entry(conn, r["source_type"], int(r["source_id"]), r["exemption_type"],
                r["document_date"].isoformat() if r["document_date"] else "")
-        for r in rows
+        for r in exempt_files(conn)
         if only is None or (r["source_type"], int(r["source_id"])) == only
     )
     return [item for item in found if item]
@@ -129,7 +126,7 @@ def _sections(shown: list[dict[str, Any]], everything: list[dict[str, Any]], lim
 def _wanted(document: str) -> tuple[str, int] | None:
     match = re.fullmatch(r"([a-z_]+):(\d{1,18})", document)
     if document and not match:
-        raise HTTPException(status_code=404, detail="This document is not in the archive")
+        raise NotFound("This document is not in the archive")
     return (match[1], int(match[2])) if match else None
 
 
@@ -169,13 +166,13 @@ def public_document_archive(
     return page
 
 
-@router.get("/public/archive/{source_type}/{source_id}/file")
+@router.get("/public/archive/{source_type}/{source_id}/file", response_class=Response)
 def archived_file(source_type: str, source_id: int):
     """The file of one archived document."""
     st = validate_source_type(source_type)
     with pool.connection() as conn:
         if not archive_entry(conn, st, source_id):
-            raise HTTPException(status_code=404, detail="This document is not in the archive")
+            raise NotFound("This document is not in the archive")
         page = web_only_url(conn, st, source_id)
         key = resolve_single_target(conn, st, source_id)["object_key"]
         filename = stored_pdf_kind(st).stored_in.filename(conn, source_id)

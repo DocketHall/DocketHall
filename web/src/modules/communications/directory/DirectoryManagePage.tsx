@@ -17,13 +17,12 @@
 
 import { useMemo } from 'react';
 import LoadError from '../../../core/LoadError.jsx';
-import { useUrlTab } from '../../../core/useUrlTab.js';
+import { useTab } from '../../../core/address.js';
 import { useFeature } from '../../../core/features.js';
 import { useKeepFocus } from '../../../core/useKeepFocus.js';
 import { usePageTitle } from '../../../core/pageTitle.js';
 import { DIRECTORY_TABS } from './manage/constants.js';
 import { useDirectoryData } from './manage/useDirectoryData.js';
-import { useDirectoryEditors } from './manage/useDirectoryEditors.js';
 import ContactsTab from './manage/ContactsTab.jsx';
 import ResourcesTab from './manage/ResourcesTab.jsx';
 import BoardsTab from './manage/BoardsTab.jsx';
@@ -31,14 +30,13 @@ import FaqsTab from './manage/FaqsTab.jsx';
 import LocationsTab from './manage/LocationsTab.jsx';
 import DirectoryTabs from './manage/DirectoryTabs.jsx';
 
-export default function DirectoryManagePage({ initialTab = '' }: { initialTab?: string }) {
+export default function DirectoryManagePage() {
   const keepRef = useKeepFocus();
   const resourcesOn = useFeature('communications', 'resources');
   const tabs = useMemo(() => DIRECTORY_TABS.filter((t) => t !== 'resources' || resourcesOn), [resourcesOn]);
-  const [tab, setTab] = useUrlTab('directory-manage', tabs, 'contacts', initialTab);
-  const data = useDirectoryData(resourcesOn);
-  const vm = { ...data, ...useDirectoryEditors(data), tab, setTab, tabs, resourcesOn };
-  const { loadError, loadAll } = vm;
+  const [tab, setTab] = useTab('directory-manage', tabs);
+  const lists = useDirectoryData(resourcesOn);
+  const { contacts, resources, boards, locations, faqs, loadError, reload } = lists;
 
   // Keyed by tab, which the address decides.
   usePageTitle(({ contacts: 'Directory', resources: 'Local Resources', boards: 'Boards and Commissions', locations: 'Locations and Parks', faqs: 'FAQs' } as Record<string, string>)[tab]);
@@ -51,20 +49,20 @@ export default function DirectoryManagePage({ initialTab = '' }: { initialTab?: 
       </div>
 
       {loadError && (
-        <LoadError what="The directory" message={loadError} onRetry={loadAll} />
+        <LoadError what="The directory" message={loadError} onRetry={reload} />
       )}
 
-      <DirectoryTabs vm={vm} />
+      <DirectoryTabs tab={tab} setTab={setTab} resourcesOn={resourcesOn} lists={lists} />
 
-      {tab === 'contacts' && <ContactsTab vm={vm} />}
+      {tab === 'contacts' && <ContactsTab contacts={contacts} loadError={loadError} />}
 
-      {tab === 'resources' && <ResourcesTab vm={vm} />}
+      {tab === 'resources' && <ResourcesTab resources={resources} loadError={loadError} />}
 
-      {tab === 'boards' && <BoardsTab vm={vm} />}
+      {tab === 'boards' && <BoardsTab boards={boards} />}
 
-      {tab === 'faqs' && <FaqsTab vm={vm} />}
+      {tab === 'faqs' && <FaqsTab faqs={faqs} loadError={loadError} />}
 
-      {tab === 'locations' && <LocationsTab vm={vm} />}
+      {tab === 'locations' && <LocationsTab locations={locations} loadError={loadError} />}
     </section>
   );
 }

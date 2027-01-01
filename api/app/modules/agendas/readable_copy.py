@@ -20,8 +20,8 @@ import io
 import json
 import re
 
-from ...csv_utils import safe_csv_writer
-from ...module_parts import ReadableCopy
+from ...answers.csv_utils import safe_csv_writer
+from ...registry.module_parts import ReadableCopy
 
 _SLUG_RE = re.compile(r"[^A-Za-z0-9._-]+")
 

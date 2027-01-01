@@ -15,16 +15,18 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useState } from 'react';
-import type { ChangeEvent, FormEvent, Ref } from 'react';
+import React from 'react';
+import type { Ref } from 'react';
 import type { SavedAddress } from '../savedAddresses.js';
 import BusyButton from '../BusyButton.jsx';
 import Field from '../Field.jsx';
-import FormError from '../FormError.jsx';
+import Form from '../Form.jsx';
+import { useAppForm } from '../form.js';
 import { api } from '../api.js';
 import { formPayload } from '../formFields.js';
 import { CONNECTIONS } from '../savedAddresses.js';
 import { US_STATES } from '../usStates.js';
+import type { SavedAddressesOut } from '../apiTypes/index.js';
 
 interface AddressFormProps {
   address?: SavedAddress | null;
@@ -39,79 +41,51 @@ const EMPTY = {
 
 /** Adds an address, or changes `address`. `onSaved` gets every address of the account. */
 export default function AddressForm({ address, headingRef, onSaved, onCancel }: AddressFormProps) {
-  const [form, setForm] = useState<typeof EMPTY>(() => (address ? formPayload(EMPTY, address) as typeof EMPTY : EMPTY)); // formPayload keeps EMPTY's fields
-  const [error, setError] = useState<unknown>(null);
-  const [saving, setSaving] = useState(false);
-  const field = (name: Exclude<keyof typeof EMPTY, 'is_mailing'>) => ({
-    name,
-    value: form[name],
-    onChange: (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
-      const { value } = e.target;
-      setForm((f) => ({ ...f, [name]: value }));
-    },
+  const form = useAppForm({
+    values: address ? formPayload(EMPTY, address) : EMPTY,
+    send: (values) => api<SavedAddressesOut>(address ? `/api/my-account/addresses/${address.id}` : '/api/my-account/addresses', {
+      method: address ? 'PUT' : 'POST',
+      body: JSON.stringify(formPayload(EMPTY, values)),
+    }),
+    done: (res) => onSaved(res.addresses),
   });
 
-  const save = async (e: FormEvent) => {
-    e.preventDefault();
-    if (saving) return;
-    setError(null);
-    setSaving(true);
-    try {
-      const res = await api(address ? `/api/my-account/addresses/${address.id}` : '/api/my-account/addresses', {
-        method: address ? 'PUT' : 'POST',
-        body: JSON.stringify(formPayload(EMPTY, form)),
-      });
-      onSaved(res.addresses);
-    } catch (err) {
-      setError(err);
-      setSaving(false);
-    }
-  };
-
   return (
-    <form className="form-stack" onSubmit={save}>
+    <Form of={form} className="form-stack">
       <h3 ref={headingRef}>{address ? `Change ${address.label}` : 'Add an address'}</h3>
       <div className="field-row">
         <Field label="Name for this address" hint="For example Home or Lake cabin." required>
-          <input {...field('label')} maxLength={60} autoComplete="off" />
+          <input {...form.register('label')} maxLength={60} autoComplete="off" />
         </Field>
         <Field label="Your connection to it" required>
-          <select {...field('connection')}>
+          <select {...form.register('connection')}>
             <option value="">Choose one</option>
             {CONNECTIONS.map(([id, text]) => <option key={id} value={id}>{text}</option>)}
           </select>
         </Field>
       </div>
       <Field label="Street address" required>
-        <input {...field('line1')} maxLength={100} autoComplete="address-line1" />
+        <input {...form.register('line1')} maxLength={100} autoComplete="address-line1" />
       </Field>
       <Field label="Apartment, unit or PO box (optional)">
-        <input {...field('line2')} maxLength={60} autoComplete="address-line2" />
+        <input {...form.register('line2')} maxLength={60} autoComplete="address-line2" />
       </Field>
       <div className="field-row">
         <Field label="City" required>
-          <input {...field('city')} maxLength={60} autoComplete="address-level2" />
+          <input {...form.register('city')} maxLength={60} autoComplete="address-level2" />
         </Field>
         <Field label="State" required>
-          <select {...field('state')} autoComplete="address-level1">
+          <select {...form.register('state')} autoComplete="address-level1">
             <option value="">Choose a state</option>
             {US_STATES.map(([code, name]) => <option key={code} value={code}>{name}</option>)}
           </select>
         </Field>
         <Field label="ZIP code" required>
-          <input {...field('zip_code')} maxLength={10} autoComplete="postal-code" />
+          <input {...form.register('zip_code')} maxLength={10} autoComplete="postal-code" />
         </Field>
       </div>
       <label className="check">
-        <input
-          type="checkbox"
-          name="is_mailing"
-          checked={form.is_mailing}
-          onChange={(e) => {
-            const { checked } = e.target;
-            setForm((f) => ({ ...f, is_mailing: checked }));
-          }}
-        />
+        <input type="checkbox" {...form.register('is_mailing')} />
         <span>This is my mailing address. It may be outside the city.</span>
       </label>
       {(address?.verification?.waiting || address?.verification?.state === 'verified') && (
@@ -119,11 +93,10 @@ export default function AddressForm({ address, headingRef, onSaved, onCancel }: 
           Changing the address or your connection to it means the city has to verify it again. The name and the mailing choice do not matter.
         </p>
       )}
-      <FormError error={error} />
       <div className="form-actions">
-        <BusyButton type="submit" className="btn primary" busy={saving}>{saving ? 'Saving…' : 'Save Address'}</BusyButton>
+        <BusyButton type="submit" className="btn primary" busy={form.busy}>{form.busy ? 'Saving…' : 'Save Address'}</BusyButton>
         <button type="button" className="btn" onClick={onCancel}>Cancel</button>
       </div>
-    </form>
+    </Form>
   );
 }

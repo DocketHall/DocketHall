@@ -16,9 +16,10 @@
 """Reading uploads and stored files within a size limit."""
 from __future__ import annotations
 
-from fastapi import HTTPException, UploadFile
+from fastapi import UploadFile
 
-from ..field_errors import field_error
+from ..refusals import TooLarge
+from ..values.field_errors import field_error
 from .file_types import UploadKind
 
 
@@ -40,14 +41,8 @@ def undo_codes_in_name(file: UploadFile) -> None:
         file.filename = (file.filename or "").replace(code, mark)
 
 
-async def read_upload(file: UploadFile, kind: UploadKind) -> bytes:
+def read_upload(file: UploadFile, kind: UploadKind) -> bytes:
     """An uploaded file, refused when it is empty or too large. One byte more than the limit is read to know."""
-    undo_codes_in_name(file)
-    return _whole(await file.read(kind.max_bytes + 1), kind)
-
-
-def read_upload_now(file: UploadFile, kind: UploadKind) -> bytes:
-    """The same, for a route that runs in a thread."""
     undo_codes_in_name(file)
     return _whole(file.file.read(kind.max_bytes + 1), kind)
 
@@ -65,5 +60,5 @@ def read_object_limited(
 
     data = obj.read(max_bytes + 1)
     if len(data) > max_bytes:
-        raise HTTPException(status_code=413, detail=detail)
+        raise TooLarge(detail)
     return data

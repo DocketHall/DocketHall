@@ -20,18 +20,18 @@ import io
 import subprocess
 import sys
 
-from fastapi import HTTPException
 from PIL import Image
 import pymupdf
 import pytest
 from pypdf import PdfReader, PdfWriter
 from pypdf.generic import DictionaryObject, NameObject
 
-from app import separate_process
+from app.processes import separate_process
 from app.pdf import document_worker
 from app.pdf.ocr import extract_pdf_document
 from app.pdf.ua import data_table_html, render_pdf_ua
 from app.pdf_accessibility import remediate, repair_worker
+from app.refusals import Refusal
 from tests.support.paths import REPO
 
 SENTENCE = "The council will consider the contract for snow removal at its next meeting."
@@ -93,7 +93,7 @@ def test_an_answer_that_is_too_long_is_not_sent(monkeypatch):
     monkeypatch.setattr(separate_process, "_ANSWER_BYTES", 100)
     with pytest.raises(separate_process.PdfJobError):
         run_text(text_pdf())
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(Refusal) as refused:
         remediate.remediate_pdf_bytes(text_pdf(), run_ocr=False)
     assert refused.value.status_code == 422
 
@@ -244,7 +244,7 @@ def test_what_a_web_version_leaves_out_is_listed():
 
 
 def test_attachments_and_packets_are_read_in_the_separate_process(monkeypatch):
-    from app import tool_helpers
+    from app.registry import tool_helpers
     from app.modules.agendas import schema
 
     pdf = text_pdf(SENTENCE, "Second page", "Third page")

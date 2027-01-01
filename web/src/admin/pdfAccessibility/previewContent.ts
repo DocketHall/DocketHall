@@ -43,11 +43,6 @@ export function savedPreview(companion: Companion): HtmlPreview {
   };
 }
 
-/** Whether the HTML in the editor differs from what was loaded into it. */
-export function isEdited(htmlPreview: HtmlPreview | null) {
-  return Boolean(htmlPreview && !htmlPreview.saved && 'loaded_html' in htmlPreview && htmlPreview.html !== htmlPreview.loaded_html);
-}
-
 /** Amounts and dates in the previewed text, which conversion can get wrong. */
 export function riskTokensOf(htmlPreview: HtmlPreview | null) {
   if (!htmlPreview) return [];

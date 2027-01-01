@@ -27,7 +27,7 @@ import { FeaturesContext } from '../../../core/features.js';
 import { findRowAction, rowAction } from '../../../test/rowMenu.js';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 describe('filters', () => {
   const sampleAgenda = {
@@ -55,7 +55,7 @@ describe('filters', () => {
     mockApi.mockReset();
     mockApi.mockImplementation((path) => {
       if (path === '/api/agendas/10') return Promise.resolve(sampleAgenda);
-      if (path === '/api/agendas') {
+      if (path === '/api/agendas?limit=500&offset=0') {
         return Promise.resolve([
           { id: 10, title: 'Draft Council Meeting', body: 'City Council', meeting_date: '2026-12-15', status: 'In-Progress Agendas', item_count: 1 },
           { id: 11, title: 'Published Council Meeting', body: 'City Council', meeting_date: '2026-12-20', status: 'Finalized Agendas', finalized_at: '2026-12-10T00:00:00Z', item_count: 3 },
@@ -104,7 +104,7 @@ describe('loading and due dates', () => {
       }),
     };
     mockApi.mockImplementation(async (path, opts = {}) => {
-      const route = routes[`${opts.method || 'GET'} ${path}`];
+      const route = routes[`${opts.method || 'GET'} ${path.replace('?limit=500&offset=0', '')}`];
       return route ? route(opts) : [];
     });
   });
@@ -140,7 +140,7 @@ describe('agenda actions', () => {
   const SUBS = '/api/agendas/council/submissions';
   const row = (id, title, fields = {}) => ({
     id, title, body: 'Town Council', meeting_date: '2090-06-01', meeting_time: '18:00', status: 'In-Progress Agendas', finalized_at: null,
-    updated_at: null, item_count: 1, ...fields,
+    updated_at: '2026-01-01T12:00:00+00:00', item_count: 1, ...fields,
   });
   const proposal = (id, title, fields = {}) => ({
     id, title, description: '', section: '', recommended_motion: '', fiscal_impact: '', submitted_username: 'sam', status: 'pending',
@@ -176,13 +176,13 @@ describe('agenda actions', () => {
       '/api/agendas/backlog': [],
       [SUBS]: () => subs,
     };
-    serveApi(mockApi, routes);
+    serveApi(mockApi, routes, { anyQuery: true });
   });
 
   const button = (name) => rowAction(name);
   const fill = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
-  const open = async (initialTab, ready) => {
-    render(<ToastProvider><AgendasListPage onNavigate={onNavigate} initialTab={initialTab} /></ToastProvider>);
+  const open = async (tab, ready) => {
+    render(<ToastProvider><AgendasListPage onNavigate={onNavigate} /></ToastProvider>, { at: tab && `/app/agendas/${tab}` });
     await findRowAction(ready);
   };
   const answer = async (name) => {
@@ -503,13 +503,11 @@ describe('agenda actions', () => {
       await open('queue', ACCEPT);
       expect(list().open).toBe(false);
       cleanup();
-      window.history.replaceState(null, '', '/app/agendas/queue/add');
-      await open('queue', ACCEPT);
+      await open('queue/add', ACCEPT);
       expect(list().open).toBe(true);
       cleanup();
-      window.history.replaceState(null, '', '/app/agendas/queue');
       subs = [];
-      render(<ToastProvider><AgendasListPage onNavigate={onNavigate} initialTab="queue" /></ToastProvider>);
+      render(<ToastProvider><AgendasListPage onNavigate={onNavigate} /></ToastProvider>, { at: '/app/agendas/queue' });
       await screen.findByText('No proposals are waiting.');
       expect(list().open).toBe(true);
     });
@@ -539,7 +537,7 @@ describe('agenda actions', () => {
 
     it('shows why the proposals did not load and tries again', async () => {
       routes[SUBS] = new Error('Proposals offline');
-      render(<ToastProvider><AgendasListPage onNavigate={onNavigate} initialTab="queue" /></ToastProvider>);
+      render(<ToastProvider><AgendasListPage onNavigate={onNavigate} /></ToastProvider>, { at: '/app/agendas/queue' });
       const alert = (await screen.findByText('Proposals offline')).closest('[role="alert"]');
       routes[SUBS] = subs;
       fireEvent.click(within(alert).getByRole('button', { name: 'Try Again' }));
@@ -562,12 +560,11 @@ describe('switched-off agenda features', () => {
     mockApi.mockImplementation(async (path) => (path === '/api/agendas/preferences' ? { bodies: ['City Council'] } : []));
   });
 
-  const show = (agendas, initialTab) => render(
+  const show = (agendas, tab) => render(
     <FeaturesContext.Provider value={{ agendas }}>
-      <AgendasListPage initialTab={initialTab} onNavigate={() => {}} />
-    </FeaturesContext.Provider>,
-  );
-  const asked = (path) => mockApi.mock.calls.some(([p]) => p === path);
+      <AgendasListPage onNavigate={() => {}} />
+    </FeaturesContext.Provider>, { at: tab && `/app/agendas/${tab}` });
+  const asked = (path) => mockApi.mock.calls.some(([p]) => p.split('?')[0] === path);
 
   it('shows only council proposals when the backlog is off', async () => {
     show({ backlog: false }, 'queue');
@@ -603,16 +600,14 @@ describe('numbers', () => {
       '/api/agendas/backlog': backlog,
       '/api/agendas/templates': [],
       '/api/agendas/council/submissions': [1, 2].map((id) => ({ id, title: `Bench ${id}`, status: 'pending', documents: [] })),
-    });
-    const onBadge = vi.fn();
-    render(<AgendasListPage onNavigate={vi.fn()} onBadge={onBadge} />);
+    }, { anyQuery: true });
+    render(<AgendasListPage onNavigate={vi.fn()} />);
     await screen.findByText('Budget draft');
     const shown = () => ['Budget draft', 'Budget final', 'Parks'].filter((title) => screen.queryByText(title)).length;
     const group = screen.getByRole('group', { name: 'Agenda status filter' });
     await expectNumbersToMatchRows(group, shown);
     fireEvent.change(screen.getByLabelText('Search'), { target: { value: 'budget' } });
     await expectNumbersToMatchRows(group, shown);
-    expect(onBadge).toHaveBeenCalledWith('council_submissions', 2);
     expect(screen.getByRole('tab', { name: /^Proposals ?2$/ })).toBeInTheDocument();
   });
 });

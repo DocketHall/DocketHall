@@ -17,9 +17,9 @@
 from collections.abc import Callable
 import os
 
-from fastapi import HTTPException
 
 from ..pdf import check as pdf_check
+from ..refusals import Refusal
 from ..storage import document_bucket
 from . import stored_files
 from .stored_audit import _OFFICE_EXTENSIONS, _OLD_OFFICE_EXTENSIONS, _check_slot
@@ -36,7 +36,7 @@ def file_problems(filename: str, load: Callable[[], bytes]) -> list[str]:
         raw = load()
         try:
             report = pdf_check.check_any_file(raw, filename)
-        except HTTPException as exc:
+        except Refusal as exc:
             if exc.status_code not in (400, 422):
                 raise
             return [str(exc.detail)]

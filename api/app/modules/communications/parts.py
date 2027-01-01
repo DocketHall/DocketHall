@@ -15,20 +15,21 @@
 
 
 """What the website and communications add to the shared pages: search, figures, the bell and My Account."""
+from ...values.slugs import is_id
 from .blog.notifications import blog_comment_items
-from ...search_words import INFORMATION, RECORD
-from ...civic_time import CITY_TODAY_SQL
+from ...text.search_words import INFORMATION, RECORD
+from ...values.civic_time import CITY_TODAY_SQL
 from .notices.categories import off_notice_categories
 from .forms import form_submission_items
-from ...module_parts import AccountPage, LinkPreview
+from ...registry.module_parts import AccountPage, LinkPreview
 from .blog.queries import PUBLIC_POSTS
 from .notices import notice_response_items
 from .notices.queries import PUBLIC_NOTICES
-from ...notification_items import ActionItem, Bell, table_exists
+from ...registry.notification_items import ActionItem, Bell, table_exists
 from ...registry import is_feature_enabled, is_public_card_enabled
-from ...rows import Conn, returned_row
-from ...search_words import each_word
-from ...words import words_for
+from ...db.rows import Conn, returned_row
+from ...text.search_words import each_word
+from ...text.words import words_for
 
 
 def _search_pages(conn: Conn, words: str) -> list[dict]:
@@ -295,17 +296,17 @@ def preview_post(conn: Conn, key: str) -> LinkPreview | None:
 
 def preview_page(conn: Conn, key: str) -> LinkPreview | None:
     """A link to a city page, by its number or its name in the address."""
-    column = "id" if key.isdigit() else "slug"
+    column = "id" if is_id(key) else "slug"
     r = conn.execute(
         f"SELECT title, summary FROM city_pages WHERE {column} = %s AND is_public = TRUE LIMIT 1",
-        (int(key) if key.isdigit() else key,),
+        (int(key) if is_id(key) else key,),
     ).fetchone()
     return LinkPreview(r["title"], (r["summary"] or "").strip()) if r else None
 
 
 def preview_notice(conn: Conn, key: str) -> LinkPreview | None:
     """A link to a notice."""
-    if not key.isdigit():
+    if not is_id(key):
         return None
     r = conn.execute(
         "SELECT title, summary FROM city_notices "
@@ -317,7 +318,7 @@ def preview_notice(conn: Conn, key: str) -> LinkPreview | None:
 
 def preview_form(conn: Conn, key: str) -> LinkPreview | None:
     """A link to a form."""
-    if not key.isdigit():
+    if not is_id(key):
         return None
     r = conn.execute(
         "SELECT title, description FROM city_forms "

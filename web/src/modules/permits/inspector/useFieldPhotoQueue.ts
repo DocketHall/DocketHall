@@ -15,26 +15,22 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { api } from '../../../core/api.js';
 import { fieldPhotoStore } from '../../../core/fieldPhotoStore.js';
-import { writeJsonStorage, dataUrlToBlob } from './storage.js';
-import type { InspectorState } from './useInspectorState.js';
+import { dataUrlToBlob } from './storage.js';
 import type { Drafts, FieldPhoto } from './storage.js';
+import type { UpdateDrafts } from './useVisitDrafts.js';
 
-export type PhotoQueue = ReturnType<typeof useFieldPhotoQueue>;
+/** This inspector's photos on this device that are not uploaded yet. */
+export function useFieldPhotoQueue({ scope, latestDrafts, updateDrafts }: {
+  scope: string; latestDrafts: () => Drafts; updateDrafts: UpdateDrafts;
+}) {
+  const [photos, setPhotos] = useState<FieldPhoto[]>([]);
+  const uploading = useRef(new Set<string>());
 
-export function useFieldPhotoQueue(state: InspectorState) {
-  const { draftsRef, setDrafts, draftsKey, setPhotos, uploadingRef, scope } = state;
-  // Changes always start from the latest drafts, never from the copy a slow request began with.
-  const updateDrafts = useCallback((change: (latest: Drafts) => Drafts) => {
-    const next = change({ ...draftsRef.current });
-    draftsRef.current = next;
-    setDrafts(next);
-    return writeJsonStorage(draftsKey, next);
-  }, [draftsKey, draftsRef, setDrafts]);
-
-  const addPhotos = useCallback(async (added: FieldPhoto[]) => {
+  /** Whether the device could store them. */
+  const addPhotos = async (added: FieldPhoto[]) => {
     setPhotos((prev) => [...prev, ...added]);
     try {
       for (const photo of added) await fieldPhotoStore.put(photo);
@@ -42,17 +38,17 @@ export function useFieldPhotoQueue(state: InspectorState) {
     } catch {
       return false;
     }
-  }, [setPhotos]);
+  };
 
   const removePhoto = useCallback(async (id: string) => {
     setPhotos((prev) => prev.filter((p) => p.id !== id));
     await fieldPhotoStore.remove(id).catch(() => {});
-  }, [setPhotos]);
+  }, []);
 
   /** Upload one stored photo; it leaves the device only once the server has accepted it. */
   const uploadPhoto = useCallback(async (photo: FieldPhoto) => {
-    if (uploadingRef.current.has(photo.id)) return;
-    uploadingRef.current.add(photo.id);
+    if (uploading.current.has(photo.id)) return;
+    uploading.current.add(photo.id);
     try {
       const fd = new FormData();
       fd.append('file', photo.blob, photo.name || 'field-photo.jpg');
@@ -62,15 +58,15 @@ export function useFieldPhotoQueue(state: InspectorState) {
       await api(`/api/permits/${photo.permitId}/documents`, { method: 'POST', body: fd });
       await removePhoto(photo.id);
     } finally {
-      uploadingRef.current.delete(photo.id);
+      uploading.current.delete(photo.id);
     }
-  }, [removePhoto, uploadingRef]);
+  }, [removePhoto]);
 
   // Restore waiting photos, including any that older versions kept inside the drafts.
   useEffect(() => {
     let active = true;
-    (async () => {
-      const legacy = Object.entries(draftsRef.current).filter(([, d]) => d.photos?.length);
+    void (async () => {
+      const legacy = Object.entries(latestDrafts()).filter(([, d]) => d.photos?.length);
       for (const [inspId, draft] of legacy) {
         try {
           for (const [i, p] of draft.photos!.entries()) { // only drafts with photos were kept above
@@ -91,7 +87,7 @@ export function useFieldPhotoQueue(state: InspectorState) {
       if (active) setPhotos((prev) => [...stored, ...prev.filter((p) => !stored.some((q: FieldPhoto) => q.id === p.id))]);
     })();
     return () => { active = false; };
-  }, [scope, updateDrafts, draftsRef, setPhotos]);
+  }, [scope, updateDrafts, latestDrafts]);
 
-  return { ...state, updateDrafts, addPhotos, removePhoto, uploadPhoto };
+  return { photos: photos.filter((p) => p.scope === scope), addPhotos, removePhoto, uploadPhoto };
 }

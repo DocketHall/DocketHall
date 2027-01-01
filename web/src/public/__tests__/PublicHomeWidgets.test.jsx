@@ -19,7 +19,8 @@ import React from 'react';
 import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reply } from '../../test/fetch.js';
-import { GlobalSearchBar, LatestBlogPreviewCard, NotifyMeCard, TransparencySnapshotBar } from '../PublicHomeWidgets.jsx';
+import { GlobalSearchBar, LatestBlogPreviewCard, TransparencySnapshotBar } from '../PublicHomeWidgets.jsx';
+import NotifyMeCard from '../homeWidgets/NotifyMeCard.jsx';
 
 describe('NotifyMeCard and search failures', () => {
   let routes;
@@ -66,6 +67,21 @@ describe('NotifyMeCard and search failures', () => {
     fireEvent.change(email, { target: { value: 'other@example.com' } });
     rerender(<NotifyMeCard me={{ email: 'pat@example.org' }} />);
     expect(email).toHaveValue('other@example.com');
+  });
+
+  it('empties the email after a sign-up and keeps the topics', async () => {
+    routes['/api/subscriptions/topics'] = reply({ topics: [{ id: 'agendas', label: 'Agendas' }, { id: 'notices', label: 'Notices' }] });
+    routes['/api/subscriptions/subscribe'] = reply({ message: 'Check your email.' });
+    render(<NotifyMeCard me={{ email: 'pat@example.com' }} />);
+    const email = await screen.findByRole('textbox');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Notices' }));
+    fireEvent.submit(email.closest('form'));
+    expect(await screen.findByText('Check your email.')).toBeInTheDocument();
+    const [, sent] = fetch.mock.calls.find(([url]) => url.includes('/subscribe'));
+    expect(JSON.parse(sent.body)).toEqual({ email: 'pat@example.com', topics: ['notices'] });
+    await waitFor(() => expect(email).toHaveValue(''));
+    expect(screen.getByRole('checkbox', { name: 'Notices' })).toBeChecked();
+    expect(screen.getByRole('checkbox', { name: 'Agendas' })).not.toBeChecked();
   });
 
   it('takes a person who came from My Account to the form', async () => {

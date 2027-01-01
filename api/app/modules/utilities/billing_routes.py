@@ -24,12 +24,14 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Query
 from fastapi.responses import Response
 
-from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...pdf.file_names import named_for_title
 from . import billing
 from .common import require_utilities_staff
 from .models import GenerateBillIn
+from .staff_answers import EmailedBillsOut, StatementBatchOut
+from ...payments.models import BillOut
+from ...payments.models import LateFeesOut
 
 
 generate_router = APIRouter()
@@ -37,20 +39,18 @@ batches_router = APIRouter()
 late_fees_router = APIRouter()
 
 
-@generate_router.post("/generate-bill", status_code=201)
+@generate_router.post("/generate-bill", status_code=201, response_model=BillOut, response_model_exclude_unset=True)
 def generate_utility_bill(body: GenerateBillIn, user: dict = Depends(require_utilities_staff)):
-    bill = billing.generate_statement(body, user["username"])
-    ref = bill["reference_number"]
-    record_audit(user["username"], "utilities.generate_bill", "municipal_bills", ref, f"Generated utility bill {ref} for {bill['account_number']} ({bill['amount_due']})")
-    return bill
+    # audit-exempt: generate_statement calls record_audit()
+    return billing.generate_statement(body, user["username"])
 
 
-@batches_router.get("/batches")
+@batches_router.get("/batches", response_model=list[StatementBatchOut], response_model_exclude_unset=True)
 def list_utility_batches(_: dict = Depends(require_utilities_staff)):
     return billing.list_batches()
 
 
-@batches_router.post("/batches/{batch_id}/email")
+@batches_router.post("/batches/{batch_id}/email", response_model=EmailedBillsOut, response_model_exclude_unset=True)
 def email_utility_batch(batch_id: str, user: dict = Depends(require_utilities_staff)):
     """Email the customers of a batch that staff have checked."""
     # audit-exempt: billing.release_statements calls record_audit()
@@ -58,7 +58,7 @@ def email_utility_batch(batch_id: str, user: dict = Depends(require_utilities_st
     return billing.release_statements(batch_id.strip(), None, user["username"])
 
 
-@batches_router.post("/bills/{bill_id}/email")
+@batches_router.post("/bills/{bill_id}/email", response_model=EmailedBillsOut, response_model_exclude_unset=True)
 def email_utility_bill(bill_id: int, user: dict = Depends(require_utilities_staff)):
     """Email the customer of one statement that staff have checked."""
     # audit-exempt: billing.release_statements calls record_audit()
@@ -66,7 +66,7 @@ def email_utility_bill(bill_id: int, user: dict = Depends(require_utilities_staf
     return billing.release_statements("", bill_id, user["username"])
 
 
-@batches_router.get("/batches/{batch_id}/statements.pdf")
+@batches_router.get("/batches/{batch_id}/statements.pdf", response_class=Response)
 def download_utility_batch_pdf(
     batch_id: str,
     limit: Annotated[int, Query(ge=1, le=500)] = 200,
@@ -87,7 +87,7 @@ def download_utility_batch_pdf(
     )
 
 
-@late_fees_router.post("/apply-late-fees")
+@late_fees_router.post("/apply-late-fees", response_model=LateFeesOut, response_model_exclude_unset=True)
 def apply_utility_late_fees(
     send_emails: bool = True,
     user: dict = Depends(require_utilities_staff),

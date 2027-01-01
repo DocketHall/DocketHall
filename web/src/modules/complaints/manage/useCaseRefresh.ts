@@ -16,21 +16,20 @@
  */
 
 import { useEffect } from 'react';
-import { useAssistantChanges } from '../../../core/assistantChanges.js';
 import type { RefObject } from 'react';
 import type { Complaint } from '../types.js';
 
-/** Keep the open case and the queue current. */
-export function useCaseRefresh({ items, applyCase, loadAll, selectedIdRef }: {
-  items: Complaint[];
+/**
+ * Keep the open case current with the queue. A list from an earlier visit or search may be older than the open case,
+ * and would undo what was just saved, so only what the server has now is taken over.
+ */
+export function useCaseRefresh({ queue: { items, current }, applyCase, selectedIdRef }: {
+  queue: { items: Complaint[]; current: boolean };
   applyCase: (updated: Complaint) => void;
-  loadAll: () => void;
   selectedIdRef: RefObject<number | null>;
 }) {
   useEffect(() => {
-    const fresh = items.find((r) => r.id === selectedIdRef.current);
+    const fresh = current && items.find((r) => r.id === selectedIdRef.current);
     if (fresh) applyCase(fresh);
-  }, [items, applyCase, selectedIdRef]);
-
-  useAssistantChanges(loadAll);
+  }, [items, current, applyCase, selectedIdRef]);
 }

@@ -19,8 +19,9 @@ from __future__ import annotations
 
 import unittest
 
-from app.payments import render_bill_pdf, render_utility_batch_pdf
 from app.modules.utilities.rates import calculate_utility_charges
+from app.modules.utilities.statement_pdfs import render_utility_batch_pdf
+from app.payments.bill_pdfs import render_bill_pdf
 
 
 class UtilityBillsTests(unittest.TestCase):
@@ -102,9 +103,8 @@ class UtilityBillsTests(unittest.TestCase):
             settings,
             outside_city=False,
             water_consumption=7298,
-            previous_balance=190.80,
-            payments=190.80,
-            adjustments=0.0,
+            previous_balance_cents=19080,
+            payments_cents=19080,
         )
         self.assertEqual(res["previous_balance_display"], "$190.80")
         self.assertEqual(res["payments_display"], "$190.80CR")

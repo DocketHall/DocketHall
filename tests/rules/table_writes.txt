@@ -1,8 +1,5 @@
-app.announcements -> first_publications
 app.modules.codification.schema -> pdf_triage_status
-app.my_account -> users
-app.residency -> address_verifications
-app.residency -> residency_settings
-app.saved_contact -> user_addresses
+app.people.residency -> address_verifications
+app.people.residency -> residency_settings
+app.people.saved_contact -> user_addresses
 app.sign_in.account_writes -> users
-app.sso -> users

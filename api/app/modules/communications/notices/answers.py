@@ -21,25 +21,26 @@ Only the fields listed here are sent; see ``app.answers``.
 from __future__ import annotations
 
 from ....answers import PublicAnswer
+from .values import NoticeCategory
 
 
 class PublicNoticeOut(PublicAnswer):
     id: int
     title: str
-    category: str
+    category: NoticeCategory
     summary: str
     body: str
     department: str
     contact_info: str
     attachment_url: str
-    publish_at: str | None
+    publish_at: str
     expires_at: str | None
     deadline_at: str | None
     deadline_passed: bool
     is_pinned: bool
     is_published: bool
-    created_at: str | None
-    updated_at: str | None
+    created_at: str
+    updated_at: str
     attachment_alt: str
     attachment_filename: str
     # 0 when it is not known: a link to another site, or a file from before sizes were kept.
@@ -51,5 +52,5 @@ class NoticeResponseReceiptOut(PublicAnswer):
     notice_id: int
     response_type: str
     applicant_name: str
-    created_at: str | None
+    created_at: str
     receipt_held_back: bool = False

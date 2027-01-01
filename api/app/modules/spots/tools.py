@@ -14,7 +14,7 @@
 
 """What the assistant can do with this module. The work is in ``handlers.py``."""
 
-from ...module_parts import AssistantTool, PublicSection
+from ...registry.module_parts import AssistantTool, PublicSection
 from . import handlers
 
 TOOLS: list[AssistantTool] = [

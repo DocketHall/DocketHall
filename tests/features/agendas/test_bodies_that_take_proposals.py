@@ -18,7 +18,7 @@ from datetime import timedelta
 
 import pytest
 
-from app.civic_time import city_today
+from app.values.civic_time import city_today
 from app.db import pool
 from tests.support.agendas import get_agenda
 from tests.support.days import day

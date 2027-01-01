@@ -158,7 +158,7 @@ class CalendarAndWaitlistTests(unittest.TestCase):
         if str(API_ROOT) not in sys.path:
             pass
         from app.modules.calendar import files, meetings, public_month, routes
-        from fastapi import HTTPException
+        from app.refusals import Refusal
 
         executed_sql: list[str] = []
 
@@ -195,6 +195,6 @@ class CalendarAndWaitlistTests(unittest.TestCase):
             patch.object(files.pool, "connection", side_effect=_boom),
             patch.object(meetings, "is_public_card_enabled", return_value=False),
         ):
-            with self.assertRaises(HTTPException) as ctx:
+            with self.assertRaises(Refusal) as ctx:
                 routes.download_event_ics(kind="meeting", item_id=1)
             self.assertEqual(ctx.exception.status_code, 404)

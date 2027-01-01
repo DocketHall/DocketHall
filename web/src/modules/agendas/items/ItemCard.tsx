@@ -27,6 +27,7 @@ import type { RefObject } from 'react';
 import type { UserPayload } from '../../../core/types.js';
 import type { Agenda, AgendaItem, AgendaSummary, TodoContext, UpdateAgenda } from '../types.js';
 import { useFileCheck } from '../../../core/uploadKinds.js';
+import type { AgendaDetailOut } from '../../../core/apiTypes/index.js';
 
 interface ItemCardProps {
   me?: UserPayload | null;
@@ -63,7 +64,7 @@ export default function ItemCard({
   const cardRef = useRef<HTMLDivElement>(null);
   const fitFiles = useFileCheck('agenda_file');
   const upload = useItemUpload({ agenda, item, onAgendaUpdated });
-  const { handleUploadFiles } = upload;
+  const [dropError, setDropError] = useState<unknown>(null);
 
   const docs = item.documents || [];
   // Nothing can be moved or added here, so there is nothing to drop either.
@@ -118,7 +119,10 @@ export default function ItemCard({
           e.preventDefault();
           e.stopPropagation();
           setFileDragOver(false);
-          await handleUploadFiles(fitFiles(e.dataTransfer.files));
+          const files = fitFiles(e.dataTransfer.files);
+          if (upload.uploading) return;
+          setDropError(null);
+          await upload.upload(files).catch(setDropError);
           return;
         }
         if (dragSectionRef.current !== null) return;
@@ -127,7 +131,7 @@ export default function ItemCard({
           e.stopPropagation();
           const { itemId: srcItemId, docId } = dragDocRef.current;
           dragDocRef.current = null;
-          onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${srcItemId}/documents/${docId}`, {
+          onAgendaUpdated(await api<AgendaDetailOut>(`/api/agendas/${agenda.id}/items/${srcItemId}/documents/${docId}`, {
             method: 'PATCH',
             body: JSON.stringify({ target_item_id: item.id, position: docs.length + 1 }),
           }));
@@ -145,7 +149,7 @@ export default function ItemCard({
         if (fromIdx < 0 || targetIdx < 0) return;
         let newPos = before ? targetIdx + 1 : targetIdx + 2;
         if (fromIdx < targetIdx) newPos -= 1;
-        onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${draggedId}`, {
+        onAgendaUpdated(await api<AgendaDetailOut>(`/api/agendas/${agenda.id}/items/${draggedId}`, {
           method: 'PATCH',
           body: JSON.stringify({ position: newPos, section: item.section || '' }),
         }));
@@ -194,7 +198,7 @@ export default function ItemCard({
             ))}
           </ul>
 
-          <ItemAttachments agenda={agenda} item={item} upload={upload} onAgendaUpdated={onAgendaUpdated} />
+          <ItemAttachments agenda={agenda} item={item} upload={upload} dropError={dropError} onAgendaUpdated={onAgendaUpdated} />
         </>
       )}
     </div>

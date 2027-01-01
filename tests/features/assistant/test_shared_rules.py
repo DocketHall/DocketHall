@@ -21,7 +21,7 @@ import uuid
 
 import pytest
 
-from app.ask_first import AskFirst
+from app.saving.ask_first import AskFirst
 from tests.support.assistant import agreed
 
 
@@ -73,7 +73,8 @@ def test_assistant_status_change_is_in_the_permit_history(admin_client, run):
 
 
 def test_assistant_status_change_sends_what_the_screen_sends(admin_client, run, monkeypatch):
-    from app.modules.permits import edits, status_changes
+    from app.modules.permits import edits
+    from app.modules.permits.status import changes as status_changes
 
     sent = []
     monkeypatch.setattr(edits, "notify_permit_staff", lambda event, _permit, what, *a, **k: sent.append((event, what)))
@@ -96,7 +97,7 @@ def _draft(admin):
 
 
 def test_a_draft_cannot_be_decided_or_put_on_an_agenda(admin_client, run):
-    from fastapi import HTTPException
+    from app.refusals import Refusal
 
     from app.ai_assistant.proposals import resolve_action
 
@@ -105,7 +106,7 @@ def test_a_draft_cannot_be_decided_or_put_on_an_agenda(admin_client, run):
         args["permit_number"] = draft["permit_number"]
         res, card = run(tool, **args)
         assert res["ok"] is False and "draft" in res["error"] and card is None
-        with pytest.raises(HTTPException, match="draft"):
+        with pytest.raises(Refusal, match="draft"):
             resolve_action(tool, args, [])
     assert admin_client.post(f"/api/permits/{draft['id']}/push-to-agenda").status_code == 409
     assert _ok(admin_client.get(f"/api/permits/{draft['id']}"))["status"] == "draft"
@@ -136,7 +137,8 @@ def test_the_confirmation_says_who_will_see_a_permit_change(admin_client, tool, 
 
 
 def test_assistant_finalize_notifies_subscribers_once(admin_client, run, monkeypatch):
-    from app import announcements, webhooks
+    from app.messages import webhooks
+    from app.subscriptions import announcements
 
     sent = []
     monkeypatch.setattr(announcements, "notify_topic_subscribers", lambda topic, *a, **k: sent.append(topic))
@@ -201,7 +203,7 @@ def test_assistant_utility_bill_is_carried_into_the_account_balance(admin_client
     res, _ = run("create_utility_bill", account_number=number, payer_name="Pat Resident", service_address="1 Test St", amount_due="42.10")
     assert res["ok"], res
     with pool.connection() as conn:
-        assert float(conn.execute("SELECT previous_balance FROM utility_accounts WHERE account_number = %s", (number,)).fetchone()[0]) == 42.10
+        assert conn.execute("SELECT previous_balance_cents FROM utility_accounts WHERE account_number = %s", (number,)).fetchone()[0] == 4210
 
 
 def test_uncredited_payments_are_action_items(admin_client):
@@ -222,7 +224,7 @@ def test_interrupted_upgrade_can_be_started_again(tmp_path, monkeypatch):
     import os
     import time
 
-    from app import updates
+    from app.setup import updates
 
     monkeypatch.setattr(updates, "UPGRADE_DIR", str(tmp_path))
     status = tmp_path / "status.json"

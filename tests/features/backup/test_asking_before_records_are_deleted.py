@@ -18,7 +18,7 @@ import dataclasses
 
 import pytest
 
-from app.module_parts import RetentionRule
+from app.registry.module_parts import RetentionRule
 from tests.features.backup.test_deleting_old_records import ALL, YEARS, keep_for
 from tests.support.payments import ok, sql
 from tests.support.questions import agree

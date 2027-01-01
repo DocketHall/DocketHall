@@ -15,18 +15,23 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useId } from 'react';
+import React, { useId, useState } from 'react';
+import { useWatch } from 'react-hook-form';
 import Tag from '../../core/Tag.jsx';
 import type { Tone } from '../../core/Tag.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
-import FormError from '../../core/FormError.jsx';
+import Form from '../../core/Form.jsx';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import { useAppForm } from '../../core/form.js';
+import { refresh } from '../../core/loaded.js';
+import { useToast } from '../../core/toast.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import CloseDialogButton from '../../core/CloseDialogButton.jsx';
-import { ROLE_LABELS as ROLE_NAMES } from '../../core/api.js';
+import { ROLE_LABELS as ROLE_NAMES, api } from '../../core/api.js';
 import AccessSummary from './AccessSummary.jsx';
 import { CUSTOM } from './constants.js';
+import type { StaffAccountOut } from '../../core/apiTypes/index.js';
 import type { CatalogPermission, DirectoryUser, PermissionGroup, Position, TypePermissions } from './types.js';
-import type { Grants } from './useGrants.js';
 
 const ROLE_LABELS: Partial<Record<string, string>> = ROLE_NAMES;
 
@@ -36,13 +41,15 @@ const TONES: Partial<Record<string, string>> = { role: 'surface', extra: 'box-in
 const BADGE_TONES: Partial<Record<string, Tone>> = { role: 'neutral', extra: 'info', removed: 'danger' };
 
 interface GrantsDialogProps {
-  /** Rendered only while an account is being edited. */
-  grants: Grants & { grantsUser: DirectoryUser };
+  account: DirectoryUser;
+  onClose: () => void;
   positions: Position[];
   groupedPerms: PermissionGroup[];
   typePermissions: TypePermissions;
   permissionsCatalog: CatalogPermission[];
 }
+
+const samePermissions = (a: string[], b: string[]) => a.length === b.length && a.every((key) => b.includes(key));
 
 interface GrantsLegendProps {
   roleLabel: string;
@@ -60,56 +67,90 @@ interface GrantsPermissionsProps {
   toggleDraftPerm: (key: string) => void;
 }
 
-export default function GrantsDialog({ grants, positions, groupedPerms, typePermissions, permissionsCatalog }: GrantsDialogProps) {
-  const {
-    grantsUser, closeGrants, edited, grantsRole, grantsPosition, setGrantsPosition, grantsDraft,
-    setGrantsDraft, savingGrants, grantsError, chooseGrantsPosition, toggleDraftPerm, handleSaveGrants,
-  } = grants;
-  const rolePerms = new Set(typePermissions[grantsRole] || []);
+export default function GrantsDialog({ account, onClose, positions, groupedPerms, typePermissions, permissionsCatalog }: GrantsDialogProps) {
+  const showToast = useToast();
+  const [position, setPosition] = useState(CUSTOM);
+  const saved = account.permissions || [];
+  const form = useAppForm({
+    values: { role: account.role, permissions: saved },
+    send: ({ role, permissions }) => api<StaffAccountOut>(`/api/users/${account.id}`, {
+      method: 'PATCH',
+      body: JSON.stringify({ permissions, ...(role !== account.role ? { role } : {}) }),
+    }),
+    done: async () => {
+      onClose();
+      await refresh('/api/users');
+      showToast('Access updated.', 'ok');
+    },
+  });
+  const role = useWatch({ control: form.control, name: 'role' });
+  const permissions = useWatch({ control: form.control, name: 'permissions' });
+  // The same boxes ticked in another order are no change.
+  const setPermissions = (next: string[]) => form.set('permissions', samePermissions(next, saved) ? saved : next);
+
+  const choosePosition = async (key: string) => {
+    const chosen = positions.find(p => p.key === key);
+    // Boxes ticked by hand would be replaced without a word.
+    if (position === CUSTOM && Object.keys(form.changes()).length > 0 && !(await confirmAction({
+      title: 'Replace the permissions you chose?',
+      message: `You have changed permissions for ${account.username} by hand. Choosing ${chosen?.label || 'this position'} replaces them with the ones that position comes with. Nothing is saved until you choose Save Grants.`,
+      confirmLabel: 'Replace Permissions',
+      cancelLabel: 'Keep My Changes',
+      danger: true,
+    }))) return;
+    setPosition(key);
+    form.set('role', chosen ? chosen.role : account.role);
+    setPermissions(chosen ? chosen.permissions : saved);
+  };
+
+  const togglePermission = (key: string) => {
+    setPosition(CUSTOM);
+    setPermissions(permissions.includes(key) ? permissions.filter(p => p !== key) : [...permissions, key]);
+  };
+
+  const rolePerms = new Set(typePermissions[role] || []);
   const originalPerms = new Set([
-    ...(typePermissions[grantsUser.role] || []),
-    ...(Array.isArray(grantsUser.permissions) ? grantsUser.permissions : []),
+    ...(typePermissions[account.role] || []),
+    ...saved,
   ]);
-  const roleLabel = ROLE_LABELS[grantsRole] || grantsRole;
+  const roleLabel = ROLE_LABELS[role] || role;
   const roleCount = permissionsCatalog.filter(p => rolePerms.has(p.key)).length;
-  const extraCount = permissionsCatalog.filter(p => !rolePerms.has(p.key) && grantsDraft.includes(p.key)).length;
-  const removedCount = permissionsCatalog.filter(p => originalPerms.has(p.key) && !rolePerms.has(p.key) && !grantsDraft.includes(p.key)).length;
+  const extraCount = permissionsCatalog.filter(p => !rolePerms.has(p.key) && permissions.includes(p.key)).length;
+  const removedCount = permissionsCatalog.filter(p => originalPerms.has(p.key) && !rolePerms.has(p.key) && !permissions.includes(p.key)).length;
   return (
     <ModalDialog
       ariaLabelledBy="grants-modal-title"
-      onClose={closeGrants}
-      busy={savingGrants}
-      unsaved={edited}
+      onClose={onClose}
+      busy={form.busy}
       className="modal-backdrop"
     >
-      <div className="modal-card lg">
+      <Form of={form} className="modal-card lg">
         <div className="between gap-below">
           <h2 id="grants-modal-title" className="flush">
-            Module Grants — {grantsUser.username}
+            Module Grants — {account.username}
           </h2>
           <Tag>
-            {ROLE_LABELS[grantsUser.role] || grantsUser.role}
+            {ROLE_LABELS[account.role] || account.role}
           </Tag>
         </div>
         <p className="muted small-text gap-below flush-top">
           Permissions included in this user&apos;s role are already checked. Select any additional module permissions to grant beyond the role preset.
         </p>
-        <FormError error={grantsError} />
         {positions.length > 0 && (
           <div className="field gap-below">
             <label htmlFor="grants-position">Position</label>
-            <select id="grants-position" value={grantsPosition} onChange={(e) => chooseGrantsPosition(e.target.value)}>
+            <select id="grants-position" value={position} onChange={(e) => choosePosition(e.target.value)}>
               <option value={CUSTOM}>Custom</option>
               {positions.map(p => <option key={p.key} value={p.key}>{p.label}</option>)}
             </select>
           </div>
         )}
-        {grantsRole !== grantsUser.role && (
+        {role !== account.role && (
           <p role="status" className="small-text">
-            Saving changes the user type from {ROLE_LABELS[grantsUser.role] || grantsUser.role} to {roleLabel}.
+            Saving changes the user type from {ROLE_LABELS[account.role] || account.role} to {roleLabel}.
           </p>
         )}
-        <AccessSummary role={grantsRole} extra={grantsDraft} typePermissions={typePermissions} catalog={permissionsCatalog} />
+        <AccessSummary role={role} extra={permissions} typePermissions={typePermissions} catalog={permissionsCatalog} />
         <GrantsLegend
           roleLabel={roleLabel}
           roleCount={roleCount}
@@ -121,26 +162,26 @@ export default function GrantsDialog({ grants, positions, groupedPerms, typePerm
           rolePerms={rolePerms}
           originalPerms={originalPerms}
           roleLabel={roleLabel}
-          grantsDraft={grantsDraft}
-          toggleDraftPerm={toggleDraftPerm}
+          grantsDraft={permissions}
+          toggleDraftPerm={togglePermission}
         />
         <div className="between divided">
           <BusyButton
             type="button"
             className="btn sm"
-            busy={savingGrants || grantsDraft.length === 0}
-            onClick={() => { setGrantsPosition(CUSTOM); setGrantsDraft([]); }}
+            busy={form.busy || permissions.length === 0}
+            onClick={() => { setPosition(CUSTOM); setPermissions([]); }}
           >
-            Clear Extra Grants ({grantsDraft.length})
+            Clear Extra Grants ({permissions.length})
           </BusyButton>
           <div className="actions">
             <CloseDialogButton />
-            <BusyButton type="button" className="btn primary" busy={savingGrants} onClick={handleSaveGrants}>
-              {savingGrants ? 'Saving…' : 'Save Grants'}
+            <BusyButton type="submit" className="btn primary" busy={form.busy}>
+              {form.busy ? 'Saving…' : 'Save Grants'}
             </BusyButton>
           </div>
         </div>
-      </div>
+      </Form>
     </ModalDialog>
   );
 }

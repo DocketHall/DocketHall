@@ -20,19 +20,19 @@ import Tag from '../../core/Tag.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import type { Ref } from 'react';
-import type { AlbumDetail, Photo } from './types.js';
+import type { AlbumDetail, PublicPhoto } from './types.js';
 import { counted } from '../../core/words.js';
 
 interface GalleryAlbumProps {
   openAlbum: (slugOrId: string) => void;
   albumHeadingRef: Ref<HTMLHeadingElement>;
   selectedAlbum: AlbumDetail;
-  photos: Photo[];
+  photos: PublicPhoto[];
   setSlideIdx: (index: number) => void;
   handleShare: () => void;
   shareMsg: string;
   likedIds: Set<number>;
-  handleLike: (photo: Photo) => void;
+  handleLike: (photo: PublicPhoto) => void;
   moreBusy: boolean;
   loadMorePhotos: () => void;
 }

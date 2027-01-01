@@ -17,6 +17,7 @@
 
 import React, { useId, useState } from 'react';
 import type { ReactNode } from 'react';
+import { useUnsavedChanges } from '../../../core/unsavedChanges.js';
 
 interface AddNameProps {
   /** What is added, in lower case, such as "category". */
@@ -38,6 +39,7 @@ interface AddNameProps {
 export default function AddName({ kind, label, hint, buttonLabel, value, onChange, names, onAdd, className = 'row gap-below', children }: AddNameProps) {
   const [problem, setProblem] = useState('');
   const problemId = useId();
+  useUnsavedChanges(Boolean(value.trim()));
   const add = () => {
     const name = value.trim();
     const listed = names.find((n) => n.toLowerCase() === name.toLowerCase());

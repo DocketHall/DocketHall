@@ -15,28 +15,23 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useState } from 'react';
-import { api } from '../../../core/api.js';
-import type { Agenda, Readiness } from '../types.js';
+import { useEffect, useRef } from 'react';
+import { useApi } from '../../../core/useApi.js';
+import type { Agenda } from '../types.js';
+import type { AgendaReadinessOut } from '../../../core/apiTypes/index.js';
 
 /** What a draft still needs before it can be published. Asked again whenever the agenda changes. */
 export default function useReadiness(agenda: Agenda | null, wanted: boolean) {
-  const [readiness, setReadiness] = useState<Readiness | null>(null);
-  const [error, setError] = useState('');
-  const id = agenda?.id;
-  const [attempt, setAttempt] = useState(0);
-  const retry = useCallback(() => setAttempt((n) => n + 1), []);
+  const { data, error, reload } = useApi<AgendaReadinessOut>(
+    agenda && wanted ? `/api/agendas/${agenda.id}/readiness` : null, { fallback: 'The checklist could not be loaded.' },
+  );
 
+  const askedFor = useRef<Agenda | null>(null);
   useEffect(() => {
-    if (!id || !wanted) { setReadiness(null); return undefined; }
-    let current = true;
-    api(`/api/agendas/${id}/readiness`).then((found: Readiness) => {
-      if (!current) return;
-      setReadiness(Array.isArray(found?.problems) ? found : null);
-      setError('');
-    }, (err: Error) => { if (current) setError(err.message || 'The checklist could not be loaded.'); });
-    return () => { current = false; };
-  }, [agenda, id, wanted, attempt]);
+    const before = askedFor.current;
+    askedFor.current = wanted ? agenda : null;
+    if (before && askedFor.current && before !== agenda) void reload();
+  }, [agenda, wanted, reload]);
 
-  return { readiness, error, retry };
+  return { readiness: data?.problems ? data : null, error, retry: reload };
 }

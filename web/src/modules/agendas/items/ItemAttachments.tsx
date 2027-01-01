@@ -16,69 +16,36 @@
  */
 
 import React from 'react';
-import RequiredMark from '../../../core/RequiredMark.jsx';
-import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { AdoptToCodeForm, ArchiveToRecordsForm, InlineTemplateDocForm, InlineTextDocForm } from '../AgendaItemForms.jsx';
+import AttachFileForm from './AttachFileForm.jsx';
 import MoreDetails from '../MoreDetails.jsx';
 import { isAgendaFinalized } from '../backlog/agendaRules.js';
 import { meetingHasCome } from '../postBy.js';
-import { IMAGE_DOC_RE } from './ImageDescription.jsx';
 import type { Agenda, AgendaItem, UpdateAgenda } from '../types.js';
 import type useItemUpload from './useItemUpload.js';
-import FileInput from '../../../core/FileInput.jsx';
 
 interface ItemAttachmentsProps {
   agenda: Agenda;
   item: AgendaItem;
   upload: ReturnType<typeof useItemUpload>;
+  /** Why files dropped on the item were refused. */
+  dropError: unknown;
   onAgendaUpdated: UpdateAgenda;
 }
 
 /** Ways to add a document to an item: a file, typed text, a template, the city code, or records. */
-export default function ItemAttachments({ agenda, item, upload, onAgendaUpdated }: ItemAttachmentsProps) {
-  const {
-    docTitle, setDocTitle, docErr, docAlt, setDocAlt, pickedImage, setPickedImage,
-    uploading, fileInputRef, handleUploadFiles,
-  } = upload;
+export default function ItemAttachments({ agenda, item, upload, dropError, onAgendaUpdated }: ItemAttachmentsProps) {
   const final = isAgendaFinalized(agenda);
   return (
     <>
       {(!final || item.added_late) && (
         <MoreDetails label={<>Attach a File<span className="sr-only">: {item.title}</span></>}>
-      <form
-        className="row gap-above-sm"
-        onSubmit={async (e) => {
-          e.preventDefault();
-          const f = fileInputRef.current?.files?.[0];
-          if (!f) return;
-          await handleUploadFiles([f], docTitle.trim(), pickedImage ? docAlt.trim() : '');
-        }}
-      >
-        <div className="field field-md">
-          <label className="labelled-field">
-            <span>Document title (optional)</span>
-            <input aria-label={`Document title (optional) for ${item.title}`} placeholder="Document title (optional — defaults to filename)" value={docTitle} onChange={(e) => setDocTitle(e.target.value)} />
-          </label>
-        </div>
-        <div className="field">
-          <label htmlFor={`item-file-${item.id}`} className="small-text">Attachment file<RequiredMark /><span className="sr-only"> for {item.title}</span></label>
-          <FileInput id={`item-file-${item.id}`} ref={fileInputRef} kind="agenda_file" required onChange={(e) => setPickedImage(IMAGE_DOC_RE.test(e.target.files?.[0]?.name || ''))} />
-        </div>
-        {pickedImage && (
-          <div className="field full-basis">
-            <label htmlFor={`item-alt-${item.id}`}>Image description</label>
-            <input id={`item-alt-${item.id}`} value={docAlt} maxLength={2000} placeholder="What the picture shows; needed before publishing" onChange={(e) => setDocAlt(e.target.value)} />
-          </div>
-        )}
-        <BusyButton type="submit" className="btn sm" aria-label={`${uploading ? 'Uploading…' : 'Upload Document'}: ${item.title}`} busy={uploading}>
-          {uploading ? 'Uploading…' : 'Upload Document'}
-        </BusyButton>
-      </form>
+          <AttachFileForm item={item} {...upload} />
           <p className="muted small-text">You can also drop files onto the item.</p>
         </MoreDetails>
       )}
-      <FormError error={docErr} />
+      <FormError error={dropError} />
 
       {!final && (
         <MoreDetails label={<>Write a Document Here<span className="sr-only">: {item.title}</span></>}>

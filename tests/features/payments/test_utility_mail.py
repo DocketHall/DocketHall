@@ -27,7 +27,7 @@ from contextlib import contextmanager
 from unittest import mock
 from unittest.mock import MagicMock, patch
 
-from app import rate_limit
+from app.limits import rate_limit
 
 
 def test_mail_webhook_requires_configured_secret(anon_client):
@@ -75,7 +75,7 @@ def test_mail_webhook_rate_limit_body_cap_and_uniform_error(anon_client, monkeyp
 class UtilityMailTests(unittest.TestCase):
     def test_custom_webhook_requires_hmac_by_default_and_supports_opt_in_static(self):
         from app.modules.utilities import mailing as utility_mailing
-        from fastapi import HTTPException
+        from app.refusals import Refusal
 
         secret = "test-mail-secret-123"
         body = json.dumps({"job_id": "", "status": "delivered"}).encode("utf-8")
@@ -100,7 +100,7 @@ class UtilityMailTests(unittest.TestCase):
             mock.patch.object(utility_mailing, "_load_print_mail_runtime", return_value=(True, "custom_webhook", "k", {"webhook_secret": secret})),
         ):
             req_static = _FakeRequest({"X-Webhook-Secret": secret}, body)
-            with self.assertRaises(HTTPException) as ctx:
+            with self.assertRaises(Refusal) as ctx:
                 asyncio.run(utility_mailing.print_mail_webhook(req_static))
             self.assertEqual(ctx.exception.status_code, 401)
 
@@ -113,7 +113,7 @@ class UtilityMailTests(unittest.TestCase):
             old_ts = str(int(time.time()) - 600)
             old_sig = hmac.new(secret.encode("utf-8"), f"{old_ts}.".encode() + body, hashlib.sha256).hexdigest()
             req_old = _FakeRequest({"X-Webhook-Signature": old_sig, "X-Webhook-Timestamp": old_ts}, body)
-            with self.assertRaises(HTTPException) as ctx_old:
+            with self.assertRaises(Refusal) as ctx_old:
                 asyncio.run(utility_mailing.print_mail_webhook(req_old))
             self.assertEqual(ctx_old.exception.status_code, 401)
 
@@ -155,7 +155,7 @@ class UtilityMailTests(unittest.TestCase):
             s = str(q)
             if "FROM municipal_bills" in s and "SELECT" in s:
                 res.fetchall.return_value = [(1, "UTIL-0001")]
-            elif "UPDATE municipal_bills SET mail_provider" in s and "RETURNING id" in s:
+            elif "INSERT INTO utility_statements" in s and "RETURNING bill_id" in s:
                 res.fetchone.return_value = (1,)
             return res
 
@@ -182,7 +182,7 @@ class UtilityMailTests(unittest.TestCase):
             patch.object(utility_mailing, "render_utility_statement_pdf", return_value=b"%PDF-1.4"),
             patch.object(utility_mailing, "other_format_html", return_value=""),
             patch.object(utility_mailing, "_send_letter_to_print_mail_api", side_effect=_fake_http),
-            patch.object(utility_mailing, "record_audit"),
+            patch.object(utility_mailing, "record_event"),
             patch.object(utility_mailing, "ask_first"),
         ):
             res = utility_mailing.mail_utility_batch("batch-1", user={"username": "staff"})

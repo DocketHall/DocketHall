@@ -17,7 +17,6 @@
 
 import { openedHeader } from './openedText.js';
 import { clearClientSessionCaches } from './session.js';
-import type { JsonAnswer } from './types.js';
 
 /** fetch's options, where a plain object `body` is sent as JSON. */
 export type ApiOptions = Omit<RequestInit, 'body'> & {
@@ -102,11 +101,12 @@ export function fieldNameFromLoc(loc: unknown) {
  */
 export function formatApiError(data: unknown, fallback = 'Request failed'): string {
   const detail = data && typeof data === 'object' && !Array.isArray(data) && 'detail' in data ? data.detail : data;
-  const one = (d: JsonAnswer) => {
+  const one = (d: unknown) => {
     if (typeof d === 'string') return d;
-    const msg = typeof d?.msg === 'string' ? d.msg : (typeof d?.message === 'string' ? d.message : '');
+    const given = (d ?? {}) as { msg?: unknown; message?: unknown; loc?: unknown };
+    const msg = typeof given.msg === 'string' ? given.msg : (typeof given.message === 'string' ? given.message : '');
     const { text, stock } = plainValidationMessage(msg);
-    const field = stock ? fieldNameFromLoc(d?.loc) : '';
+    const field = stock ? fieldNameFromLoc(given.loc) : '';
     return field ? `${field}: ${text[0].toLowerCase()}${text.slice(1)}` : text;
   };
   const text = Array.isArray(detail) ? [...new Set(detail.map(one).filter(Boolean))].join('; ') : one(detail);
@@ -130,18 +130,6 @@ export function validationError(detail: { loc: string[]; msg: string }[]) {
 export const missingError = (field: string) => validationError([{ loc: ['body', field], msg: 'This is required' }]);
 
 const REAUTH_DETAIL = /^Recent password confirmation required/i;
-let _afterWrite: (() => unknown) | null = null;
-
-/** Call `fn` after every write the server accepts (see useUnsavedWarning). */
-export function setAfterWrite(fn: (() => unknown) | null) {
-  _afterWrite = fn;
-}
-
-/** For whatever sends requests: what was typed is saved once a write is accepted. */
-export function noteWrite(answer: Response, method = 'GET') {
-  if (answer.ok && !['GET', 'HEAD'].includes(method.toUpperCase())) _afterWrite?.();
-}
-
 let _reauthHandler: (() => unknown) | null = null;
 let _reauthInFlight: Promise<unknown> | null = null;
 
@@ -281,14 +269,13 @@ export async function apiFetch(path: string, opts: ApiOptions = {}): Promise<Res
   if (r.status === 401 && !skipAuthRedirect && !_signInHolds) {
     _leaveForSignIn();
   }
-  noteWrite(r, restOpts.method);
   return r;
 }
 
 /**
  * Perform an authenticated JSON or FormData API request.
  */
-export async function api<T = JsonAnswer>(path: string, opts: ApiOptions = {}): Promise<T> {
+export async function api<T = unknown>(path: string, opts: ApiOptions = {}): Promise<T> {
   const r = await apiFetch(path, opts);
   const data = await r.json().catch(() => ({}));
   if (!r.ok) {

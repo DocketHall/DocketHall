@@ -17,7 +17,7 @@
 from __future__ import annotations
 
 from ...auth.roles import has_permission
-from ...notification_items import ActionItem, Bell, snippet
+from ...registry.notification_items import ActionItem, Bell, snippet
 from .links import staff_complaint_link, work_order_link
 
 

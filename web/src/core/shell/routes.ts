@@ -15,19 +15,28 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { useEffect } from 'react';
+import { useLocation, useNavigate } from 'react-router';
 import type { ModuleMenu } from '../routeMeta.js';
 
-export function getWorkspaceRoute() {
-  const p = location.pathname || '';
-  if (p.startsWith('/app/')) {
-    // `edit` names the row open in a form (useEditAddress), and `payment` and `session_id` are what a
-    // return from card checkout adds. None changes the page, and the pages' route patterns expect no query.
-    const query = new URLSearchParams(location.search);
-    for (const name of ['edit', 'payment', 'session_id']) query.delete(name);
-    const search = query.toString() === new URLSearchParams(location.search).toString() ? location.search : `?${query}`;
-    return p.slice('/app/'.length).replace(/^\/+/, '') + (search === '?' ? '' : search || '');
-  }
-  return (location.hash || '').replace(/^#/, '');
+/** The address inside the workspace: what follows `/app/`. */
+export function useWorkspacePath() {
+  const { pathname, search, hash } = useLocation();
+  const navigate = useNavigate();
+  const path = pathname.replace(/^\/app\/?/, '').replace(/\/+$/, '');
+  // Links in older emails: /app#permits-review/7
+  const old = path ? '' : hash.replace(/^#/, '');
+
+  useEffect(() => {
+    if (!old) return;
+    const [to, more = ''] = old.split('?');
+    // Keep the query string: Stripe returns with ?payment=success&session_id=…
+    const query = new URLSearchParams(search);
+    new URLSearchParams(more).forEach((value, name) => query.set(name, value));
+    void navigate({ pathname: `/app/${to}`, search: query.toString() }, { replace: true });
+  }, [old, search, navigate]);
+
+  return old.split('?')[0] || path;
 }
 
 /** The menu item a route belongs to: its own entry first, then the entry of the address above it, then its section's. */

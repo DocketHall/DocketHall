@@ -16,95 +16,71 @@
  */
 
 import React from 'react';
-import Field from '../../core/Field.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
-import LiveStatus from '../../core/LiveStatus.jsx';
-import { downloadBackupArchive } from '../../core/api.js';
-import FormError from '../../core/FormError.jsx';
+import Field from '../../core/Field.jsx';
+import Form from '../../core/Form.jsx';
+import { api, downloadBackupArchive } from '../../core/api.js';
+import { useAppForm } from '../../core/form.js';
+import { refresh } from '../../core/loaded.js';
 import { useToast } from '../../core/toast.jsx';
-import type { FormErrors } from './types.js';
-import type { ArchiveForms } from './useArchiveForms.js';
-import FileInput from '../../core/FileInput.jsx';
+import { useApi } from '../../core/useApi.js';
+import { counted } from '../../core/words.js';
+import RestoreForm from './RestoreForm.jsx';
+import type { BackupStatusOut } from '../../core/apiTypes/index.js';
 
-interface ManualTabProps {
-  isManagedLocked: boolean;
-  archive: ArchiveForms;
-  formErrors: FormErrors;
-  onRefreshBackupBanner?: () => unknown;
-  refreshAfterJob: () => Promise<void>;
-}
-
-export default function ManualTab({ isManagedLocked, archive, formErrors, onRefreshBackupBanner, refreshAfterJob }: ManualTabProps) {
-  const { days, setDays, msg, missing, reenter, fileRef, passwordRef, savingReminder, handleReminderSave, restoring, handleRestore } = archive;
+export default function ManualTab({ isManagedLocked }: { isManagedLocked: boolean }) {
   const showToast = useToast();
   return (
-  <div className="card">
-    {isManagedLocked ? (
-      <p className="muted gap-below flush-top">
-        Your hosting provider downloads and restores archives. You can set how often administrators are reminded.
-      </p>
-    ) : (
-      <>
+    <div className="card">
+      {isManagedLocked ? (
         <p className="muted gap-below flush-top">
-          Download a full archive (.zip) containing human-readable agendas, CSVs, database JSON, users, preferences, templates, and uploaded attachments, or restore onto an instance.
+          Your hosting provider downloads and restores archives. You can set how often administrators are reminded.
         </p>
-        <div className="actions gap-below">
-          <button
-            type="button"
-            id="backup-export-btn"
-            className="btn primary"
-            onClick={() => downloadBackupArchive(onRefreshBackupBanner, showToast).then(refreshAfterJob).catch(e => showToast(e.message, 'error'))}
-          >
-            Download Full Archive (.zip)
-          </button>
-        </div>
-      </>
-    )}
-    <form id="backup-reminder-form" data-no-unsaved className="row row-end" onSubmit={handleReminderSave}>
-      <FormError error={formErrors.reminder} fields={{ reminder_days: 'backup-days' }} />
+      ) : (
+        <>
+          <p className="muted gap-below flush-top">
+            Download a full archive (.zip) containing human-readable agendas, CSVs, database JSON, users, preferences, templates, and uploaded attachments, or restore onto an instance.
+          </p>
+          <div className="actions gap-below">
+            <button
+              type="button"
+              id="backup-export-btn"
+              className="btn primary"
+              onClick={() => downloadBackupArchive(showToast).catch(e => showToast(e.message, 'error'))}
+            >
+              Download Full Archive (.zip)
+            </button>
+          </div>
+        </>
+      )}
+      <ReminderForm />
+      {!isManagedLocked && <RestoreForm />}
+    </div>
+  );
+}
+
+function ReminderForm() {
+  const showToast = useToast();
+  const { data: status } = useApi<BackupStatusOut>('/api/backup/status');
+  const form = useAppForm({
+    values: { reminder_days: String(status?.reminder_days ?? 0) },
+    within: '/app/preferences-backup',
+    send: async ({ reminder_days }) => {
+      const days = Number(reminder_days || 0);
+      await api('/api/backup/settings', { method: 'PUT', body: JSON.stringify({ reminder_days: days }) });
+      return days;
+    },
+    done: async (days) => {
+      await refresh('/api/backup');
+      showToast(days > 0 ? `Backup reminder set to every ${counted(days, 'day')}` : 'Backup reminder disabled', 'ok');
+    },
+  });
+  return (
+    <Form of={form} id="backup-reminder-form" className="row row-end">
       <Field label="Backup Reminder Interval (days, 0 = off)" className="narrow" required>
-        <input
-          id="backup-days"
-          type="number"
-          min="0"
-          max="3650" value={days}
-          onChange={(e) => setDays(e.target.value)}
-        />
+        <input id="backup-days" type="number" min="0" max="3650" {...form.register('reminder_days')} />
       </Field>
-      <BusyButton type="submit" className="btn sm" busy={savingReminder}>{savingReminder ? 'Saving…' : 'Save Reminder'}</BusyButton>
-    </form>
-    {!isManagedLocked && (
-      <form id="backup-restore-form" className="row" onSubmit={handleRestore}>
-        <FormError error={formErrors.restore} fields={{ file: 'backup-import-file', archive_password: 'backup-import-password' }} />
-        <Field label="Restore from Archive (.zip)" className="field-lg" required>
-          <FileInput id="backup-import-file" ref={fileRef} kind="backup_archive" />
-        </Field>
-        <div className="field narrow">
-          <label htmlFor="backup-import-password">Archive Password (if encrypted)</label>
-          <input id="backup-import-password" ref={passwordRef} type="password" autoComplete="new-password" maxLength={256} />
-        </div>
-        <BusyButton type="submit" className="btn danger" busy={restoring}>{restoring ? 'Restoring…' : 'Restore Archive'}</BusyButton>
-      </form>
-    )}
-    <LiveStatus id="backup-msg" className="ok-msg">{msg}</LiveStatus>
-    {reenter.length > 0 && (
-      <div className="error-msg gap-below" role="alert">
-        <strong>Set these up again.</strong> The archive does not hold them and this server had none to keep.
-        Services stay off until you do.
-        <ul>
-          {reenter.map((item) => <li key={item}>{item}</li>)}
-        </ul>
-      </div>
-    )}
-    {missing.length > 0 && (
-      <div className="error-msg gap-below" role="alert">
-        <strong>This archive was made without some stored files.</strong> Records that use them now point to missing files.
-        Keep the old system and its backups until you have the files.
-        <ul>
-          {missing.map((warning) => <li key={warning}>{warning}</li>)}
-        </ul>
-      </div>
-    )}
-  </div>
+      <BusyButton type="submit" className="btn sm" busy={form.busy}>{form.busy ? 'Saving…' : 'Save Reminder'}</BusyButton>
+    </Form>
   );
 }

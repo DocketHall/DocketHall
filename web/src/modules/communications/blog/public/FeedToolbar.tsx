@@ -15,22 +15,20 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import SearchForm from '../../../../core/SearchForm.jsx';
 import FeedFilters, { type FeedFiltersProps } from './FeedFilters.jsx';
 import SubscribeForm from './SubscribeForm.jsx';
-import type { useSubscribe } from './useSubscribe.js';
 import { SEARCH_LENGTH } from '../../../../core/searchWords.js';
 
 interface FeedToolbarProps {
   q: string;
   setQ: (q: string) => void;
-  subscribe: ReturnType<typeof useSubscribe>;
   filters: FeedFiltersProps;
 }
 
-export default function FeedToolbar({ q, setQ, subscribe, filters }: FeedToolbarProps) {
-  const { subOpen, setSubOpen, ...subscribeForm } = subscribe;
+export default function FeedToolbar({ q, setQ, filters }: FeedToolbarProps) {
+  const [subOpen, setSubOpen] = useState(false);
   const rssUrl = filters.selectedCat
     ? `/api/blog/rss.xml?category=${encodeURIComponent(filters.selectedCat)}`
     : '/api/blog/rss.xml';
@@ -58,7 +56,8 @@ export default function FeedToolbar({ q, setQ, subscribe, filters }: FeedToolbar
           </button>
         </div>
       </div>
-      {subOpen && <SubscribeForm {...subscribeForm} />}
+      {/* It stays in the page while closed, so nothing typed is lost. */}
+      <div hidden={!subOpen}><SubscribeForm /></div>
 
       <FeedFilters {...filters} />
     </div>

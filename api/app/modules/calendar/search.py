@@ -15,9 +15,9 @@
 
 
 """What the calendar adds to the public search."""
-from ...rows import Conn
-from ...search_words import each_word
-from ...dates import in_words
+from ...db.rows import Conn
+from ...text.search_words import each_word
+from ...values.dates import in_words
 
 
 def search(conn: Conn, words: str) -> list[dict]:

@@ -17,32 +17,18 @@
 
 /* Which entries of the workspace menu are shown, for the Simple/Full setting and what was typed in the filter. */
 
-import type { ActiveNavMeta, Features, ModuleMenuData, Navigate, NavItem, OpenSubmenus, Setter } from '../componentTypes.js';
+import type { ActiveNavMeta, ModuleMenuData, NavItem } from '../componentTypes.js';
+import type { MenuAccess } from './menuAccess.js';
 import { ADVANCED_SECTIONS } from './constants.js';
 import { hasEveryWord } from '../searchWords.js';
 
-export interface ModuleMenuProps {
-  mod: ModuleMenuData;
-  hash: string;
-  activeSection: string;
-  navigate: Navigate;
-  badges: Record<string, number>;
-  features: Features;
+/** What decides which entries of a module are shown. */
+export interface MenuView {
   menuFilter: string;
   effectiveNavView: string;
   uiMode: string;
   activeNavMeta?: ActiveNavMeta | null;
   frontendMods: Record<string, { advancedSections?: string[] }>;
-  openSubmenus: OpenSubmenus;
-  setOpenSubmenus: Setter<OpenSubmenus>;
-}
-
-interface AdminAccess {
-  isAdmin?: boolean;
-  canManageSettings?: boolean;
-  canCheckPdfs?: boolean;
-  canVerifyAddresses?: boolean;
-  canManageBilling?: boolean;
 }
 
 export interface AdminGroupData {
@@ -51,17 +37,8 @@ export interface AdminGroupData {
   items: NavItem[];
 }
 
-export interface AdminMenuProps extends AdminAccess {
-  menuFilter: string;
-  uiMode: string;
-  activeSection: string;
-  openSubmenus: OpenSubmenus;
-  setOpenSubmenus: Setter<OpenSubmenus>;
-  navigate: Navigate;
-}
-
 /** The entries of a module that pass the Simple/Full setting and the menu filter. */
-export function shownItems(mod: ModuleMenuData, { menuFilter, effectiveNavView, uiMode, activeNavMeta, frontendMods }: ModuleMenuProps) {
+export function shownItems(mod: ModuleMenuData, { menuFilter, effectiveNavView, uiMode, activeNavMeta, frontendMods }: MenuView) {
   const q = menuFilter.trim().toLowerCase();
   const advanced = new Set(Object.values(frontendMods).flatMap(m => m.advancedSections || []));
   const modeItems = (effectiveNavView === 'staff' && uiMode === 'simple' && !q)
@@ -76,7 +53,7 @@ export function shownItems(mod: ModuleMenuData, { menuFilter, effectiveNavView, 
 /** The entries whose switch is on. */
 const present = (items: (NavItem | false | undefined)[]) => items.filter(Boolean) as NavItem[]; // Boolean drops the rest
 
-export function adminGroups({ isAdmin, canManageSettings, canCheckPdfs, canVerifyAddresses, canManageBilling }: AdminAccess): AdminGroupData[] {
+export function adminGroups({ isAdmin, canManageSettings, canCheckPdfs, canVerifyAddresses, canManageBilling }: MenuAccess): AdminGroupData[] {
   const adminGroups = [
     {
       id: 'admin-site-access',
@@ -105,7 +82,7 @@ export function adminGroups({ isAdmin, canManageSettings, canCheckPdfs, canVerif
 }
 
 /** The entries of one administration group that pass the Simple/Full setting and the menu filter. */
-export function shownAdminItems(grp: AdminGroupData, { menuFilter, uiMode, activeSection }: Pick<AdminMenuProps, 'menuFilter' | 'uiMode' | 'activeSection'>) {
+export function shownAdminItems(grp: AdminGroupData, { menuFilter, uiMode, activeSection }: { menuFilter: string; uiMode: string; activeSection: string }) {
   const modeItems = (uiMode === 'simple' && !menuFilter.trim())
     ? grp.items.filter(it => !ADVANCED_SECTIONS.has(it.section) || it.section === activeSection)
     : grp.items;

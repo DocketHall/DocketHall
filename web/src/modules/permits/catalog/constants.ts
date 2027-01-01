@@ -15,6 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import type { CustomField } from '../detailTypes.js';
+
 export const PERMIT_ADMIN_TABS = ['catalog', 'portal', 'notifications'];
 
 export const STANDARD_TIERED_BRACKETS = [
@@ -65,7 +67,7 @@ export const PERMIT_NOTIFICATION_EVENTS = [
   },
 ];
 
-export const VARIANCE_TEMPLATE_FIELDS = [
+export const VARIANCE_TEMPLATE_FIELDS: CustomField[] = [
   { key: 'legal_description', section: 'E. Legal Description', label: 'Legal Description of Property', type: 'textarea', required: false, help_text: 'Lot, Block, Subdivision, or metes & bounds from deed/survey.' },
   { key: 'city_code_sections', section: 'G. Applicable City Code Sections', label: 'City Code sections from which variance is requested', type: 'text', required: true, help_text: 'List the specific zoning or city code section numbers.' },
   { key: 'variance_request_details', section: 'H. Variance Request', label: 'State how you wish to vary from the City Code', type: 'textarea', required: true, help_text: 'Describe exact dimensions, setbacks, height, or impervious surface relief requested.' },

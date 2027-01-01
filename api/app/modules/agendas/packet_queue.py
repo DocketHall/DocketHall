@@ -24,11 +24,11 @@ from collections.abc import Callable
 from datetime import timedelta
 import logging
 
-from fastapi import HTTPException
 
 from ...db import pool
-from ...render_limits import RenderFailed
-from ...rows import Conn, Row
+from ...processes.render_limits import RenderFailed
+from ...db.rows import Conn, Row
+from ...refusals import Refusal
 
 logger = logging.getLogger(__name__)
 
@@ -71,7 +71,7 @@ def make_waiting(make: Callable[[int], None], should_stop: Callable[[], bool] = 
         try:
             make(agenda_id)
         except Exception as exc:
-            busy = isinstance(exc, HTTPException) and exc.status_code == 503 and not isinstance(exc.__cause__, RenderFailed)
+            busy = isinstance(exc, Refusal) and exc.status_code == 503 and not isinstance(exc.__cause__, RenderFailed)
             if not busy:
                 logger.warning("The PDFs of agenda %s failed, attempt %s", agenda_id, attempts, exc_info=True)
             # No wait after the last try, so that staff are told now.

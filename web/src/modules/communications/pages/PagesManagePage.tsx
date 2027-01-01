@@ -15,150 +15,35 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useRef, useState, type FormEvent } from 'react';
-import { useAssistantChanges } from '../../../core/assistantChanges.js';
+import React, { useState } from 'react';
 import LoadError from '../../../core/LoadError.jsx';
 import TabList from '../../../core/TabList.jsx';
 import { api } from '../../../core/api.js';
-import { changedFields, formPayload } from '../../../core/formFields.js';
-import { scrollBehavior } from '../../../core/a11y.js';
+import { listOf, refresh, together } from '../../../core/loaded.js';
+import { useApi } from '../../../core/useApi.js';
 import { useToast } from '../../../core/toast.jsx';
-import { useUrlTab } from '../../../core/useUrlTab.js';
-import { useEditAddress } from '../../../core/useEditAddress.js';
+import { useTab } from '../../../core/address.js';
 
 const PAGES_TABS = ['pages', 'links'];
 import BusyButton from '../../../core/BusyButton.jsx';
 import { useKeepFocus } from '../../../core/useKeepFocus.js';
-import { useViewFocus } from '../../../core/useViewFocus.js';
 import { usePageTitle } from '../../../core/pageTitle.js';
 import InfoPagesTab from './InfoPagesTab.jsx';
 import QuickLinksTab from './QuickLinksTab.jsx';
-import type { CityPage, QuickLink } from '../types.js';
 import { counted } from '../../../core/words.js';
+import type { QuickLinkOut, SeededPagesOut, StaffPageOut } from '../../../core/apiTypes/index.js';
 
-/** A record as its form holds it: the order is text while it is typed. */
-type Draft<T> = Omit<T, 'id' | 'slug' | 'sort_order'> & { sort_order: number | string };
-export type PageDraft = Draft<CityPage>;
-export type LinkDraft = Draft<QuickLink>;
-
-const EMPTY_PAGE: PageDraft = {
-  title: '',
-  category: 'City Services',
-  summary: '',
-  body: '',
-  sort_order: 0,
-  is_public: true,
-};
-
-const EMPTY_LINK: LinkDraft = {
-  label: '',
-  description: '',
-  url: '',
-  sort_order: 0,
-  is_public: true,
-};
-
-export default function PagesManagePage({ initialTab = '' }: { initialTab?: string }) {
+export default function PagesManagePage() {
   const keepRef = useKeepFocus();
-  const [tab, setTab] = useUrlTab('pages-manage', PAGES_TABS, 'pages', initialTab);
-  const [pages, setPages] = useState<CityPage[]>([]);
-  const [links, setLinks] = useState<QuickLink[]>([]);
-
-  const [pageForm, setPageForm] = useState<PageDraft>({ ...EMPTY_PAGE });
-  const [editPageId, setEditPageId] = useState<number | null>(null);
-  const pageHeadingRef = useViewFocus(editPageId);
-  const [pageError, setPageError] = useState<unknown>(null);
-  useEffect(() => { setPageError(null); }, [editPageId]);
-
-  const [linkForm, setLinkForm] = useState<LinkDraft>({ ...EMPTY_LINK });
-  const [editLinkId, setEditLinkId] = useState<number | null>(null);
-  const linkHeadingRef = useViewFocus(editLinkId);
-  const [linkError, setLinkError] = useState<unknown>(null);
-  useEffect(() => { setLinkError(null); }, [editLinkId]);
+  const [tab, setTab] = useTab('pages-manage', PAGES_TABS);
+  const loadedPages = useApi<StaffPageOut[]>('/api/pages', { fallback: 'Pages could not be loaded' });
+  const loadedLinks = useApi<QuickLinkOut[]>('/api/pages/quick-links', { fallback: 'Pages could not be loaded' });
+  const { error: loadError, reload } = together(loadedPages, loadedLinks);
+  const pages = listOf(loadedPages.data);
+  const links = listOf(loadedLinks.data);
 
   const [busy, setBusy] = useState(false);
-  const [loadError, setLoadError] = useState('');
-  // The records as they were opened, so that saving sends only what was changed.
-  const openedRef = useRef<{ page: CityPage | null; link: QuickLink | null }>({ page: null, link: null });
   const showToast = useToast();
-
-  const loadAll = useCallback(async () => {
-    const [pRows, lRows] = await Promise.all([
-      api('/api/pages'),
-      api('/api/pages/quick-links'),
-    ]);
-    setPages(Array.isArray(pRows) ? pRows : []);
-    setLinks(Array.isArray(lRows) ? lRows : []);
-    setLoadError('');
-  }, []);
-
-  const retryLoad = useCallback(() => {
-    loadAll().catch((e) => setLoadError(e.message || 'Pages could not be loaded'));
-  }, [loadAll]);
-
-  useEffect(() => { retryLoad(); }, [retryLoad]);
-
-  useAssistantChanges(loadAll);
-
-  const openPage = (row: CityPage) => { openedRef.current.page = row; setEditPageId(row.id); setPageForm({ ...row }); window.scrollTo?.({ top: 0, behavior: scrollBehavior() }); };
-  useEditAddress('page', {
-    rows: pages, editingId: editPageId, open: openPage,
-    close: () => { setEditPageId(null); setPageForm({ ...EMPTY_PAGE }); },
-  });
-  const openLink = (row: QuickLink) => { openedRef.current.link = row; setEditLinkId(row.id); setLinkForm({ ...row }); };
-  useEditAddress('link', {
-    rows: links, editingId: editLinkId, open: openLink,
-    close: () => { setEditLinkId(null); setLinkForm({ ...EMPTY_LINK }); },
-  });
-
-  const savePage = async (e: FormEvent) => {
-    e.preventDefault();
-    setPageError(null);
-    setBusy(true);
-    try {
-      const payload = formPayload(EMPTY_PAGE, pageForm);
-      payload.category = payload.category || 'City Services';
-      if (editPageId) {
-        const opened = openedRef.current.page!; // kept when it was opened
-        await api(`/api/pages/${editPageId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, formPayload(EMPTY_PAGE, opened))), opened });
-        showToast('Page updated', 'ok');
-      } else {
-        await api('/api/pages', { method: 'POST', body: JSON.stringify(payload) });
-        showToast('Page created', 'ok');
-      }
-      setEditPageId(null);
-      setPageForm({ ...EMPTY_PAGE });
-      await loadAll();
-    } catch (err) {
-      setPageError(err);
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const saveLink = async (e: FormEvent) => {
-    e.preventDefault();
-    setLinkError(null);
-    setBusy(true);
-    try {
-      const payload = formPayload(EMPTY_LINK, linkForm);
-      if (editLinkId) {
-        const opened = openedRef.current.link!; // kept when it was opened
-        await api(`/api/pages/quick-links/${editLinkId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, formPayload(EMPTY_LINK, opened))), opened });
-        showToast('Quick link updated', 'ok');
-      } else {
-        await api('/api/pages/quick-links', { method: 'POST', body: JSON.stringify(payload) });
-        showToast('Quick link added', 'ok');
-      }
-      setEditLinkId(null);
-      setLinkForm({ ...EMPTY_LINK });
-      await loadAll();
-    } catch (err) {
-      setLinkError(err);
-    } finally {
-      setBusy(false);
-    }
-  };
 
   // Keyed by tab, which the address decides.
   usePageTitle(({ pages: 'Info Pages', links: 'Quick Links' } as Record<string, string>)[tab]);
@@ -175,14 +60,14 @@ export default function PagesManagePage({ initialTab = '' }: { initialTab?: stri
             onClick={async () => {
               setBusy(true);
               try {
-                const res = await api('/api/pages/seed-legal-templates', { method: 'POST' });
+                const res = await api<SeededPagesOut>('/api/pages/seed-legal-templates', { method: 'POST' });
                 showToast(
                   res.created?.length
                     ? `Created ${counted(res.created.length, 'hidden draft page')}. Review each one, then publish it.`
                     : 'All legal & accessibility pages already exist',
                   'ok',
                 );
-                await loadAll();
+                await refresh('/api/pages');
               } catch (err) {
                 showToast((err as Error /* api() throws nothing else */).message, 'error');
               } finally {
@@ -197,7 +82,7 @@ export default function PagesManagePage({ initialTab = '' }: { initialTab?: stri
       </div>
 
       {loadError && (
-        <LoadError what="Pages and links" message={loadError} onRetry={retryLoad} />
+        <LoadError what="Pages and links" message={loadError} onRetry={reload} />
       )}
 
       <TabList
@@ -210,39 +95,9 @@ export default function PagesManagePage({ initialTab = '' }: { initialTab?: stri
         ]}
       />
 
-      {tab === 'pages' && (
-        <InfoPagesTab
-          editPageId={editPageId}
-          pages={pages}
-          pageHeadingRef={pageHeadingRef}
-          savePage={savePage}
-          pageError={pageError}
-          pageForm={pageForm}
-          setPageForm={setPageForm}
-          busy={busy}
-          setEditPageId={setEditPageId}
-          EMPTY_PAGE={EMPTY_PAGE}
-          openPage={openPage}
-          loadAll={loadAll}
-        />
-      )}
+      {tab === 'pages' && <InfoPagesTab pages={pages} />}
 
-      {tab === 'links' && (
-        <QuickLinksTab
-          editLinkId={editLinkId}
-          links={links}
-          linkHeadingRef={linkHeadingRef}
-          saveLink={saveLink}
-          linkError={linkError}
-          linkForm={linkForm}
-          setLinkForm={setLinkForm}
-          busy={busy}
-          setEditLinkId={setEditLinkId}
-          EMPTY_LINK={EMPTY_LINK}
-          openLink={openLink}
-          loadAll={loadAll}
-        />
-      )}
+      {tab === 'links' && <QuickLinksTab links={links} />}
     </section>
   );
 }

@@ -15,52 +15,42 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useState } from 'react';
-import { publicFetch } from '../../../../core/publicFetch.js';
+import { useMemo } from 'react';
+import { useSettled } from '../../../../core/loaded.js';
+import { usePublicApi, usePublicFeed } from '../../../../core/usePublicApi.js';
 import { useResultAnnouncement, countFound } from '../../../../public/useResultAnnouncement.js';
-import { usePagedList } from '../../../../core/usePagedList.js';
 
 import type { Notice } from '../../types.js';
+import type { PublicCompanionsOut, PublicNoticeOut } from '../../../../core/apiTypes/index.js';
 
-const NOTICES_PAGE_SIZE = 100;
-
-/** The accessible versions of notices' attachments, by where each stands. */
-interface Companions {
-  items?: { source_id: number | string; web_only?: boolean }[];
-  updating?: { source_id: number | string }[];
-  archived?: { source_id: number | string; url: string }[];
-}
+/** The server sends pages of 100. */
+const PAGES = { rowsOf: (rows: PublicNoticeOut[]) => rows, moreAfter: (rows: PublicNoticeOut[]) => rows.length >= 100 };
 
 /** Published notices for the category and search, and which of them have an accessible version. */
 export function useNoticeList({ cat, q }: { cat: string; q: string }) {
-  const [companionIds, setCompanionIds] = useState(() => new Set<number>());
-  const [webOnlyIds, setWebOnlyIds] = useState(() => new Set<number>());
-  const [updatingIds, setUpdatingIds] = useState(() => new Set<number>());
-  const [archivedEntries, setArchivedEntries] = useState(() => new Map<number, string>());
+  const search = useSettled(q.trim(), 150);
 
-  const loadPage = useCallback(async (offset: number) => {
-    const params = new URLSearchParams();
-    if (cat) params.set('category', cat);
-    if (q.trim()) params.set('q', q.trim());
-    if (offset) params.set('offset', String(offset));
-    const qs = params.toString();
-    const rows = await publicFetch(`/api/notices/public${qs ? `?${qs}` : ''}`, { fallback: 'Notices could not be loaded.' });
-    return Array.isArray(rows) ? rows : [];
-  }, [cat, q]);
-  const list = usePagedList(loadPage, { pageSize: NOTICES_PAGE_SIZE, delay: q ? 150 : 0 });
+  const params = new URLSearchParams();
+  if (cat) params.set('category', cat);
+  if (search) params.set('q', search);
+  const pages = usePublicFeed<PublicNoticeOut[], PublicNoticeOut>(
+    `/api/notices/public${params.size ? `?${params}` : ''}`, PAGES, { keep: true, fallback: 'Notices could not be loaded.' },
+  );
+  const list = { ...pages, loading: pages.asking || search !== q.trim(), error: pages.error || pages.moreError };
   const items: Notice[] = list.items;
   useResultAnnouncement(`${cat}|${q}`, list.loading ? null : countFound(items.length, 'notice'));
 
-  useEffect(() => {
-    publicFetch('/api/pdf/public/companions?source_type=notice')
-      .then((d: Companions) => {
-        setCompanionIds(new Set((d.items || []).map((c) => Number(c.source_id))));
-        setWebOnlyIds(new Set((d.items || []).filter((c) => c.web_only).map((c) => Number(c.source_id))));
-        setUpdatingIds(new Set((d.updating || []).map((c) => Number(c.source_id))));
-        setArchivedEntries(new Map((d.archived || []).map((c) => [Number(c.source_id), c.url])));
-      })
-      .catch(() => setCompanionIds(new Set<number>()));
-  }, []);
+  // Without this answer the notices are shown all the same, only without their other versions.
+  const { data: versions } = usePublicApi<PublicCompanionsOut>('/api/pdf/public/companions?source_type=notice');
+  const companions = useMemo(() => {
+    const idsOf = (rows?: { source_id: number | string }[]) => new Set((rows || []).map((c) => Number(c.source_id)));
+    return {
+      companionIds: idsOf(versions?.items),
+      webOnlyIds: idsOf(versions?.items.filter((c) => c.web_only)),
+      updatingIds: idsOf(versions?.updating),
+      archivedEntries: new Map((versions?.archived || []).map((c) => [Number(c.source_id), c.url])),
+    };
+  }, [versions]);
 
-  return { list, items, companionIds, webOnlyIds, updatingIds, archivedEntries };
+  return { list, items, ...companions };
 }

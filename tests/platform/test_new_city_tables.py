@@ -19,7 +19,8 @@ from contextlib import contextmanager
 
 import pytest
 
-from app import new_city, registry
+from app import registry
+from app.setup import new_city
 from app.db import pool
 from tests.support.catalog import differences, read_catalog
 

@@ -16,13 +16,13 @@
 """What a case looks like to staff, to the person who filed it and to the public (MN Stat. 13.44)."""
 from __future__ import annotations
 
-from fastapi import HTTPException
 
-from ...stand_ins import person, same_person
+from ...refusals import NotFound
+from ...text.stand_ins import person, same_person
 from ...auth.roles import has_permission
 from ...auth.sessions import in_person
-from ...money import format_cents
-from ...rows import Conn, Row
+from ...values.money import format_cents
+from ...db.rows import Conn, Row
 from . import queries
 from .city_code import linked_section
 from .work_order_queries import orders_from_cases
@@ -360,7 +360,7 @@ def load_staff_case(conn: Conn, complaint_id: int, user: dict, row: Row | None =
     if row is None:
         row = queries.case_row(conn, complaint_id)
     if not row:
-        raise HTTPException(status_code=404, detail="Complaint not found")
+        raise NotFound("Complaint not found")
     username = row["complainant_username"] or ""
     out = serialize_private(
         row,

@@ -15,16 +15,17 @@
 
 """The assistant's own tables, and the settings it keeps with the outside services."""
 
-from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 
-from ..crypto import encrypt_secret
+from ..audit import record_audit
+from ..credentials.crypto import encrypt_secret
 from ..db import pool
-from ..integration_queries import delete_provider, forget_provider_key, lock_providers, save_provider, saved_key
-from ..locks import AdvisoryLock
-from ..rows import Conn
-from ..saved_secrets import ask_to_replace_secrets
-from ..writes import NOW
+from ..integrations.queries import delete_provider, forget_provider_key, lock_providers, save_provider, saved_key
+from ..db.locks import AdvisoryLock
+from ..db.rows import Conn
+from ..credentials.saved_secrets import ask_to_replace_secrets
+from ..refusals import Conflict
+from ..saving.writes import NOW
 from .providers import DEFAULT_MUSE_MODEL
 
 
@@ -42,9 +43,8 @@ def use_confirmations(confirmed: list[tuple[int, str]]) -> None:
                 (jti, exp),
             ).fetchone()
             if not inserted:
-                raise HTTPException(
-                    status_code=409,
-                    detail="Confirmation token has already been used. Please re-run the AI command to confirm again.",
+                raise Conflict(
+                    "Confirmation token has already been used. Please re-run the AI command to confirm again.",
                 )
 
 
@@ -59,7 +59,7 @@ def _lock_settings(conn: Conn) -> None:
     lock_providers(conn, "gemini_ai", "meta_ai")
 
 
-def save_settings(gemini_key: str, meta_key: str, config: dict, username: str) -> None:
+def save_settings(gemini_key: str, meta_key: str, config: dict, username: str, summary: str) -> None:
     """Save the settings and the keys the city typed. A key set on the server is passed as empty, and is not stored."""
     checked = {"validated_at": NOW, "last_status": "ok", "updated_by": username}
     stored_meta_key = encrypt_secret(meta_key)
@@ -72,9 +72,10 @@ def save_settings(gemini_key: str, meta_key: str, config: dict, username: str) -
             save_provider(conn, "meta_ai", {
                 "enabled": True, "api_key": stored_meta_key, "config": Jsonb({"model": DEFAULT_MUSE_MODEL}), **checked,
             })
+        record_audit(username, "ai.configure", "ai_config", config["model"], summary, conn=conn)
 
 
-def remove_keys(*, gemini: bool, meta: bool) -> None:
+def remove_keys(username: str, *, gemini: bool, meta: bool) -> None:
     with pool.connection() as conn, conn.transaction():
         _lock_settings(conn)
         ask_to_replace_secrets(
@@ -86,3 +87,5 @@ def remove_keys(*, gemini: bool, meta: bool) -> None:
             delete_provider(conn, "meta_ai")
         if gemini:
             forget_provider_key(conn, "gemini_ai")
+        which = "all" if gemini and meta else "meta" if meta else "gemini"
+        record_audit(username, "ai.clear_config", "ai_config", which, f"Removed AI Assistant key ({which})", conn=conn)

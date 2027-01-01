@@ -19,6 +19,7 @@ import { useCallback } from 'react';
 import { api } from '../../core/api.js';
 import { counted } from '../../core/words.js';
 import { useToast } from '../../core/toast.jsx';
+import type { AgendaDetailOut } from '../../core/apiTypes/index.js';
 
 /** Says so when a meeting that was just saved takes a place that is rented then. The server sends the words. */
 export function useRentalWarning() {
@@ -33,7 +34,7 @@ export function useCloneAgenda(onNavigate: (hash: string) => void) {
   const showToast = useToast();
   const warnOfRental = useRentalWarning();
   return async (agendaId: number) => {
-    const copy = await api(`/api/agendas/${agendaId}/clone`, { method: 'POST' });
+    const copy = await api<AgendaDetailOut>(`/api/agendas/${agendaId}/clone`, { method: 'POST' });
     warnOfRental(copy);
     if (copy.files_left) showToast(`The items were copied without their files. ${counted(copy.files_left, 'file')} stayed with the original agenda.`, 'ok');
     onNavigate(`#agendas/${copy.id}`);

@@ -26,7 +26,7 @@ import UtilityBillingWorkspace from '../UtilityBillingWorkspace.jsx';
 
 const mockApi = vi.fn();
 const mockToast = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../../../core/toast.jsx', () => ({ useToast: () => mockToast }));
 vi.mock('../../../core/BillingManagePage.jsx', () => ({
   default: ({ pageTitle, hideTabs }) => (
@@ -37,7 +37,7 @@ vi.mock('../../../core/BillingManagePage.jsx', () => ({
 }));
 
 const serve = (routes) => serveApi(mockApi, routes, { fallback: [], anyQuery: true });
-const show = (ui) => render(<><ConfirmDialogHost />{ui}</>);
+const show = (ui, options) => render(<><ConfirmDialogHost />{ui}</>, options);
 
 beforeEach(() => {
   mockApi.mockReset();
@@ -48,7 +48,7 @@ describe('utility rates', () => {
   it('cannot be saved until the current rates have loaded', async () => {
     let fail = true;
     serve({ 'GET /api/utilities/settings': () => { if (fail) throw new Error('Server unavailable'); return { water_rate_per_unit: 4.25, late_fee_mode: 'both' }; } });
-    show(<UtilityBillingWorkspace initialTab="rates" />);
+    show(<UtilityBillingWorkspace />, { at: '/app/utilities-manage/rates' });
     expect(await screen.findByRole('alert')).toHaveTextContent('Server unavailable');
     expect(screen.getByRole('button', { name: /Save Rates/ })).toHaveAttribute('aria-disabled', 'true');
     fail = false;
@@ -60,7 +60,7 @@ describe('utility rates', () => {
 
   it('saves only the settings that changed', async () => {
     serve({ 'GET /api/utilities/settings': { water_rate_per_unit: 4.25, late_fee_mode: 'percent' }, 'PUT /api/utilities/settings': (o) => JSON.parse(o.body) });
-    show(<UtilityBillingWorkspace initialTab="rates" />);
+    show(<UtilityBillingWorkspace />, { at: '/app/utilities-manage/rates' });
     await screen.findByDisplayValue('4.25');
     fireEvent.change(screen.getByLabelText('Late Fee Calculation Mode'), { target: { value: 'both' } });
     fireEvent.change(screen.getByLabelText('Flat Late Fee ($)'), { target: { value: '20' } });
@@ -71,13 +71,51 @@ describe('utility rates', () => {
   });
 });
 
+describe('what was typed', () => {
+  it('stays with the rates and their charges when they are refused', async () => {
+    serve({ 'GET /api/utilities/settings': { water_rate_per_unit: 4.25, fixed_charges: [{ label: 'Trash', amount: 5 }] }, 'PUT /api/utilities/settings': () => { throw new Error('Try later'); } });
+    show(<UtilityBillingWorkspace />, { at: '/app/utilities-manage/rates' });
+    await screen.findByDisplayValue('4.25');
+    fireEvent.click(screen.getByRole('button', { name: '+ Add Charge' }));
+    fireEvent.change(screen.getAllByLabelText(/^Charge Description/)[1], { target: { value: 'State' } });
+    fireEvent.change(screen.getAllByLabelText('Amount')[1], { target: { value: '1.5' } });
+    fireEvent.click(screen.getByRole('button', { name: /Save Rates/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Try later');
+    expect(screen.getAllByLabelText(/^Charge Description/)[1]).toHaveValue('State');
+    expect(sentBodies(mockApi, 'PUT', '/api/utilities/settings')).toEqual([{ fixed_charges: [{ label: 'Trash', amount: 5 }, { label: 'State', amount: 1.5 }] }]);
+  });
+
+  it('stays with a payment when it is refused, and the next payment starts with the same method', async () => {
+    const bill = (id) => ({ id, reference_number: `UTIL-${id}`, account_number: 'A', amount_due: '$10.00', balance_due: '$10.00', payment_status: 'unpaid' });
+    let refuse = true;
+    serve({
+      'GET /api/payments/bills': [bill(3), bill(4)],
+      'POST /api/payments/bills/3/record-payment': () => { if (refuse) throw new Error('Try later'); return bill(3); },
+    });
+    show(<UtilityBillingWorkspace />, { at: '/app/utilities-manage/batch' });
+    fireEvent.click(await screen.findByRole('button', { name: 'Record Payment for bill UTIL-3' }));
+    fireEvent.change(screen.getByLabelText('Method'), { target: { value: 'cash' } });
+    fireEvent.change(screen.getByLabelText('Check / Reference #'), { target: { value: 'R1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm Payment' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Try later');
+    expect(screen.getByLabelText('Check / Reference #')).toHaveValue('R1');
+    refuse = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm Payment' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Confirm Payment' })).toBeNull());
+    expect(sentBodies(mockApi, 'POST', '/api/payments/bills/3/record-payment')[1]).toEqual({ payment_amount: '10.00', payment_method: 'cash', payment_ref: 'R1' });
+    fireEvent.click(screen.getByRole('button', { name: 'Record Payment for bill UTIL-4' }));
+    expect(screen.getByLabelText('Method')).toHaveValue('cash');
+    expect(screen.getByLabelText('Check / Reference #')).toHaveValue('');
+  });
+});
+
 describe('a charge of $0', () => {
   it('is marked as correct for each set of rates', async () => {
     serve({
       'GET /api/utilities/settings': { water_rate_per_unit: 4, outside_rates: { water_rate_per_unit: 9 } },
       'PUT /api/utilities/settings': (o) => JSON.parse(o.body),
     });
-    show(<UtilityBillingWorkspace initialTab="rates" />);
+    show(<UtilityBillingWorkspace />, { at: '/app/utilities-manage/rates' });
     await screen.findByDisplayValue('9');
     const [inside, outside] = screen.getAllByLabelText('A $0 sewer charge is correct');
     fireEvent.click(inside);
@@ -97,7 +135,7 @@ describe('rates outside the city', () => {
 
   it('are a second set, saved whole', async () => {
     serve({ 'GET /api/utilities/settings': SETTINGS, 'PUT /api/utilities/settings': (o) => ({ ...SETTINGS, ...JSON.parse(o.body) }) });
-    show(<UtilityBillingWorkspace initialTab="rates" />);
+    show(<UtilityBillingWorkspace />, { at: '/app/utilities-manage/rates' });
     await screen.findByDisplayValue('4');
     expect(screen.getByText(/cannot be billed from meter readings/)).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '+ Enter Outside Rates' }));
@@ -122,7 +160,7 @@ describe('rates outside the city', () => {
         throw new ApiError('refused', 422, [{ loc: ['body', 'outside_rates', 'water_min_charge'], msg: 'Too small' }]);
       },
     });
-    show(<UtilityBillingWorkspace initialTab="rates" />);
+    show(<UtilityBillingWorkspace />, { at: '/app/utilities-manage/rates' });
     await screen.findByDisplayValue('9');
     fireEvent.change(outside().getByLabelText('Water Minimum Charge ($)'), { target: { value: '-1' } });
     fireEvent.submit(screen.getByRole('button', { name: /Save Rates/ }).closest('form'));
@@ -132,7 +170,7 @@ describe('rates outside the city', () => {
 
   it('can be removed', async () => {
     serve({ 'GET /api/utilities/settings': { ...SETTINGS, outside_rates: { water_rate_per_unit: 9 } }, 'PUT /api/utilities/settings': SETTINGS });
-    show(<UtilityBillingWorkspace initialTab="rates" />);
+    show(<UtilityBillingWorkspace />, { at: '/app/utilities-manage/rates' });
     fireEvent.click(await screen.findByRole('button', { name: 'Remove Outside Rates' }));
     fireEvent.click(screen.getByRole('button', { name: /Save Rates/ }));
     await waitFor(() => expect(sentBodies(mockApi, 'PUT', '/api/utilities/settings')).toEqual([{ outside_rates: null }]));
@@ -150,7 +188,7 @@ describe('emails about new statements', () => {
       'POST /api/utilities/import-csv': { batch_id: 'B2', created_count: 3, pdf_url: '/x.pdf', errors: [] },
       'POST /api/utilities/batches/B2/email': () => { waiting = 0; return { emailed: 2 }; },
     });
-    show(<UtilityBillingWorkspace initialTab="batch" />);
+    show(<UtilityBillingWorkspace />, { at: '/app/utilities-manage/batch' });
     expect(await screen.findByText('2 not sent yet')).toBeInTheDocument();
     const input = screen.getByLabelText('Meter readings CSV file');
     fireEvent.change(input, { target: { files: [new File(['x'], 'u.csv', { type: 'text/csv' })] } });
@@ -170,7 +208,7 @@ describe('emails about new statements', () => {
       'GET /api/utilities/batches': [batch, { ...batch, batch_id: 'B1', held_count: 0 }],
       'POST /api/utilities/batches/B2/email': () => { throw new ApiError('Outgoing email is not set up', 409); },
     });
-    show(<UtilityBillingWorkspace initialTab="batch" />);
+    show(<UtilityBillingWorkspace />, { at: '/app/utilities-manage/batch' });
     fireEvent.click(await findRowAction('Email Residents for batch B2'));
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Outgoing email is not set up', 'error'));
     expect(() => rowAction('Email Residents for batch B1')).toThrow();
@@ -182,7 +220,7 @@ describe('emails about new statements', () => {
       'GET /api/payments/bills': [bill, { ...bill, id: 4, reference_number: 'UTIL-4', notice_held: false }],
       'POST /api/utilities/bills/3/email': { emailed: 1 },
     });
-    show(<UtilityBillingWorkspace initialTab="batch" />);
+    show(<UtilityBillingWorkspace />, { at: '/app/utilities-manage/batch' });
     fireEvent.click(await findRowAction('Email Resident for bill UTIL-3'));
     await waitFor(() => expect(posts()).toEqual(['/api/utilities/bills/3/email']));
     expect(() => rowAction('Email Resident for bill UTIL-4')).toThrow();
@@ -198,7 +236,7 @@ describe('utility batches', () => {
       'GET /api/utilities/batches': [batch],
       'POST /api/utilities/batches/B1/mail': () => queue.shift(),
     });
-    show(<UtilityBillingWorkspace initialTab="batch" />);
+    show(<UtilityBillingWorkspace />, { at: '/app/utilities-manage/batch' });
     fireEvent.click(await screen.findByRole('button', { name: 'Send via Mail Service for batch B1' }));
     await waitFor(() => expect(mockToast).toHaveBeenCalled());
     return queue;
@@ -220,7 +258,7 @@ describe('utility batches', () => {
       'GET /api/utilities/batches': [batch],
       'POST /api/utilities/batches/B1/mail': () => queue.shift() || new Promise((resolve) => { finish = resolve; }),
     });
-    show(<UtilityBillingWorkspace initialTab="batch" />);
+    show(<UtilityBillingWorkspace />, { at: '/app/utilities-manage/batch' });
     fireEvent.click(await screen.findByRole('button', { name: 'Send via Mail Service for batch B1' }));
     const progress = 'Mailing batch B1: 200 sent, 250 to go…';
     expect(await screen.findByText(progress, { selector: 'p' })).not.toHaveAttribute('role');
@@ -242,7 +280,7 @@ describe('utility batches', () => {
     ['in_transit', 'In Transit', 'info'], ['delivered', 'Delivered', 'ok'], ['returned', 'Returned', 'danger'],
   ])('says in words that a mailed bill is %s', async (mail_status, words, tone) => {
     serve({ 'GET /api/payments/bills': [{ id: 3, reference_number: 'UTIL-3', amount_due: '$5.00', payment_status: 'unpaid', mail_status }] });
-    show(<UtilityBillingWorkspace initialTab="batch" />);
+    show(<UtilityBillingWorkspace />, { at: '/app/utilities-manage/batch' });
     expect(await screen.findByText(words)).toHaveClass(tone);
   });
 
@@ -253,7 +291,7 @@ describe('utility batches', () => {
         { id: 5, reference_number: 'UTIL-5', account_number: 'A', amount_due: '$0.00', amount_paid: '$0.00', balance_due: '$0.00', payment_status: 'paid' }],
       'POST /api/utilities/import-csv': { batch_id: 'B2', created_count: 1, errors: [{ row: 4, account_number: 'A-9', error: 'Invalid due_date' }] },
     });
-    show(<UtilityBillingWorkspace initialTab="batch" />);
+    show(<UtilityBillingWorkspace />, { at: '/app/utilities-manage/batch' });
     const record = await screen.findByRole('button', { name: 'Record Payment for bill UTIL-3' });
     record.focus();
     fireEvent.click(record);
@@ -298,7 +336,7 @@ describe('sub-views and city rules', () => {
       return {};
     });
 
-    const { container } = render(<UtilityBillingWorkspace initialTab="rates" />);
+    const { container } = render(<UtilityBillingWorkspace />, { at: '/app/utilities-manage/rates' });
     expect(container.querySelector('.tabs')).toBeNull();
 
     expect(await screen.findByDisplayValue('Oakridge Water')).toBeInTheDocument();

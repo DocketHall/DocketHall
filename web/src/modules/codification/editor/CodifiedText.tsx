@@ -16,12 +16,14 @@
  */
 
 
-import React from 'react';
+import React, { useRef, useState } from 'react';
+import { useWatch } from 'react-hook-form';
 import BusyButton from '../../../core/BusyButton.jsx';
 import { StructuredCodeBody } from '../codeHelpers.jsx';
-import type { Ref } from 'react';
+import ImageDialog from './ImageDialog.jsx';
+import type { ShowToast } from '../../../core/toast.jsx';
 import type { TreeSection } from '../types.js';
-import type { SectionForm } from './useSectionFields.js';
+import type { SectionForm } from './sectionValues.js';
 
 interface TextToolsProps {
   previewMode: boolean;
@@ -80,16 +82,46 @@ function TextTools({ previewMode, setPreviewMode, busy, body, onInsertImage, onR
   );
 }
 
+/** Where a picture goes: on lines of its own, in place of what is selected. */
+function withPicture(text: string, start: number, end: number, { url, alt, caption }: { url: string; alt: string; caption: string }) {
+  // No filler: an empty description is reported to staff by the accessibility check.
+  const cleanAlt = alt.replace(/[[\]]/g, '').trim();
+  const captionLine = caption.trim() ? `\n*${caption.trim()}*` : '';
+  const before = start > 0 && text[start - 1] !== '\n' ? '\n\n' : (start > 1 && text[start - 2] !== '\n' ? '\n' : '');
+  const picture = `${before}![${cleanAlt}](${url})${captionLine}\n\n`;
+  return { text: `${text.slice(0, start)}${picture}${text.slice(end)}`, cursor: start + picture.length };
+}
+
 /** The section's text: the editor or the formatted preview, with the tools above it. */
-interface CodifiedTextProps extends Omit<TextToolsProps, 'body'> {
+interface CodifiedTextProps {
   section: TreeSection;
   allSectionsMap?: Map<string, TreeSection>;
   form: SectionForm;
-  taRef: Ref<HTMLTextAreaElement>;
+  busy: boolean;
+  onReformat: () => void;
+  onSplit: () => void;
+  showToast: ShowToast;
 }
 
-export default function CodifiedText({ section, allSectionsMap, form, busy, previewMode, setPreviewMode, taRef, onInsertImage, onReformat, onSplit }: CodifiedTextProps) {
-  const { body, setBody } = form;
+export default function CodifiedText({ section, allSectionsMap, form, busy, onReformat, onSplit, showToast }: CodifiedTextProps) {
+  const [previewMode, setPreviewMode] = useState(false);
+  const [addingPicture, setAddingPicture] = useState(false);
+  const textRef = useRef<HTMLTextAreaElement>(null);
+  const body = useWatch({ control: form.control, name: 'body' });
+  const { ref, ...field } = form.register('body');
+
+  const insertPicture = (url: string, alt: string, caption: string) => {
+    const el = textRef.current;
+    const src = form.getValues('body');
+    const { text, cursor } = withPicture(src, el?.selectionStart ?? src.length, el?.selectionEnd ?? src.length, { url, alt, caption });
+    form.set('body', text);
+    setAddingPicture(false);
+    requestAnimationFrame(() => {
+      textRef.current?.focus();
+      textRef.current?.setSelectionRange(cursor, cursor);
+    });
+  };
+
   return (
     <div className="field gap-below">
       <div className="between gap-below-sm">
@@ -99,7 +131,7 @@ export default function CodifiedText({ section, allSectionsMap, form, busy, prev
           setPreviewMode={setPreviewMode}
           busy={busy}
           body={body}
-          onInsertImage={onInsertImage}
+          onInsertImage={() => { setPreviewMode(false); setAddingPicture(true); }}
           onReformat={onReformat}
           onSplit={onSplit}
         />
@@ -120,13 +152,13 @@ export default function CodifiedText({ section, allSectionsMap, form, busy, prev
       ) : (
         <textarea
           id="sectioneditor-codified-text"
-          ref={taRef}
           rows={12}
           placeholder="Enter full codified ordinance text here..."
-          name="body" value={body}
-          onChange={(e) => setBody(e.target.value)}
+          {...field}
+          ref={(el) => { ref(el); textRef.current = el; }}
         />
       )}
+      {addingPicture && <ImageDialog sectionId={section.id} onInsert={insertPicture} onClose={() => setAddingPicture(false)} showToast={showToast} />}
     </div>
   );
 }

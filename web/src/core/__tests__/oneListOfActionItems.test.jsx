@@ -21,10 +21,11 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { expectNumbersToMatchRows } from '../../test/filters.js';
 import ActionGavel from '../ActionGavel.jsx';
 import ActionItemsPage from '../ActionItemsPage.jsx';
+import { forgetOtherUsers } from '../session.js';
 import { ToastProvider } from '../toast.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../api.js', async (original) => ({ ...(await original()), api: (await import('../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const item = (key, severity = 'standard') => ({ key, title: `Item ${key}`, category: 'permits', badge: 'B', severity, route: '#x' });
 const me = { id: 1, username: 'clerk' };
@@ -94,11 +95,13 @@ it('keeps what it has when a refresh in the background fails', async () => {
 
 it('shows nothing of one person to the next', async () => {
   serve([item('a')]);
+  forgetOtherUsers(me);
   const { rerender } = render(<ToastProvider><ActionItemsPage me={me} /></ToastProvider>);
   await screen.findByText('Item a');
   mockApi.mockImplementation(() => new Promise(() => {}));
+  act(() => forgetOtherUsers({ id: 2 }));
   rerender(<ToastProvider><ActionItemsPage me={{ id: 2 }} /></ToastProvider>);
-  expect(screen.queryByText('Item a')).not.toBeInTheDocument();
+  await waitFor(() => expect(screen.queryByText('Item a')).not.toBeInTheDocument());
 });
 
 it('shows as many items as each filter says, with a search or without', async () => {

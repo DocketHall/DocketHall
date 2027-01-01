@@ -37,8 +37,8 @@ def test_every_gated_pattern_still_matches_a_route(api_app, module, feature, pat
         ("communications", "blog", "/api/blog/posts"),
         ("communications", "resources", "/api/directory/resources"),
         ("complaints", "work_orders", "/api/complaints/work-orders"),
-        ("licensing", "contractors", "/api/permits/contractors"),
-        ("licensing", "compliance_programs", "/api/permits/compliance-programs"),
+        ("permits", "contractors", "/api/permits/contractors"),
+        ("permits", "compliance_programs", "/api/permits/compliance-programs"),
         ("permits", "reports", "/api/permits/reports/summary"),
         ("records", "foia_requests", "/api/records/requests"),
     ],
@@ -84,7 +84,8 @@ def test_a_preset_states_every_switch_of_the_modules_it_turns_on(api_app, preset
 
 
 def test_a_new_city_starts_with_the_optional_programs_off(api_app):
-    from app import registry, startup
+    from app import registry
+    from app.setup import startup
 
     sql("DELETE FROM core_modules")
     startup.bootstrap_tenant_schema("default", "public")

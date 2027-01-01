@@ -25,7 +25,7 @@ export default function CsvLink({ href, className, children }: { href: string; c
 
   function download(e: MouseEvent) {
     e.preventDefault();
-    downloadSpreadsheet(href, showToast);
+    void downloadSpreadsheet(href, showToast);
   }
 
   return <a className={className} href={href} download onClick={download}>{children}</a>;

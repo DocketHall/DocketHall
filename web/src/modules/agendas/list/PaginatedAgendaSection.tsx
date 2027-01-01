@@ -18,6 +18,7 @@
 import React, { useState } from 'react';
 import DataTable from '../../../core/DataTable.jsx';
 import { api, formatTime, formatDateOnly } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import Pagination, { usePagination } from '../../../core/Pagination.jsx';
 import { holdFocus } from '../../../core/holdFocus.js';
 import ActionMenu from '../../../core/ActionMenu.jsx';
@@ -27,15 +28,15 @@ import Tag from '../../../core/Tag.jsx';
 import type { AgendaSummary } from '../types.js';
 import type { ShowToast } from '../../../core/toast.jsx';
 import { counted } from '../../../core/words.js';
+import type { AgendaDeletedOut } from '../../../core/apiTypes/index.js';
 
 interface PaginatedAgendaSectionProps {
   sec: { name: string; rows: AgendaSummary[] };
   onNavigate: (hash: string) => void;
-  onReloadAll: () => Promise<void>;
   showToast: ShowToast;
 }
 
-export default function PaginatedAgendaSection({ sec, onNavigate, onReloadAll, showToast }: PaginatedAgendaSectionProps) {
+export default function PaginatedAgendaSection({ sec, onNavigate, showToast }: PaginatedAgendaSectionProps) {
   const pg = usePagination(sec.rows, 25);
   const clone = useCloneAgenda(onNavigate);
   const [busy, setBusy] = useState(false);
@@ -104,13 +105,13 @@ export default function PaginatedAgendaSection({ sec, onNavigate, onReloadAll, s
                               disabled: busy,
                               onClick: () => runOnce(async () => {
                                 const restore = holdFocus();
-                                const res = await api(`/api/agendas/${a.id}`, { method: 'DELETE' });
+                                const res = await api<AgendaDeletedOut>(`/api/agendas/${a.id}`, { method: 'DELETE' });
                                 if (res?.moved_to_backlog > 0) {
                                   showToast(`Removed agenda; moved ${counted(res.moved_to_backlog, 'unique item')} to Backlog folder "${res.folder}"`, 'ok');
                                 } else {
                                   showToast('Agenda removed', 'ok');
                                 }
-                                await onReloadAll();
+                                await refresh('/api/agendas');
                                 restore();
                               }),
                             },

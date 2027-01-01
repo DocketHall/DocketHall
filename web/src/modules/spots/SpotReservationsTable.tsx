@@ -24,6 +24,7 @@ import { api } from '../../core/api.js';
 import type { RunAction, StaffSpotBooking, StaffSpotOrder, StaffSpotPeriod } from './types.js';
 import { formatCents } from '../../core/money.js';
 import { inWords } from '../../core/words.js';
+import type { SavedTagOut } from '../../core/apiTypes/index.js';
 
 const BASE = '/api/calendar/spots';
 
@@ -64,7 +65,7 @@ export default function SpotReservationsTable({ rows, loaded, period, busy, run,
                       saved={b.tag_number}
                       maxLength={128}
                       className="input-xs"
-                      onSave={(tag_number) => run(() => api(`${BASE}/bookings/${b.id}`, { method: 'PATCH', body: { tag_number } }), 'Number saved')}
+                      onSave={(tag_number) => run(() => api<SavedTagOut>(`${BASE}/bookings/${b.id}`, { method: 'PATCH', body: { tag_number } }), 'Number saved')}
                     />
                   </td>
                   <td>

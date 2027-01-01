@@ -15,14 +15,15 @@
 
 
 """What agendas add to the shared pages: search, transparency figures and the bell."""
-from ...dates import in_words
+from ...values.slugs import is_id
+from ...values.dates import in_words
 from ...auth.roles import has_permission
-from ...civic_time import CITY_TODAY_SQL
-from ...module_parts import LinkPreview
-from ...notification_items import ActionItem, Bell, table_exists
+from ...values.civic_time import CITY_TODAY_SQL
+from ...registry.module_parts import LinkPreview
+from ...registry.notification_items import ActionItem, Bell, table_exists
 from ...registry import is_feature_enabled
-from ...rows import Conn, returned_row
-from ...search_words import containing, each_word
+from ...db.rows import Conn, returned_row
+from ...text.search_words import containing, each_word
 from .finality import AGENDA_IS_FINALIZED, MINUTES_ARE_APPROVED
 from .notifications import (
     council_proposal_items,
@@ -111,7 +112,7 @@ def action_items(bell: Bell) -> list[ActionItem]:
 
 def preview_agenda(conn: Conn, key: str) -> LinkPreview | None:
     """A link to a finalized agenda."""
-    if not key.isdigit():
+    if not is_id(key):
         return None
     r = conn.execute(
         "SELECT a.title, a.body, a.meeting_date FROM agendas a "

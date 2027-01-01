@@ -22,8 +22,7 @@ import sys
 import threading
 from typing import Any
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
-from fastapi.concurrency import run_in_threadpool
+from fastapi import APIRouter, Depends, File, Form, UploadFile
 
 from .access import require_document_staff
 # The checks that other modules also use on their own; check_worker.py runs them.
@@ -38,10 +37,12 @@ from .check_worker import image_only_pages as image_only_pages
 from .check_worker import titles_disagree as titles_disagree
 from .limits import _PDF_CHECK_SEMAPHORE, _TENANT_CHECK_LIMITER
 from .verapdf import validate_pdf_with_verapdf
-from ..child_process import TooMuchOutput, run_limited
+from ..processes.child_process import TooMuchOutput, run_limited
+from ..refusals import Busy, Refusal, TooMany, Unprocessable
 from ..tenancy import get_current_tenant_slug
-from ..untrusted_text import storable
+from ..text.untrusted_text import storable
 from ..storage import PDF_TO_CHECK, read_upload
+from .answers import PdfUploadCheckOut, PdfUaValidationOut
 
 logger = logging.getLogger(__name__)
 
@@ -114,7 +115,7 @@ def _check_in_worker(kind: str, data: bytes, filename: str, note: str = "", expe
     document cannot hold up the server.
     """
     if not _WORKER_SLOTS.acquire(timeout=_CHECK_TIMEOUT_SECONDS):
-        raise HTTPException(status_code=503, detail="PDF compliance checker is busy. Please retry shortly.")
+        raise Busy("PDF compliance checker is busy. Please retry shortly.")
     try:
         proc = run_limited(
             [
@@ -129,7 +130,7 @@ def _check_in_worker(kind: str, data: bytes, filename: str, note: str = "", expe
         )
     except (subprocess.TimeoutExpired, TooMuchOutput) as exc:
         logger.warning("PDF check stopped: %s", type(exc).__name__)
-        raise HTTPException(status_code=422, detail=_CHECK_LIMIT_DETAIL) from exc
+        raise Unprocessable(_CHECK_LIMIT_DETAIL) from exc
     finally:
         _WORKER_SLOTS.release()
     try:
@@ -138,10 +139,10 @@ def _check_in_worker(kind: str, data: bytes, filename: str, note: str = "", expe
         result = None
     if not isinstance(result, dict):
         logger.warning("PDF check failed (exit %s): %s", proc.returncode, proc.stderr[-500:].decode("utf-8", "replace"))
-        raise HTTPException(status_code=422, detail=_CHECK_LIMIT_DETAIL)
+        raise Unprocessable(_CHECK_LIMIT_DETAIL)
     if "report" not in result:
         logger.warning("Unable to parse uploaded PDF: %s", result.get("unreadable"))
-        raise HTTPException(status_code=400, detail="Unable to parse PDF document")
+        raise Refusal("Unable to parse PDF document")
     return storable(result["report"])
 
 
@@ -150,7 +151,7 @@ def check_pdf_compliance(
 ) -> dict[str, Any]:
     """Run automatic accessibility checks. Passing them is not conformance: a person still has to review."""
     if not pdf_bytes or not pdf_bytes.lstrip()[:8].startswith(b"%PDF-"):
-        raise HTTPException(status_code=400, detail="File is not a valid PDF document")
+        raise Refusal("File is not a valid PDF document")
     return _check_in_worker("pdf", pdf_bytes, filename or "document.pdf", context_note, expected_title)
 
 
@@ -159,27 +160,27 @@ def check_office_compliance(raw: bytes, filename: str = "") -> dict[str, Any]:
     return _check_in_worker("office", raw, filename)
 
 
-@router.post("/check")
-async def check_uploaded_pdf(
+@router.post("/check", response_model=PdfUploadCheckOut, response_model_exclude_unset=True)
+def check_uploaded_pdf(
     file: UploadFile = File(...),
     _: dict = Depends(require_document_staff),
     expected_title: str = Form("", max_length=500),
 ):
     """Check a file. ``expected_title`` is the name of the record it is meant for, to notice a file that belongs to another."""
     # audit-exempt: stateless uploaded-PDF compliance check
-    data = await read_upload(file, PDF_TO_CHECK)
-    tenant_slug = get_current_tenant_slug() or "default"
+    data = read_upload(file, PDF_TO_CHECK)
+    tenant_slug = get_current_tenant_slug()
     if not _TENANT_CHECK_LIMITER.acquire(tenant_slug):
-        raise HTTPException(status_code=429, detail="Too many concurrent PDF compliance checks for this organization. Please retry shortly.")
+        raise TooMany("Too many concurrent PDF compliance checks for this organization. Please retry shortly.")
     try:
         if not _PDF_CHECK_SEMAPHORE.acquire(blocking=False):
-            raise HTTPException(status_code=429, detail="Too many concurrent PDF compliance checks. Please retry shortly.")
+            raise TooMany("Too many concurrent PDF compliance checks. Please retry shortly.")
         try:
             name = file.filename or "uploaded.pdf"
             if name.lower().endswith(tuple(OFFICE_EXTENSIONS)):
-                report = await run_in_threadpool(check_office_compliance, data, name)
+                report = check_office_compliance(data, name)
             else:
-                report = await run_in_threadpool(check_pdf_compliance, data, name, expected_title=expected_title)
+                report = check_pdf_compliance(data, name, expected_title=expected_title)
             return {**report, "problems": plain_problems(report)}
         finally:
             _PDF_CHECK_SEMAPHORE.release()
@@ -188,22 +189,22 @@ async def check_uploaded_pdf(
 
 
 
-@router.post("/verapdf")
-async def validate_uploaded_pdf_verapdf(
+@router.post("/verapdf", response_model=PdfUaValidationOut, response_model_exclude_unset=True)
+def validate_uploaded_pdf_verapdf(
     file: UploadFile = File(...),
     _: dict = Depends(require_document_staff),
 ):
     """Run deep PDF/UA-1 structural validation via veraPDF when installed."""
     # audit-exempt: stateless uploaded-PDF veraPDF validation
-    data = await read_upload(file, PDF_TO_CHECK)
-    tenant_slug = get_current_tenant_slug() or "default"
+    data = read_upload(file, PDF_TO_CHECK)
+    tenant_slug = get_current_tenant_slug()
     if not _TENANT_CHECK_LIMITER.acquire(tenant_slug):
-        raise HTTPException(status_code=429, detail="Too many concurrent PDF checks for this organization. Please retry shortly.")
+        raise TooMany("Too many concurrent PDF checks for this organization. Please retry shortly.")
     try:
         if not _PDF_CHECK_SEMAPHORE.acquire(blocking=False):
-            raise HTTPException(status_code=429, detail="Too many concurrent PDF checks. Please retry shortly.")
+            raise TooMany("Too many concurrent PDF checks. Please retry shortly.")
         try:
-            return await run_in_threadpool(validate_pdf_with_verapdf, data)
+            return validate_pdf_with_verapdf(data)
         finally:
             _PDF_CHECK_SEMAPHORE.release()
     finally:

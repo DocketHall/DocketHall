@@ -28,6 +28,7 @@ import { ImageDescription, IMAGE_DOC_RE } from './ImageDescription.jsx';
 import type { RefObject } from 'react';
 import type { UserPayload } from '../../../core/types.js';
 import type { Agenda, AgendaDoc, AgendaItem, UpdateAgenda } from '../types.js';
+import type { AgendaDetailOut } from '../../../core/apiTypes/index.js';
 
 interface DocumentRowProps {
   me?: UserPayload | null;
@@ -83,12 +84,12 @@ export default function DocumentRow({ me = null, agenda, item, d, docs, docOverI
           const fromIdx = docs.findIndex(x => x.id === docId);
           let newPos = before ? targetIdx + 1 : targetIdx + 2;
           if (fromIdx < targetIdx) newPos -= 1;
-          onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}/documents/${docId}`, {
+          onAgendaUpdated(await api<AgendaDetailOut>(`/api/agendas/${agenda.id}/items/${item.id}/documents/${docId}`, {
             method: 'PATCH', body: JSON.stringify({ position: newPos }),
           }));
         } else {
           const newPos = before ? targetIdx + 1 : targetIdx + 2;
-          onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${srcItemId}/documents/${docId}`, {
+          onAgendaUpdated(await api<AgendaDetailOut>(`/api/agendas/${agenda.id}/items/${srcItemId}/documents/${docId}`, {
             method: 'PATCH', body: JSON.stringify({ target_item_id: item.id, position: newPos }),
           }));
         }
@@ -114,7 +115,7 @@ export default function DocumentRow({ me = null, agenda, item, d, docs, docOverI
           required
           title={`Click to edit document title ${d.title}`}
           className="strong"
-          onSave={async (next, was) => onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}/documents/${d.id}`, {
+          onSave={async (next, was) => onAgendaUpdated(await api<AgendaDetailOut>(`/api/agendas/${agenda.id}/items/${item.id}/documents/${d.id}`, {
             method: 'PATCH', body: JSON.stringify({ title: next }), opened: { title: was },
           }))}
         />{' '}
@@ -132,7 +133,7 @@ export default function DocumentRow({ me = null, agenda, item, d, docs, docOverI
           onClick={async (e) => {
             const restore = holdFocus(e.currentTarget);
             const idx = docs.findIndex(x => x.id === d.id);
-            onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}/documents/${d.id}`, {
+            onAgendaUpdated(await api<AgendaDetailOut>(`/api/agendas/${agenda.id}/items/${item.id}/documents/${d.id}`, {
               method: 'PATCH', body: JSON.stringify({ position: idx }),
             }));
             announce(`Document ${d.title} moved to position ${idx} of ${docs.length}`);
@@ -150,7 +151,7 @@ export default function DocumentRow({ me = null, agenda, item, d, docs, docOverI
           onClick={async (e) => {
             const restore = holdFocus(e.currentTarget);
             const idx = docs.findIndex(x => x.id === d.id);
-            onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}/documents/${d.id}`, {
+            onAgendaUpdated(await api<AgendaDetailOut>(`/api/agendas/${agenda.id}/items/${item.id}/documents/${d.id}`, {
               method: 'PATCH', body: JSON.stringify({ position: idx + 2 }),
             }));
             announce(`Document ${d.title} moved to position ${idx + 2} of ${docs.length}`);
@@ -167,7 +168,7 @@ export default function DocumentRow({ me = null, agenda, item, d, docs, docOverI
             onApply={async (picked, select) => {
               const target = (agenda.items || []).find((x) => x.id === Number(picked));
               const restore = holdFocus(select);
-              onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}/documents/${d.id}`, {
+              onAgendaUpdated(await api<AgendaDetailOut>(`/api/agendas/${agenda.id}/items/${item.id}/documents/${d.id}`, {
                 method: 'PATCH',
                 body: JSON.stringify({ target_item_id: Number(picked), position: (target?.documents?.length || 0) + 1 }),
               }));
@@ -198,7 +199,7 @@ export default function DocumentRow({ me = null, agenda, item, d, docs, docOverI
           data-focus-group={`doc-remove-${item.id}`}
           onClick={async (e) => {
             const restore = holdFocus(e.currentTarget);
-            onAgendaUpdated(await api(`/api/agendas/${agenda.id}/items/${item.id}/documents/${d.id}`, { method: 'DELETE' }));
+            onAgendaUpdated(await api<AgendaDetailOut>(`/api/agendas/${agenda.id}/items/${item.id}/documents/${d.id}`, { method: 'DELETE' }));
             announce(`Removed document ${d.title}`);
             restore();
           }}

@@ -24,11 +24,16 @@ from unittest.mock import patch
 import pytest
 from app.modules.communications.blog import helpers as blog_helpers
 from app.modules.communications.blog import posts as blog_posts, routes as blog_routes
-from fastapi import HTTPException
+from app.refusals import NotAllowed, Refusal
 from tests.support.payments import ok, uid
 from tests.support.questions import agree
 from tests.support.rows import row
 from tests.support.website import picture
+
+
+@pytest.mark.parametrize("url", ["/api/blog/public/posts/²", "/api/gallery/public/albums/²"])
+def test_a_digit_that_is_no_number_in_an_address_finds_nothing(anon_client, url):
+    assert anon_client.get(url).status_code == 404
 
 
 def _category(client):
@@ -123,7 +128,7 @@ def test_dates_are_cleared_only_when_sent(admin_client, cleared):
 
 
 def test_scheduled_post_is_announced_once_when_it_goes_live(admin_client):
-    with patch("app.announcements.notify_topic_subscribers") as subs, patch("app.modules.communications.blog.publishing.send_notification_email") as staff:
+    with patch("app.subscriptions.announcements.notify_topic_subscribers") as subs, patch("app.modules.communications.blog.publishing.send_notification_email") as staff:
         post = _post(admin_client, "Later", publish_at=_in(days=1), notify_subscribers=True)
         assert post["notify_on_publish"] is True
         _run_job()
@@ -136,7 +141,7 @@ def test_scheduled_post_is_announced_once_when_it_goes_live(admin_client):
 
 
 def test_unscheduled_post_is_not_announced_by_the_job(admin_client):
-    with patch("app.announcements.notify_topic_subscribers") as subs, patch("app.modules.communications.blog.publishing.send_notification_email"):
+    with patch("app.subscriptions.announcements.notify_topic_subscribers") as subs, patch("app.modules.communications.blog.publishing.send_notification_email"):
         post = _post(admin_client, "Withdrawn", publish_at=_in(days=1), notify_subscribers=True)
         res = admin_client.patch(f"/api/blog/posts/{post['id']}", json={"is_published": False})
         assert res.status_code == 200, res.text
@@ -146,7 +151,7 @@ def test_unscheduled_post_is_not_announced_by_the_job(admin_client):
 
 
 def test_publishing_a_scheduled_post_early_announces_it_once(admin_client):
-    with patch("app.announcements.notify_topic_subscribers") as subs, patch("app.modules.communications.blog.publishing.send_notification_email"):
+    with patch("app.subscriptions.announcements.notify_topic_subscribers") as subs, patch("app.modules.communications.blog.publishing.send_notification_email"):
         post = _post(admin_client, "Early", publish_at=_in(days=1), notify_subscribers=True)
         out = agree(admin_client, "PATCH", f"/api/blog/posts/{post['id']}", json={"publish_at": _in(minutes=-1)}).json()
         assert out["computed_status"] == "published"
@@ -207,23 +212,23 @@ class BlogTests(unittest.TestCase):
 
     def test_blog_write_endpoints_enforce_demo_mode(self):
         user = {"username": "demo"}
-        demo = HTTPException(status_code=403, detail="demo")
+        demo = NotAllowed("demo")
         with (
             patch.object(blog_routes, "require_not_demo_mode", side_effect=demo),
             patch.object(blog_posts, "require_not_demo_mode", side_effect=demo),
         ):
-            with self.assertRaises(HTTPException) as c1:
+            with self.assertRaises(Refusal) as c1:
                 blog_routes.create_category(blog_routes.CategoryIn(name="News"), user)
             self.assertEqual(c1.exception.status_code, 403)
-            with self.assertRaises(HTTPException) as c2:
+            with self.assertRaises(Refusal) as c2:
                 blog_routes.update_category(1, blog_routes.CategoryPatch(name="News"), user)
             self.assertEqual(c2.exception.status_code, 403)
-            with self.assertRaises(HTTPException) as c3:
+            with self.assertRaises(Refusal) as c3:
                 blog_routes.create_post(blog_routes.PostIn(category_id=1, title="Hello"), user)
             self.assertEqual(c3.exception.status_code, 403)
-            with self.assertRaises(HTTPException) as c4:
+            with self.assertRaises(Refusal) as c4:
                 blog_routes.update_post(1, blog_routes.PostPatch(title="Hello"), user)
             self.assertEqual(c4.exception.status_code, 403)
-            with self.assertRaises(HTTPException) as c5:
+            with self.assertRaises(Refusal) as c5:
                 blog_routes.moderate_comment(1, blog_routes.CommentModerateIn(status="approved"), user)
             self.assertEqual(c5.exception.status_code, 403)

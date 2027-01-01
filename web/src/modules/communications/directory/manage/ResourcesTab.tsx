@@ -20,90 +20,100 @@ import Field from '../../../../core/Field.jsx';
 import Tag from '../../../../core/Tag.jsx';
 import EmptyState from '../../../../core/EmptyState.jsx';
 import { api } from '../../../../core/api.js';
+import { refresh } from '../../../../core/loaded.js';
 import CreatePanel from '../../../../core/CreatePanel.jsx';
 import { safeHttpUrl } from '../../../../core/safeUrl.js';
 import BusyButton from '../../../../core/BusyButton.jsx';
-import FormError from '../../../../core/FormError.jsx';
+import Form from '../../../../core/Form.jsx';
+import { formPayload } from '../../../../core/formFields.js';
 import RowActions from '../../../../core/RowActions.jsx';
-import { EMPTY_RESOURCE, RESOURCE_CATEGORIES, withCurrent } from './constants.js';
-import type { DirectoryVm } from './useDirectoryEditors.js';
+import { EMPTY_RESOURCE, RESOURCE_CATEGORIES, withCurrent, type ResourceDraft } from './constants.js';
+import type { CommunityResource } from '../../types.js';
+import { useOpenRow, useRowForm } from '../../rowForm.js';
 import { EMAIL_LENGTH } from '../../../../core/contactLimits.js';
 
-export default function ResourcesTab({ vm }: { vm: DirectoryVm }) {
-  const { editResourceId, resources, resourceHeadingRef, saveResource, resourceError, resourceForm, setResourceForm, busy, setEditResourceId, loadError, openResource, loadAll } = vm;
+const payloadOf = (values: ResourceDraft) => {
+  const payload = formPayload(EMPTY_RESOURCE, values);
+  return { ...payload, category: payload.category || EMPTY_RESOURCE.category };
+};
+
+export default function ResourcesTab({ resources, loadError }: { resources: CommunityResource[]; loadError: string }) {
+  const { row, open, close, headingRef } = useOpenRow('resource', resources);
+  const form = useRowForm({
+    path: '/api/directory/resources', area: '/api/directory', blank: EMPTY_RESOURCE, row, payloadOf, added: 'Resource added', updated: 'Resource updated', onClose: close,
+  });
   return (
     <>
-      <CreatePanel label="+ Add Business or Resource" editing={Boolean(editResourceId)} savedCount={resources.length}>
+      <CreatePanel label="+ Add Business or Resource" editing={Boolean(row)} savedCount={resources.length}>
         <div className="card">
-          <h2 ref={resourceHeadingRef} tabIndex={-1}>{editResourceId ? 'Edit Local Business / Community Resource' : 'Add Local Business or Community Resource'}</h2>
-          <form onSubmit={saveResource}>
-            <FormError error={resourceError} fields={{ name: 'res-name', category: 'res-cat', sort_order: 'res-sort', description: 'res-desc', address: 'res-addr', phone: 'res-phone', email: 'res-email', website_url: 'res-url', hours: 'res-hours' }} />
+          <h2 ref={headingRef} tabIndex={-1}>{row ? 'Edit Local Business / Community Resource' : 'Add Local Business or Community Resource'}</h2>
+          <Form of={form}>
             <div className="row gap-below">
               <Field label="Business or Organization Name" className="field-main" required>
-                <input id="res-name" placeholder="e.g. Lakeview Hardware & Supply" value={resourceForm.name} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, name: value })); }} />
+                <input id="res-name" placeholder="e.g. Lakeview Hardware & Supply" {...form.register('name')} />
               </Field>
               <div className="field field-md">
                 <label htmlFor="res-cat">Category</label>
-                <select id="res-cat" value={resourceForm.category} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, category: value })); }}>
-                  {withCurrent(RESOURCE_CATEGORIES, resourceForm.category).map((cat) => (
+                <select id="res-cat" {...form.register('category')}>
+                  {withCurrent(RESOURCE_CATEGORIES, row?.category ?? '').map((cat) => (
                     <option key={cat} value={cat}>{cat}</option>
                   ))}
                 </select>
               </div>
               <div className="field input-xs">
                 <label htmlFor="res-sort">Order</label>
-                <input id="res-sort" type="number" value={resourceForm.sort_order} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, sort_order: value })); }} />
+                <input id="res-sort" type="number" {...form.register('sort_order')} />
               </div>
             </div>
             <div className="field gap-below">
               <label htmlFor="res-desc">Description</label>
-              <textarea id="res-desc" rows={2} placeholder="Services offered, who they serve, or helpful notes..." value={resourceForm.description} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, description: value })); }} />
+              <textarea id="res-desc" rows={2} placeholder="Services offered, who they serve, or helpful notes..." {...form.register('description')} />
             </div>
             <div className="row gap-below">
               <div className="field field-md">
                 <label htmlFor="res-addr">Street Address</label>
-                <input id="res-addr" placeholder="e.g. 214 Main Street" value={resourceForm.address} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, address: value })); }} />
+                <input id="res-addr" placeholder="e.g. 214 Main Street" {...form.register('address')} />
               </div>
               <div className="field field-sm">
                 <label htmlFor="res-phone">Phone</label>
-                <input id="res-phone" value={resourceForm.phone} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, phone: value })); }} />
+                <input id="res-phone" {...form.register('phone')} />
               </div>
               <div className="field field-md">
                 <label htmlFor="res-email">Email</label>
-                <input id="res-email" type="email" maxLength={EMAIL_LENGTH} autoComplete="email" value={resourceForm.email} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, email: value })); }} />
+                <input id="res-email" type="email" maxLength={EMAIL_LENGTH} autoComplete="email" {...form.register('email')} />
               </div>
             </div>
             <div className="row gap-below">
               <div className="field field-md">
                 <label htmlFor="res-url">Website URL (https://...)</label>
-                <input id="res-url" placeholder="https://example.com" value={resourceForm.website_url} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, website_url: value })); }} />
+                <input id="res-url" placeholder="https://example.com" {...form.register('website_url')} />
               </div>
               <div className="field field-md">
                 <label htmlFor="res-hours">Hours</label>
-                <input id="res-hours" placeholder="e.g. Mon–Sat 8am–6pm" value={resourceForm.hours} onChange={(e) => { const { value } = e.target; setResourceForm((f) => ({ ...f, hours: value })); }} />
+                <input id="res-hours" placeholder="e.g. Mon–Sat 8am–6pm" {...form.register('hours')} />
               </div>
             </div>
             <div className="cluster-section">
               <label className="check-option">
-                <input type="checkbox" className="keep-size" checked={resourceForm.is_featured} onChange={(e) => { const { checked } = e.target; setResourceForm((f) => ({ ...f, is_featured: checked })); }} />
+                <input type="checkbox" className="keep-size" {...form.register('is_featured')} />
                 <span>Featured on Public Portal</span>
               </label>
               <label className="check-option">
-                <input type="checkbox" className="keep-size" checked={resourceForm.is_public} onChange={(e) => { const { checked } = e.target; setResourceForm((f) => ({ ...f, is_public: checked })); }} />
+                <input type="checkbox" className="keep-size" {...form.register('is_public')} />
                 <span>Visible on Public Portal</span>
               </label>
             </div>
             <div className="actions">
-              <BusyButton type="submit" className="btn primary" busy={busy}>
-                {busy ? 'Saving…' : (editResourceId ? 'Save Resource' : 'Add Resource')}
+              <BusyButton type="submit" className="btn primary" busy={form.busy}>
+                {form.busy ? 'Saving…' : (row ? 'Save Resource' : 'Add Resource')}
               </BusyButton>
-              {editResourceId && (
-                <button type="button" className="btn" onClick={() => { setEditResourceId(null); setResourceForm({ ...EMPTY_RESOURCE }); }}>
+              {row && (
+                <button type="button" className="btn" onClick={close}>
                   Cancel
                 </button>
               )}
             </div>
-          </form>
+          </Form>
         </div>
       </CreatePanel>
 
@@ -135,14 +145,14 @@ export default function ResourcesTab({ vm }: { vm: DirectoryVm }) {
                   <td><Tag tone={r.is_public ? 'ok' : 'danger'}>{r.is_public ? 'Public' : 'Hidden'}</Tag></td>
                   <td>
                     <RowActions label={`More actions for resource ${r.name}`}>
-                      <button type="button" className="btn sm" aria-label={`Edit resource ${r.name}`} onClick={() => openResource(r)}>Edit</button>
+                      <button type="button" className="btn sm" aria-label={`Edit resource ${r.name}`} onClick={() => open(r)}>Edit</button>
                       <button
                         type="button"
                         className="btn sm danger"
                         aria-label={`Delete resource ${r.name}`}
                         onClick={async () => {
                           await api(`/api/directory/resources/${r.id}`, { method: 'DELETE' });
-                          await loadAll();
+                          await refresh('/api/directory');
                         }}
                       >
                         Delete

@@ -15,37 +15,34 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-
+import { useWatch } from 'react-hook-form';
 import { withTold } from '../../../core/mailStatus.js';
 import RequiredMark from '../../../core/RequiredMark.jsx';
-import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
-import FormError from '../../../core/FormError.jsx';
+import Form from '../../../core/Form.jsx';
 import { api } from '../../../core/api.js';
-import type { Dispatch, SetStateAction } from 'react';
-import type { PermitDetail, ShowToast, StaffUser } from '../detailTypes.js';
+import { NOT_SENT, useAppForm } from '../../../core/form.js';
+import { useToast } from '../../../core/toast.jsx';
+import type { PermitDetail, StaffUser } from '../detailTypes.js';
+import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
-interface Chosen {
-  staffUsers: StaffUser[]; sendUserIds: number[];
-}
+const BLANK: { user_ids: number[]; message: string } = { user_ids: [], message: '' };
 
-function StaffChoices({ staffUsers, sendUserIds, setSendUserIds }: Chosen & { setSendUserIds: Dispatch<SetStateAction<number[]>> }) {
+function StaffChoices({ staffUsers, chosen, onChange }: { staffUsers: StaffUser[]; chosen: number[]; onChange: (ids: number[]) => void }) {
   if (staffUsers.length === 0) {
     return <div className="muted fine-print">No active staff can manage permits. Give somebody the permission under Users.</div>;
   }
   return (
     <div role="group" aria-labelledby="send-review-staff" className="check-list">
       {staffUsers.map((u) => {
-        const checked = sendUserIds.includes(u.id);
+        const checked = chosen.includes(u.id);
         const lbl = u.title ? `${u.title} (${u.username})` : `${u.username} (${u.role})`;
         return (
           <label key={u.id} className="check-label">
             <input
               type="checkbox"
               checked={checked}
-              onChange={() => setSendUserIds((prev) => (
-                checked ? prev.filter((id) => id !== u.id) : [...prev, u.id]
-              ))}
+              onChange={() => onChange(checked ? chosen.filter((id) => id !== u.id) : [...chosen, u.id])}
             />
             <span>{lbl}</span>
           </label>
@@ -55,70 +52,47 @@ function StaffChoices({ staffUsers, sendUserIds, setSendUserIds }: Chosen & { se
   );
 }
 
-export default function SendForReviewForm({
-  permit, staffUsers, onUpdated, showToast, sendError, setSendError, sendUserIds, setSendUserIds,
-  sendMsg, setSendMsg, sendBusy, setSendBusy, setSendReviewOpen,
-}: Chosen & {
-  permit: PermitDetail;
-  onUpdated: (permit: PermitDetail) => void;
-  showToast: ShowToast;
-  sendError: unknown;
-  setSendError: (error: unknown) => void;
-  setSendUserIds: Dispatch<SetStateAction<number[]>>;
-  sendMsg: string;
-  setSendMsg: (message: string) => void;
-  sendBusy: boolean;
-  setSendBusy: (busy: boolean) => void;
-  setSendReviewOpen: (open: boolean) => void;
+/** Stays in place while it is closed, so that Close keeps what was typed. Cancel drops it. */
+export default function SendForReviewForm({ permit, within, staffUsers, open, onClose, onUpdated }: {
+  permit: PermitDetail; within: string; staffUsers: StaffUser[]; open: boolean; onClose: () => void; onUpdated: (permit: PermitDetail) => void;
 }) {
+  const showToast = useToast();
+  const form = useAppForm({
+    values: BLANK,
+    record: permit.id,
+    blankAfter: true,
+    within,
+    send: async ({ user_ids, message }) => (user_ids.length ? api<PermitDetailOut>(`/api/permits/${permit.id}/send-for-review`, {
+      method: 'POST',
+      body: JSON.stringify({ user_ids, message: message.trim() }),
+    }) : NOT_SENT),
+    done: (updated) => {
+      onClose();
+      onUpdated(updated);
+      showToast(withTold('Permit sent for review', updated), 'ok');
+    },
+  });
+  const chosen = useWatch({ control: form.control, name: 'user_ids' });
+  if (!open) return null;
   return (
-    <form
-      className="box-info box-pad gap-below"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        setSendError(null);
-        if (!sendUserIds.length) return;
-        setSendBusy(true);
-        try {
-          const updated = await api<PermitDetail>(`/api/permits/${permit.id}/send-for-review`, {
-            method: 'POST',
-            body: JSON.stringify({ user_ids: sendUserIds, message: sendMsg.trim() }),
-          });
-          setSendMsg('');
-          setSendUserIds([]);
-          setSendReviewOpen(false);
-          onUpdated(updated);
-          showToast(withTold('Permit sent for review', updated), 'ok');
-        } catch (err) {
-          setSendError(err);
-        } finally {
-          setSendBusy(false);
-        }
-      }}
-    >
-      <FormError error={sendError} />
+    <Form of={form} className="box-info box-pad gap-below">
       <div className="between gap-below-sm">
         <strong>Send Permit for Staff Review</strong>
-        <button type="button" className="btn sm" onClick={() => setSendReviewOpen(false)}>Cancel</button>
+        <button type="button" className="btn sm" onClick={() => { form.startOver(); onClose(); }}>Cancel</button>
       </div>
       <div className="field form-block">
         <span id="send-review-staff" className="field-label">Staff Members<RequiredMark spoken /></span>
-        <StaffChoices staffUsers={staffUsers} sendUserIds={sendUserIds} setSendUserIds={setSendUserIds} />
+        <StaffChoices staffUsers={staffUsers} chosen={chosen} onChange={(ids) => form.set('user_ids', ids)} />
       </div>
       <div className="row inline-entry">
         <div className="field field-wide">
           <label htmlFor="send-review-msg">Optional Message (logged &amp; emailed with permit link)</label>
-          <input
-            id="send-review-msg"
-            placeholder="e.g. Please review driveway setback on site plan"
-            value={sendMsg}
-            onChange={(e) => setSendMsg(e.target.value)}
-          />
+          <input id="send-review-msg" placeholder="e.g. Please review driveway setback on site plan" {...form.register('message')} />
         </div>
-        <BusyButton type="submit" className="btn sm primary" busy={sendBusy || !sendUserIds.length}>
-          {sendBusy ? 'Sending…' : `Send & Notify${sendUserIds.length > 1 ? ` (${sendUserIds.length})` : ''}`}
+        <BusyButton type="submit" className="btn sm primary" busy={form.busy || !chosen.length}>
+          {form.busy ? 'Sending…' : `Send & Notify${chosen.length > 1 ? ` (${chosen.length})` : ''}`}
         </BusyButton>
       </div>
-    </form>
+    </Form>
   );
 }

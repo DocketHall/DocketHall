@@ -20,14 +20,18 @@ import React from 'react';
 import DataTable from '../../../core/DataTable.jsx';
 import { formatDate, formatDateOnly } from '../../../core/api.js';
 import LoadError from '../../../core/LoadError.jsx';
-import type { CodeRevision } from '../types.js';
+import { listOf } from '../../../core/loaded.js';
+import { useApi } from '../../../core/useApi.js';
+import type { SectionRevisionOut } from '../../../core/apiTypes/index.js';
 
-export default function RevisionHistory({ revisions, revisionsErr, loadRevisions }: { revisions: CodeRevision[]; revisionsErr: string; loadRevisions: () => void }) {
+export default function RevisionHistory({ sectionId }: { sectionId: number }) {
+  const loaded = useApi<SectionRevisionOut[]>(`/api/codification/sections/${sectionId}/revisions`, { fallback: 'The revision history could not be loaded.' });
+  const revisions = listOf(loaded.data);
   return (
     <div className="card">
       <h2>City Code Revision History</h2>
-      {revisionsErr ? (
-        <LoadError message={revisionsErr} onRetry={loadRevisions} />
+      {loaded.error ? (
+        <LoadError message={loaded.error} onRetry={loaded.reload} />
       ) : !revisions.length ? (
         <p className="muted">No revisions recorded yet.</p>
       ) : (

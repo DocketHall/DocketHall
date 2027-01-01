@@ -116,7 +116,7 @@ def test_unknown_topics_and_oversized_text_are_refused(admin_client, sent):
 
 
 def test_five_bulletins_with_their_questions_may_go_out_in_five_minutes(admin_client, sent, monkeypatch):
-    from app import rate_limit
+    from app.limits import rate_limit
 
     monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
     rate_limit.rate_limiter.reset()

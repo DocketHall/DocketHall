@@ -16,22 +16,22 @@
  */
 
 import React, { useState } from 'react';
+import { useWatch } from 'react-hook-form';
 import PointPicker from '../../../core/PointPicker.jsx';
 import AddressPicker from '../../../core/AddressPicker.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import Field from '../../../core/Field.jsx';
-import FormError from '../../../core/FormError.jsx';
+import Form from '../../../core/Form.jsx';
 import StatusLookup from '../../../core/StatusLookup.jsx';
 import SentConfirmation from '../../../core/SentConfirmation.jsx';
 import type { Resident } from '../types.js';
-import type { ChangeEvent } from 'react';
-import type { useServiceRequest } from './useServiceRequest.js';
+import { announce } from '../../../core/announce.js';
+import { pinLocation } from './pinLocation.js';
+import type { useRequestLookup, useServiceRequest } from './useServiceRequest.js';
 import { receiptNote } from '../../../core/receiptNote.js';
 import { useLinkedHeading } from '../../../core/useLinkedHeading.js';
 import FileInput from '../../../core/FileInput.jsx';
 import { EMAIL_LENGTH } from '../../../core/contactLimits.js';
-
-type Service = ReturnType<typeof useServiceRequest>;
 
 const CATEGORIES = [
   ['Pothole / Street', 'Pothole / Street'],
@@ -42,7 +42,8 @@ const CATEGORIES = [
   ['Other', 'Other'],
 ];
 
-function ServiceRequestTracker({ service: { lookup, linkedNumber } }: { service: Service }) {
+/** `linkedNumber` is the request that an emailed link names. */
+export function ServiceRequestTracker({ lookup, linkedNumber }: { lookup: ReturnType<typeof useRequestLookup>; linkedNumber: string }) {
   const heading = useLinkedHeading(linkedNumber);
   return (
     <StatusLookup
@@ -59,102 +60,103 @@ function ServiceRequestTracker({ service: { lookup, linkedNumber } }: { service:
   );
 }
 
-export default function ServiceRequestForm({ service, me = null }: { service: Service; me?: Resident | null }) {
-  const { woForm, setWoForm, woDone, woErr, woSubmitting, submitRequest, pinLocation, chooseLocation, setPhoto, photoBox } = service;
+export default function ServiceRequestForm({ form, sent, me = null }: ReturnType<typeof useServiceRequest> & { me?: Resident | null }) {
   const [showMap, setShowMap] = useState(false);
-  const [lat, lon] = [woForm.latitude, woForm.longitude].map((text) => (text.trim() ? Number(text) : NaN));
+  const [location, latitude, longitude, email] = useWatch({ control: form.control, name: ['location', 'latitude', 'longitude', 'reporter_email'] });
+  const [lat, lon] = [latitude, longitude].map((text) => (text.trim() ? Number(text) : NaN));
   const point = Number.isFinite(lat) && Number.isFinite(lon) ? { lat, lon } : null;
-  const set = (key: keyof Service['woForm']) => (e: ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => { const { value } = e.target; setWoForm((f) => ({ ...f, [key]: value })); };
+  const chooseLocation = (at: { lat: number; lon: number }) => {
+    form.set('latitude', at.lat.toFixed(6));
+    form.set('longitude', at.lon.toFixed(6));
+    announce('The map location was added to the form.');
+  };
 
   return (
-    <>
-      <form className="card form-stack" onSubmit={submitRequest}>
-        <h2>Request a City Service (311)</h2>
-        <p className="form-intro">
-          For potholes, streetlights, parks, trails and other city property. For a problem on someone’s property, such as noise or an unkept yard, use File a Code Complaint instead.
-        </p>
-        <fieldset className="form-section">
-          <legend>What needs attention</legend>
-          <Field label="Category">
-            <select id="pub-311-category" name="category" value={woForm.category} onChange={set('category')}>
-              {CATEGORIES.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
-            </select>
-          </Field>
-          <Field label="Maintenance Issue Description" required hint="What is wrong, and anything that helps a crew find it.">
-            <textarea id="pub-311-desc" name="description" rows={4} maxLength={5000} value={woForm.description} onChange={set('description')} />
-          </Field>
-          <AddressPicker
-            me={me}
-            prefill={false}
-            label="Location / Nearest Address"
-            hint="A street address or the nearest corner. If there is none, add a map location below. Without either, a crew may not be able to find it."
-            name="location"
-            value={woForm.location}
-            onChange={(location) => setWoForm((f) => ({ ...f, location }))}
-          />
-          <div className="stack">
-            <p className="field-hint">
-              Mark the spot, such as one on a trail with no street address. Your device asks before it shares where you are,
-              and the map comes from OpenStreetMap.
-            </p>
-            <div className="actions">
-              <button type="button" className="btn" onClick={pinLocation}>Use My Location</button>
-              <button type="button" className="btn" aria-expanded={showMap} onClick={() => setShowMap((v) => !v)}>
-                {showMap ? 'Hide Map' : 'Choose on a Map'}
-              </button>
-            </div>
-            {showMap && <PointPicker point={point} onPick={chooseLocation} />}
-            {point && <p className="flush" role="status">Map location chosen: {lat.toFixed(5)}, {lon.toFixed(5)}</p>}
-          </div>
-          <details open={Boolean(woForm.latitude || woForm.longitude) || undefined}>
-            <summary className="disclosure text-link">Type coordinates instead</summary>
-            <div className="field-row short gap-above">
-              <Field label="Latitude (optional)" hint="For example 45.068000">
-                <input id="pub-311-lat" name="latitude" inputMode="decimal" value={woForm.latitude} onChange={set('latitude')} />
-              </Field>
-              <Field label="Longitude (optional)" hint="For example -92.971000">
-                <input id="pub-311-lng" name="longitude" inputMode="decimal" value={woForm.longitude} onChange={set('longitude')} />
-              </Field>
-            </div>
-          </details>
-          <Field label="Photo (optional)" hint="One picture. Only city staff see it. The place and camera saved in it are removed.">
-            <FileInput key={photoBox} id="pub-311-photo" name="photo" kind="work_order_photo" onChange={(e) => setPhoto(e.target.files?.[0] || null)} />
-          </Field>
-        </fieldset>
-        <fieldset className="form-section">
-          <legend>About you</legend>
-          <p className="field-hint">
-            {woForm.reporter_email.trim()
-              ? 'Used only to answer this request or ask you a question about it.'
-              : 'Optional. If you leave the email empty, we cannot reply to you or ask you a question.'}
-          </p>
-          <div className="field-row">
-            <Field label="Your Name (optional)">
-              <input id="pub-311-name" name="reporter_name" autoComplete="name" maxLength={200} value={woForm.reporter_name} onChange={set('reporter_name')} />
-            </Field>
-            <Field label="Email (optional)">
-              <input id="pub-311-email" name="reporter_email" type="email" autoComplete="email" maxLength={EMAIL_LENGTH} value={woForm.reporter_email} onChange={set('reporter_email')} />
-            </Field>
-          </div>
-        </fieldset>
-        <FormError
-          error={woErr}
-          fields={{ description: 'pub-311-desc', reporter_email: 'pub-311-email', reporter_name: 'pub-311-name', latitude: 'pub-311-lat', longitude: 'pub-311-lng' }}
+    <Form
+      of={form}
+      className="card form-stack"
+      fields={{ description: 'pub-311-desc', reporter_email: 'pub-311-email', reporter_name: 'pub-311-name', latitude: 'pub-311-lat', longitude: 'pub-311-lng' }}
+    >
+      <h2>Request a City Service (311)</h2>
+      <p className="form-intro">
+        For potholes, streetlights, parks, trails and other city property. For a problem on someone’s property, such as noise or an unkept yard, use File a Code Complaint instead.
+      </p>
+      <fieldset className="form-section">
+        <legend>What needs attention</legend>
+        <Field label="Category">
+          <select id="pub-311-category" {...form.register('category')}>
+            {CATEGORIES.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+          </select>
+        </Field>
+        <Field label="Maintenance Issue Description" required hint="What is wrong, and anything that helps a crew find it.">
+          <textarea id="pub-311-desc" rows={4} maxLength={5000} {...form.register('description')} />
+        </Field>
+        <AddressPicker
+          me={me}
+          prefill={false}
+          label="Location / Nearest Address"
+          hint="A street address or the nearest corner. If there is none, add a map location below. Without either, a crew may not be able to find it."
+          name="location"
+          value={location}
+          onChange={(text) => form.set('location', text)}
         />
-        {woDone && (
-          <SentConfirmation key={woDone.work_order_number} heading={<>Request sent. Your work order number is <span className="reference">{woDone.work_order_number}</span></>}>
-            <p>
-              For: {woDone.category}. Keep the number: it is how you check on this request. It is already filled in below.
-            </p>
-            {woDone.receipt_held_back && <p>{receiptNote(true, woForm.reporter_email)}</p>}
-            {woDone.photoError && <p className="error-msg">Your request was sent, but the photo was not added: {woDone.photoError}</p>}
-          </SentConfirmation>
-        )}
-        <div className="form-actions">
-          <BusyButton type="submit" className="btn primary" busy={woSubmitting}>{woSubmitting ? 'Submitting…' : 'Submit 311 Request'}</BusyButton>
+        <div className="stack">
+          <p className="field-hint">
+            Mark the spot, such as one on a trail with no street address. Your device asks before it shares where you are,
+            and the map comes from OpenStreetMap.
+          </p>
+          <div className="actions">
+            <button type="button" className="btn" onClick={() => pinLocation(form)}>Use My Location</button>
+            <button type="button" className="btn" aria-expanded={showMap} onClick={() => setShowMap((v) => !v)}>
+              {showMap ? 'Hide Map' : 'Choose on a Map'}
+            </button>
+          </div>
+          {showMap && <PointPicker point={point} onPick={chooseLocation} />}
+          {point && <p className="flush" role="status">Map location chosen: {lat.toFixed(5)}, {lon.toFixed(5)}</p>}
         </div>
-      </form>
-      <ServiceRequestTracker service={service} />
-    </>
+        <details open={Boolean(latitude || longitude) || undefined}>
+          <summary className="disclosure text-link">Type coordinates instead</summary>
+          <div className="field-row short gap-above">
+            <Field label="Latitude (optional)" hint="For example 45.068000">
+              <input id="pub-311-lat" inputMode="decimal" {...form.register('latitude')} />
+            </Field>
+            <Field label="Longitude (optional)" hint="For example -92.971000">
+              <input id="pub-311-lng" inputMode="decimal" {...form.register('longitude')} />
+            </Field>
+          </div>
+        </details>
+        <Field label="Photo (optional)" hint="One picture. Only city staff see it. The place and camera saved in it are removed.">
+          <FileInput id="pub-311-photo" kind="work_order_photo" {...form.register('photo')} />
+        </Field>
+      </fieldset>
+      <fieldset className="form-section">
+        <legend>About you</legend>
+        <p className="field-hint">
+          {email.trim()
+            ? 'Used only to answer this request or ask you a question about it.'
+            : 'Optional. If you leave the email empty, we cannot reply to you or ask you a question.'}
+        </p>
+        <div className="field-row">
+          <Field label="Your Name (optional)">
+            <input id="pub-311-name" autoComplete="name" maxLength={200} {...form.register('reporter_name')} />
+          </Field>
+          <Field label="Email (optional)">
+            <input id="pub-311-email" type="email" autoComplete="email" maxLength={EMAIL_LENGTH} {...form.register('reporter_email')} />
+          </Field>
+        </div>
+      </fieldset>
+      {sent && (
+        <SentConfirmation key={sent.work_order_number} heading={<>Request sent. Your work order number is <span className="reference">{sent.work_order_number}</span></>}>
+          <p>
+            For: {sent.category}. Keep the number: it is how you check on this request. It is already filled in below.
+          </p>
+          {sent.receipt_held_back && <p>{receiptNote(true, email)}</p>}
+          {sent.photoError && <p className="error-msg">Your request was sent, but the photo was not added: {sent.photoError}</p>}
+        </SentConfirmation>
+      )}
+      <div className="form-actions">
+        <BusyButton type="submit" className="btn primary" busy={form.busy}>{form.busy ? 'Submitting…' : 'Submit 311 Request'}</BusyButton>
+      </div>
+    </Form>
   );
 }

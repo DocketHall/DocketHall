@@ -13,15 +13,10 @@ import { safeHttpUrl } from '../../../core/safeUrl.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import RowActions from '../../../core/RowActions.jsx';
 import statementParts from './statementParts.js';
+import type { BatchSending } from './useBatchSending.js';
 import type { StatementBatch } from '../types.js';
 
-export default function StatementBatches({ batches, mailingBatchId, handleMailBatch, emailingBatchId, handleEmailBatch }: {
-  batches: StatementBatch[];
-  mailingBatchId: string;
-  handleMailBatch: (batchId: string) => void;
-  emailingBatchId: string;
-  handleEmailBatch: (batch: StatementBatch) => void;
-}) {
+export default function StatementBatches({ batches, sending }: { batches: StatementBatch[]; sending: BatchSending }) {
   return (
     <div className="card stack-md">
       <h2 className="card-title">Recent Statement Batches</h2>
@@ -51,20 +46,20 @@ export default function StatementBatches({ batches, mailingBatchId, handleMailBa
                     type="button"
                     className="btn sm primary"
                     aria-label={`Send via Mail Service for batch ${b.batch_id}`}
-                    busy={mailingBatchId === b.batch_id}
-                    onClick={() => handleMailBatch(b.batch_id)}
+                    busy={sending.mailingId === b.batch_id}
+                    onClick={() => sending.mail(b.batch_id)}
                   >
-                    {mailingBatchId === b.batch_id ? 'Mailing…' : 'Send via Mail Service'}
+                    {sending.mailingId === b.batch_id ? 'Mailing…' : 'Send via Mail Service'}
                   </BusyButton>
                   {(b.held_count || 0) > 0 && (
                     <BusyButton
                       type="button"
                       className="btn sm primary"
                       aria-label={`Email Residents for batch ${b.batch_id}`}
-                      busy={emailingBatchId === b.batch_id}
-                      onClick={() => handleEmailBatch(b)}
+                      busy={sending.emailingId === b.batch_id}
+                      onClick={() => sending.email(b.batch_id)}
                     >
-                      {emailingBatchId === b.batch_id ? 'Emailing…' : 'Email Residents'}
+                      {sending.emailingId === b.batch_id ? 'Emailing…' : 'Email Residents'}
                     </BusyButton>
                   )}
                   {statementParts(safeHttpUrl(b.pdf_url), b.bill_count).map(({ href, range }) => {

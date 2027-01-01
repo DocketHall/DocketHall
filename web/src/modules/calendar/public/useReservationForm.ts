@@ -17,117 +17,82 @@
 
 import { useState } from 'react';
 import { publicFetch } from '../../../core/publicFetch.js';
-import { formatDateOnly, formatTime } from '../../../core/api.js';
+import { formatDateOnly } from '../../../core/api.js';
 import { loadKnownContact, useLateContact, saveKnownContact } from '../../../core/contactPrefill.js';
-import { useRentalPrice } from './useRentalPrice.js';
-import type { FormEvent } from 'react';
-import type { useCalendarData } from './useCalendarData.js';
-import type { BookedSlot } from '../types.js';
+import { NOT_SENT, useAppForm } from '../../../core/form.js';
 import { receiptNote } from '../../../core/receiptNote.js';
+import type { AppForm } from '../../../core/form.js';
+import type { CreatedReservationOut } from '../../../core/apiTypes/index.js';
 
-/** Why the chosen hours cannot be asked for, and what still can. */
-function takenText(name: string, day: string, slots: BookedSlot[], mode: string, hasHourly: boolean) {
-  const whole = slots.some((b) => (b.rental_mode || 'full_day') === 'full_day' || !b.start_time || !b.end_time);
-  const date = formatDateOnly(day);
-  if (whole && slots.every((b) => b.pending)) {
-    return `${name} is held on ${date} for a request that staff have not answered yet. Please choose another date.`;
-  }
-  if (whole) return `${name} is taken all day on ${date}. Please choose another date.`;
-  const hours = slots.map((b) => `${formatTime(b.start_time)}–${formatTime(b.end_time)}`).join(', ');
-  if (mode === 'hourly') return `${name} is taken ${hours} on ${date}. Choose other hours or another date.`;
-  if (hasHourly) return `${name} is taken ${hours} on ${date}, so not for the full day. Set Rental Type to Hourly for other hours, or choose another date.`;
-  return `${name} is taken for part of ${date}. Please choose another date.`;
+/** What is typed. The facility and the date are not here: the calendar beside the form picks them too. */
+export interface ReservationDraft {
+  rental_mode: string;
+  start_time: string;
+  end_time: string;
+  event_title: string;
+  notes: string;
+  requester_name: string;
+  requester_email: string;
+  requester_phone: string;
 }
 
-/** A request for one facility: what was typed, whether the date is taken, and sending it. */
-export function useReservationForm({ me, calendar, busy, setBusy, paymentsEnabled, setResLookupNum }: {
-  me?: Parameters<typeof loadKnownContact>[0];
-  calendar: ReturnType<typeof useCalendarData>;
-  busy: boolean;
-  setBusy: (busy: boolean) => void;
+export type ReservationAppForm = AppForm<ReservationDraft>;
+
+export type Me = Parameters<typeof loadKnownContact>[0];
+
+const contactOf = ({ name, email, phone }: ReturnType<typeof loadKnownContact>) => (
+  { requester_name: name, requester_email: email, requester_phone: phone }
+);
+
+function sentText(res: CreatedReservationOut, email: string, paymentsEnabled: boolean) {
+  if (res.needs_email_confirmation) {
+    return `Request ${res.reservation_number} is not finished yet. We sent an email to ${email.trim()}. Open the link in it within 24 hours to send your request to staff. The date is not held for you until then.`;
+  }
+  return `Request ${res.reservation_number} submitted for ${res.facility_name} on ${formatDateOnly(res.event_date)}. Staff will confirm shortly.${
+    paymentsEnabled && res.total_cents > 0 ? ' Once it is approved, look it up below by its number to pay online.' : ''
+  } ${receiptNote(res.receipt_held_back, email)}`.trim();
+}
+
+/** A request for one facility on one day. `placeOf` answers null when those hours are taken. */
+export function useReservationForm({ me, placeOf, paymentsEnabled, onSent }: {
+  me?: Me;
+  placeOf: (values: ReservationDraft) => { facility_id: number; event_date: string; hourly: boolean } | null;
   paymentsEnabled: boolean;
-  setResLookupNum: (number: string) => void;
+  onSent: (number: string) => void;
 }) {
-  const { data, facId, evDate } = calendar;
-  const initialContact = loadKnownContact(me);
-  const [rentalMode, setRentalMode] = useState('full_day');
-  const [startTime, setStartTime] = useState('09:00');
-  const [endTime, setEndTime] = useState('11:00');
-  const [evTitle, setEvTitle] = useState('');
-  const [reqName, setReqName] = useState(initialContact.name);
-  const [reqEmail, setReqEmail] = useState(initialContact.email);
-  const [reqPhone, setReqPhone] = useState(initialContact.phone);
-
-  useLateContact(me, (known) => {
-    setReqName((typed) => typed || known.name);
-    setReqEmail((typed) => typed || known.email);
-    setReqPhone((typed) => typed || known.phone);
-  });
-  const [reqNotes, setReqNotes] = useState('');
-  const [msg, setMsg] = useState<{ text: string; isError: boolean; error?: unknown; number?: string }>({ text: '', isError: false });
-
-  const selectedFac = (data.facilities || []).find((f) => String(f.id) === String(facId)) || null;
-  const hasHourly = Boolean((selectedFac?.hourly_fee || '').trim());
-  const effectiveMode = hasHourly ? rentalMode : 'full_day';
-
-  const daySlots = (data.booked_slots || []).filter(
-    (b) => evDate && facId && String(b.facility_id) === String(facId) && b.event_date === evDate,
-  );
-  const dateBooked = Boolean(
-    daySlots.some((b) => {
-      if ((b.rental_mode || 'full_day') === 'full_day' || effectiveMode === 'full_day') return true;
-      if (!startTime || !endTime || !b.start_time || !b.end_time) return false;
-      return startTime < b.end_time && endTime > b.start_time;
-    }),
-  );
-
-  const price = useRentalPrice(selectedFac?.id, effectiveMode, startTime, endTime);
-
-  async function handleReserve(e: FormEvent) {
-    e.preventDefault();
-    if (busy || dateBooked) return;
-    setMsg({ text: '', isError: false });
-    setBusy(true);
-    try {
-      const res = await publicFetch('/api/calendar/reservations/public', {
+  const [blank] = useState<ReservationDraft>(() => ({
+    rental_mode: 'full_day', start_time: '09:00', end_time: '11:00', event_title: '', notes: '', ...contactOf(loadKnownContact(me)),
+  }));
+  const [sent, setSent] = useState<{ number: string; text: string } | null>(null);
+  const form = useAppForm({
+    values: blank,
+    blankAfter: (values) => ({ ...values, event_title: '', notes: '' }),
+    send: async (values) => {
+      const place = placeOf(values);
+      if (!place) return NOT_SENT;
+      setSent(null);
+      const { hourly, ...where } = place;
+      return publicFetch<CreatedReservationOut>('/api/calendar/reservations/public', {
         body: {
-          facility_id: Number(facId),
-          event_date: evDate,
-          rental_mode: effectiveMode,
-          start_time: effectiveMode === 'hourly' ? startTime : '',
-          end_time: effectiveMode === 'hourly' ? endTime : '',
-          event_title: evTitle.trim(),
-          requester_name: reqName.trim(),
-          requester_email: reqEmail.trim(),
-          requester_phone: reqPhone.trim(),
-          notes: reqNotes.trim(),
+          ...where,
+          rental_mode: hourly ? 'hourly' : 'full_day',
+          start_time: hourly ? values.start_time : '',
+          end_time: hourly ? values.end_time : '',
+          event_title: values.event_title.trim(),
+          requester_name: values.requester_name.trim(),
+          requester_email: values.requester_email.trim(),
+          requester_phone: values.requester_phone.trim(),
+          notes: values.notes.trim(),
         },
         fallback: 'Reservation request failed',
       });
-      saveKnownContact({ name: reqName, email: reqEmail, phone: reqPhone });
-      setMsg({
-        text: res.needs_email_confirmation
-          ? `Request ${res.reservation_number} is not finished yet. We sent an email to ${reqEmail.trim()}. Open the link in it within 24 hours to send your request to staff. The date is not held for you until then.`
-          : `Request ${res.reservation_number} submitted for ${res.facility_name} on ${formatDateOnly(res.event_date)}. Staff will confirm shortly.${
-          paymentsEnabled && res.total_cents > 0 ? ' Once it is approved, look it up below by its number to pay online.' : ''
-        } ${receiptNote(res.receipt_held_back, reqEmail)}`.trim(),
-        isError: false,
-        number: res.reservation_number,
-      });
-      setResLookupNum(res.reservation_number || '');
-      setEvTitle('');
-      setReqNotes('');
-    } catch (err) {
-      setMsg({ text: (err as Error).message, isError: true, error: err });
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  const takenMessage = dateBooked ? takenText(selectedFac?.name || 'This facility', evDate, daySlots, effectiveMode, hasHourly) : '';
-
-  return {
-    price, takenMessage, selectedFac, hasHourly, effectiveMode, setRentalMode, startTime, setStartTime, endTime, setEndTime, evTitle, setEvTitle,
-    reqName, setReqName, reqEmail, setReqEmail, reqPhone, setReqPhone, reqNotes, setReqNotes, msg, dateBooked, handleReserve,
-  };
+    },
+    done: (res, values) => {
+      saveKnownContact({ name: values.requester_name, email: values.requester_email, phone: values.requester_phone });
+      setSent({ number: res.reservation_number, text: sentText(res, values.requester_email, paymentsEnabled) });
+      onSent(res.reservation_number || '');
+    },
+  });
+  useLateContact(me, (known) => form.prefill(contactOf(known)));
+  return { form, sent };
 }

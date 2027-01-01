@@ -23,7 +23,7 @@ import NewslettersManagePage from '../newsletters/NewslettersManagePage.jsx';
 import { itHasAnAddress } from '../../../test/editAddress.js';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../../../core/toast.jsx', () => ({ useToast: () => vi.fn() }));
 
 const URL = '/api/communications/newsletters';
@@ -43,7 +43,7 @@ function show(me, lists, tab) {
     [`POST ${URL}/send`]: { queued: true, recipient_count: 4 },
     [`PUT ${URL}/digests/5`]: DRAFT,
   });
-  render(<NewslettersManagePage me={me} initialTab={tab} />);
+  render(<NewslettersManagePage me={me} />, { at: tab && `/app/newsletters-manage/${tab}` });
 }
 
 beforeEach(() => {
@@ -60,6 +60,24 @@ describe('who a newsletter goes to', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Send Email' }));
     await waitFor(() => expect(sentBodies(mockApi, 'POST', `${URL}/send`)).toHaveLength(1));
     expect(sentBodies(mockApi, 'POST', `${URL}/send`)[0].audiences).toEqual(['notices']);
+  });
+
+  it('keeps the message when it is refused, and only the lists once it is sent', async () => {
+    show(clerk, [NOTICES]);
+    const answer = mockApi.getMockImplementation();
+    mockApi.mockImplementation(async (path, opts) => { if (path === `${URL}/send`) throw new Error('Email is not set up'); return answer(path, opts); });
+    fireEvent.click(await screen.findByRole('checkbox', { name: /News, Notices & Bids/ }));
+    fireEvent.change(screen.getByLabelText(/^Subject/), { target: { value: 'Hello' } });
+    fireEvent.change(screen.getByLabelText(/^Message/), { target: { value: 'News' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send Email' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Email is not set up');
+    expect(screen.getByLabelText(/^Message/)).toHaveValue('News');
+
+    mockApi.mockImplementation(answer);
+    fireEvent.click(screen.getByRole('button', { name: 'Send Email' }));
+    expect(await screen.findByText('Email queued for 4 recipients.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.getByRole('checkbox', { name: /News, Notices & Bids/ })).toBeChecked());
+    expect(screen.getByLabelText(/^Message/)).toHaveValue('');
   });
 
   it('is nobody until an administrator chooses', async () => {
@@ -228,6 +246,24 @@ describe('the weekly digest', () => {
     expect(apiCalls(mockApi, 'POST', `${URL}/digests/5/send`)).toHaveLength(0);
   });
 
+  it('is saved before it is emailed when something was typed, and not sent when that is refused', async () => {
+    await openTab([DRAFT]);
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit Draft' }));
+    fireEvent.change(screen.getByLabelText('Subject'), { target: { value: 'Corrected' } });
+    const save = answers[`PUT ${URL}/digests/5`];
+    answers[`PUT ${URL}/digests/5`] = new Error('Too long');
+    fireEvent.click(screen.getByRole('button', { name: 'Send Digest' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Too long');
+    expect(screen.getByLabelText('Subject')).toHaveValue('Corrected');
+    expect(apiCalls(mockApi, 'POST', `${URL}/digests/5/send`)).toHaveLength(0);
+
+    answers[`PUT ${URL}/digests/5`] = save;
+    fireEvent.click(screen.getByRole('button', { name: 'Send Digest' }));
+    expect(await screen.findByText('Digest queued for 1 recipient.')).toBeInTheDocument();
+    expect(sentBodies(mockApi, 'PUT', `${URL}/digests/5`)[1].subject).toBe('Corrected');
+    expect(apiCalls(mockApi, 'POST', `${URL}/digests/5/send`)).toHaveLength(1);
+  });
+
   it('closes and is listed as sent once it is sent, and not when sending fails', async () => {
     await openTab([DRAFT]);
     fireEvent.click(await screen.findByRole('button', { name: 'Edit Draft' }));
@@ -263,7 +299,7 @@ describe('the weekly digest', () => {
 
 describe('the address of a digest being edited', () => {
   itHasAnAddress({
-    base: '/app/newsletters-manage/digests', edit: 'digest-5', show: () => show(admin, [NOTICES, EVERYONE], 'digests'), form: 'Subtitle',
+    base: '/app/newsletters-manage/digests', edit: 'digest-5', show: () => show(admin, [NOTICES, EVERYONE]), form: 'Subtitle',
     press: async () => fireEvent.click(await screen.findByRole('button', { name: /^Edit/ })),
   });
 });

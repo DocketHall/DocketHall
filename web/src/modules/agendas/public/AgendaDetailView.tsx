@@ -24,10 +24,10 @@ import EmptyState from '../../../core/EmptyState.jsx';
 import RequestAccessibleVersionButton from '../../../core/RequestAccessibleVersionButton.jsx';
 import AgendaComments from './AgendaComments.jsx';
 import { meetingDocuments } from './meetingDocuments.js';
-import type { ComponentProps, FormEvent, RefObject } from 'react';
+import type { ComponentProps, RefObject } from 'react';
 import type { UserPayload } from '../../../core/types.js';
 import type { PublicAgenda } from '../types.js';
-import type { RequireAuth, useCommentDraft } from './useCommentDraft.js';
+import type { CommentDraft, RequireAuth } from './useCommentDraft.js';
 import type { useAgendaDetail } from './useAgendaDetail.js';
 
 interface AgendaDetailHeaderProps {
@@ -131,12 +131,11 @@ type HeaderProps = ComponentProps<typeof AgendaDetailHeader>;
 
 interface OwnProps extends HeaderProps, Pick<ComponentProps<typeof AgendaItemList>, 'onJump'> {
   onRequireAuth?: RequireAuth;
-  draft: ReturnType<typeof useCommentDraft>;
-  onSubmit: (e: FormEvent) => void;
+  draft: CommentDraft;
 }
 
-export default function AgendaDetailView({ me, onRequireAuth, detail, draft, headingRef: detailHeadingRef, onBack, onLiveBoard, onJump: jumpToTimestamp, onSubmit }: OwnProps) {
-  const { selectedAgendaId, agendaDetail, detailLoading, detailErr, openAgendaDetail } = detail;
+export default function AgendaDetailView({ me, onRequireAuth, detail, draft, headingRef: detailHeadingRef, onBack, onLiveBoard, onJump: jumpToTimestamp }: OwnProps) {
+  const { selectedAgendaId, agendaDetail, detailLoading, detailErr, retry } = detail;
 
   // This view is drawn only while a meeting is selected.
   return (
@@ -145,12 +144,12 @@ export default function AgendaDetailView({ me, onRequireAuth, detail, draft, hea
       {detailLoading ? (
         <LoadingSkeleton variant="table" label="Loading agenda items…" />
       ) : !agendaDetail ? (
-        <LoadError message={detailErr || 'Unable to load agenda.'} onRetry={() => openAgendaDetail(selectedAgendaId!)} />
+        <LoadError message={detailErr || 'Unable to load agenda.'} onRetry={retry} />
       ) : (
         <div className="stack-lg">
           <AgendaItemList agenda={agendaDetail} onJump={jumpToTimestamp} />
 
-          <AgendaComments me={me} onRequireAuth={onRequireAuth} agendaId={selectedAgendaId!} agendaDetail={agendaDetail} draft={draft} onSubmit={onSubmit} />
+          <AgendaComments me={me} onRequireAuth={onRequireAuth} agendaId={selectedAgendaId!} agendaDetail={agendaDetail} draft={draft} />
         </div>
       )}
     </div>

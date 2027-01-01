@@ -46,10 +46,10 @@ export const PROGRAM_CATEGORIES = ['Recreation', 'Youth Sports', 'Fitness', 'Art
 // emptied number can never open unlimited registration by accident.
 export function toForm(p: Program): ProgramDraft {
   // formPayload answers with the form's own keys.
-  return { ...(formPayload(EMPTY_FORM, p) as ProgramDraft), no_limit: !(p.capacity > 0), capacity: p.capacity > 0 ? String(p.capacity) : '' };
+  return { ...(formPayload<ProgramDraft>(EMPTY_FORM, p)), no_limit: !(p.capacity > 0), capacity: p.capacity > 0 ? String(p.capacity) : '' };
 }
 
 export function toPayload(form: ProgramDraft) {
-  const { no_limit: noLimit, ...payload } = formPayload(EMPTY_FORM, form) as ProgramDraft;
+  const { no_limit: noLimit, ...payload } = formPayload<ProgramDraft>(EMPTY_FORM, form);
   return { ...payload, capacity: noLimit ? 0 : Number(payload.capacity) };
 }

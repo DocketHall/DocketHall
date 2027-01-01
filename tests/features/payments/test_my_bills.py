@@ -24,7 +24,7 @@ def test_my_account_leaves_out_bills_of_modules_that_are_off(admin_client, appli
         make_bill(admin_client, bill_type=bill_type, payer_email=me["email"])
     make_bill(admin_client, bill_type="misc", payer_email="other@example.com")
     shown = {"utility", "citation", "license", "misc"}
-    for module, bill_type in ((None, None), ("utilities", "utility"), ("citations", "citation"), ("licensing", "license")):
+    for module, bill_type in ((None, None), ("utilities", "utility"), ("citations", "citation"), ("permits", "license")):
         if module:
             turn_off(module)
         shown.discard(bill_type)

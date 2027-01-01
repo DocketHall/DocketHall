@@ -15,20 +15,25 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, useRef } from 'react';
 import type { ShowToast } from '../toast.jsx';
 import type { RefObject } from 'react';
 import { api } from '../api.js';
-import { replaceUrl } from '../router.js';
+import { refresh } from '../loaded.js';
+import { useSetQuery } from '../address.js';
 import { PAYMENT_NOT_APPLIED } from '../paymentMessages.js';
+import type { SessionExtendedOut, VerifySessionOut } from '../apiTypes/index.js';
 
 // Confirm a Stripe payment once, whichever section the resident returns to.
 function usePaymentConfirmation(showToast: ShowToast) {
+  const setQuery = useSetQuery();
+  const latest = useRef(setQuery);
+  useEffect(() => { latest.current = setQuery; });
   useEffect(() => {
     const params = new URLSearchParams(location.search);
     const sid = params.get('session_id');
     if (params.get('payment') !== 'success' || !sid) return;
-    api('/api/payments/verify-session', { method: 'POST', body: JSON.stringify({ session_id: sid }) })
+    api<VerifySessionOut>('/api/payments/verify-session', { method: 'POST', body: JSON.stringify({ session_id: sid }) })
       .then((res) => {
         if (res?.paid && res.credited === false) showToast(PAYMENT_NOT_APPLIED, 'error');
         else {
@@ -37,12 +42,8 @@ function usePaymentConfirmation(showToast: ShowToast) {
             res?.paid ? 'ok' : 'warning',
           );
         }
-        window.dispatchEvent(new CustomEvent('dockethall:payment-verified', { detail: res }));
-        const rest = new URLSearchParams(location.search);
-        rest.delete('payment');
-        rest.delete('session_id');
-        const qs = rest.toString();
-        replaceUrl(`${location.pathname}${qs ? `?${qs}` : ''}`);
+        void refresh();
+        latest.current({ payment: '', session_id: '' });
       })
       .catch(() => showToast('We could not confirm your payment yet. If you were charged, please do not pay again; contact the city.', 'error'));
   }, [showToast]);
@@ -98,7 +99,7 @@ export function useSession({ sessionExpiresAt, setSessionExpiresAt, mainRef, sho
   const handleExtendSession = useCallback(async () => {
     setExtendingSession(true);
     try {
-      const res = await api('/api/session/extend', { method: 'POST' });
+      const res = await api<SessionExtendedOut>('/api/session/extend', { method: 'POST' });
       const expiresAt: string | undefined = res?.session_expires_at;
       if (expiresAt) setSessionExpiresAt(expiresAt);
       // The button that was just pressed is about to go, with or without its banner.

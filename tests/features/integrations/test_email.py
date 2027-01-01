@@ -39,7 +39,7 @@ def test_integrations_email_test_mocked_and_stripe_webhook_validation(anon_clien
 
 class EmailTests(unittest.TestCase):
     def test_validate_optional_email_helper(self):
-        from app.email_addresses import validate_optional_email
+        from app.values.email_addresses import validate_optional_email
 
         self.assertEqual(validate_optional_email(""), "")
         self.assertEqual(validate_optional_email("  resident@example.org  "), "resident@example.org")
@@ -78,7 +78,7 @@ class EmailTests(unittest.TestCase):
         self.assertEqual(FormSubmitIn().submitter_email, "")
 
     def test_validate_smtp_host_blocks_internal_targets(self):
-        from app.mail_server import validate_smtp_host
+        from app.messages.mail_server import validate_smtp_host
 
         for bad in (
             "localhost",
@@ -95,7 +95,7 @@ class EmailTests(unittest.TestCase):
                 validate_smtp_host(bad, resolve_dns=False)
 
     def test_smtp_target_resolver_blocks_private_and_returns_pinned_ip(self):
-        from app.mail_server import _resolve_smtp_target
+        from app.messages.mail_server import _resolve_smtp_target
 
         with mock.patch.dict(os.environ, {"ALLOW_PRIVATE_SMTP_HOST": "false"}, clear=False):
             with self.assertRaises(ValueError):
@@ -115,7 +115,7 @@ class EmailTests(unittest.TestCase):
         import socket
         from unittest import mock
 
-        from app import mail_server
+        from app.messages import mail_server
 
         with mock.patch.dict(os.environ, {"ALLOW_PRIVATE_SMTP_HOST": "true"}):
             # RFC1918 relay host is permitted when ALLOW_PRIVATE_SMTP_HOST=true
@@ -151,10 +151,10 @@ class EmailTests(unittest.TestCase):
                 )
 
     def test_delimiter_and_quote_emails_rejected_consistently(self):
-        from app.bounded_types import Email
+        from app.values.bounded_types import Email
         from app.integrations.email_lists import parse_and_validate_email_list
-        from app.email_addresses import checked_email
-        from fastapi import HTTPException
+        from app.values.email_addresses import checked_email
+        from app.refusals import Refusal
         from pydantic import TypeAdapter
 
         bad_emails = [
@@ -168,12 +168,12 @@ class EmailTests(unittest.TestCase):
         for bad in bad_emails:
             with self.assertRaises(ValueError):
                 TypeAdapter(Email).validate_python(bad)
-            with self.assertRaises(HTTPException) as c1:
+            with self.assertRaises(Refusal) as c1:
                 checked_email(bad)
             self.assertEqual(c1.exception.status_code, 400)
 
         # Single-item semicolon/quote/angle-bracket rejected in email list parser too
         for bad in ("a@b.com;evil@x.com", "a<x>@b.com", 'a"b@c.com', "a@b'c.com", r"a\b@c.com"):
-            with self.assertRaises(HTTPException) as c5:
+            with self.assertRaises(Refusal) as c5:
                 parse_and_validate_email_list(bad, field_label="Extra")
             self.assertEqual(c5.exception.status_code, 400)

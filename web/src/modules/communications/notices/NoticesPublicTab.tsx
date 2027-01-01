@@ -39,7 +39,7 @@ interface NoticesPublicTabProps {
 function useMissingNotice(list: ReturnType<typeof useNoticeList>['list'], id: string, filter: string) {
   const { items, loading, error, hasMore, loadMore } = list;
   const unseen = id !== '' && !filter && !loading && !error && !items.some((n: Notice) => String(n.id) === id);
-  useEffect(() => { if (unseen && hasMore) loadMore(); }, [unseen, hasMore, loadMore]);
+  useEffect(() => { if (unseen && hasMore) void loadMore(); }, [unseen, hasMore, loadMore]);
   return unseen && !hasMore;
 }
 

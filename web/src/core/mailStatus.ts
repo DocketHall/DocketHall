@@ -15,25 +15,19 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useState } from 'react';
 import { api } from './api.js';
+import { useApi } from './useApi.js';
+import type { MailStatusOut } from './apiTypes/index.js';
 
-interface MailStatus {
-  configured?: boolean;
-  has_site_address?: boolean;
-}
-
-async function askMailStatus(): Promise<MailStatus> {
-  try {
-    return (await api<MailStatus | null>('/api/notifications/mail-status')) ?? {};
-  } catch {
-    return {};
-  }
-}
+const ADDRESS = '/api/notifications/mail-status';
 
 /** Whether the site can send email, or null when it could not be asked. */
 export async function mailIsSetUp(): Promise<boolean | null> {
-  return (await askMailStatus()).configured ?? null;
+  try {
+    return (await api<MailStatusOut>(ADDRESS)).configured ?? null;
+  } catch {
+    return null;
+  }
 }
 
 /** The message after a change that emails one person: what was done, and whether they were emailed, as the server says. */
@@ -43,23 +37,10 @@ export function withTold(done: string, answer: { told?: string } | null): string
 
 /** True once the server says that it has no address to start emailed links with. Asks only when `ask` is true. */
 export function useSiteAddressMissing(ask: boolean): boolean {
-  const [missing, setMissing] = useState(false);
-  useEffect(() => {
-    if (!ask) return undefined;
-    let current = true;
-    askMailStatus().then((status) => { if (current) setMissing(status.has_site_address === false); });
-    return () => { current = false; };
-  }, [ask]);
-  return ask && missing;
+  return useApi<MailStatusOut>(ask ? ADDRESS : null).data?.has_site_address === false;
 }
 
 /** True once the server says that no email can be sent. */
 export function useMailOff(): boolean {
-  const [off, setOff] = useState(false);
-  useEffect(() => {
-    let current = true;
-    mailIsSetUp().then((on) => { if (current) setOff(on === false); });
-    return () => { current = false; };
-  }, []);
-  return off;
+  return useApi<MailStatusOut>(ADDRESS).data?.configured === false;
 }

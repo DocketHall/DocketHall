@@ -17,9 +17,8 @@
 
 from __future__ import annotations
 
-import asyncio
 import unittest
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 from tests.support.pdf_files import small_pdf
 
 
@@ -39,8 +38,8 @@ class _FakeConnBase:
 
 class ApplicantUploadTests(unittest.TestCase):
     def test_applicant_blocked_on_terminal_permits_and_approved_as_built_not_reset(self):
-        from app.modules.permits import documents as pdocs
-        from fastapi import HTTPException
+        from app.modules.permits.documents import documents as pdocs
+        from app.refusals import Refusal
 
         applicant = {"id": 7, "username": "alice", "role": "applicant", "permissions": ["permits.submit"]}
         base_permit = {
@@ -74,24 +73,22 @@ class ApplicantUploadTests(unittest.TestCase):
             p = dict(base_permit, status=terminal_status)
             fake_file = MagicMock()
             fake_file.filename = "plan.pdf"
-            fake_file.read = AsyncMock(return_value=small_pdf("test"))
+            fake_file.file.read = MagicMock(return_value=small_pdf("test"))
             with (
                 patch.object(pdocs, "require_not_demo_mode"),
                 patch.object(pdocs, "pool", fake_pool),
                 patch.object(pdocs, "get_permit_or_404", return_value=p),
             ):
-                with self.assertRaises(HTTPException) as ctx:
-                    asyncio.run(
-                        pdocs.upload_permit_document(
-                            permit_id=10,
-                            request=MagicMock(),
-                            file=fake_file,
-                            doc_category="Plans",
-                            title="Plan",
-                            inspection_id=None,
-                            revision_round=1,
-                            user=applicant,
-                        )
+                with self.assertRaises(Refusal) as ctx:
+                    pdocs.upload_permit_document(
+                        permit_id=10,
+                        request=MagicMock(),
+                        file=fake_file,
+                        doc_category="Plans",
+                        title="Plan",
+                        inspection_id=None,
+                        revision_round=1,
+                        user=applicant,
                     )
                 self.assertEqual(ctx.exception.status_code, 400, f"Status {terminal_status!r} must be rejected")
 
@@ -101,7 +98,7 @@ class ApplicantUploadTests(unittest.TestCase):
         fake_pool.connection.return_value = conn_approved
         fake_file = MagicMock()
         fake_file.filename = "asbuilt.pdf"
-        fake_file.read = AsyncMock(return_value=small_pdf("asbuilt"))
+        fake_file.file.read = MagicMock(return_value=small_pdf("asbuilt"))
         email_mock = MagicMock()
 
         with (
@@ -115,17 +112,15 @@ class ApplicantUploadTests(unittest.TestCase):
             patch.object(pdocs, "notify_permit_staff"),
             patch.object(pdocs, "send_direct_email", email_mock),
         ):
-            asyncio.run(
-                pdocs.upload_permit_document(
-                    permit_id=10,
-                    request=MagicMock(),
-                    file=fake_file,
-                    doc_category="As-Built",
-                    title="As-Built",
-                    inspection_id=None,
-                    revision_round=1,
-                    user=applicant,
-                )
+            pdocs.upload_permit_document(
+                permit_id=10,
+                request=MagicMock(),
+                file=fake_file,
+                doc_category="As-Built",
+                title="As-Built",
+                inspection_id=None,
+                revision_round=1,
+                user=applicant,
             )
         self.assertFalse(any("as_built_status = 'under_review'" in q for q in conn_approved.queries))
         email_mock.assert_not_called()
@@ -136,7 +131,7 @@ class ApplicantUploadTests(unittest.TestCase):
         fake_pool.connection.return_value = conn_pending
         fake_file2 = MagicMock()
         fake_file2.filename = "asbuilt2.pdf"
-        fake_file2.read = AsyncMock(return_value=small_pdf("asbuilt2"))
+        fake_file2.file.read = MagicMock(return_value=small_pdf("asbuilt2"))
         with (
             patch.object(pdocs, "require_not_demo_mode"),
             patch.object(pdocs, "pool", fake_pool),
@@ -148,16 +143,14 @@ class ApplicantUploadTests(unittest.TestCase):
             patch.object(pdocs, "notify_permit_staff"),
             patch.object(pdocs, "send_direct_email"),
         ):
-            asyncio.run(
-                pdocs.upload_permit_document(
-                    permit_id=10,
-                    request=MagicMock(),
-                    file=fake_file2,
-                    doc_category="As-Built",
-                    title="As-Built",
-                    inspection_id=None,
-                    revision_round=1,
-                    user=applicant,
-                )
+            pdocs.upload_permit_document(
+                permit_id=10,
+                request=MagicMock(),
+                file=fake_file2,
+                doc_category="As-Built",
+                title="As-Built",
+                inspection_id=None,
+                revision_round=1,
+                user=applicant,
             )
         self.assertTrue(any("as_built_status = 'under_review'" in q for q in conn_pending.queries))

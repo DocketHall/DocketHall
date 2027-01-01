@@ -1,6 +1,6 @@
 """One made-up sample of every form of every PDF the app makes, asked for the way a person asks for it.
 
-The PDFs that need no database are made by scripts/generate_pdf_ua_samples.py. Nothing here is a real city's data.
+The PDFs that need no database are made by e2e/a11y/tools/generate_pdf_ua_samples.py. Nothing here is a real city's data.
 """
 
 import inspect
@@ -71,7 +71,7 @@ def permit_papers(admin, applicant) -> dict[str, bytes]:
 
 def permit_reports(admin, applicant) -> dict[str, bytes]:
     permit = permit_with_status(admin, applicant, "issued")
-    sql("UPDATE permits SET issued_at = now(), estimated_value = '$12,000' WHERE id = %s", permit["id"])
+    sql("UPDATE permits SET issued_at = now(), estimated_value_cents = 1200000 WHERE id = %s", permit["id"])
     _inspect(admin, permit, "passed")
     return {f"report_{name}.pdf": _pdf(admin, f"/api/permits/reports/{name}.pdf") for name in ("doli", "assessor", "inspector")}
 
@@ -103,7 +103,7 @@ def bills(admin) -> dict[str, bytes]:
     ok(admin.post("/api/utilities/accounts", json={
         "account_number": "A-1", "customer_name": "Water Customer", "service_address": "1 Elm St", "parcel_id": "PAR-1"}), 201)
     empty_roll = _pdf(admin, "/api/utilities/tax-certification.pdf")
-    sql("UPDATE utility_accounts SET previous_balance = 900")
+    sql("UPDATE utility_accounts SET previous_balance_cents = 90000")
     return {
         "utility_statement_batch.pdf": _pdf(admin, f"/api/utilities/batches/{batch}/statements.pdf"),
         "utility_bill_receipt.pdf": _pdf(admin, f"/api/payments/bills/{utility}/receipt.pdf"),

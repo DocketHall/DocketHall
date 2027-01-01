@@ -20,7 +20,7 @@ from datetime import timedelta
 
 import pytest
 
-from app.civic_time import city_today
+from app.values.civic_time import city_today
 from tests.support.agendas import COMING, finalize, make_agenda
 from tests.support.mail import collect, to
 from tests.support.payments import make_bill, ok, sql, uid
@@ -83,12 +83,12 @@ def job_application(admin, anon, email):
 
 
 KINDS = [
-    (complaint, "receipts", "complaint"),
-    (service_request, "receipts", "service_request"),
-    (records_request, "receipts", "records_request"),
-    (form_answer, "receipts", "form"),
-    (speaker, "receipts", "speaker"),
-    (job_application, "receipts", "notice_response"),
+    (complaint, "messages.receipts", "complaint"),
+    (service_request, "messages.receipts", "service_request"),
+    (records_request, "messages.receipts", "records_request"),
+    (form_answer, "messages.receipts", "form"),
+    (speaker, "messages.receipts", "speaker"),
+    (job_application, "messages.receipts", "notice_response"),
     (registration, "modules.reservations.program_mail", "program"),
 ]
 
@@ -126,7 +126,7 @@ def test_a_signed_in_persons_hall_request_says_so(api_app, sent, monkeypatch, al
 @pytest.mark.parametrize(("email", "allowed", "held"), [(ADDRESS, True, False), (ADDRESS, False, True), ("", False, False)])
 def test_a_contest_says_so(admin_client, anon_client, sent, monkeypatch, email, allowed, held):
     bill = make_bill(admin_client, amount_due="$65.00")
-    limit(monkeypatch, "receipts", allowed)
+    limit(monkeypatch, "messages.receipts", allowed)
     answer = ok(anon_client.post("/api/payments/public/bills/contest", json={
         "reference_number": bill["reference_number"], "verify": "payer", "reason": "Not my car",
         "contact_email": email, "contact_phone": "555-0100"}))

@@ -23,23 +23,25 @@ import logging
 import re
 import urllib.parse
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from ..stand_ins import STRIPE
-from ..bounded_types import RequiredText
-from ..money import format_cents
-from .. import stripe_api
-from ..ask_first import ask_first
+from ..refusals import Conflict, NotFound
+from ..text.stand_ins import STRIPE
+from ..values.bounded_types import RequiredText
+from ..values.money import format_cents
+from . import stripe_api
+from ..saving.ask_first import ask_first
 from ..audit import record_audit
 from ..db import pool
-from ..rows import Conn
+from ..db.rows import Conn
 from ..tenancy import get_current_tenant_slug
 from . import stripe_queries
 from .bill_checkout import payable_kind
 from .bill_queries import bill_type_of
 from .bills import require_billing_staff
-from .models import OkOut, PaymentReversalOut
+from ..answers import OkOut
+from .models import PaymentReversalOut
 from .refunds import can_see_payment
 from .transaction_queries import bill_paid_with
 
@@ -51,7 +53,7 @@ _PAYMENT_INTENT_RE = re.compile(r"pi_[A-Za-z0-9_]+")
 
 def is_for_this_city(metadata: dict) -> bool:
     """Whether a checkout session was made by this city. Several cities may share a Stripe account."""
-    current = get_current_tenant_slug() or "default"
+    current = get_current_tenant_slug()
     return (str(metadata.get("tenant_slug") or "").strip() or "default") == current
 
 
@@ -194,9 +196,9 @@ def resolve_payment_reversal(reversal_id: int, body: ResolveReversalIn, user: di
     with pool.connection() as conn, conn.transaction():
         row = stripe_queries.lock_reversal(conn, reversal_id)
         if not row or not can_see_payment(user, row["item_type"], row["bill_type"]):
-            raise HTTPException(status_code=404, detail="Payment not found")
+            raise NotFound("Payment not found")
         if row["status"] != "open":
-            raise HTTPException(status_code=409, detail="This payment has already been handled")
+            raise Conflict("This payment has already been handled")
         ask_first(
             "settle_reversal",
             f"Take the reversed payment of {format_cents(row['amount_cents'])} ({row['stripe_id']}) off this list?",

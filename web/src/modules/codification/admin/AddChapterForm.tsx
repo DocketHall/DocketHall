@@ -15,67 +15,52 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-
-import React, { useState } from 'react';
+import React from 'react';
 import Field from '../../../core/Field.jsx';
-import { useSubmit } from '../../../core/useSubmit.js';
 import BusyButton from '../../../core/BusyButton.jsx';
+import Form from '../../../core/Form.jsx';
 import { api } from '../../../core/api.js';
-import FormError from '../../../core/FormError.jsx';
-import { useUnsavedChanges } from '../../../core/unsavedChanges.js';
+import { useAppForm } from '../../../core/form.js';
+import { refresh } from '../../../core/loaded.js';
 import type { ShowToast } from '../../../core/toast.jsx';
 import type { CodeChapter } from '../types.js';
+import type { SavedChapterOut } from '../../../core/apiTypes/index.js';
+
+const BLANK = { code_prefix: '', title: '' };
 
 /** Kept by the page, whose addresses are under `within`, so what was typed survives a switch of tab. */
 interface AddChapterOptions {
   within: string;
   allChapters: CodeChapter[];
-  loadCode: () => Promise<unknown>;
   showToast: ShowToast;
 }
 
-export function useAddChapterForm({ within, allChapters, loadCode, showToast }: AddChapterOptions) {
-  const [addChapterError, setAddChapterError] = useState<unknown>(null);
-  const [newPrefix, setNewPrefix] = useState('');
-  const [newChapTitle, setNewChapTitle] = useState('');
-  useUnsavedChanges(Boolean(newPrefix.trim() || newChapTitle.trim()), { within });
-
-  const [adding, handleSubmit] = useSubmit(async () => {
-    setAddChapterError(null);
-    try {
-      await api('/api/codification/chapters', {
-        method: 'POST',
-        body: JSON.stringify({ code_prefix: newPrefix.trim(), title: newChapTitle.trim(), sort_order: allChapters.length + 1 }),
-      });
-      setNewPrefix(''); setNewChapTitle('');
-      showToast('Chapter added', 'ok');
-      await loadCode();
-    } catch (err) {
-      setAddChapterError(err);
-    }
-  });
-
-  return { addChapterError, newPrefix, setNewPrefix, newChapTitle, setNewChapTitle, adding, handleSubmit };
-}
+export const useAddChapterForm = ({ within, allChapters, showToast }: AddChapterOptions) => useAppForm({
+  values: BLANK,
+  blankAfter: true,
+  within,
+  send: ({ code_prefix, title }) => api<SavedChapterOut>('/api/codification/chapters', {
+    method: 'POST',
+    body: JSON.stringify({ code_prefix: code_prefix.trim(), title: title.trim(), sort_order: allChapters.length + 1 }),
+  }),
+  done: () => {
+    showToast('Chapter added', 'ok');
+    return refresh('/api/codification');
+  },
+});
 
 export type ChapterForm = ReturnType<typeof useAddChapterForm>;
 
 export default function AddChapterForm({ form }: { form: ChapterForm }) {
-  const { addChapterError, newPrefix, setNewPrefix, newChapTitle, setNewChapTitle, adding, handleSubmit } = form;
   return (
-    <form
-      className="row row-end"
-      data-no-unsaved
-      onSubmit={handleSubmit}
-    >
-      <FormError error={addChapterError} />
+    <Form of={form} className="row row-end">
       <Field label="Chapter Prefix" className="min-xs" required>
-        <input id="codificationadminpage-chapter-prefix" placeholder="e.g. 10XX" name="code_prefix" value={newPrefix} onChange={(e) => setNewPrefix(e.target.value)} />
+        <input id="codificationadminpage-chapter-prefix" placeholder="e.g. 10XX" {...form.register('code_prefix')} />
       </Field>
       <Field label="New Chapter Title" className="field-main" required>
-        <input id="codificationadminpage-new-chapter-title" placeholder="e.g. Environmental Regulations" name="title" value={newChapTitle} onChange={(e) => setNewChapTitle(e.target.value)} />
+        <input id="codificationadminpage-new-chapter-title" placeholder="e.g. Environmental Regulations" {...form.register('title')} />
       </Field>
-      <BusyButton type="submit" className="btn sm primary" busy={adding}>{adding ? 'Adding…' : 'Add Chapter'}</BusyButton>
-    </form>
+      <BusyButton type="submit" className="btn sm primary" busy={form.busy}>{form.busy ? 'Adding…' : 'Add Chapter'}</BusyButton>
+    </Form>
   );
 }

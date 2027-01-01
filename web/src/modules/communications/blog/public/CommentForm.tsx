@@ -15,43 +15,52 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import Field from '../../../../core/Field.jsx';
 import BusyButton from '../../../../core/BusyButton.jsx';
-import FormError from '../../../../core/FormError.jsx';
+import Form from '../../../../core/Form.jsx';
+import { useAppForm } from '../../../../core/form.js';
+import { refresh } from '../../../../core/loaded.js';
+import { publicFetch } from '../../../../core/publicFetch.js';
 import SentConfirmation from '../../../../core/SentConfirmation.jsx';
-import type { useCommentForm } from './useCommentForm.js';
 import { EMAIL_LENGTH } from '../../../../core/contactLimits.js';
+import { loadKnownContact, saveKnownContact, useLateContact } from '../../../../core/contactPrefill.js';
+import type { UserPayload } from '../../../../core/types.js';
+import type { SubmittedBlogCommentOut } from '../../../../core/apiTypes/index.js';
 
-type CommentFormProps = ReturnType<typeof useCommentForm> & { policy?: string };
-
-export default function CommentForm({
-  policy,
-  handleCommentSubmit,
-  cName,
-  setCName,
-  cEmail,
-  setCEmail,
-  cBody,
-  setCBody,
-  cWebsite,
-  setCWebsite,
-  cBusy,
-  cMsg,
-}: CommentFormProps) {
+/** Give it the number of the article as its `key`: what was typed and said is about that one. */
+export default function CommentForm({ postId, policy, me }: { postId: number; policy?: string; me?: UserPayload | null }) {
+  const [confirmation, setConfirmation] = useState('');
+  const [blank, setBlank] = useState(() => {
+    const known = loadKnownContact(me);
+    return { author_name: known.name, author_email: known.email, body: '', website: '' };
+  });
+  const form = useAppForm({
+    values: blank,
+    send: (values) => {
+      setConfirmation('');
+      return publicFetch<SubmittedBlogCommentOut>(`/api/blog/public/posts/${postId}/comments`, {
+        body: { ...values, author_name: values.author_name.trim(), author_email: values.author_email.trim(), body: values.body.trim() },
+      });
+    },
+    done: async (answer, values) => {
+      saveKnownContact({ name: values.author_name, email: values.author_email });
+      // The next comment is by the same person.
+      setBlank({ ...values, body: '', website: '' });
+      setConfirmation(answer.message || 'Comment submitted.');
+      await refresh('/api/blog/public');
+    },
+  });
+  useLateContact(me, (known) => form.prefill({ author_name: known.name, author_email: known.email }));
   return (
-    <form
-      onSubmit={handleCommentSubmit}
-      className="surface box-pad"
-    >
+    <Form of={form} className="surface box-pad">
       <h3 className="card-title gap-below-sm">Leave a Comment</h3>
       <div className="row gap-below">
         <Field label="Your Name" className="field-md" required>
           <input
             id="blog-cm-name"
             autoComplete="name" maxLength={80}
-            value={cName}
-            onChange={(e) => setCName(e.target.value)}
+            {...form.register('author_name')}
           />
         </Field>
         <div className="field field-md">
@@ -61,8 +70,7 @@ export default function CommentForm({
             type="email"
             autoComplete="email"
             maxLength={EMAIL_LENGTH}
-            value={cEmail}
-            onChange={(e) => setCEmail(e.target.value)}
+            {...form.register('author_email')}
           />
         </div>
       </div>
@@ -72,8 +80,7 @@ export default function CommentForm({
         autoComplete="off"
         aria-hidden="true"
         className="sr-only"
-        value={cWebsite}
-        onChange={(e) => setCWebsite(e.target.value)}
+        {...form.register('website')}
       />
       <Field label="Comment" className="gap-below" required>
         <textarea
@@ -84,18 +91,13 @@ export default function CommentForm({
               ? 'Comments are reviewed by staff before appearing publicly...'
               : 'Share your thoughts on this article...'
           }
-          value={cBody}
-          onChange={(e) => setCBody(e.target.value)}
+          {...form.register('body')}
         />
       </Field>
-      <FormError
-        error={cMsg.isError ? (cMsg.error || cMsg.text) : null}
-        fields={{ author_name: 'blog-cm-name', author_email: 'blog-cm-email', body: 'blog-cm-body' }}
-      />
-      <BusyButton type="submit" className="btn primary" busy={cBusy}>
-        {cBusy ? 'Submitting…' : 'Submit Comment'}
+      <BusyButton type="submit" className="btn primary" busy={form.busy}>
+        {form.busy ? 'Submitting…' : 'Submit Comment'}
       </BusyButton>
-      {cMsg.text && !cMsg.isError && <SentConfirmation heading={cMsg.text} />}
-    </form>
+      {confirmation && <SentConfirmation heading={confirmation} />}
+    </Form>
   );
 }

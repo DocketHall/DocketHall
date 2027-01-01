@@ -28,34 +28,35 @@ import { api, formatDateOnly } from '../../core/api.js';
 import LoadError from '../../core/LoadError.jsx';
 import { useOrdinancePresets } from './useOrdinancePresets.js';
 import BusyButton from '../../core/BusyButton.jsx';
-import FormError from '../../core/FormError.jsx';
+import Form from '../../core/Form.jsx';
+import { useAppForm } from '../../core/form.js';
+import { refresh } from '../../core/loaded.js';
 import { holdFocus } from '../../core/holdFocus.js';
 import { WorkOrderPlace, WorkOrderReporter } from './manage/WorkOrderSource.jsx';
 import RowActions from '../../core/RowActions.jsx';
-import type { Dispatch, FormEvent, SetStateAction } from 'react';
 import type { useToast } from '../../core/toast.jsx';
-import { orderToEdit } from './manage/caseForms.js';
-import type { IntakeForm } from './manage/caseForms.js';
-import type { EditingWorkOrder } from './manage/WorkOrderDialog.jsx';
-import type { WorkOrder, ReinspectionDue } from './types.js';
+import { EMPTY_INTAKE } from './manage/caseForms.js';
+import type { ChangeOrders } from './manage/WorkOrderDialog.jsx';
+import type { Complaint, WorkOrder, ReinspectionDue } from './types.js';
 import { inWords } from '../../core/words.js';
 import WordOptions from '../../core/WordOptions.jsx';
 import { SEARCH_LENGTH } from '../../core/searchWords.js';
+import type { StaffComplaintOut, StaffWorkOrderOut } from '../../core/apiTypes/index.js';
 
 type ShowToast = ReturnType<typeof useToast>;
 
-/** What these tabs read of a list from usePagedList. */
+/** What these tabs read of a list from useManageLists. */
 interface ListState {
   error: string;
   loading: boolean;
-  reload: () => void;
+  reload: () => unknown;
 }
 
 export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, canDelete, showToast }: {
   list: ListState;
   woList: WorkOrder[];
-  setWoList: Dispatch<SetStateAction<WorkOrder[]>>;
-  setEditingWo: (editing: EditingWorkOrder) => void;
+  setWoList: ChangeOrders;
+  setEditingWo: (order: WorkOrder) => void;
   canDelete: boolean;
   showToast: ShowToast;
 }) {
@@ -121,7 +122,7 @@ export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, canDelete
                         value={wo.status}
                         onChange={async (e) => {
                           const status = e.target.value;
-                          const updated = await api<WorkOrder>(`/api/complaints/work-orders/${wo.id}`, {
+                          const updated = await api<StaffWorkOrderOut>(`/api/complaints/work-orders/${wo.id}`, {
                             method: 'PATCH',
                             body: JSON.stringify({ status }),
                           });
@@ -136,7 +137,7 @@ export function WorkOrdersTab({ list, woList, setWoList, setEditingWo, canDelete
                           type="button"
                           className="btn sm"
                           aria-label={`Edit work order ${wo.work_order_number}`}
-                          onClick={() => setEditingWo(orderToEdit(wo))}
+                          onClick={() => setEditingWo(wo)}
                         >
                           Edit
                         </button>
@@ -223,25 +224,28 @@ export function ReinspectionQueueTab({ list, onOpen }: { list: ListState & { ite
   );
 }
 
-export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, error }: {
-  oralForm: IntakeForm;
-  setOralForm: (form: IntakeForm) => void;
-  handleLogOral: (e: FormEvent<HTMLFormElement>) => void;
-  saving: boolean;
-  error: unknown;
-}) {
+/** `onCreated` opens the case that was logged. */
+export function OralIntakeTab({ showToast, onCreated }: { showToast: ShowToast; onCreated: (complaint: Complaint) => void }) {
+  const form = useAppForm({
+    values: EMPTY_INTAKE,
+    blankAfter: true,
+    send: (values) => api<StaffComplaintOut>('/api/complaints', { method: 'POST', body: JSON.stringify(values) }),
+    done: async (created) => {
+      showToast(`Logged ${created.complaint_number}`, 'ok');
+      onCreated(created);
+      await refresh('/api/complaints');
+    },
+  });
   const ordinances = useOrdinancePresets();
   return (
-        <form className="card stack" onSubmit={handleLogOral}>
+        <Form of={form} className="card stack">
           <h2 className="flush">Log Oral, Anonymous, or Written Complaint</h2>
           <div className="field-row">
             <label>
               <div className="muted small-text">Intake Channel</div>
               <select
                 className="input"
-                data-field="intake_channel"
-                value={oralForm.intake_channel}
-                onChange={(e) => setOralForm({ ...oralForm, intake_channel: e.target.value })}
+                {...form.register('intake_channel')}
               >
                 <WordOptions kind="intake_channel" />
               </select>
@@ -250,27 +254,21 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
               <div className="muted small-text">Complainant Name (Confidential)</div>
               <input
                 className="input"
-                data-field="complainant_name"
-                value={oralForm.complainant_name}
-                onChange={(e) => setOralForm({ ...oralForm, complainant_name: e.target.value })}
+                {...form.register('complainant_name')}
               />
             </label>
             <label>
               <div className="muted small-text">Complainant Phone (Confidential)</div>
               <input
                 className="input"
-                data-field="complainant_phone"
-                value={oralForm.complainant_phone}
-                onChange={(e) => setOralForm({ ...oralForm, complainant_phone: e.target.value })}
+                {...form.register('complainant_phone')}
               />
             </label>
             <label>
               <div className="muted small-text">Property / Location</div>
               <input
                 className="input"
-                data-field="subject_property_address"
-                value={oralForm.subject_property_address}
-                onChange={(e) => setOralForm({ ...oralForm, subject_property_address: e.target.value })}
+                {...form.register('subject_property_address')}
               />
             </label>
             <label>
@@ -278,9 +276,7 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
               <input
                 className="input"
                 list="staff-ordinance-presets"
-                data-field="ordinance_section"
-                value={oralForm.ordinance_section}
-                onChange={(e) => setOralForm({ ...oralForm, ordinance_section: e.target.value })}
+                {...form.register('ordinance_section')}
               />
             </label>
           </div>
@@ -291,15 +287,12 @@ export function OralIntakeTab({ oralForm, setOralForm, handleLogOral, saving, er
               className="input"
               rows={3}
               required
-              data-field="conduct_description"
-                value={oralForm.conduct_description}
-              onChange={(e) => setOralForm({ ...oralForm, conduct_description: e.target.value })}
+              {...form.register('conduct_description')}
             />
           </label>
-          <FormError error={error} />
           <div className="cluster">
-            <BusyButton type="submit" className="btn primary" busy={saving}>{saving ? 'Saving…' : 'Save Complaint'}</BusyButton>
+            <BusyButton type="submit" className="btn primary" busy={form.busy}>{form.busy ? 'Saving…' : 'Save Complaint'}</BusyButton>
           </div>
-        </form>
+        </Form>
   );
 }

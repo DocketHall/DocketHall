@@ -28,8 +28,8 @@ from app.auth import (
     passwords as auth_passwords,
     two_factor as auth_two_factor,
 )
+from app.refusals import Refusal
 from app.sign_in import attempts, session_routes
-from fastapi import HTTPException
 from tests.support.rows import row
 
 
@@ -144,7 +144,7 @@ class TwoFactorTests(unittest.TestCase):
         with (
             patch.object(session_routes, "pool", type("_P", (), {"connection": staticmethod(_ctx_missing)})()),
             patch.object(attempts, "pool", type("_P", (), {"connection": staticmethod(_ctx_missing)})()),
-            self.assertRaises(HTTPException) as ctx_req,
+            self.assertRaises(Refusal) as ctx_req,
         ):
             session_routes.reauthenticate_session(session_routes.ReauthIn(password="CorrectHorse1!"), req, resp, user)
         self.assertEqual(ctx_req.exception.status_code, 401)

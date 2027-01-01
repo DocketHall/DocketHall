@@ -22,7 +22,10 @@ import CloseDialogButton from '../CloseDialogButton.jsx';
 import { ConfirmDialogHost, confirmAction } from '../ConfirmDialog.jsx';
 import ModalDialog, { useDialog } from '../ModalDialog.jsx';
 import ModalHeader from '../ModalHeader.jsx';
-import { discardUnsavedChanges, hasUnsavedChanges, markSaved, watchUnsavedChanges } from '../unsavedChanges.js';
+import Form from '../Form.jsx';
+import { useAppForm } from '../form.js';
+import { discardUnsavedChanges, hasUnsavedChanges } from '../unsavedChanges.js';
+import { pressEscape } from '../../test/rowMenu.js';
 
 describe('ModalDialog', () => {
   function ModalHarness() {
@@ -51,11 +54,11 @@ describe('ModalDialog', () => {
     expect(dialog).toBeInTheDocument();
     expect(dialog).toHaveAttribute('aria-modal', 'true');
 
-    fireEvent.keyDown(document, { key: 'Escape' });
+    pressEscape();
     await waitFor(() => {
       expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     });
-    expect(document.activeElement).toBe(trigger);
+    await waitFor(() => expect(trigger).toHaveFocus());
   });
 });
 
@@ -167,19 +170,33 @@ describe('changes that are not saved', () => {
     return <button type="button" onClick={() => leave(go)}>Another record</button>;
   }
 
+  function CaseForm() {
+    const form = useAppForm({ values: { priority: 'low', notes: 'Old' }, send: async () => {} });
+    return (
+      <Form of={form}>
+        <select aria-label="Priority" {...form.register('priority')}><option>low</option><option>high</option></select>
+        <textarea aria-label="Notes" {...form.register('notes')} />
+        <button type="submit">Save case</button>
+      </Form>
+    );
+  }
+
+  function PageForm() {
+    const form = useAppForm({ values: { memo: '' }, send: async () => {} });
+    return <Form of={form}><input aria-label="Page field" {...form.register('memo')} /></Form>;
+  }
+
   function show(props = {}) {
     const onClose = vi.fn();
     const go = vi.fn();
     render(
       <>
         <ConfirmDialogHost />
-        <main><form><input aria-label="Page field" defaultValue="" /><button type="button">Save page</button></form></main>
+        <PageForm />
         <ModalDialog ariaLabelledBy="t" onClose={onClose} {...props}>
           <ModalHeader id="t">Edit case</ModalHeader>
           <input aria-label="Search people" />
-          <select aria-label="Priority" defaultValue="low"><option>low</option><option>high</option></select>
-          <textarea aria-label="Notes" defaultValue="Old" />
-          <button type="button">Save case</button>
+          <CaseForm />
           <Leave go={go} />
           <CloseDialogButton />
         </ModalDialog>
@@ -199,7 +216,7 @@ describe('changes that are not saved', () => {
   };
 
   it.each([
-    ['Escape', () => fireEvent.keyDown(document, { key: 'Escape' })],
+    ['Escape', () => pressEscape()],
     ['the close button', () => click('Close dialog')],
     ['Cancel', () => click('Cancel')],
     ['a click outside', () => {
@@ -247,9 +264,10 @@ describe('changes that are not saved', () => {
     const backdrop = screen.getByRole('dialog', { name: 'Edit case' });
     expect(fireEvent.mouseDown(backdrop)).toBe(false); // a press that is let through puts the focus nowhere
     screen.getByLabelText('Notes').blur();
-    fireEvent.keyDown(document, { key: 'Escape' });
+    await waitFor(() => expect(backdrop).toContainElement(document.activeElement));
+    pressEscape();
     await answer('Keep editing');
-    expect(backdrop).toContainElement(document.activeElement);
+    await waitFor(() => expect(backdrop).toContainElement(document.activeElement));
   });
 
   it('close the dialog when they are discarded by going back', () => {
@@ -267,36 +285,20 @@ describe('changes that are not saved', () => {
     expect(onClose).not.toHaveBeenCalled();
   });
 
-  it('are gone once saved, and those of the page stay', () => {
-    const stop = watchUnsavedChanges();
+  it('are gone once saved, and those of the page stay', async () => {
     const { onClose } = show();
     type('Page field', 'typed');
     type('Notes', 'New');
     click('Save case');
-    markSaved();
+    await act(async () => {});
     click('Cancel');
     expect(onClose).toHaveBeenCalledTimes(1);
     expect(hasUnsavedChanges()).toBe(true);
-    click('Save page');
-    markSaved();
-    expect(hasUnsavedChanges()).toBe(false);
-    stop();
-  });
-
-  it('are still watched on the page after the dialog has gone', () => {
-    const stop = watchUnsavedChanges();
-    const { rerender } = render(<main><textarea aria-label="Memo" /></main>);
-    const memo = <main><textarea aria-label="Memo" /></main>;
-    rerender(<>{memo}<ModalDialog ariaLabel="D" onClose={() => {}} /></>);
-    rerender(<>{memo}</>);
-    type('Memo', 'x');
-    expect(hasUnsavedChanges()).toBe(true);
-    stop();
   });
 
   it('cannot be lost while they are being saved', () => {
     const { onClose, go } = show({ busy: true });
-    fireEvent.keyDown(document, { key: 'Escape' });
+    pressEscape();
     click('Close dialog');
     click('Cancel');
     click('Another record');
@@ -310,7 +312,7 @@ describe('changes that are not saved', () => {
     const said = confirmAction({ title: 'Delete?', confirmLabel: 'Delete', promptLabel: 'Reason' });
     await screen.findByLabelText('Reason');
     type('Reason', 'because');
-    fireEvent.keyDown(document, { key: 'Escape' });
+    pressEscape();
     await expect(said).resolves.toBeNull();
   });
 

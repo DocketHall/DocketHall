@@ -19,10 +19,10 @@ The assistant uses it too. Callers check permission and input, and write their o
 """
 from __future__ import annotations
 
-from ....search_words import containing, each_word
-from ....offers import CityDepartments
-from ....writes import NOW, insert_row, update_row
-from ....rows import Conn, Row, returned_row
+from ....text.search_words import containing, each_word
+from ....registry.offers import CityDepartments
+from ....saving.writes import NOW, insert_row, update_row
+from ....db.rows import Conn, Row, returned_row
 
 CONTACT_COLS = (
     "id, name, title_role, department, email, phone, office_hours, notes, is_elected, sort_order, is_public, created_at"

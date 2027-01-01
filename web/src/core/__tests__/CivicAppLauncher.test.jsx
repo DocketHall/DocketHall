@@ -19,6 +19,7 @@ import React from 'react';
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import CivicAppLauncher from '../CivicAppLauncher.jsx';
+import { pressEscape } from '../../test/rowMenu.js';
 
 describe('CivicAppLauncher', () => {
   it('CivicAppLauncher opens 9-dots dialog, highlights current route, closes on Escape, and restores focus', () => {
@@ -33,7 +34,7 @@ describe('CivicAppLauncher', () => {
     expect(dialog).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Permits' })).toHaveAttribute('aria-current', 'page');
 
-    fireEvent.keyDown(document, { key: 'Escape' });
+    pressEscape();
     expect(screen.queryByRole('dialog', { name: 'City services and apps' })).not.toBeInTheDocument();
     expect(document.activeElement).toBe(trigger);
   });

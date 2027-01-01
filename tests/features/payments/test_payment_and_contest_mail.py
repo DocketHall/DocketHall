@@ -19,7 +19,8 @@ import re
 
 import pytest
 
-from app import rate_limit, stripe_api
+from app.limits import rate_limit
+from app.payments import stripe_api
 from tests.support.mailbox import working_mail
 from tests.support.payments import (
     WEBHOOK_SECRET, deliver, event, make_bill, make_permit, make_registration, make_reservation, ok, sql,
@@ -97,7 +98,7 @@ def test_a_receipt_that_cannot_be_queued_does_not_undo_the_payment(admin_client,
         raise RuntimeError("no mail")
 
     bill = make_bill(admin_client, payer_email="owner@example.com")
-    monkeypatch.setattr("app.mail.send_direct_email", broken)
+    monkeypatch.setattr("app.messages.mail.send_direct_email", broken)
     paid(anon_client, "bill", bill["id"], 10000)
     assert sql("SELECT payment_status FROM municipal_bills WHERE id = %s", bill["id"])[0] == "paid"
 

@@ -5,7 +5,7 @@ import { serveApi } from '../../../test/api.js';
 import ContractorProfileCard from '../ContractorProfileCard.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../TermTip.jsx', () => ({
   default: ({ term }) => <span>{term}</span>,
 }));
@@ -141,4 +141,29 @@ it('does not send a bond that is not an amount', async () => {
   fireEvent.click(screen.getByRole('button', { name: 'Save Registration Updates' }));
   expect(await screen.findByRole('alert')).toHaveTextContent('Enter one amount');
   expect(mockApi).toHaveBeenCalledTimes(1);
+});
+
+it('does not offer to register while the registration could not be read', async () => {
+  mockApi.mockReset();
+  mockApi.mockRejectedValueOnce(new Error('Database is down'));
+  render(<ContractorProfileCard />);
+  expect(await screen.findByRole('alert')).toHaveTextContent('Database is down');
+  expect(screen.queryByRole('button', { name: 'Submit Contractor Registration' })).not.toBeInTheDocument();
+  mockApi.mockResolvedValue({ contractor: { id: 7, business_name: 'Oakridge Builders', license_number: 'GC-900' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+  expect(await screen.findByDisplayValue('Oakridge Builders')).toBeInTheDocument();
+});
+
+it('keeps what was typed when it is refused', async () => {
+  mockApi.mockReset();
+  mockApi.mockImplementation(async (_, opts) => {
+    if (opts) throw new Error('That license belongs to another business');
+    return { contractor: { id: 7, business_name: 'Oakridge Builders', license_number: 'GC-900' } };
+  });
+  render(<ContractorProfileCard />);
+  const name = await screen.findByDisplayValue('Oakridge Builders');
+  fireEvent.change(name, { target: { value: 'Oakridge LLC' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Save Registration Updates' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('That license belongs to another business');
+  expect(name).toHaveValue('Oakridge LLC');
 });

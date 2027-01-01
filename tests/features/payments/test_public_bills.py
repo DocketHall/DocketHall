@@ -18,7 +18,7 @@ import re
 
 import pytest
 
-from tests.support.payments import import_batch, make_bill, ok, sql, turn_off
+from tests.support.payments import import_batch, make_bill, ok, set_on_bill, sql, turn_off
 
 LOOKUP = "/api/payments/bills/public-lookup"
 
@@ -43,7 +43,7 @@ def test_every_kind_of_bill_the_pay_page_names_can_be_looked_up(admin_client, an
 @pytest.mark.parametrize(("bill_type", "public"), [("license", False), ("misc", True)])
 def test_license_bills_close_with_their_module(admin_client, anon_client, bill_type, public):
     bill = make_bill(admin_client, bill_type=bill_type)
-    turn_off("licensing")
+    turn_off("permits")
     assert len(lookup(anon_client, bill)) == int(public)
 
 
@@ -79,7 +79,7 @@ def test_bills_of_a_hidden_service_are_not_public(admin_client, anon_client, hid
 
 def test_the_public_sees_only_listed_statement_details(admin_client, anon_client):
     bill = make_bill(admin_client, payer_email="pat@example.com", notes="Staff note")
-    sql("""UPDATE municipal_bills SET statement_meta = '{"cycle": "Q4", "customer_name": "Pat", "added_later": "x"}' WHERE id = %s""", bill["id"])
+    set_on_bill(bill["id"], statement_meta={"cycle": "Q4", "customer_name": "Pat", "added_later": "x"})
     seen = lookup(anon_client, bill)[0]
     assert seen["statement_meta"] == {"cycle": "Q4"}
     assert not {"payer_name", "payer_email", "notes", "created_by", "payment_ref", "dispute_notes"} & set(seen)
@@ -146,7 +146,7 @@ def test_an_unverified_email_opens_nothing(admin_client, applicant_client):
 def test_an_owner_does_not_see_bills_of_a_module_that_is_off(admin_client, owner):
     client, email = owner
     bill = make_bill(admin_client, bill_type="license", payer_email=email)
-    turn_off("licensing")
+    turn_off("permits")
     assert lookup(client, bill, verify="") == []
     assert receipt(client, bill, verify="").status_code == 404
 

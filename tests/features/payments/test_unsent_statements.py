@@ -14,12 +14,14 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """A statement that nobody has sent yet gets no late fee and no reminder."""
 
-import pytest
+from datetime import UTC, datetime
 
-from app import payments
+import pytest
+from app.payments import late_fees
+
 from tests.support.days import day
 from tests.support.outbox import mail_settings, waiting_mail
-from tests.support.payments import make_bill, ok, sql
+from tests.support.payments import make_bill, ok, set_on_bill, sql
 from tests.support.questions import agree, question as asked
 
 BY_HAND = "/api/utilities/apply-late-fees"
@@ -47,7 +49,7 @@ def told(word):
 
 
 def mailed(bill, status):
-    sql("UPDATE municipal_bills SET mailed_at = now(), mail_job_id = 'ltr_1', mail_status = %s WHERE id = %s", status, bill["id"])
+    set_on_bill(bill["id"], mailed_at=datetime.now(UTC), mail_job_id="ltr_1", mail_status=status)
 
 
 def by_hand(admin):
@@ -56,7 +58,7 @@ def by_hand(admin):
 
 def daily(admin):
     ok(agree(admin, "PUT", AUTOMATIC, json=SETTINGS))
-    return payments.run_daily_late_fees_and_delinquency()
+    return late_fees.run_daily_late_fees_and_delinquency()
 
 
 @pytest.mark.parametrize("run", [by_hand, daily])
@@ -72,7 +74,7 @@ def test_only_statements_that_went_out_are_charged(admin_client, run):
 @pytest.mark.parametrize("run", [by_hand, daily])
 def test_without_outgoing_email_nothing_is_held_back(admin_client, monkeypatch, run):
     """Nobody could ever email these, so they would never get a late fee."""
-    monkeypatch.setattr("app.mail.is_set_up", lambda _conn: False)
+    monkeypatch.setattr("app.messages.mail.is_set_up", lambda _conn: False)
     waiting, no_address = statement(admin_client), statement(admin_client, email="")
     because = asked(admin_client.post(BY_HAND))["because"]
     assert "2 overdue bills" in because[0] and not any("left out" in line for line in because)
@@ -82,9 +84,9 @@ def test_without_outgoing_email_nothing_is_held_back(admin_client, monkeypatch, 
 
 @pytest.mark.parametrize(("mail_on", "reminded"), [(True, []), (False, ["pat@example.com"])])
 def test_a_reminder_is_held_back_only_while_the_statement_can_be_emailed(admin_client, monkeypatch, mail_on, reminded):
-    monkeypatch.setattr("app.mail.is_set_up", lambda _conn: mail_on)
+    monkeypatch.setattr("app.messages.mail.is_set_up", lambda _conn: mail_on)
     asked_for = []
-    monkeypatch.setattr("app.mail.send_direct_email", lambda to, *_a, **_k: asked_for.extend(to))
+    monkeypatch.setattr("app.messages.mail.send_direct_email", lambda to, *_a, **_k: asked_for.extend(to))
     statement(admin_client)
     sql("UPDATE municipal_bills SET late_fee_applied = TRUE")
     daily(admin_client)
@@ -140,7 +142,8 @@ def test_a_statement_sent_late_is_charged_from_its_due_date_and_the_grace_period
 
 def test_a_batch_says_how_many_of_its_statements_are_past_due(admin_client):
     bills = [statement(admin_client), statement(admin_client), statement(admin_client, days=0), statement(admin_client, days=-20)]
-    sql("UPDATE municipal_bills SET statement_meta = '{\"batch_id\": \"B-1\"}'")
+    for bill in bills:
+        set_on_bill(bill["id"], batch_id="B-1")
     question = asked(admin_client.post("/api/utilities/batches/B-1/email"))
     assert question["button"] == "Email customers"
     assert question["because"] == [

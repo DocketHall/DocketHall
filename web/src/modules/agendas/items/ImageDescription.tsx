@@ -15,13 +15,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useState } from 'react';
+import React from 'react';
 import { api } from '../../../core/api.js';
 import { announce } from '../../../core/announce.js';
-import { useRowDraft } from '../../../core/useRowDraft.js';
+import { useAppForm } from '../../../core/form.js';
 import BusyButton from '../../../core/BusyButton.jsx';
-import FormError from '../../../core/FormError.jsx';
+import Form from '../../../core/Form.jsx';
 import type { AgendaDoc, UpdateAgenda } from '../types.js';
+import type { AgendaDetailOut } from '../../../core/apiTypes/index.js';
 
 export const IMAGE_DOC_RE = /\.(png|jpe?g)$/i;
 
@@ -33,38 +34,27 @@ interface ImageDescriptionProps {
 
 /** The description a picture attachment needs before the agenda can be finalized or scheduled. */
 export function ImageDescription({ doc, url, onSaved }: ImageDescriptionProps) {
-  const draft = useRowDraft(doc.alt_text || '');
-  const [error, setError] = useState<Error | null>(null);
-  const [saving, setSaving] = useState(false);
   const id = `doc-alt-${doc.id}`;
+  const form = useAppForm({
+    values: { alt_text: doc.alt_text || '' },
+    record: doc.id,
+    send: ({ alt_text }, { opened }) => api<AgendaDetailOut>(url, { method: 'PATCH', body: JSON.stringify({ alt_text: alt_text.trim() }), opened }),
+    done: (updated) => {
+      onSaved(updated);
+      announce(`Image description saved for ${doc.title}`);
+    },
+  });
 
   return (
-    <form
-      className="row full-basis"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        setError(null);
-        setSaving(true);
-        try {
-          onSaved(await api(url, { method: 'PATCH', body: JSON.stringify({ alt_text: draft.value.trim() }), opened: { alt_text: draft.was } }));
-          announce(`Image description saved for ${doc.title}`);
-        } catch (err) {
-          // What a failed request or upload throws is an Error.
-          setError(err as Error);
-        } finally {
-          setSaving(false);
-        }
-      }}
-    >
-      <FormError error={error} fields={{ alt_text: id }} />
+    <Form of={form} className="row full-basis">
       <div className="field field-md">
         <label htmlFor={id}>Image description<span className="sr-only"> for {doc.title}</span></label>
-        <input id={id} value={draft.value} maxLength={2000} onChange={(e) => draft.set(e.target.value)} />
+        <input id={id} maxLength={2000} {...form.register('alt_text')} />
         {!doc.alt_text && <span className="muted small-text">Needed before this agenda can be published.</span>}
       </div>
-      <BusyButton type="submit" className="btn sm" aria-label={`Save description: ${doc.title}`} busy={saving}>
+      <BusyButton type="submit" className="btn sm" aria-label={`Save description: ${doc.title}`} busy={form.busy}>
         Save description
       </BusyButton>
-    </form>
+    </Form>
   );
 }

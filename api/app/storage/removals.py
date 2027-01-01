@@ -20,7 +20,7 @@ The functions that take ``conn`` work on the active city's rows.
 import logging
 
 from ..db import separate_connection
-from ..rows import Conn, Row
+from ..db.rows import Conn, Row
 from ..tenancy import tenant_object_key
 from .tenant import TenantStorage
 

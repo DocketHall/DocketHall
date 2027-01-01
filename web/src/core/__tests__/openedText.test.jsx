@@ -20,7 +20,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse } from '../../test/fetch.js';
 import { api } from '../api.js';
 import { mark, openedHeader } from '../openedText.js';
-import { rebaseEdit, useRecordEdits, useRecordForm } from '../recordForm.js';
+import { rebaseEdit, useRecordEdits } from '../recordForm.js';
 
 afterEach(() => vi.restoreAllMocks());
 
@@ -55,28 +55,6 @@ describe('what a save says about the record it changes', () => {
 describe('a form that is open while the record is loaded again', () => {
   const start = { title: 'Paving', note: 'Old note' };
   const theirs = { title: 'Paving 2', note: 'Their note' };
-
-  it('says that typed text was opened with the earlier text, and the rest with the new one', () => {
-    const { result, rerender } = renderHook(({ values }) => useRecordForm(1, values), { initialProps: { values: start } });
-    act(() => result.current.setForm((f) => ({ ...f, note: 'My note' })));
-    rerender({ values: theirs });
-    expect(result.current.form).toEqual({ title: 'Paving 2', note: 'My note' });
-    expect(result.current.opened()).toEqual({ title: 'Paving 2', note: 'Old note' });
-    rerender({ values: { ...theirs, note: 'Their later note' } });
-    expect(result.current.opened().note).toBe('Old note');
-  });
-
-  it('has nothing to ask after a save of its own, or for another record', () => {
-    const { result, rerender } = renderHook(({ id, values }) => useRecordForm(id, values), { initialProps: { id: 1, values: start } });
-    act(() => result.current.setForm({ ...start, note: 'My note' }));
-    act(() => result.current.markSaved());
-    act(() => result.current.setForm((f) => ({ ...f, note: 'My second note' })));
-    expect(result.current.opened().note).toBe('My note');
-    rerender({ id: 1, values: { ...start, note: 'My note' } }); // what the first save answered
-    expect(result.current.opened().note).toBe('My note');
-    rerender({ id: 2, values: theirs });
-    expect(result.current.opened()).toEqual(theirs);
-  });
 
   it('keeps the earlier text of each record while a clerk moves between them', () => {
     const { result, rerender } = renderHook(({ id, saved }) => useRecordEdits(id, saved), { initialProps: { id: 1, saved: start } });

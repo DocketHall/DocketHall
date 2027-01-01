@@ -19,6 +19,7 @@
 import React from 'react';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import { syncLinkedPdfs } from '../linkedPdfSync.js';
 import { chapterToEdit } from './EditChapterDialog.jsx';
@@ -29,12 +30,11 @@ import type { Selection } from './useSelection.js';
 export interface ChapterActionsProps {
   chapter: CodeChapter;
   selection: Selection;
-  loadCode: () => Promise<unknown>;
   showToast: ShowToast;
   setEditingChapter: (chapter: EditingChapter) => void;
 }
 
-export default function ChapterActions({ chapter: c, selection, loadCode, showToast, setEditingChapter }: ChapterActionsProps) {
+export default function ChapterActions({ chapter: c, selection, showToast, setEditingChapter }: ChapterActionsProps) {
   const { bulkActionBusy, setBulkActionBusy, setBulkProblems } = selection;
 
   const handleSync = async () => {
@@ -52,7 +52,7 @@ export default function ChapterActions({ chapter: c, selection, loadCode, showTo
       setBulkProblems(res);
       const failNote = res.failed.length ? `, ${res.failed.length} failed` : '';
       showToast(`Synced ${c.code_prefix}: ${res.imported} imported, ${res.children_created} sub-sections${failNote}`, res.failed.length ? 'error' : 'ok');
-      await loadCode();
+      await refresh('/api/codification');
     } catch (err) {
       // api() rejects with an Error.
       showToast((err as Error).message || 'Linked PDF sync failed', 'error');
@@ -91,7 +91,7 @@ export default function ChapterActions({ chapter: c, selection, loadCode, showTo
             method: 'PATCH',
             body: JSON.stringify({ is_published: c.is_published === false }),
           });
-          await loadCode();
+          await refresh('/api/codification');
         }}
       >
         {c.is_published !== false ? 'Hide' : 'Publish'}
@@ -104,7 +104,7 @@ export default function ChapterActions({ chapter: c, selection, loadCode, showTo
           if (!(await confirmAction({ title: `Delete chapter "${c.code_prefix} — ${c.title}" and all its sections?`, message: 'This cannot be undone.', confirmLabel: 'Delete', danger: true }))) return;
           await api(`/api/codification/chapters/${c.id}`, { method: 'DELETE' });
           showToast('Chapter deleted', 'ok');
-          await loadCode();
+          await refresh('/api/codification');
         }}
       >
         Delete

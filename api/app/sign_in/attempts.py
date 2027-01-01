@@ -14,22 +14,22 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Checks of a password or a code, and the count of failed tries that locks an account for a while."""
-from fastapi import HTTPException, Request
+from fastapi import Request
 
-from .. import rate_limit
+from ..limits import rate_limit
 from ..auth.config import SESSION_COOKIE, session_token_hash
 from ..auth.passwords import verify_password
 from ..auth.platform_support import has_second_factor, raise_platform_totp, verify_platform_totp
 from ..auth.two_factor import verify_totp_step
-from ..crypto import decrypt_secret
+from ..credentials.crypto import decrypt_secret
 from ..db import pool
-from ..rows import Row
+from ..db.rows import Row
+from ..refusals import Refusal, TooMany
 
 
-def refuse_for_now(seconds: int, what: str = "login") -> HTTPException:
-    return HTTPException(
-        status_code=429,
-        detail=f"Too many failed {what} attempts. Try again in {seconds} seconds.",
+def refuse_for_now(seconds: int, what: str = "login") -> Refusal:
+    return TooMany(
+        f"Too many failed {what} attempts. Try again in {seconds} seconds.",
         headers={"Retry-After": str(seconds)},
     )
 
@@ -75,7 +75,7 @@ def forget_wrong_confirmations(user: dict, request: Request) -> None:
     forget_failures(_session_key(request), "any")
 
 
-class WrongCode(HTTPException):
+class WrongCode(Refusal):
     """A missing or wrong authenticator code. Caught outside the transaction, to be counted as a failed attempt."""
 
 
@@ -84,10 +84,10 @@ def used_code(row: Row, code: str, *, wrong: int = 401) -> int | None:
     if not (row["totp_enabled"] and row["totp_secret"]):
         return None
     if not (code or "").strip():
-        raise WrongCode(status_code=wrong, detail="TOTP verification code required", headers={"X-TOTP-Required": "true"})
+        raise WrongCode("TOTP verification code required", status_code=wrong, headers={"X-TOTP-Required": "true"})
     step = verify_totp_step(decrypt_secret(row["totp_secret"]), code, min_step=int(row["totp_last_step"] or 0))
     if step is None:
-        raise WrongCode(status_code=wrong, detail="Invalid TOTP verification code")
+        raise WrongCode("Invalid TOTP verification code", status_code=wrong)
     return step
 
 
@@ -103,7 +103,7 @@ def confirm_password(
         row = conn.execute("SELECT password_hash FROM users WHERE id = %s AND is_active", (user["id"],)).fetchone()
     if not (row and verify_password(password, row["password_hash"])):
         count_wrong_confirmation(user, request)
-        raise HTTPException(status_code=wrong, detail=detail)
+        raise Refusal(detail, status_code=wrong)
     return row["password_hash"]
 
 

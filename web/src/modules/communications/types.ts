@@ -18,45 +18,23 @@
 /** The shapes of the data the communications API sends. */
 
 import type { CustomQuestion } from '../../core/componentTypes.js';
+import type {
+  DirectoryContactOut,
+  FormFieldOut,
+  FormSubmissionOut,
+  MyAccountSubmissionOut,
+  NoticeResponseOut,
+  PollResultsOut,
+  PublicDirectoryOut,
+  StaffBoardMemberOut,
+  StaffFormOut,
+} from '../../core/apiTypes/index.js';
 
 /** One question of a form or poll. */
-export interface FormField {
-  key?: string;
-  label?: string;
-  type?: string;
-  section?: string;
-  required?: boolean;
-  options?: string[];
-  not_before?: string;
-  help_text?: string;
-  /** The rows of an impervious-surface table. */
-  rows?: string[];
-}
-
-export type FormKind = 'form' | 'poll';
+export type FormField = FormFieldOut;
 
 /** A form as GET /api/forms sends it to staff. */
-export interface CityForm {
-  id: number;
-  slug: string;
-  title: string;
-  form_kind: FormKind;
-  description: string;
-  fields: FormField[];
-  allow_anonymous: boolean;
-  show_poll_results: boolean;
-  closes_at: string | null;
-  is_public: boolean;
-  /** Past its closing date. Staff list only. */
-  is_closed?: boolean;
-  sort_order: number;
-  forward_emails: string;
-  submission_count: number;
-  poll_results: PollResults | null;
-  created_by: string;
-  created_at: string;
-  updated_at: string;
-}
+export type CityForm = StaffFormOut;
 
 /** A form as the editor holds it. */
 export interface FormDraft {
@@ -76,43 +54,12 @@ export type FormAnswer = string | number | boolean | null | { answer?: string; e
 
 export type SubmissionStatus = 'new' | 'reviewed' | 'archived';
 
-export interface FormSubmission {
-  id: number;
-  form_id: number;
-  submitter_name: string;
-  submitter_email: string;
-  submitter_phone: string;
-  responses: Record<string, FormAnswer>;
-  status: SubmissionStatus;
-  staff_notes: string;
-  created_at: string;
-  /** Empty when the answer is not to be forwarded. */
-  forward_status: '' | 'waiting' | 'sent' | 'not_sent';
-}
+export type FormSubmission = FormSubmissionOut;
 
 /** A submission as its sender sees it in My Account. */
-export interface OwnSubmission {
-  id: number;
-  form_id: number;
-  form_title: string;
-  form_kind: FormKind;
-  status: SubmissionStatus;
-  created_at: string;
-}
+export type OwnSubmission = MyAccountSubmissionOut;
 
-export interface DirectoryContact {
-  id: number;
-  name: string;
-  title_role: string;
-  department: string;
-  email: string;
-  phone: string;
-  office_hours: string;
-  notes: string;
-  is_elected: boolean;
-  sort_order: number;
-  is_public: boolean;
-}
+export type DirectoryContact = DirectoryContactOut;
 
 export interface Faq {
   id: number;
@@ -138,19 +85,7 @@ export interface CommunityResource {
   is_public: boolean;
 }
 
-export interface BoardSeat {
-  id: number;
-  board_name: string;
-  seat_name: string;
-  member_name: string;
-  email: string;
-  term_start: string;
-  term_end: string;
-  is_vacant: boolean;
-  is_public: boolean;
-  sort_order: number;
-  notes: string;
-}
+export type BoardSeat = StaffBoardMemberOut;
 
 export interface CityLocation {
   id: number;
@@ -172,7 +107,7 @@ export interface CityLocation {
 
 /** The public directory leaves out staff notes, and the email addresses of board members. */
 export type PublicContact = Omit<DirectoryContact, 'notes'>;
-export type PublicBoardSeat = Omit<BoardSeat, 'email' | 'notes'>;
+export type PublicBoardSeat = PublicDirectoryOut['boards'][number];
 
 /** What GET /api/directory/public sends. */
 export interface PublicDirectory {
@@ -230,18 +165,11 @@ export interface NoticeDraft {
   notify_subscribers: boolean;
 }
 
+/** The whole form of a post, with the file to upload. */
+export type NoticeFormValues = NoticeDraft & { file: File | null };
+
 /** A job application or a bidder's registration. */
-export interface NoticeResponse {
-  id: number;
-  notice_id: number;
-  response_type: 'job_application' | 'bid_planholder';
-  applicant_name: string;
-  applicant_email: string;
-  applicant_phone: string;
-  organization: string;
-  cover_note: string;
-  created_at: string;
-}
+export type NoticeResponse = NoticeResponseOut;
 
 export interface CityPage {
   id: number;
@@ -269,12 +197,7 @@ export interface PublicPage extends CityPage {
   shows_test_results?: boolean;
 }
 
-export interface PollResults {
-  total_votes: number;
-  /** Both are keyed by the form's own field keys. */
-  tallies: Record<string, Record<string, number>>;
-  labels: Record<string, string>;
-}
+export type PollResults = PollResultsOut;
 
 /** A form or poll as the public site reads it. */
 export interface PublicForm extends Pick<CityForm, 'id' | 'slug' | 'title' | 'form_kind' | 'description' | 'allow_anonymous' | 'show_poll_results' | 'closes_at' | 'poll_results'> {

@@ -15,6 +15,9 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+/** Where the contractors are read, and where one is added. */
+export const CONTRACTORS = '/api/permits/contractors';
+
 export const LICENSE_TYPES = [
   'General Contractor',
   'Electrical',

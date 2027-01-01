@@ -15,38 +15,34 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
 import ManualContractorFields from './ManualContractorFields.jsx';
 import RegisteredContractorPicker from './RegisteredContractorPicker.jsx';
-import type { MutableRefObject } from 'react';
-import type { ApplicationForm } from './useApplicationFields.js';
+import type { ContractorCheck, RegisteredContractor } from '../detailTypes.js';
+import type { Application, ApplicationForm } from './application.js';
 import type { Labels } from './applicationLabels.js';
 
-function PerformedByToggle({ form, defaultName }: { form: ApplicationForm; defaultName: string }) {
-  const {
-    performedBy, applicantName,
-    setPerformedBy, setOwnerName, setContractorId, setContractorName, setContractorLicense, setContractorCheck,
-  } = form;
+function PerformedByToggle({ form, performedBy, defaultName }: { form: ApplicationForm; performedBy: string; defaultName: string }) {
+  const byOwner = () => {
+    const { owner_name, applicant_name } = form.getValues();
+    form.set('performed_by', 'owner');
+    form.set('owner_name', owner_name.trim() || applicant_name.trim() || defaultName);
+    form.set('contractor_id', '');
+    form.set('contractor_name', '');
+    form.set('contractor_license', '');
+  };
   return (
     <div className="actions" role="group" aria-labelledby="perm-performed-by">
       <button aria-pressed={performedBy === 'contractor'}
         type="button"
         className={`btn sm${performedBy === 'contractor' ? ' primary' : ''}`}
-        onClick={() => setPerformedBy('contractor')}
+        onClick={() => form.set('performed_by', 'contractor')}
       >
         Performed by Contractor
       </button>
       <button aria-pressed={performedBy === 'owner'}
         type="button"
         className={`btn sm${performedBy === 'owner' ? ' primary' : ''}`}
-        onClick={() => {
-          setPerformedBy('owner');
-          setOwnerName(prev => prev.trim() || applicantName.trim() || defaultName);
-          setContractorId('');
-          setContractorName('');
-          setContractorLicense('');
-          setContractorCheck(null);
-        }}
+        onClick={byOwner}
       >
         Owner / Self-Performed
       </button>
@@ -54,25 +50,24 @@ function PerformedByToggle({ form, defaultName }: { form: ApplicationForm; defau
   );
 }
 
-export default function ContractorSection({ form, isReq, labels, defaultName, seqRef, contractorsOn }: {
-  form: ApplicationForm; isReq: (field: string) => boolean; labels: Labels; defaultName: string;
-  seqRef: MutableRefObject<number>; contractorsOn: boolean;
+export default function ContractorSection({ form, answers, isReq, labels, defaultName, registeredContractors, contractorCheck, onLicenseLeft }: {
+  form: ApplicationForm; answers: Application; isReq: (field: string) => boolean; labels: Labels; defaultName: string;
+  registeredContractors: RegisteredContractor[]; contractorCheck: ContractorCheck | null; onLicenseLeft: (license: string) => void;
 }) {
-  const { performedBy, registeredContractors, manualContractor } = form;
-  const fields = { form, isReq, labels, seqRef, contractorsOn };
+  const { performed_by: performedBy, manual_contractor: manual } = answers;
   return (
     <>
       {!isReq('contractor_name') && !isReq('contractor_license') && (
         <div className="field">
           <span className="field-label" id="perm-performed-by">Who will do the work?</span>
-          <PerformedByToggle form={form} defaultName={defaultName} />
+          <PerformedByToggle form={form} performedBy={performedBy} defaultName={defaultName} />
         </div>
       )}
 
       {performedBy === 'contractor' && (
-        registeredContractors.length > 0 && !manualContractor
-          ? <RegisteredContractorPicker {...fields} />
-          : <ManualContractorFields {...fields} />
+        registeredContractors.length > 0 && !manual
+          ? <RegisteredContractorPicker form={form} answers={answers} isReq={isReq} registeredContractors={registeredContractors} contractorCheck={contractorCheck} />
+          : <ManualContractorFields form={form} isReq={isReq} labels={labels} canPick={registeredContractors.length > 0} contractorCheck={contractorCheck} onLicenseLeft={onLicenseLeft} />
       )}
     </>
   );

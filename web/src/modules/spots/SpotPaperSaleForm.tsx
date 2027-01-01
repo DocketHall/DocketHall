@@ -16,58 +16,87 @@
  */
 
 import React from 'react';
+import { useWatch } from 'react-hook-form';
 import RequiredMark from '../../core/RequiredMark.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
-import FormError from '../../core/FormError.jsx';
+import Form from '../../core/Form.jsx';
+import { api } from '../../core/api.js';
+import { useAppForm } from '../../core/form.js';
+import { refresh } from '../../core/loaded.js';
+import { useToast } from '../../core/toast.jsx';
 import SpotAnswerFields from './SpotAnswerFields.jsx';
-import type { ChangeEvent, Dispatch, FormEvent, SetStateAction } from 'react';
-import type { PaperSale, SpotAnswers, StaffSpotPeriod } from './types.js';
+import type { SpotOrderOut } from '../../core/apiTypes/index.js';
+import type { PaperSale, StaffSpotPeriod } from './types.js';
 import WordOptions from '../../core/WordOptions.jsx';
 import { EMAIL_LENGTH, PHONE_LENGTH } from '../../core/contactLimits.js';
 import { counted } from '../../core/words.js';
 
-/** Records an application brought in on paper, for the spots selected on the diagram. */
-export default function SpotPaperSaleForm({ period, chosen, spotLabels, sale, setSale, answers, setAnswers, saleError, busy, onSubmit }: {
+const EMPTY_SALE: PaperSale = {
+  name: '', email: '', phone: '', address: '', payment_method: 'check', payment_ref: '', application_received: false, answers: {},
+};
+
+/**
+ * Records an application brought in on paper, for the spots selected on the diagram. With none selected it shows
+ * nothing, but keeps what was typed.
+ */
+export default function SpotPaperSaleForm({ period, chosen, spotLabels, onSold }: {
   period: StaffSpotPeriod;
   chosen: number[];
   spotLabels: Map<number, string>;
-  sale: PaperSale;
-  setSale: (sale: PaperSale) => void;
-  answers: Record<number, SpotAnswers>;
-  setAnswers: Dispatch<SetStateAction<Record<number, SpotAnswers>>>;
-  saleError: unknown;
-  busy: boolean;
-  onSubmit: (e: FormEvent) => void;
+  onSold: () => void;
 }) {
-  const typed = (key: Exclude<keyof PaperSale, 'application_received'>) => ({ value: sale[key], onChange: (e: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setSale({ ...sale, [key]: e.target.value }) });
+  const showToast = useToast();
+  const form = useAppForm({
+    values: EMPTY_SALE,
+    blankAfter: true,
+    guarded: chosen.length > 0,
+    send: async ({ answers: typed, ...sale }) => {
+      try {
+        return await api<SpotOrderOut>('/api/calendar/spots/orders', {
+          method: 'POST',
+          body: { ...sale, period_id: period.id, spot_ids: chosen, answers: Object.fromEntries(chosen.filter((id) => typed[id]).map((id) => [id, typed[id]])) },
+        });
+      } catch (err) {
+        void refresh('/api/calendar/spots'); // somebody else may have taken a spot
+        throw err;
+      }
+    },
+    done: async () => {
+      showToast('Reservation recorded');
+      onSold();
+      await refresh('/api/calendar/spots');
+    },
+  });
+  const [method, answers] = useWatch({ control: form.control, name: ['payment_method', 'answers'] });
+  if (!chosen.length) return null;
 
   return (
     <div className="card">
       <h2>Record a paper application</h2>
-      <form className="form-stack" onSubmit={onSubmit}>
+      <Form of={form} className="form-stack">
         <Field label="Applicant name" required>
-          <input name="name" maxLength={200} {...typed('name')} />
+          <input maxLength={200} {...form.register('name')} />
         </Field>
         <div className="field-row">
           <Field label="Email">
-            <input name="email" type="email" autoComplete="off" maxLength={EMAIL_LENGTH} {...typed('email')} />
+            <input type="email" autoComplete="off" maxLength={EMAIL_LENGTH} {...form.register('email')} />
           </Field>
           <Field label="Phone">
-            <input name="phone" type="tel" autoComplete="off" maxLength={PHONE_LENGTH} {...typed('phone')} />
+            <input type="tel" autoComplete="off" maxLength={PHONE_LENGTH} {...form.register('phone')} />
           </Field>
         </div>
         <Field label="Address">
-          <input name="address" maxLength={256} {...typed('address')} />
+          <input maxLength={256} {...form.register('address')} />
         </Field>
         <div className="field-row">
           <Field label="Paid by">
-            <select name="payment_method" {...typed('payment_method')}>
+            <select {...form.register('payment_method')}>
               <WordOptions kind="payment_method" only={['check', 'cash']} />
             </select>
           </Field>
-          <Field label={sale.payment_method === 'check' ? 'Check number' : 'Receipt number'} required={sale.payment_method === 'check'}>
-            <input name="payment_ref" maxLength={128} {...typed('payment_ref')} />
+          <Field label={method === 'check' ? 'Check number' : 'Receipt number'} required={method === 'check'}>
+            <input maxLength={128} {...form.register('payment_ref')} />
           </Field>
         </div>
         {period.fields.length > 0 && chosen.map((id, i) => (
@@ -77,18 +106,17 @@ export default function SpotPaperSaleForm({ period, chosen, spotLabels, sale, se
               id={id}
               fields={period.fields}
               values={answers[id]}
-              onChange={(values) => setAnswers((a) => ({ ...a, [id]: values }))}
+              onChange={(values) => form.set('answers', { ...answers, [id]: values })}
               above={i > 0 ? { label: spotLabels.get(chosen[i - 1]), values: answers[chosen[i - 1]] } : null}
             />
           </fieldset>
         ))}
         <label className="check">
-          <input type="checkbox" name="application_received" required checked={sale.application_received} onChange={(e) => setSale({ ...sale, application_received: e.target.checked })} />
+          <input type="checkbox" required {...form.register('application_received')} />
           <span>The signed application and the payment are both in hand<RequiredMark /></span>
         </label>
-        <FormError error={saleError} />
-        <div className="form-actions"><BusyButton type="submit" className="btn primary" busy={busy}>Record {counted(chosen.length, 'spot')}</BusyButton></div>
-      </form>
+        <div className="form-actions"><BusyButton type="submit" className="btn primary" busy={form.busy}>Record {counted(chosen.length, 'spot')}</BusyButton></div>
+      </Form>
     </div>
   );
 }

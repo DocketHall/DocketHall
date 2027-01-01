@@ -18,16 +18,16 @@
 Each import takes three steps: ``import_reading`` reads the documents, ``import_matching`` finds the chapter and
 section each part belongs to, and ``import_saving`` saves them.
 """
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile
-from fastapi.concurrency import run_in_threadpool
+from fastapi import APIRouter, Depends, File, Form, UploadFile
 from pydantic import BaseModel, Field
 
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
+from ...refusals import Refusal, TooLarge
 from ...storage import CODE_IMPORT
-from ...words import counted
+from ...text.words import counted
 from ...storage.reading import undo_codes_in_name
 from .import_matching import resolve_target_chapter
 from .import_reading import (
@@ -42,9 +42,10 @@ from .import_reading import (
 )
 from .import_saving import commit_chapters_tree, new_stats, public_stats, source_pdfs
 from .schema import MAX_ZIP_UNCOMPRESSED_BYTES, _SAFE_FILENAME_RE
-from ...ask_first import MIN_REASON
-from ...field_errors import field_error
+from ...saving.ask_first import MIN_REASON
+from ...values.field_errors import field_error
 from .questions import ask_to_import
+from .staff_answers import CodePdfImportOut, CodeTreeImportOut, CodeUrlImportOut
 
 router = APIRouter()
 
@@ -68,7 +69,7 @@ def _check_reason(reason: str) -> None:
         raise field_error(f"Write at least {MIN_REASON} characters, or leave it blank.", "failing_pdfs_reason")
 
 
-async def _read_uploads(files: list[UploadFile]) -> list[tuple[str, str, bytes]]:
+def _read_uploads(files: list[UploadFile]) -> list[tuple[str, str, bytes]]:
     """The name as sent, a safe name and the bytes of each file, up to one limit for all of them."""
     uploaded_inputs: list[tuple[str, str, bytes]] = []
     cumulative_raw_bytes = 0
@@ -76,16 +77,16 @@ async def _read_uploads(files: list[UploadFile]) -> list[tuple[str, str, bytes]]
         undo_codes_in_name(up)
         orig_label = (up.filename or "upload.pdf").strip() or "upload.pdf"
         safe_fname = _SAFE_FILENAME_RE.sub("_", orig_label) or "upload.pdf"
-        raw = await up.read(CODE_IMPORT.limit_for(orig_label) + 1)
+        raw = up.file.read(CODE_IMPORT.limit_for(orig_label) + 1)
         cumulative_raw_bytes += len(raw)
         if cumulative_raw_bytes > MAX_ZIP_UNCOMPRESSED_BYTES:
-            raise HTTPException(status_code=413, detail="Uploaded files exceed maximum cumulative import size limit")
+            raise TooLarge("Uploaded files exceed maximum cumulative import size limit")
         uploaded_inputs.append((orig_label, safe_fname, raw))
     return uploaded_inputs
 
 
-@router.post("/import-pdfs")
-async def import_code_pdfs(
+@router.post("/import-pdfs", response_model=CodePdfImportOut, response_model_exclude_unset=True)
+def import_code_pdfs(
     files: list[UploadFile] = File(...),
     commit: bool = Form(False),
     target_chapter_id: int | None = Form(None),
@@ -104,18 +105,18 @@ async def import_code_pdfs(
     require_not_demo_mode("Bulk PDF code import")
     _check_reason(failing_pdfs_reason)
     if not files:
-        raise HTTPException(status_code=400, detail="Please upload at least one PDF or .zip file")
+        raise Refusal("Please upload at least one PDF or .zip file")
     if len(files) > MAX_IMPORT_FILES:
-        raise HTTPException(status_code=400, detail=f"Cannot import more than {MAX_IMPORT_FILES} files per request")
+        raise Refusal(f"Cannot import more than {MAX_IMPORT_FILES} files per request")
     if commit:
         ask_to_import(overwrite=overwrite_existing, publish=publish_immediately)
 
-    uploaded_inputs = await _read_uploads(files)
+    uploaded_inputs = _read_uploads(files)
     tree_json: str | bytes | None = override_tree_json
     if override_tree is not None:
-        tree_json = await override_tree.read(MAX_OVERRIDE_TREE_BYTES + 1)
+        tree_json = override_tree.file.read(MAX_OVERRIDE_TREE_BYTES + 1)
     if tree_json and len(tree_json) > MAX_OVERRIDE_TREE_BYTES:
-        raise HTTPException(status_code=413, detail="The reviewed import tree exceeds the maximum size")
+        raise TooLarge("The reviewed import tree exceeds the maximum size")
 
     def _process_import() -> dict:
         read = ReadDocuments(target=resolve_target_chapter(target_chapter_id))
@@ -142,7 +143,7 @@ async def import_code_pdfs(
             )
         return _committed(read, stats)
 
-    return await run_in_threadpool(_process_import)
+    return _process_import()
 
 
 class ImportTreeIn(BaseModel):
@@ -152,14 +153,14 @@ class ImportTreeIn(BaseModel):
     publish_immediately: bool = True
 
 
-@router.post("/import-tree")
+@router.post("/import-tree", response_model=CodeTreeImportOut, response_model_exclude_unset=True)
 def import_code_tree(
     body: ImportTreeIn,
     user: dict = Depends(require_permission("codification.manage")),
 ):
     require_not_demo_mode("Importing code tree")
     if not body.chapters:
-        raise HTTPException(status_code=400, detail="No chapters supplied for import")
+        raise Refusal("No chapters supplied for import")
     target_chap_info = resolve_target_chapter(body.target_chapter_id)
     cleaned_chaps = chapters_with_sections(body.chapters)
     stats = new_stats([])
@@ -221,17 +222,17 @@ def _import_urls_worker(body: ImportUrlsIn, user: dict) -> dict:
     return _committed(read, stats)
 
 
-@router.post("/import-urls")
-async def import_code_urls(
+@router.post("/import-urls", response_model=CodeUrlImportOut, response_model_exclude_unset=True)
+def import_code_urls(
     body: ImportUrlsIn,
     user: dict = Depends(require_permission("codification.manage")),
 ):
     # audit-exempt: _import_urls_worker calls record_audit()
     require_not_demo_mode("External URL import")
     if not body.items:
-        raise HTTPException(status_code=400, detail="Select at least one PDF URL")
+        raise Refusal("Select at least one PDF URL")
     if len(body.items) > MAX_IMPORT_URLS:
-        raise HTTPException(status_code=400, detail=f"Cannot import more than {MAX_IMPORT_URLS} URLs per request")
+        raise Refusal(f"Cannot import more than {MAX_IMPORT_URLS} URLs per request")
     if body.commit:
         ask_to_import(overwrite=body.overwrite_existing, publish=body.publish_immediately)
-    return await run_in_threadpool(_import_urls_worker, body, user)
+    return _import_urls_worker(body, user)

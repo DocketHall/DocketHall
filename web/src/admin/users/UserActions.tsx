@@ -19,17 +19,18 @@ import React from 'react';
 import ActionMenu from '../../core/ActionMenu.jsx';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { api } from '../../core/api.js';
+import { refresh } from '../../core/loaded.js';
 import { useToast } from '../../core/toast.jsx';
-import type { DirectoryUser, TemporaryPassword, VerificationSent, PasswordReset } from './types.js';
+import type { DirectoryUser, TemporaryPassword } from './types.js';
+import type { PasswordResetOut, VerificationSentOut } from '../../core/apiTypes/index.js';
 
 interface UserActionsProps {
   user: DirectoryUser;
   isSelf: boolean | undefined;
-  loadUsers: () => Promise<void>;
   showPassword: (banner: TemporaryPassword) => void;
 }
 
-export default function UserActions({ user: u, isSelf, loadUsers, showPassword }: UserActionsProps) {
+export default function UserActions({ user: u, isSelf, showPassword }: UserActionsProps) {
   const showToast = useToast();
   return (
       <ActionMenu
@@ -40,9 +41,9 @@ export default function UserActions({ user: u, isSelf, loadUsers, showPassword }
             hidden: !u.is_active || !u.email || u.email_verified,
             onClick: async () => {
               try {
-                const res = await api<VerificationSent>(`/api/users/${u.id}/send-verification-email`, { method: 'POST' });
+                const res = await api<VerificationSentOut>(`/api/users/${u.id}/send-verification-email`, { method: 'POST' });
                 showToast(res?.message || `Verification link sent to ${u.email}`, 'ok');
-                if (res?.already_verified) await loadUsers();
+                if (res?.already_verified) await refresh('/api/users');
               } catch (error) {
                 showToast((error as Error).message || 'Failed to send verification email', 'error');
               }
@@ -59,7 +60,7 @@ export default function UserActions({ user: u, isSelf, loadUsers, showPassword }
                 danger: true,
               }))) return;
               try {
-                const res = await api<PasswordReset>(`/api/users/${u.id}/reset-password`, { method: 'POST' });
+                const res = await api<PasswordResetOut>(`/api/users/${u.id}/reset-password`, { method: 'POST' });
                 showPassword({ username: res.username, password: res.generated_password });
               } catch (error) {
                 showToast(`Password was not reset: ${(error as Error).message}`, 'error');
@@ -81,7 +82,7 @@ export default function UserActions({ user: u, isSelf, loadUsers, showPassword }
                   method: 'PATCH',
                   body: JSON.stringify({ is_active: !u.is_active }),
                 });
-                await loadUsers();
+                await refresh('/api/users');
               } catch (error) {
                 showToast(`"${u.username}" was not changed: ${(error as Error).message}`, 'error');
               }
@@ -100,7 +101,7 @@ export default function UserActions({ user: u, isSelf, loadUsers, showPassword }
               }))) return;
               try {
                 await api(`/api/users/${u.id}`, { method: 'DELETE' });
-                await loadUsers();
+                await refresh('/api/users');
               } catch (error) {
                 showToast(`"${u.username}" was not deleted: ${(error as Error).message}`, 'error');
               }

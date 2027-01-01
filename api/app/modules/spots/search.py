@@ -19,8 +19,8 @@ from __future__ import annotations
 from datetime import datetime, UTC
 
 from ...registry import get_hidden_home_cards
-from ...rows import Conn, Row
-from ...search_words import has_every_word
+from ...db.rows import Conn, Row
+from ...text.search_words import has_every_word
 from . import periods, queries
 
 _MOST_PERIODS = 100  # harmless: no city has near this many seasons at once

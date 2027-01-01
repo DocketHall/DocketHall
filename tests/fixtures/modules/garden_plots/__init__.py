@@ -17,12 +17,12 @@
 
 If adding something here needs a change to a shared file under api/app, the module is not pluggable.
 """
-from app.module_parts import (
+from app.registry.module_parts import (
     Account, AlertTopic, Alerts, AssistantTool, BellItems, DeadlineRule, Jobs, PublicPage, PublicSite,
 )
 from app.migrations import Migration
 from app.registry import CivicModule
-from app.tool_helpers import rest_action
+from app.registry.tool_helpers import rest_action
 
 from . import parts, routes
 

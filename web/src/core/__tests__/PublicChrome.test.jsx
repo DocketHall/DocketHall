@@ -4,13 +4,16 @@
  */
 
 import React, { useState } from 'react';
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { HeaderSearchOverlay, PublicFooter, searchResultHref } from '../PublicChrome.jsx';
+import HeaderSearch, { searchResultHref } from '../HeaderSearch.jsx';
+import { PublicFooter } from '../PublicChrome.jsx';
 import { contrastRatio, footerColor } from '../theme.js';
+import { pressEscape } from '../../test/rowMenu.js';
 
 afterEach(() => {
   vi.unstubAllGlobals();
+  vi.restoreAllMocks();
   sessionStorage.clear();
   document.title = '';
 });
@@ -24,18 +27,20 @@ describe('searchResultHref', () => {
   });
 });
 
-describe('HeaderSearchOverlay', () => {
+describe('HeaderSearch', () => {
   function Harness() {
     const [open, setOpen] = useState(false);
     return (
       <>
         <button type="button" onClick={() => setOpen(true)}>Open search</button>
-        <HeaderSearchOverlay open={open} onClose={() => setOpen(false)} />
+        {open && <HeaderSearch onClose={() => setOpen(false)} />}
       </>
     );
   }
 
-  it('explains a short term and returns focus when closed with Escape', () => {
+  it('explains a short term and returns focus when closed with Escape', async () => {
+    // jsdom does no layout, so it reports every element as hidden.
+    vi.spyOn(HTMLElement.prototype, 'offsetParent', 'get').mockReturnValue(document.body);
     render(<Harness />);
     const opener = screen.getByRole('button', { name: 'Open search' });
     opener.focus();
@@ -45,8 +50,8 @@ describe('HeaderSearchOverlay', () => {
     expect(screen.getByRole('dialog')).toHaveAttribute('aria-modal', 'true');
     fireEvent.submit(input.closest('form'));
     expect(screen.getByRole('alert')).toHaveTextContent('at least 2 characters');
-    fireEvent.keyDown(document.activeElement, { key: 'Escape' });
-    expect(opener).toHaveFocus();
+    pressEscape();
+    await waitFor(() => expect(opener).toHaveFocus());
   });
 });
 

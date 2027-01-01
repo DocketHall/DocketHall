@@ -17,17 +17,31 @@
 
 import React from 'react';
 import Tag from '../Tag.jsx';
-import type { NavItem } from '../componentTypes.js';
+import type { Features, ModuleMenuData, Navigate, NavItem, OpenSubmenus, Setter } from '../componentTypes.js';
 import ServiceIcon from '../ServiceIcon.jsx';
 import { isFeatureOn } from '../features.js';
 import NavLink from './NavLink.jsx';
 import { shownItems } from './menuMatches.js';
-import type { ModuleMenuProps } from './menuMatches.js';
+import type { MenuView } from './menuMatches.js';
 import { findNavItem } from './routes.js';
 
-function SubmenuItem({ it, mod, hash, activeSection, navigate, badges, features }: ModuleMenuProps & { it: NavItem }) {
-  const cleanHash = hash.split('?')[0];
-  const isItemActive = !it.href && findNavItem([mod], cleanHash, activeSection)?.item === it;
+interface ModuleMenuProps {
+  mod: ModuleMenuData;
+  /** Which of the entries are shown. */
+  view: MenuView;
+  path: string;
+  activeSection: string;
+  navigate: Navigate;
+  badges: Record<string, number>;
+  features: Features;
+  openSubmenus: OpenSubmenus;
+  setOpenSubmenus: Setter<OpenSubmenus>;
+}
+
+type SubmenuItemProps = Omit<ModuleMenuProps, 'view' | 'openSubmenus' | 'setOpenSubmenus'> & { it: NavItem };
+
+function SubmenuItem({ it, mod, path, activeSection, navigate, badges, features }: SubmenuItemProps) {
+    const isItemActive = !it.href && findNavItem([mod], path, activeSection)?.item === it;
   return (
     <NavLink section={it.section} href={it.href} active={isItemActive} navigate={navigate}>
       {<ServiceIcon id={it.icon || it.section} size={13} />}
@@ -40,32 +54,30 @@ function SubmenuItem({ it, mod, hash, activeSection, navigate, badges, features 
 }
 
 /** One module: a single link when it has one page, otherwise a group that opens. */
-export default function ModuleMenu(props: ModuleMenuProps) {
-  const { mod, hash, activeSection, navigate, effectiveNavView, openSubmenus, setOpenSubmenus } = props;
-  const shown = shownItems(mod, props);
+export default function ModuleMenu({ mod, view, path, activeSection, navigate, badges, features, openSubmenus, setOpenSubmenus }: ModuleMenuProps) {
+  const shown = shownItems(mod, view);
   if (!shown) return null;
   const { q, modeItems, visibleItems } = shown;
-  const cleanHash = hash.split('?')[0];
-
+  
   if (modeItems.length === 1) {
     const it = visibleItems[0];
     return (
       <NavLink
         section={it.section}
         href={it.href}
-        active={!it.href && (activeSection === it.section || cleanHash === it.section)}
+        active={!it.href && (activeSection === it.section || path === it.section)}
         navigate={navigate}
         title={it.label}
       >
         <ServiceIcon id={it.icon || mod.id} size={15} />
         <span className="wrap-anywhere">
-          {effectiveNavView === 'member' ? it.label : mod.name}
+          {view.effectiveNavView === 'member' ? it.label : mod.name}
         </span>
       </NavLink>
     );
   }
 
-  const hasActiveChild = findNavItem([mod], cleanHash, activeSection) !== null;
+  const hasActiveChild = findNavItem([mod], path, activeSection) !== null;
   const isOpen = q ? true : (openSubmenus[mod.id] !== undefined ? !!openSubmenus[mod.id] : hasActiveChild);
   return (
     <div className="nav-group">
@@ -85,7 +97,9 @@ export default function ModuleMenu(props: ModuleMenuProps) {
       </button>
       {isOpen && (
         <div id={`submenu-${mod.id}`} className="nav-submenu">
-          {visibleItems.map(it => <SubmenuItem key={it.section} it={it} {...props} mod={mod} />)}
+          {visibleItems.map(it => (
+            <SubmenuItem key={it.section} it={it} mod={mod} path={path} activeSection={activeSection} navigate={navigate} badges={badges} features={features} />
+          ))}
         </div>
       )}
     </div>

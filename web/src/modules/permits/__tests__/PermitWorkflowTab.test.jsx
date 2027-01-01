@@ -23,7 +23,7 @@ import { ToastProvider } from '../../../core/toast.jsx';
 import PermitWorkflowTab from '../tabs/PermitWorkflowTab.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const WORKFLOW = '/api/permits/42/workflow';
 const MESSAGES = '/api/permits/42/messages';

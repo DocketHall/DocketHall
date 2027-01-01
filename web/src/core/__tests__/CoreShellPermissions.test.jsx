@@ -1,11 +1,11 @@
 import React from 'react';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { findAdminPage } from '../../admin/routes.js';
+import { adminRoutes } from '../../admin/routes.js';
 import CoreShell from '../CoreShell.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../api.js', async (importOriginal) => ({ ...(await importOriginal()), api: (...args) => mockApi(...args) }));
+vi.mock('../api.js', async (importOriginal) => ({ ...(await importOriginal()), api: (await import('../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../toast.jsx', () => ({ useToast: () => vi.fn() }));
 vi.mock('../registry.js', async (importOriginal) => {
   const { loadEnabledFrontendModules } = await importOriginal();
@@ -27,7 +27,7 @@ async function open(permission, path) {
     if (url === '/api/branding') return { city_title: 'Oakridge' };
     return [];
   });
-  render(<CoreShell findAdminPage={findAdminPage} />);
+  render(<CoreShell adminRoutes={adminRoutes} />);
   await screen.findByRole('button', { name: /Compliance & System/ });
 }
 
@@ -76,7 +76,7 @@ describe('Ask City Hall in the workspace', () => {
       if (url === '/api/branding') return { city_title: 'Oakridge' };
       return [];
     });
-    render(<CoreShell findAdminPage={findAdminPage} />);
+    render(<CoreShell adminRoutes={adminRoutes} />);
     await screen.findByRole('button', { name: /pat/i });
   }
 

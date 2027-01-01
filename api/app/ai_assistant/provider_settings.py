@@ -15,12 +15,11 @@
 
 """Changing the assistant's keys, model, spending limit and outside websites."""
 
-from fastapi import HTTPException
 
-from ..money import format_dollars
-from ..audit import record_audit
-from ..external_search import normalize_external_urls
-from ..saved_secrets import ask_to_replace_secrets
+from ..refusals import Refusal
+from ..values.money import format_dollars
+from ..other_sites.external_search import normalize_external_urls
+from ..credentials.saved_secrets import ask_to_replace_secrets
 from . import queries
 from .models import AiConfigIn
 from .providers import (
@@ -36,7 +35,7 @@ from .providers import (
 
 def _require_key(key: str, message: str) -> None:
     if len(key) < 10:
-        raise HTTPException(status_code=400, detail=message)
+        raise Refusal(message)
 
 
 def _try_key(key: str, model: str) -> None:
@@ -61,7 +60,7 @@ def _websites(wanted: list[str] | None) -> list[str]:
     try:
         return normalize_external_urls(wanted)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=f"Invalid external website URL: {exc}") from exc
+        raise Refusal(f"Invalid external website URL: {exc}") from exc
 
 
 def save_config(body: AiConfigIn, username: str) -> dict:
@@ -91,8 +90,8 @@ def save_config(body: AiConfigIn, username: str) -> dict:
         meta_key if meta_source == "integrations" else "",
         {"model": model, "daily_spend_limit_usd": limit, "external_search_urls": websites},
         username,
+        f"Configured AI Assistant ({model}, cap={format_dollars(limit)}/day, {len(websites)} external sites)",
     )
-    record_audit(username, "ai.configure", "ai_config", model, f"Configured AI Assistant ({model}, cap={format_dollars(limit)}/day, {len(websites)} external sites)")
     return {
         "configured": True,
         "gemini_configured": bool(gemini_key),
@@ -108,8 +107,7 @@ def save_config(body: AiConfigIn, username: str) -> dict:
 
 def remove_config(provider: str | None, username: str) -> dict:
     """Remove one provider's key, or both."""
-    queries.remove_keys(gemini=provider != "meta", meta=provider != "gemini")
-    record_audit(username, "ai.clear_config", "ai_config", provider or "all", f"Removed AI Assistant key ({provider or 'all'})")
+    queries.remove_keys(username, gemini=provider != "meta", meta=provider != "gemini")
     g_key, g_src, m_key, m_src, model, _ = load_provider_keys()
     muse = is_muse_model(model)
     return {

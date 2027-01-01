@@ -19,12 +19,9 @@ import DataTable from '../../../../core/DataTable.jsx';
 import LoadError from '../../../../core/LoadError.jsx';
 import Tag from '../../../../core/Tag.jsx';
 import { api } from '../../../../core/api.js';
-import { scrollBehavior } from '../../../../core/a11y.js';
-import { pushAppUrl } from '../../../../core/useUrlTab.js';
+import { refresh } from '../../../../core/loaded.js';
 import RowActions from '../../../../core/RowActions.jsx';
-import type { RefObject } from 'react';
 import type { CityForm } from '../../types.js';
-import type { FormsVm, LoadSubmissions } from './useFormsEditor.js';
 
 function statusOf(frm: CityForm) {
   if (!frm.is_public) return 'Hidden';
@@ -32,18 +29,22 @@ function statusOf(frm: CityForm) {
 }
 
 interface FormsListProps {
-  vm: FormsVm;
-  openedRef: RefObject<string>;
-  loadSubmissions: LoadSubmissions;
+  forms: CityForm[];
+  error: string;
+  onRetry: () => unknown;
+  /** The form whose responses are shown. */
+  selectedId?: number;
+  onEdit: (id: number) => void;
+  /** Null when that form is deleted. */
+  onResponses: (id: number | null) => void;
 }
 
-export default function FormsList({ vm, openedRef, loadSubmissions }: FormsListProps) {
-  const { forms, formsError, loadForms, populateEditDraft, setTab, selectedForm, setSelectedForm } = vm;
+export default function FormsList({ forms, error, onRetry, selectedId, onEdit, onResponses }: FormsListProps) {
   return (
     <div className="card">
       <h2>Configured Forms &amp; Polls ({forms.length})</h2>
-      {formsError && (
-        <LoadError what="Forms" message={formsError} onRetry={loadForms} />
+      {error && (
+        <LoadError what="Forms" message={error} onRetry={onRetry} />
       )}
       <div role="region" tabIndex={0} aria-label="Configured Forms & Polls" className="scroll-x">
       <DataTable aria-label="Configured Forms & Polls">
@@ -62,19 +63,12 @@ export default function FormsList({ vm, openedRef, loadSubmissions }: FormsListP
               <td><Tag tone={frm.is_public && !frm.is_closed ? 'ok' : 'danger'}>{statusOf(frm)}</Tag></td>
               <td>
                 <RowActions label={`More actions for form ${frm.title}`}>
-                  <button type="button" className="btn sm primary" aria-label={`Responses for ${frm.title}`} onClick={() => loadSubmissions(frm)}>Responses</button>
+                  <button type="button" className="btn sm primary" aria-label={`Responses for ${frm.title}`} onClick={() => onResponses(frm.id)}>Responses</button>
                   <button
                     type="button"
                     className="btn sm"
                     aria-label={`Edit form ${frm.title}`}
-                    onClick={() => {
-                      populateEditDraft(frm);
-                      setTab('create', { skipUrl: true });
-                      const target = `/app/forms-manage/${frm.id}`;
-                      openedRef.current = String(frm.id);
-                      if (location.pathname !== target) pushAppUrl(target);
-                      window.scrollTo({ top: 0, behavior: scrollBehavior() });
-                    }}
+                    onClick={() => onEdit(frm.id)}
                   >
                     Edit
                   </button>
@@ -84,8 +78,8 @@ export default function FormsList({ vm, openedRef, loadSubmissions }: FormsListP
                     aria-label={`Delete form ${frm.title}`}
                     onClick={async () => {
                       await api(`/api/forms/${frm.id}`, { method: 'DELETE' });
-                      if (selectedForm?.id === frm.id) setSelectedForm(null);
-                      await loadForms();
+                      if (selectedId === frm.id) onResponses(null);
+                      await refresh('/api/forms');
                     }}
                   >
                     Delete

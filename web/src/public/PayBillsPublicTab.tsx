@@ -18,11 +18,11 @@
 
 import React, { useRef, useState } from 'react';
 import { publicFetch } from '../core/publicFetch.js';
-import type { FormEvent } from 'react';
 import { announce } from '../core/announce.js';
 import BusyButton from '../core/BusyButton.jsx';
 import Field from '../core/Field.jsx';
-import FormError from '../core/FormError.jsx';
+import Form from '../core/Form.jsx';
+import { NOT_SENT, useAppForm } from '../core/form.js';
 import { countFound } from './useResultAnnouncement.js';
 import { safeHttpUrl } from '../core/safeUrl.js';
 import { validationError } from '../core/http.js';
@@ -38,6 +38,7 @@ import type { PublicBill } from './payBills/types.js';
 import type { PublicFeatures } from './types.js';
 import SentConfirmation from '../core/SentConfirmation.jsx';
 import { receiptNote } from '../core/receiptNote.js';
+import type { CheckoutOut, PublicBillOut } from '../core/apiTypes/index.js';
 
 const BILL_WORDS = {
   intro: 'Look up water/sewer utility statements, municipal or parking citations, license renewals, or other city fees by Reference / Citation # or Account #, together with one more detail from your bill.',
@@ -57,12 +58,9 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
 }) {
   const words = billType === 'citation' ? CITATION_WORDS : BILL_WORDS;
   const canContest = publicFeatures.citations?.online_contest !== false;
-  const [query, setQuery] = useState(() => new URLSearchParams(window.location.search).get('ref') || '');
-  const [proof, setProof] = useState('');
+  const [refInAddress] = useState(() => new URLSearchParams(window.location.search).get('ref') || '');
   const [searched, setSearched] = useState({ term: '', proof: '' });
   const [results, setResults] = useState<PublicBill[] | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [err, setErr] = useState<unknown>(null);
   // The bill named in the address, when it takes a second detail to open it.
   const [lockedRef, setLockedRef] = useState('');
   const [payingId, setPayingId] = useState<number | null>(null);
@@ -78,7 +76,7 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
     const seq = ++lookups.current;
     const params = new URLSearchParams({ q: term });
     if (detail) params.set('verify', detail);
-    const data = await publicFetch(`/api/payments/bills/public-lookup?${params}`, { fallback: 'Lookup failed' })
+    const data = await publicFetch<PublicBillOut[]>(`/api/payments/bills/public-lookup?${params}`, { fallback: 'Lookup failed' })
       .catch((err) => { if (seq === lookups.current) throw err; });
     if (seq !== lookups.current) return null;
     const list: PublicBill[] = Array.isArray(data) ? data : [];
@@ -90,6 +88,26 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
     setResults(found);
     announce(found.length ? countFound(found.length, 'bill') : `No matching bills, citations, or fees found for "${term}".`);
   };
+
+  const form = useAppForm({
+    values: { q: refInAddress, verify: '' },
+    guarded: false,
+    send: async ({ q, verify }) => {
+      const term = q.trim();
+      if (term.length < 3) {
+        const text = 'Please enter at least 3 characters (Account # or Citation/Reference #).';
+        throw validationError([{ loc: ['query', 'q'], msg: text }]);
+      }
+      setLockedRef('');
+      try {
+        return await fetchBills(term, verify.trim()) ?? NOT_SENT;
+      } catch (err) {
+        setResults(null);
+        throw err;
+      }
+    },
+    done: (found, { q, verify }) => showBills(found, q.trim(), verify.trim()),
+  });
 
   /**
    * Open the bill named in the address without asking again. The server shows it only to its signed-in owner, or
@@ -104,35 +122,12 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
       setLockedRef(ref);
       return;
     }
-    if (detail) setProof(detail);
+    if (detail) form.set('verify', detail);
     showBills(found, ref, detail);
   };
 
   useOpenedAddress({ openNamedBill, setPayMsg, setPayErr });
   const config = usePaymentConfig();
-
-  const lookup = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    if (loading) return;
-    const term = query.trim();
-    if (term.length < 3) {
-      const text = 'Please enter at least 3 characters (Account # or Citation/Reference #).';
-      setErr(validationError([{ loc: ['query', 'q'], msg: text }]));
-      return;
-    }
-    setErr(null);
-    setLockedRef('');
-    setLoading(true);
-    try {
-      const found = await fetchBills(term, proof.trim());
-      if (found) showBills(found, term, proof.trim());
-    } catch (ex) {
-      setErr(ex);
-      setResults(null);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   // A bill found by its reference is proved again by the detail entered, and one found by account by that account.
   const proofFor = (b: PublicBill) => (
@@ -141,9 +136,9 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
 
   const startPay = async (bill: PublicBill) => {
     setPayingId(bill.id);
-    setErr(null);
+    form.setError(null);
     try {
-      const d = await publicFetch('/api/payments/checkout', {
+      const d = await publicFetch<CheckoutOut>('/api/payments/checkout', {
         body: { item_type: 'bill', item_id: bill.id, reference_number: bill.reference_number || '', verify: proofFor(bill) },
         fallback: 'Unable to start online checkout',
       });
@@ -152,7 +147,7 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
       keepProofForReturn(bill.reference_number, proofFor(bill));
       window.location.assign(safeUrl);
     } catch (ex) {
-      setErr(ex);
+      form.setError(ex);
       setPayingId(null);
     }
   };
@@ -188,22 +183,21 @@ export default function PayBillsPublicTab({ billType = '', me = null, publicFeat
       )}
       {payErr && <div className="error-msg gap-below" role="alert">{payErr}</div>}
       <PaymentConfigError config={config} />
-      <form data-no-unsaved onSubmit={lookup} className="form-stack gap-below">
+      <Form of={form} className="form-stack gap-below">
         <div className="field-row">
           <Field label="Account # or Reference / Citation #" hint="Printed on your bill or citation." required>
-            <input name="q" maxLength={64} value={query} onChange={(e) => setQuery(e.target.value)} />
+            <input maxLength={64} {...form.register('q')} />
           </Field>
           <Field label={words.proof} hint={words.hint}>
-            <input name="verify" maxLength={64} value={proof} onChange={(e) => setProof(e.target.value)} />
+            <input maxLength={64} {...form.register('verify')} />
           </Field>
         </div>
-        <FormError error={err} />
         <div className="form-actions">
-          <BusyButton type="submit" className="btn primary" busy={loading}>
-            {loading ? 'Searching…' : 'Look Up Balance'}
+          <BusyButton type="submit" className="btn primary" busy={form.busy}>
+            {form.busy ? 'Searching…' : 'Look Up Balance'}
           </BusyButton>
         </div>
-      </form>
+      </Form>
       <div role="status">
         {lockedRef && <p>To see bill {lockedRef}, enter a second detail from it.</p>}
       </div>

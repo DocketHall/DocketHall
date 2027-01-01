@@ -30,7 +30,7 @@ _lock = threading.Lock()
 
 def public_code_json() -> bytes:
     """Every published chapter and section, as JSON. A change in the editor shows in the next answer."""
-    city = get_current_tenant_slug() or "default"
+    city = get_current_tenant_slug()
     with pool.connection() as conn:
         # Read before the text: if the code changes in between, the next request makes a new copy.
         version = queries.code_version(conn)

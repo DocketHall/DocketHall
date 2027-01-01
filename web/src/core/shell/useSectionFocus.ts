@@ -19,8 +19,8 @@ import { useEffect, useRef } from 'react';
 import type { RefObject } from 'react';
 import { announce } from '../announce.js';
 
-export function useSectionFocus({ hash, activeSection, sectionTitle, mainRef }: {
-  hash: string; activeSection: string | null | undefined; sectionTitle: string; mainRef: RefObject<HTMLElement | null>;
+export function useSectionFocus({ path, activeSection, sectionTitle, mainRef }: {
+  path: string; activeSection: string | null | undefined; sectionTitle: string; mainRef: RefObject<HTMLElement | null>;
 }) {
   const hasNavigatedRef = useRef(false);
   const lastSectionRef = useRef('');
@@ -28,7 +28,7 @@ export function useSectionFocus({ hash, activeSection, sectionTitle, mainRef }: 
   // Only a change of section moves focus: a tab switch, a module toggle or a new city
   // title must not take keyboard users away from the control they are using. The member
   // contractor route shares a section with My Account but is its own menu entry.
-  const sectionKey = hash.split('?')[0] === 'my-account/contractor' ? 'my-account/contractor' : activeSection;
+  const sectionKey = path === 'my-account/contractor' ? 'my-account/contractor' : activeSection;
   const sectionLabelRef = useRef('');
   useEffect(() => { sectionLabelRef.current = sectionTitle; });
   useEffect(() => {

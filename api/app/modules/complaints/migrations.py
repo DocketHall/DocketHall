@@ -15,7 +15,8 @@
 
 """Changes to the tables of complaints and code enforcement since they were first released."""
 from ...migrations import Migration
-from ...text_to_dates import TextToDates
+from ...schema_changes.text_to_cents import OldAmount, TextToCents, one_amount
+from ...schema_changes.text_to_dates import TextToDates
 
 MIGRATIONS: tuple[Migration, ...] = (
     TextToDates(
@@ -29,4 +30,10 @@ MIGRATIONS: tuple[Migration, ...] = (
             ("complaint_reinspections", "inspect_date"),
         ),
     ),
+    TextToCents(version="0002", name="work_order_costs_in_cents", amounts=(
+        OldAmount(
+            "public_works_orders", "estimated_cost", (("estimated_cost_cents", "BIGINT CHECK (estimated_cost_cents >= 0)"),),
+            one_amount("estimated_cost_cents"),
+        ),
+    )),
 )

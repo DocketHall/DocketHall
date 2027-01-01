@@ -24,7 +24,7 @@ import ContractorsManagePage from '../ContractorsManagePage.jsx';
 import { rowAction } from '../../../test/rowMenu.js';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const LIST = '/api/permits/contractors';
 const oakridge = {
@@ -393,6 +393,7 @@ describe('editing a contractor', () => {
     click('Edit contractor Oakridge Builders');
     type('Phone', '555-0199');
     click('Cancel');
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
     expect(await rowOf('Oakridge Builders')).toHaveTextContent('555-0100');
     expect(mockApi.mock.calls.every(([, opts]) => !opts?.method)).toBe(true);
     fireEvent.click(screen.getByRole('tab', { name: '+ Register Contractor' }));

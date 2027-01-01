@@ -16,14 +16,11 @@
  */
 
 import React from 'react';
-import { createRoot } from 'react-dom/client';
 import '../app.css';
-import { ToastProvider } from './core/toast.jsx';
-import { findAdminPage } from './admin/routes.js';
+import { adminRoutes } from './admin/routes.js';
 import CoreShell from './core/CoreShell.jsx';
-import ErrorBoundary from './core/ErrorBoundary.jsx';
-import { watchRequiredFields } from './core/emptyRequiredFields.js';
-import { watchForUpdates } from './core/siteUpdated.js';
+import { startSite } from './core/site.jsx';
+import { ToastProvider } from './core/toast.jsx';
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {
@@ -31,15 +28,4 @@ if ('serviceWorker' in navigator) {
   });
 }
 
-watchForUpdates();
-watchRequiredFields();
-
-createRoot(document.getElementById('root')!).render(
-  <React.StrictMode>
-    <ErrorBoundary>
-      <ToastProvider>
-        <CoreShell findAdminPage={findAdminPage} />
-      </ToastProvider>
-    </ErrorBoundary>
-  </React.StrictMode>,
-);
+startSite('root', <ToastProvider><CoreShell adminRoutes={adminRoutes} /></ToastProvider>);

@@ -23,4 +23,4 @@ for set in planted samples; do
   for pid in "${pids[@]}"; do wait "$pid" || { echo "A run failed. See the logs in $WORK/$run." >&2; exit 1; }; done
 done
 echo "Runs are in $WORK/$run"
-"$ROOT/scripts/pdf-in-docker.sh" "$WORK" pdf_keys_save.py /work/samples "/work/$run" --date "$(date +%F)"
+"$ROOT/e2e/a11y/tools/pdf-in-docker.sh" "$WORK" pdf_keys_save.py /work/samples "/work/$run" --date "$(date +%F)"

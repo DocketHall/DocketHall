@@ -7,7 +7,7 @@ import ast
 import os
 from pathlib import Path
 
-# The app first, in its own order: run alone, this file would otherwise meet a circle of imports in app.webhooks.
+# The app first, in its own order: run alone, this file would otherwise meet a circle of imports in app.messages.webhooks.
 import app.main  # noqa: F401
 from tests.support.pdf_samples import SITE, BuildersRun, app_folder, every_sample
 from tests.support.pdf_structure import structure_problems

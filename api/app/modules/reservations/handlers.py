@@ -16,22 +16,22 @@
 """What the assistant's tools for this module do. ``tools.py`` says who may use each."""
 from __future__ import annotations
 
-from fastapi import HTTPException
 
-from ...dates import in_words
-from ...civic_time import city_today, clock_in_words
+from ...refusals import NotFound
+from ...values.dates import in_words
+from ...values.civic_time import city_today, clock_in_words
 from ...db import pool
-from ...rows import Conn, Row
-from ...tool_call import ToolCall, ToolResult
-from ...tool_helpers import text_arg
-from ...untrusted_text import wrap_untrusted
+from ...db.rows import Conn, Row
+from ...registry.tool_call import ToolCall, ToolResult
+from ...registry.tool_helpers import text_arg
+from ...text.untrusted_text import wrap_untrusted
 from . import queries
 from .models import RESERVATION_STATUSES, FacilityIn, PublicReservationIn, ReservationPatch
 from .reservation_requests import enter_request
 from .reservations import edit_reservation, other_requests
 from .booking_fees import booked_fee
 from .facilities import create_facility
-from ...words import in_sentence
+from ...text.words import in_sentence
 
 
 def find_active_facility(conn: Conn, name: str) -> Row | None:
@@ -178,12 +178,9 @@ def name_facility(args: dict, planned: list[dict]) -> dict:
         return {**args, "facility_name": facility["name"]}
     new = {str(p["args"].get("name") or "").strip().lower() for p in planned if p["tool"] == "create_facility"}
     if wanted.lower() not in new:
-        raise HTTPException(
-            status_code=404,
-            detail=(
-                f"Active reservable facility '{wanted}' does not exist yet. "
+        raise NotFound(
+            f"Active reservable facility '{wanted}' does not exist yet. "
                 f"Available facilities: {available or 'none'}. Use one of these exact names, or "
-                f"ask the user whether they would like to create '{wanted}' as a new reservable facility first."
-            ),
+                f"ask the user whether they would like to create '{wanted}' as a new reservable facility first.",
         )
     return args

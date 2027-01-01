@@ -21,8 +21,9 @@ import json
 import time
 from types import SimpleNamespace
 
+import jwt
 import pytest
-from app import sso_oidc
+from app.sign_in import sso_oidc
 from cryptography.hazmat.primitives.asymmetric import rsa
 
 from tests.features.accounts.test_microsoft_sign_in import _b64u, _make_signed_jwt
@@ -138,5 +139,5 @@ def test_a_token_of_another_organization_is_refused(monkeypatch):
 
 
 def test_a_token_with_something_added_to_it_is_refused(monkeypatch):
-    with pytest.raises(ValueError, match="Malformed"):
+    with pytest.raises(jwt.InvalidTokenError):
         verify(signed(monkeypatch) + ".more")

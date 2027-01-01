@@ -15,7 +15,7 @@
 
 """AI Admin Assistant module definition."""
 from ..ai_assistant import schema
-from ..module_parts import BackupTable
+from ..registry.module_parts import BackupTable
 from ..registry import CivicModule
 from . import ai_assistant_tools
 
@@ -40,6 +40,7 @@ MODULE = CivicModule(
         {"key": "tokens.use", "label": "Use Personal Access Tokens"},
         {"key": "mcp.use", "label": "Use MCP Server"},
     ],
+    rate_limits=[("POST", "/api/ai/public/command/stream", 20, 300)],
     features=[
         {
             "key": "public_front_page",

@@ -17,30 +17,26 @@
 
 import React from 'react';
 import Field from '../../core/Field.jsx';
-import type { PrintMail } from './usePrintMail.js';
+import type { PrintMailForm } from './PrintMailCard.jsx';
 
-export default function ReturnAddressFields({ mail }: { mail: PrintMail }) {
-  const {
-    fromName, setFromName, fromLine1, setFromLine1, fromCity, setFromCity, fromState, setFromState,
-    fromZip, setFromZip,
-  } = mail;
+export default function ReturnAddressFields({ form }: { form: PrintMailForm }) {
   return (
     <div className="row">
       <div className="field field-main">
         <label htmlFor="mail-from-name">Return Name (City / Utility)</label>
-        <input id="mail-from-name" placeholder="City Hall Utility Billing" value={fromName} onChange={(e) => setFromName(e.target.value)} />
+        <input id="mail-from-name" placeholder="City Hall Utility Billing" {...form.register('from_name')} />
       </div>
       <Field label="Return Street Address" className="field-main" required>
-        <input id="mail-from-line1" placeholder="100 Main St" value={fromLine1} onChange={(e) => setFromLine1(e.target.value)} />
+        <input id="mail-from-line1" placeholder="100 Main St" {...form.register('from_address_line1')} />
       </Field>
       <Field label="City" className="field-sm" required>
-        <input id="mail-from-city" placeholder="City" value={fromCity} onChange={(e) => setFromCity(e.target.value)} />
+        <input id="mail-from-city" placeholder="City" {...form.register('from_city')} />
       </Field>
       <Field label="State" className="input-xs" required>
-        <input id="mail-from-state" maxLength={2} placeholder="MN" value={fromState} onChange={(e) => setFromState(e.target.value)} />
+        <input id="mail-from-state" maxLength={2} placeholder="MN" {...form.register('from_state')} />
       </Field>
       <Field label="ZIP" className="input-xs" required>
-        <input id="mail-from-zip" placeholder="55110" value={fromZip} onChange={(e) => setFromZip(e.target.value)} />
+        <input id="mail-from-zip" placeholder="55110" {...form.register('from_zip')} />
       </Field>
     </div>
   );

@@ -23,11 +23,12 @@ import { browserRejections } from '../../../test/unhandled.js';
 import { ApiError } from '../../../core/api.js';
 import { rowAction } from '../../../test/rowMenu.js';
 import { ToastProvider } from '../../../core/toast.jsx';
+import { useApi } from '../../../core/useApi.js';
 import AgendaItemsTab from '../AgendaItemsTab.jsx';
 import AddItemCard from '../items/AddItemCard.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const item = (id, position, title) => ({ id, position, title, section: '', documents: [] });
 const initial = { id: 7, items: [item(1, 1, 'Minutes'), item(2, 2, 'Budget report')] };
@@ -40,8 +41,6 @@ function Harness() {
 }
 
 beforeEach(() => { mockApi.mockReset(); });
-
-afterEach(() => { document.body.replaceChildren(); });
 
 describe('item names, order and errors', () => {
   it('names item actions after their item', () => {
@@ -109,7 +108,7 @@ describe('an agenda that is final', () => {
   const MOVING = ['Remove Item: Minutes', 'Move to Backlog: Minutes', 'Move item "Minutes" up', 'Move section "Consent" down'];
   const names = () => {
     if (!screen.queryByRole('menu')) fireEvent.click(screen.getByRole('button', { name: 'More actions for item Minutes' }));
-    return [...screen.getAllByRole('button'), ...screen.getAllByRole('menuitem')].map((b) => b.getAttribute('aria-label') || b.textContent);
+    return [...screen.getAllByRole('button', { hidden: true }), ...screen.getAllByRole('menuitem')].map((b) => b.getAttribute('aria-label') || b.textContent);
   };
   const transfers = () => {
     fireEvent.click(screen.getByRole('menuitem', { name: /to Another Agenda: Minutes/ }));
@@ -136,7 +135,7 @@ describe('an agenda that is final', () => {
 
 describe('working on the items of an agenda', () => {
   const ITEMS = '/api/agendas/7/items';
-  const memo = { id: 40, position: 1, title: 'Memo', filename: 'memo.txt', doc_type: 'TXT', size_bytes: 10, alt_text: '' };
+  const memo = { id: 40, position: 1, title: 'Memo', filename: 'memo.txt', doc_type: 'TEXT', size_bytes: 10, alt_text: '' };
   const map = { id: 41, position: 2, title: 'Map', filename: 'map.png', doc_type: 'PNG', size_bytes: 10, alt_text: '' };
   const start = {
     id: 7, title: 'June Meeting', body: 'Town Council', media_url: 'https://example.org/june', status: 'In-Progress Agendas', finalized_at: null,
@@ -170,7 +169,7 @@ describe('working on the items of an agenda', () => {
   beforeEach(() => {
     routes = {};
     serveApi(mockApi, routes);
-    props = { onNavigate: vi.fn(), onOpenImportDialog: vi.fn(), onRefreshAgenda: vi.fn() };
+    props = { onNavigate: vi.fn(), onOpenImportDialog: vi.fn() };
     restore = browserRejections();
   });
   afterEach(() => restore());
@@ -548,14 +547,15 @@ describe('working on the items of an agenda', () => {
 
   it('opens the import dialog and a todo for the item', async () => {
     routes['POST /api/agendas/backlog'] = [];
-    render(<Page />);
+    const AgendaOnScreen = () => { useApi('/api/agendas/7'); return null; };
+    render(<><AgendaOnScreen /><Page /></>);
     fireEvent.click(button('Import from Another Agenda…'));
     expect(props.onOpenImportDialog).toHaveBeenCalled();
     fireEvent.click(rowAction('Create Todo: Elm St paving'));
     const dialog = within(await screen.findByRole('dialog', { name: 'Create Todo from Item' }));
     expect(dialog.getByLabelText('Title (required)')).toHaveValue('Elm St paving');
     fireEvent.click(dialog.getByRole('button', { name: 'Create Todo' }));
-    await waitFor(() => expect(props.onRefreshAgenda).toHaveBeenCalled());
+    await waitFor(() => expect(apiCalls(mockApi, 'GET', '/api/agendas/7')).toHaveLength(2));
     expect(sentBodies(mockApi, 'POST', '/api/agendas/backlog')[0]).toMatchObject({ source_agenda_id: 7, source_item_id: 3, target_body: 'Town Council' });
     await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
   });

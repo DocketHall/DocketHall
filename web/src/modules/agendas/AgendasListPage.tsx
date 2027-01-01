@@ -20,7 +20,7 @@ import { useToast } from '../../core/toast.jsx';
 import AgendaQuickGuideModal from './AgendaQuickGuideModal.jsx';
 import { useFeature } from '../../core/features.js';
 import LoadError from '../../core/LoadError.jsx';
-import { useUrlTab } from '../../core/useUrlTab.js';
+import { useTab } from '../../core/address.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { focusElement } from '../../core/useViewFocus.js';
 import { agendaReturn } from './agendaReturn.js';
@@ -32,7 +32,7 @@ import PaginatedAgendaSection from './list/PaginatedAgendaSection.jsx';
 import QueueTab from './list/QueueTab.jsx';
 import QuickStartCard from './list/QuickStartCard.jsx';
 import { queueName } from './list/queueName.js';
-import useAgendaFilters from './list/useAgendaFilters.js';
+import { matching, NO_FILTER, sectionsOf } from './list/agendaFilter.js';
 import useAgendaListData from './list/useAgendaListData.js';
 
 // `create` is the list with the New Agenda dialog over it, so that the dialog has an address.
@@ -40,11 +40,9 @@ const AGENDA_LIST_TABS = ['agendas', 'queue', 'create'];
 
 interface AgendasListPageProps {
   onNavigate: (hash: string) => void;
-  onBadge?: (name: string, count: number) => void;
-  initialTab?: string;
 }
 
-export default function AgendasListPage({ onNavigate, onBadge, initialTab = 'agendas' }: AgendasListPageProps) {
+export default function AgendasListPage({ onNavigate }: AgendasListPageProps) {
   const [guideOpen, setGuideOpen] = useState(false);
 
   const backlogOn = useFeature('agendas', 'backlog');
@@ -52,13 +50,14 @@ export default function AgendasListPage({ onNavigate, onBadge, initialTab = 'age
   const queueOn = backlogOn || proposalsOn;
   const queueLabel = queueName(proposalsOn);
   const tabs = useMemo(() => AGENDA_LIST_TABS.filter((t) => t !== 'queue' || queueOn), [queueOn]);
-  const [tab, setTab] = useUrlTab('agendas', tabs, 'agendas', initialTab);
+  const [tab, setTab] = useTab('agendas', tabs);
   const showToast = useToast();
   const {
-    agendas, bodies, proposalBodies, categories, templates, submissions, dueBacklogCount, loaded, loading, loadError, reload,
-    subsErr, loadSubs, loadAll,
-  } = useAgendaListData({ backlogOn, proposalsOn, onBadge });
-  const filters = useAgendaFilters({ agendas, bodies, categories });
+    agendas, bodies, proposalBodies, categories, templates, submissions, dueBacklogCount, loaded, loadError, reload,
+    subsErr, retrySubs,
+  } = useAgendaListData({ backlogOn, proposalsOn });
+  const [filter, setFilter] = useState(NO_FILTER);
+  const matched = useMemo(() => matching(agendas, filter), [agendas, filter]);
 
   usePageTitle(tab === 'queue' ? queueLabel : tab === 'create' ? 'New Agenda' : '');
 
@@ -95,9 +94,8 @@ export default function AgendasListPage({ onNavigate, onBadge, initialTab = 'age
         queueCount={proposalsOn ? submissions.length : dueBacklogCount}
       />
 
-      {!loaded && (loadError
-        ? <div className="card"><LoadError message={loadError} busy={loading} onRetry={reload} /></div>
-        : <div className="card muted" role="status">Loading agendas…</div>)}
+      {loadError && <div className="card"><LoadError message={loadError} onRetry={reload} /></div>}
+      {!loaded && !loadError && <div className="card muted" role="status">Loading agendas…</div>}
 
       {loaded && tab === 'queue' && (
         <QueueTab
@@ -109,22 +107,20 @@ export default function AgendasListPage({ onNavigate, onBadge, initialTab = 'age
           agendas={agendas}
           proposalBodies={proposalBodies}
           categories={categories}
-          loadAll={loadAll}
-          loadSubs={loadSubs}
+          retrySubs={retrySubs}
           onNavigate={onNavigate}
         />
       )}
 
       {loaded && tab !== 'queue' && (
       <div className="card">
-        <AgendaFilterBar filters={filters} />
+        <AgendaFilterBar agendas={agendas} bodies={bodies} categories={categories} filter={filter} onFilter={setFilter} matched={matched} />
 
-        {filters.groupedSections.map(sec => (
+        {sectionsOf(matched, filter.stage, categories).map(sec => (
           <PaginatedAgendaSection
             key={sec.name}
             sec={sec}
             onNavigate={onNavigate}
-            onReloadAll={loadAll}
             showToast={showToast}
           />
         ))}

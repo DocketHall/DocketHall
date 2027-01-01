@@ -15,20 +15,19 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import type { ComponentType } from 'react';
-import type { JsonAnswer } from './types.js';
+import type { ElementType } from 'react';
+import type { WorkspaceRoute } from './shell/resolveRoute.js';
 
 /**
  * The staff pages of each feature a city can turn off, found by looking in src/modules.
  *
  * A folder is loaded when the server lists a module with the folder's name. Its index.tsx exports:
  *   - id: string (matches backend CivicModule.id)
- *   - routes: Array<{ match: (hash) => object | null, permission?: string, component: React.LazyExoticComponent }>
+ *   - routes: WorkspaceRoute[], its pages and the address of each (shell/resolveRoute.ts)
  *   - prefNavItems: Array<{ section: string, label: string, permission?: string }>
- *   - menuEntries: { [address]: section }, for an address that belongs to another entry of the menu
  *   - advancedSections: string[], the entries that only the full menu shows
  *   - featurePages: Array<[RegExp, string]>, pages that exist only while a switch of the module is on
- *   - badges: Array<{ name, permission, count: () => Promise<number> }>, a number beside the menu entry whose
+ *   - badges: Array<{ name, permission, address, count: (answer) => number }>, a number beside the menu entry whose
  *     `badge` is this name, which is also the name of the switch it belongs to
  *   - HeaderTool: a component in the header, for staff
  *   - ResidentTool: { Tool, feature }, a component on residents' pages while that switch of the module is on
@@ -36,20 +35,21 @@ import type { JsonAnswer } from './types.js';
 export interface ModuleBadge {
   name: string;
   permission: string;
-  count: () => Promise<number>;
+  /** What is asked for, and how many things its answer says are waiting. */
+  address: string;
+  count: (answer: unknown) => number;
 }
 
 /** What a module's index.tsx exports, as listed above. */
 export interface FrontendModule {
   id: string;
-  routes?: { match: (hash: string) => object | null; permission?: string; component: ComponentType<JsonAnswer> }[];
+  routes?: WorkspaceRoute[];
   prefNavItems?: { section: string; label: string; permission?: string }[];
-  menuEntries?: Record<string, string>;
   advancedSections?: string[];
   featurePages?: [RegExp, string][];
   badges?: ModuleBadge[];
-  HeaderTool?: ComponentType<JsonAnswer>;
-  ResidentTool?: { Tool: ComponentType<JsonAnswer>; feature: string };
+  HeaderTool?: ElementType;
+  ResidentTool?: { Tool: ElementType; feature: string };
 }
 
 const FOLDERS = import.meta.glob('../modules/*/index.{jsx,tsx}');
@@ -59,15 +59,15 @@ const MODULE_LOADERS = Object.fromEntries(
 
 /** `loaders` are the folders to look in; tests pass their own. */
 export async function loadEnabledFrontendModules(
-  enabledModuleIds: string[], loaders: Record<string, () => Promise<JsonAnswer>> = MODULE_LOADERS,
+  enabledModuleIds: string[], loaders: Record<string, () => Promise<unknown>> = MODULE_LOADERS,
 ) {
   const loaded: Record<string, FrontendModule> = {};
   await Promise.all(
     enabledModuleIds
       .filter((id) => Object.hasOwn(loaders, id))
       .map(async (id) => {
-        const mod = await loaders[id]();
-        const found = mod.default || mod;
+        const mod = await loaders[id]() as FrontendModule | { default: FrontendModule };
+        const found = 'default' in mod ? mod.default : mod;
         // Two modules may share one set of pages, which is then added once.
         loaded[found.id] = found;
       }),

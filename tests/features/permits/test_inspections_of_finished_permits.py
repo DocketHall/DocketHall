@@ -42,7 +42,7 @@ def queued(admin, permit):
 
 def revoke(permit):
     from app.db import pool
-    from app.modules.permits.sold_permits import revoke_sold_permit
+    from app.modules.permits.status.sold_permits import revoke_sold_permit
 
     with pool.connection() as conn, conn.transaction():
         revoke_sold_permit(conn, permit["id"], actor="admin", refund_cents=0, method="", reference="", source="Reservation")

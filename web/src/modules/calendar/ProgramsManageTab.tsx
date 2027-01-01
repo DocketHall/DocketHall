@@ -15,71 +15,49 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useMemo, useState } from 'react';
+import React from 'react';
 import { useEditAddress } from '../../core/useEditAddress.js';
 import { usePagination } from '../../core/Pagination.jsx';
-import { fetchAllPages } from '../../core/fetchAllPages.js';
+import { listOf } from '../../core/loaded.js';
+import { useRows } from '../../core/useApi.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
-import { useLoad } from '../../core/useLoad.js';
 import ProgramEditorForm from './programs/ProgramEditorForm.jsx';
 import ProgramList from './programs/ProgramList.jsx';
 import ProgramRoster from './programs/ProgramRoster.jsx';
-import { PROGRAM_CATEGORIES } from './programs/programForm.js';
 import useProgramEditor from './programs/useProgramEditor.js';
 import useProgramRoster from './programs/useProgramRoster.js';
-import type { Program } from './types.js';
+import type { ReservationProgramOut } from '../../core/apiTypes/index.js';
 
-export default function ProgramsManageTab({ onCountChange }: { onCountChange?: (count: number) => void }) {
-  const [programs, setPrograms] = useState<Program[]>([]);
+export default function ProgramsManageTab() {
+  const { data, loading, error: loadError, reload } = useRows<ReservationProgramOut>('/api/calendar/programs', { fallback: 'Programs could not be loaded' });
+  const programs = listOf(data);
   const programsPg = usePagination(programs, 25);
 
-  const fetchPrograms = useCallback(async () => {
-    const arr = await fetchAllPages('/api/calendar/programs');
-    setPrograms(arr);
-    onCountChange?.(arr.length);
-  }, [onCountChange]);
-  const { loading, loadError, reload: loadPrograms } = useLoad(fetchPrograms, 'Programs could not be loaded', { quiet: true });
   const {
-    rosterProg, setRosterProg, roster, rosterPg, loadingRoster, rosterError, busyRegId,
-    loadRoster, openRoster, updateRegistration,
-  } = useProgramRoster(loadPrograms);
+    rosterProg, closeRoster, roster, rosterPg, loadingRoster, rosterError, busyRegId,
+    reloadRoster, openRoster, updateRegistration,
+  } = useProgramRoster(programs);
 
-  const {
-    editingId, form, setForm, saving, saveErr, closeEditor, saveProgram, startEdit, deleteProgram,
-  } = useProgramEditor({ rosterProg, setRosterProg, loadRoster, loadPrograms });
-  const formHeadingRef = useViewFocus(editingId);
+  const { editing, startEdit, closeEditor, deleteProgram } = useProgramEditor({ rosterProg, closeRoster });
+  const formHeadingRef = useViewFocus(editing?.id);
   const rosterHeadingRef = useViewFocus(rosterProg?.id);
-  usePageTitle(rosterProg ? `Roster: ${rosterProg.title}` : editingId ? `Edit: ${form.title}` : '');
-  const categories = useMemo(
-    () => (PROGRAM_CATEGORIES.includes(form.category) ? PROGRAM_CATEGORIES : [form.category, ...PROGRAM_CATEGORIES]),
-    [form.category],
-  );
+  usePageTitle(rosterProg ? `Roster: ${rosterProg.title}` : editing ? `Edit: ${editing.title}` : '');
 
-  useEditAddress('program', { rows: programs, editingId, open: startEdit, close: closeEditor });
+  useEditAddress('program', { rows: programs, editingId: editing?.id, open: startEdit, close: closeEditor });
   // Action Items and emails to staff open the roster of a program.
-  useEditAddress('roster', { rows: programs, editingId: rosterProg?.id, open: openRoster, close: () => setRosterProg(null) });
+  useEditAddress('roster', { rows: programs, editingId: rosterProg?.id, open: openRoster, close: closeRoster });
 
   return (
     <div className="stack-lg">
-      <ProgramEditorForm
-        headingRef={formHeadingRef}
-        editingId={editingId}
-        form={form}
-        setForm={setForm}
-        categories={categories}
-        saving={saving}
-        saveErr={saveErr}
-        saveProgram={saveProgram}
-        closeEditor={closeEditor}
-      />
+      <ProgramEditorForm headingRef={formHeadingRef} editing={editing} onClose={closeEditor} />
 
       <ProgramList
         programs={programs}
         programsPg={programsPg}
         loading={loading}
         loadError={loadError}
-        loadPrograms={loadPrograms}
+        reload={reload}
         openRoster={openRoster}
         startEdit={startEdit}
         deleteProgram={deleteProgram}
@@ -94,9 +72,9 @@ export default function ProgramsManageTab({ onCountChange }: { onCountChange?: (
           rosterError={rosterError}
           loadingRoster={loadingRoster}
           busyRegId={busyRegId}
-          loadRoster={loadRoster}
+          reloadRoster={reloadRoster}
           updateRegistration={updateRegistration}
-          onClose={() => setRosterProg(null)}
+          onClose={closeRoster}
         />
       )}
     </div>

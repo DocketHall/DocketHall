@@ -30,7 +30,7 @@ from tests.support.platform import stored
 from tests.support.days import day
 from tests.support.questions import agree
 
-from app.dates import in_words
+from app.values.dates import in_words
 
 
 def _catalog(admin, *, fee="", **type_fields):
@@ -91,7 +91,7 @@ def sent(monkeypatch):
         mails.append({"to": to_emails, "subject": subject, "body": body, **kwargs})
         return len(to_emails)
 
-    for mod in ("routes", "notices", "status_changes", "inspections", "messages", "renewals"):
+    for mod in ("routes", "notices", "status.changes", "inspections.visits", "messages", "renewals.renewing"):
         monkeypatch.setattr(f"app.modules.permits.{mod}.send_direct_email", capture)
     return mails
 
@@ -188,14 +188,14 @@ def test_issued_permit_can_be_edited_after_the_contractor_lapses(admin_client):
 
 def test_shared_status_change_applies_gates_dates_and_log(admin_client, db):
     from app.db import pool
-    from app.modules.permits.status_changes import apply_permit_status_change
-    from fastapi import HTTPException
+    from app.modules.permits.status.changes import apply_permit_status_change
+    from app.refusals import Refusal
 
     user = {"username": "admin"}
     prereq = _permit(admin_client)
     cat = _catalog(admin_client, expiration_rule="one_year")
     p = _permit(admin_client, catalog=cat, prerequisite_permit_id=prereq["id"])
-    with pool.connection() as conn, pytest.raises(HTTPException) as exc, conn.transaction():
+    with pool.connection() as conn, pytest.raises(Refusal) as exc, conn.transaction():
         apply_permit_status_change(conn, p["id"], "issued", user)
     assert exc.value.status_code == 409 and prereq["permit_number"] in exc.value.detail
 
@@ -207,7 +207,7 @@ def test_shared_status_change_applies_gates_dates_and_log(admin_client, db):
     assert out["status"] == "issued" and out["issued_at"] and out["expires_at"] and out["review_notes"] == "Approved by phone"
     assert any(e["action"] == "Status -> issued" for e in out["activity_log"])
 
-    with pool.connection() as conn, pytest.raises(HTTPException):
+    with pool.connection() as conn, pytest.raises(Refusal):
         apply_permit_status_change(conn, p["id"], "bogus", user)
 
 
@@ -421,7 +421,7 @@ def test_fee_quoted_after_an_escrow_deposit_survives_a_payment(admin_client, db)
     permit = _permit(admin_client)
     url = f"/api/permits/{permit['id']}/fees"
     _ok(admin_client.post(url, json={"entry_type": "escrow_deposit", "description": "Bond", "amount_dollars": 500}), 201)
-    db("UPDATE permits SET fee_amount = '$100.00' WHERE id = %s", (permit["id"],))
+    db("UPDATE permits SET fee_amount_cents = 10000 WHERE id = %s", (permit["id"],))
     updated = _ok(admin_client.post(url, json={"entry_type": "payment", "description": "Check", "amount_dollars": 40}), 201)
     assert updated["fee_amount"] == "$100.00"
     assert updated["fee_summary"]["balance_due_cents"] == 6000

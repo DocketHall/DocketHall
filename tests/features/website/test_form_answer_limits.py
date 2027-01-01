@@ -25,9 +25,9 @@ from tests.support.questions import agree
 def mail(monkeypatch):
     """The messages sent to people: [(addresses, subject, body)]."""
     sent = []
-    monkeypatch.setattr("app.mail.send_direct_email", lambda to, subject, body, **_: sent.append((to, subject, body)))
+    monkeypatch.setattr("app.messages.mail.send_direct_email", lambda to, subject, body, **_: sent.append((to, subject, body)))
     monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
-    from app import rate_limit
+    from app.limits import rate_limit
 
     rate_limit.rate_limiter.reset()
     yield sent
@@ -69,7 +69,7 @@ def test_one_address_gets_three_confirmations_an_hour(admin_client, anon_client,
 
 
 def test_a_form_forwards_ten_answers_in_five_minutes(admin_client, anon_client, mail):
-    from app.rate_limit import check_form_forward_email_rate_limit
+    from app.limits.rate_limit import check_form_forward_email_rate_limit
 
     url, number = make_form(admin_client, forward_emails="clerk@example.com")
     other, _ = make_form(admin_client, forward_emails="other@example.com")

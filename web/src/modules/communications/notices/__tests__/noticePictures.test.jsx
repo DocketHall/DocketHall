@@ -14,7 +14,8 @@ describe('notice picture description', () => {
       return reply([]);
     });
     vi.stubGlobal('fetch', fetchMock);
-    render(<NoticesManagePage initialTab="create" />);
+    history.replaceState(null, '', '/app/notices-manage/create');
+    render(<NoticesManagePage />);
     fireEvent.change(screen.getByLabelText('Title (required)'), { target: { value: 'Hearing' } });
     fireEvent.change(screen.getByLabelText('Upload notice attachment'), { target: { files: [new File(['x'], 'site.png', { type: 'image/png' })] } });
     const alt = screen.getByLabelText('Image description (required)');

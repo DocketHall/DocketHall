@@ -15,28 +15,88 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-
 import React from 'react';
+import { api } from '../../core/api.js';
 import BusyButton from '../../core/BusyButton.jsx';
+import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import Field from '../../core/Field.jsx';
-import FormError from '../../core/FormError.jsx';
+import Form from '../../core/Form.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import { SETTINGS_TEXT_FIELDS } from './constants.js';
 import LoadError from '../../core/LoadError.jsx';
-import type { usePolicySettings } from './usePolicySettings.js';
+import { useAppForm } from '../../core/form.js';
+import { refresh } from '../../core/loaded.js';
+import { useToast } from '../../core/toast.jsx';
+import type { ShowToast } from '../../core/toast.jsx';
+import { useApi } from '../../core/useApi.js';
+import type { PolicySettings } from './types.js';
+import type { PdfPolicyOut } from '../../core/apiTypes/index.js';
 
-type SettingsProps = ReturnType<typeof usePolicySettings>;
+const formOf = (saved: PolicySettings) => ({
+  publish_policy: saved.publish_policy || 'strict',
+  remediation_sla_days: String(saved.remediation_sla_days || 5),
+  contact_name: saved.contact_name || '',
+  contact_title: saved.contact_title || '',
+  contact_phone: saved.contact_phone || '',
+  contact_email: saved.contact_email || '',
+  remediation_target: saved.remediation_target || '',
+  compliance_date: saved.compliance_date || '',
+});
 
-type PolicyFieldsProps = Pick<SettingsProps, 'setPolicy' | 'slaDays' | 'setSlaDays'> & { policy: string };
-
-function PolicyFields({ policy, setPolicy, slaDays, setSlaDays }: PolicyFieldsProps) {
+/** The policy, asked for each time the tab opens. */
+export default function SettingsTab() {
+  const { data, error, loading, reload, change } = useApi<PdfPolicyOut>('/api/pdf/settings', { fallback: 'The policy settings could not be loaded.' });
   return (
-    <>
+    <div className="card">
+      <h2>PDF Accessibility Policy &amp; Turnaround SLA</h2>
+      {error && <LoadError message={error} onRetry={reload} />}
+      {loading && <LoadingSkeleton variant="table" label="Loading policy settings…" />}
+      {data && <PolicyForm saved={data} onSaved={(answer) => change(() => answer)} />}
+    </div>
+  );
+}
+
+async function replaceStatement(showToast: ShowToast) {
+  if (!(await confirmAction({
+    title: 'Replace the accessibility statement?',
+    message: 'This replaces all text on the accessibility statement page, including any edits your staff made. The old text is kept in the audit log.',
+    confirmLabel: 'Replace statement',
+    danger: true,
+  }))) return;
+  try {
+    await api('/api/pages/accessibility-statement/use-current-template', { method: 'POST' });
+    showToast('Accessibility statement replaced with the current template', 'ok');
+    await refresh('/api/pdf/settings'); // for the warnings; edits on this form stay
+  } catch (err) {
+    showToast((err as Error).message || 'Failed to replace the statement', 'error');
+  }
+}
+
+function PolicyForm({ saved, onSaved }: { saved: PolicySettings; onSaved: (answer: PolicySettings) => void }) {
+  const showToast = useToast();
+  const form = useAppForm({
+    values: formOf(saved),
+    send: (values, { opened }) => api<PdfPolicyOut>('/api/pdf/settings', {
+      method: 'PUT',
+      body: JSON.stringify({ ...values, remediation_sla_days: Number(values.remediation_sla_days || 5) }),
+      opened: { ...saved, ...opened },
+    }),
+    done: (answer) => {
+      onSaved(answer);
+      showToast('Saved PDF accessibility policy settings', 'ok');
+    },
+  });
+  return (
+    <Form
+      of={form}
+      className="single-column column-narrow"
+      fields={{ publish_policy: 'pdf-publish-policy', remediation_sla_days: 'pdf-sla-days', compliance_date: 'pdf-compliance-date' }}
+    >
       <div>
         <label htmlFor="pdf-publish-policy" className="muted hint-label">
           Publishing guardrail for PDFs and Office files
         </label>
-        <select id="pdf-publish-policy" value={policy} onChange={(e) => setPolicy(e.target.value)} className="w-full">
+        <select id="pdf-publish-policy" className="w-full" {...form.register('publish_policy')}>
           <option value="advisory">Advisory: warn, but allow publishing</option>
           <option value="strict">Strict (default): files must pass automatic checks</option>
         </select>
@@ -45,77 +105,32 @@ function PolicyFields({ policy, setPolicy, slaDays, setSlaDays }: PolicyFieldsPr
         <label htmlFor="pdf-sla-days" className="muted hint-label">
           Remediation request turnaround SLA (business days)
         </label>
-        <input
-          id="pdf-sla-days"
-          type="number"
-          min={1}
-          max={30}
-          value={slaDays}
-          onChange={(e) => setSlaDays(Number(e.target.value || 5))}
-          className="input-xs"
-        />
+        <input id="pdf-sla-days" type="number" min={1} max={30} className="input-xs" {...form.register('remediation_sla_days')} />
       </div>
-    </>
-  );
-}
-
-function ContactFields({ settings, setSettings }: Pick<SettingsProps, 'settings' | 'setSettings'>) {
-  return (
-    <>
       {SETTINGS_TEXT_FIELDS.map(([key, label, type, hint]) => (
         <div className="field" key={key}>
           <label htmlFor={`pdf-${key}`}>{label}</label>
-          <input
-            id={`pdf-${key}`}
-            name={key}
-            type={type}
-            aria-describedby={hint ? `pdf-${key}-hint` : undefined}
-            value={(settings[key] as string | undefined) || ''}
-            onChange={(e) => { const { value } = e.target; setSettings((prev) => ({ ...prev, [key]: value })); }}
-          />
+          <input id={`pdf-${key}`} type={type} aria-describedby={hint ? `pdf-${key}-hint` : undefined} {...form.register(key)} />
           {hint && <p className="field-hint" id={`pdf-${key}-hint`}>{hint}</p>}
         </div>
       ))}
       <Field label="Compliance date"
         hint="26 Apr 2028 is used unless you change it. The ADA rule gives that date to governments with fewer than 50,000 people and to special district governments. Larger ones have 26 Apr 2027. Ask your city attorney."
       >
-        <input
-          id="pdf-compliance-date"
-          type="date"
-          value={settings.compliance_date || ''}
-          onChange={(e) => { const { value } = e.target; setSettings((prev) => ({ ...prev, compliance_date: value })); }}
-        />
+        <input id="pdf-compliance-date" type="date" {...form.register('compliance_date')} />
       </Field>
-    </>
-  );
-}
-
-export default function SettingsTab(props: SettingsProps) {
-  const { settingsErr, loadSettings, policy, saveSettings, saveError, settingsBusy, useCurrentStatement } = props;
-  return (
-    <div className="card">
-      <h2>PDF Accessibility Policy &amp; Turnaround SLA</h2>
-      {settingsErr && (
-        <LoadError message={settingsErr} onRetry={loadSettings} />
-      )}
-      {!settingsErr && policy === null && <LoadingSkeleton variant="table" label="Loading policy settings…" />}
-      {policy !== null && <form onSubmit={saveSettings} className="single-column column-narrow">
-        <FormError error={saveError} fields={{ publish_policy: 'pdf-publish-policy', remediation_sla_days: 'pdf-sla-days', compliance_date: 'pdf-compliance-date' }} />
-        <PolicyFields {...props} policy={policy} />
-        <ContactFields {...props} />
-          <div className="cluster">
-            <BusyButton type="submit" className="btn sm primary" busy={settingsBusy}>
-              {settingsBusy ? 'Saving…' : 'Save Policy Settings'}
-            </BusyButton>
-            <button type="button" className="btn sm" onClick={useCurrentStatement}>
-              Use the current accessibility statement template
-            </button>
-          </div>
-          <p className="muted small-text">
-            Your accessibility statement can show how DocketHall did on each WCAG criterion. The current template does.
-            To keep your own text, add <code>{'{{accessibility_results}}'}</code> to the page on a line of its own.
-          </p>
-        </form>}
-    </div>
+      <div className="cluster">
+        <BusyButton type="submit" className="btn sm primary" busy={form.busy}>
+          {form.busy ? 'Saving…' : 'Save Policy Settings'}
+        </BusyButton>
+        <button type="button" className="btn sm" onClick={() => replaceStatement(showToast)}>
+          Use the current accessibility statement template
+        </button>
+      </div>
+      <p className="muted small-text">
+        Your accessibility statement can show how DocketHall did on each WCAG criterion. The current template does.
+        To keep your own text, add <code>{'{{accessibility_results}}'}</code> to the page on a line of its own.
+      </p>
+    </Form>
   );
 }

@@ -15,31 +15,20 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import { api } from '../../core/api.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import { refresh } from '../../core/loaded.js';
 import { useToast } from '../../core/toast.jsx';
-import type { Readiness } from './types.js';
+import { useApi } from '../../core/useApi.js';
 import { counted } from '../../core/words.js';
+import type { ReadinessOut, SamplesAddedOut } from '../../core/apiTypes/index.js';
 
 /** The launch checklist and the sample data loader. */
 export function useReadiness() {
   const showToast = useToast();
-  const [readiness, setReadiness] = useState<Readiness | null>(null);
-  const [readinessErr, setReadinessErr] = useState('');
+  const checklist = useApi<ReadinessOut>('/api/backup/readiness', { fallback: 'Unable to load readiness checks' });
   const [seedingDemo, setSeedingDemo] = useState(false);
-
-  const loadReadiness = useCallback(async () => {
-    setReadinessErr('');
-    try {
-      const d = await api<Readiness>('/api/backup/readiness');
-      setReadiness(d);
-    } catch (err) {
-      setReadinessErr((err as Error).message || 'Unable to load readiness checks');
-    }
-  }, []);
-
-  useEffect(() => { loadReadiness(); }, [loadReadiness]);
 
   const seedDemo = async () => {
     if (!(await confirmAction({
@@ -49,10 +38,10 @@ export function useReadiness() {
     }))) return;
     setSeedingDemo(true);
     try {
-      const res = await api<{ seeded: Record<string, number> }>('/api/backup/seed-demo', { method: 'POST' });
+      const res = await api<SamplesAddedOut>('/api/backup/seed-demo', { method: 'POST' });
       const total = Object.values(res.seeded || {}).reduce((a, b) => a + b, 0);
       showToast(total > 0 ? `Loaded ${counted(total, 'sample item group')}` : 'Sample data already present (nothing overwritten)', 'ok');
-      await loadReadiness();
+      await refresh('/api/backup/readiness');
     } catch (err) {
       showToast((err as Error).message || 'Failed to seed demo data', 'error');
     } finally {
@@ -60,5 +49,5 @@ export function useReadiness() {
     }
   };
 
-  return { readiness, readinessErr, loadReadiness, seedingDemo, seedDemo };
+  return { readiness: checklist.data ?? null, readinessErr: checklist.error, loadReadiness: checklist.reload, seedingDemo, seedDemo };
 }

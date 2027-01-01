@@ -20,7 +20,7 @@ import typing
 
 from annotated_types import MaxLen
 from fastapi.routing import iter_route_contexts
-from tests.support.call_graph import APP, reaches
+from tests.support.call_graph import APP, name_of, reaches
 from tests.support.two_editors import EDITORS, LINES, OWN_FORMS, saved_by, sent_models
 from tests.support.web_source import WEB_SRC, source_files
 
@@ -31,25 +31,28 @@ _CALL = re.compile(r"\b(?:api|publicRequest|jsonReq)(?:<[^(]*>)?\(")
 
 # Saves with a body that is built elsewhere, and nothing in it is a text that somebody could lose.
 _NO_TEXT = {
-    "admin/backup/useBackupPolicy.ts": "connection settings",
-    "admin/integrations/useEmailSettings.ts": "connection settings",
-    "admin/integrations/useGeminiSettings.ts": "connection settings",
-    "admin/integrations/useGoogleSettings.ts": "connection settings",
-    "admin/integrations/useO365Settings.ts": "connection settings",
-    "admin/integrations/useStripeSettings.ts": "connection settings",
-    "admin/pdfAccessibility/useAuditActions.ts": "a status, with a reason that is typed anew each time",
+    "admin/backup/RetentionTab.tsx": "numbers",
+    "admin/backup/useOffsiteForm.ts": "connection settings",
+    "admin/integrations/EmailTab.tsx": "connection settings",
+    "admin/integrations/GeminiTab.tsx": "connection settings",
+    "admin/integrations/GoogleTab.tsx": "connection settings",
+    "admin/integrations/O365Tab.tsx": "connection settings",
+    "admin/integrations/StripePaymentsCard.tsx": "connection settings",
+    "admin/integrations/PrintMailCard.tsx": "connection settings",
+    "admin/pdfAccessibility/triage.ts": "a status, with a reason that is typed anew each time",
     "admin/residents/RulesTab.tsx": "numbers and switches",
-    "admin/users/useGrants.ts": "permissions",
+    "admin/users/GrantsDialog.tsx": "permissions",
     "core/ModuleNotificationsCard.tsx": "who is emailed about what",
     "core/myAccount/AddressForm.tsx": "a person's own address",
-    "core/myAccount/useAccountActions.ts": "a person's own name and address",
+    "core/myAccount/ProfileCard.tsx": "a person's own name and address",
     "modules/agendas/live/useBroadcast.ts": "what the hall screen shows now",
     "modules/calendar/programs/useProgramRoster.ts": "one status menu",
     "modules/calendar/useReservationActions.ts": "one status",
     "modules/permits/PermitNextStep.tsx": "one status",
     "modules/permits/tabs/MarkPaidForm.tsx": "a payment that is new each time",
     "modules/permits/RequestChangesForm.tsx": "a new message, which always takes the place of the last one",
-    "modules/permits/reports/usePermitReports.ts": "columns of a report",
+    "modules/permits/reports/InspectorFeeReport.tsx": "a rate and the names of columns",
+    "modules/permits/workspace/WatchersPanel.tsx": "who watches the permit",
     "modules/spots/SpotMapsPanel.tsx": "menus, and places on a map",
 }
 
@@ -68,13 +71,9 @@ def _saving_routes() -> dict[str, dict]:
     from app.main import app
 
     return {
-        _name_of(route.endpoint): {name: field for model in sent_models(route.endpoint) for name, field in model.model_fields.items()}
+        name_of(route.endpoint): {name: field for model in sent_models(route.endpoint) for name, field in model.model_fields.items()}
         for route in iter_route_contexts(app.routes) if (getattr(route, "methods", None) or set()) & {"PATCH", "PUT"}
     }
-
-
-def _name_of(endpoint) -> str:
-    return f"{endpoint.__module__.removeprefix('app.').replace('.', '/')}.py:{endpoint.__name__}"
 
 
 def _long_texts() -> dict[str, set[str]]:
@@ -116,25 +115,25 @@ def _names_sent(call: str) -> set[str] | None:
 def test_the_server_compares_every_long_text_before_it_is_replaced():
     routes = _long_texts()
     assert len(routes) > 40  # the search finds them
-    unasked = {route: texts for route, texts in routes.items() if not reaches(route, "two_editors.py:ask_before_overwriting") and not reaches(route, "two_editors.py:ask_about")}
+    unasked = {route: texts for route, texts in routes.items() if not reaches(route, "saving/two_editors.py:ask_before_overwriting") and not reaches(route, "saving/two_editors.py:ask_about")}
     assert unasked == {}, "save with update_row(), or call ask_before_overwriting() first"
 
 
 def test_the_server_compares_every_amount_and_date_before_it_is_replaced():
     unasked = {
         route for route, fields in _saving_routes().items() if any(map(_AMOUNT_OR_DATE.search, fields))
-        and not reaches(route, "two_editors.py:ask_before_overwriting") and not reaches(route, "two_editors.py:ask_about")
+        and not reaches(route, "saving/two_editors.py:ask_before_overwriting") and not reaches(route, "saving/two_editors.py:ask_about")
     }
     assert unasked == {
-        "modules/permits/doli_reports.py:update_doli_report_config",  # shares and columns of a report
+        "modules/permits/reports/doli.py:update_doli_report_config",  # shares and columns of a report
         "pdf_accessibility/review_routes.py:upsert_pdf_triage",  # the date and the reason are given anew with each decision
     }, "save with update_row(), or call ask_before_overwriting() first"
 
 
 def test_every_editor_is_tried_with_two_people_and_with_awkward_values():
-    tried = {_name_of(saved_by(editor)) for editor in [*EDITORS.values(), *OWN_FORMS.values()]}
+    tried = {name_of(saved_by(editor)) for editor in [*EDITORS.values(), *OWN_FORMS.values()]}
     # The settings of a sign-in service are stored as one value, which no form marks.
-    assert _long_texts().keys() - tried == {"sso.py:update_o365_config"}, "add it to EDITORS in tests/support/two_editors.py"
+    assert _long_texts().keys() - tried == {"sign_in/sso.py:update_o365_config"}, "add it to EDITORS in tests/support/two_editors.py"
 
 
 # Boxes that are ticked, or what the converter found: nobody writes these lines.
@@ -146,7 +145,7 @@ def _is_list(annotation) -> bool:
 
 
 def test_every_list_is_compared_line_by_line_or_named_as_one():
-    from app.two_editors import TOGETHER
+    from app.saving.two_editors import TOGETHER
 
     lists = {
         (kind, name) for kind, editor in EDITORS.items() for model in sent_models(saved_by(editor))

@@ -18,7 +18,7 @@ def title(pdf: bytes) -> str:
 
 
 def test_a_statement_title_names_the_utility_the_period_and_which_one():
-    from app.payments.bill_pdfs import render_utility_batch_pdf
+    from app.modules.utilities.statement_pdfs import render_utility_batch_pdf
 
     def bill(account, period="January 2027"):
         return {"account_number": account, "statement_meta": {"utility_name": "Oakridge Water", "service_period": period}}

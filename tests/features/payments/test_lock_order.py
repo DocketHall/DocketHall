@@ -19,7 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from app import stripe_api
+from app.payments import stripe_api
 from tests.support.payments import deliver, event, make_bill, ok, sql, uid, upload_confirmed
 from tests.support.questions import agree
 from tests.support.waiting import blocked_sessions, wait_until
@@ -65,7 +65,7 @@ def test_a_request_waiting_for_an_account_does_not_hold_its_bill(admin_client, n
     from app.db import pool
 
     account = f"ACCT-{uid()}"
-    sql("INSERT INTO utility_accounts (account_number, customer_name, previous_balance) VALUES (%s, 'Pat', 100)", account)
+    sql("INSERT INTO utility_accounts (account_number, customer_name, previous_balance_cents) VALUES (%s, 'Pat', 10000)", account)
     first = "OTHER" if name == "move to the account" else account.lower()
     bill = make_bill(admin_client, bill_type="utility", account_number=first, due_date="2020-01-01")
     if name in ("refund", "reopen"):

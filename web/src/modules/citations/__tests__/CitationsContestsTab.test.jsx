@@ -22,15 +22,16 @@ import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
 import CitationsContestsTab from '../CitationsContestsTab.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../../../core/ModuleNotificationsCard.jsx', () => ({ default: () => null }));
 
 describe('contested citations', () => {
+  const serveCitation = (citation) => mockApi.mockImplementation(async (path, opts) => (opts?.method ? citation : [citation]));
   const CITATION = { id: 1, reference_number: 'CIT-1', payer_name: 'Pat', amount_due: '$1,050.00', balance_due: '$1,050.00', dispute_status: 'contested', dispute_notes: '' };
 
   beforeEach(() => {
     mockApi.mockReset();
-    mockApi.mockResolvedValue([CITATION]);
+    serveCitation(CITATION);
   });
 
   it('shows the fine and sends an adjusted amount only when it changed', async () => {
@@ -59,7 +60,7 @@ describe('contested citations', () => {
   });
 
   it('does not record the resident\u2019s reason as the city\u2019s decision', async () => {
-    mockApi.mockResolvedValue([{ ...CITATION, dispute_notes: 'Meter was broken' }]);
+    serveCitation({ ...CITATION, dispute_notes: 'Meter was broken' });
     render(<CitationsContestsTab />);
     fireEvent.click(await screen.findByRole('button', { name: /Review/ }));
     expect(screen.getByLabelText(/Hearing Decision/)).toHaveValue('');
@@ -70,7 +71,7 @@ describe('contested citations', () => {
   });
 
   it('keeps the resident\u2019s reason when a decision is written', async () => {
-    mockApi.mockResolvedValue([{ ...CITATION, dispute_notes: 'Meter was broken' }]);
+    serveCitation({ ...CITATION, dispute_notes: 'Meter was broken' });
     render(<CitationsContestsTab />);
     fireEvent.click(await screen.findByRole('button', { name: /Review/ }));
     fireEvent.change(screen.getByLabelText(/Hearing Decision/), { target: { value: 'Upheld' } });
@@ -98,7 +99,7 @@ describe('contested citations', () => {
     render(<CitationsContestsTab />);
     await screen.findByText('CIT-1');
     fireEvent.change(screen.getByLabelText('Filter contested citations'), { target: { value: 'resolved' } });
-    await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/api/payments/bills?bill_type=citation&dispute_status=resolved&limit=200'));
+    await waitFor(() => expect(mockApi).toHaveBeenCalledWith('/api/payments/bills?bill_type=citation&dispute_status=resolved&limit=200&offset=0'));
   });
 
   it('shows a load failure with a retry', async () => {
@@ -131,7 +132,7 @@ describe('hearing outcomes', () => {
     ];
 
     mockApi.mockImplementation(async (url, opts) => {
-      if (url === '/api/payments/bills?bill_type=citation&dispute_status=contested&limit=200') return bills;
+      if (url === '/api/payments/bills?bill_type=citation&dispute_status=contested&limit=200&offset=0') return bills;
       if (url === '/api/payments/bills/11' && opts?.method === 'PATCH') return {};
       return {};
     });
@@ -162,7 +163,8 @@ describe('hearing outcomes', () => {
       );
     });
 
-    // Also test Dismiss & Waive outcome
+    // Also test Dismiss & Waive outcome, once the first decision is saved and its form is closed
+    await waitFor(() => expect(screen.queryByText(/Hearing Review:/)).toBeNull());
     fireEvent.click(screen.getByRole('button', { name: /Review \/ Resolve/i }));
     fireEvent.click(screen.getByRole('button', { name: /Dismiss & Waive Citation/i }));
     await waitFor(() => {
@@ -200,9 +202,13 @@ describe('a refused decision', () => {
     });
     render(<CitationsContestsTab />);
     fireEvent.click(await screen.findByRole('button', { name: 'Review / Resolve citation CIT-1' }));
+    const amount = screen.getByLabelText('Adjusted Fine Amount ($)');
+    fireEvent.change(amount, { target: { value: '-5' } });
+    fireEvent.change(screen.getByLabelText(/Hearing Decision/), { target: { value: 'Reduced' } });
     fireEvent.click(screen.getByRole('button', { name: 'Uphold Citation' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Fine must be positive');
-    const amount = screen.getByLabelText('Adjusted Fine Amount ($)');
+    expect(amount).toHaveValue('-5');
+    expect(screen.getByLabelText(/Hearing Decision/)).toHaveValue('Reduced');
     // The field is marked just after the message appears.
     await waitFor(() => expect(amount).toHaveAttribute('aria-invalid', 'true'));
     await waitFor(() => expect(amount).toHaveFocus());

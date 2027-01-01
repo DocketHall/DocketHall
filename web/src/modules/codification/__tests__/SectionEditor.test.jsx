@@ -20,6 +20,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse, reply } from '../../../test/fetch.js';
 import { ConfirmDialogHost } from '../../../core/ConfirmDialog.jsx';
+import { hasUnsavedChanges } from '../../../core/unsavedChanges.js';
 import { openedHeader } from '../../../core/openedText.js';
 import { SectionEditor } from '../SectionEditor.jsx';
 
@@ -70,11 +71,9 @@ describe('City Code section editor', () => {
   });
 
   function renderEditor(props = {}) {
-    const onSaved = vi.fn(async () => {});
-    const view = render(
-      <SectionEditor section={SECTION} me={{ role: 'admin' }} allSectionsMap={new Map()} onBack={() => {}} onSaved={onSaved} {...props} />,
+    return render(
+      <SectionEditor section={SECTION} me={{ role: 'admin' }} allSectionsMap={new Map()} onBack={() => {}} {...props} />,
     );
-    return { ...view, onSaved };
   }
 
   const pdf = () => new File(['%PDF-1.4'], 'ordinance.pdf', { type: 'application/pdf' });
@@ -216,6 +215,45 @@ describe('City Code section editor', () => {
     expect(callsTo('PATCH', '/sections/7')).toHaveLength(0);
   });
 
+  it('keeps what was typed when a save is refused, and still counts the change summary as unsaved', async () => {
+    routes.push(['PATCH', '/sections/7', () => jsonResponse({ detail: 'That number is taken' }, 400)]);
+    renderEditor();
+    const summary = screen.getByLabelText(/Change Summary/);
+    fireEvent.change(screen.getByLabelText('Section # (required)'), { target: { value: '102' } });
+    fireEvent.change(summary, { target: { value: 'Renumbered' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Section' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('That number is taken');
+    expect(screen.getByLabelText('Section # (required)')).toHaveValue('102');
+    expect(summary).toHaveValue('Renumbered');
+    expect(hasUnsavedChanges()).toBe(true);
+    routes.unshift(['PATCH', '/sections/7', () => jsonResponse({ ...SECTION, section_number: '102' })]);
+    fireEvent.click(screen.getByRole('button', { name: 'Save Section' }));
+    await waitFor(() => expect(summary).toHaveValue(''));
+    expect(JSON.parse(callsTo('PATCH', '/sections/7')[1].body)).toEqual({ section_number: '102', change_summary: 'Renumbered' });
+    expect(screen.getByRole('heading', { name: /Section 102/ })).toBeInTheDocument();
+    expect(hasUnsavedChanges()).toBe(false);
+  });
+
+  it('puts an uploaded picture where the cursor is, once it has a description', async () => {
+    routes.push(['POST', '/sections/7/images', () => jsonResponse({ url: '/api/codification/public/images/5' })]);
+    renderEditor();
+    screen.getByLabelText('Codified Text').setSelectionRange(8, 8);
+    fireEvent.click(screen.getByRole('button', { name: 'Insert Image' }));
+    const dialog = within(screen.getByRole('dialog', { name: /Insert Image/ }));
+    const upload = () => fireEvent.click(dialog.getByRole('button', { name: 'Upload & Insert' }));
+    upload();
+    expect(await dialog.findByRole('alert')).toHaveTextContent('Select an image file');
+    fireEvent.change(dialog.getByLabelText('Upload image file'), { target: { files: [new File(['x'], 'map.png', { type: 'image/png' })] } });
+    upload();
+    await waitFor(() => expect(dialog.getByRole('alert')).toHaveTextContent('required for accessibility'));
+    fireEvent.change(dialog.getByLabelText(/Alternative/), { target: { value: 'Zoning [map]' } });
+    fireEvent.change(dialog.getByLabelText(/Caption/), { target: { value: 'Figure 1' } });
+    upload();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(callsTo('POST', '/sections/7/images')).toHaveLength(1);
+    expect(screen.getByLabelText('Codified Text')).toHaveValue('Existing\n\n![Zoning map](/api/codification/public/images/5)\n*Figure 1*\n\n legal text.');
+  });
+
   it('says so when the revision history cannot be loaded', async () => {
     routes.push(['GET', '/revisions', () => jsonResponse({ detail: 'History is unavailable' }, 500)]);
     renderEditor();
@@ -231,7 +269,7 @@ describe('section image warnings', () => {
     vi.stubGlobal('fetch', vi.fn(async (url, opts = {}) => (opts.method === 'PATCH'
       ? reply({ warnings: ['1 image needs a real description that says what it shows.'] })
       : reply([]))));
-    render(<SectionEditor section={{ id: 4, section_number: '1.1', title: 'Fences', body: '' }} allSectionsMap={new Map()} onSaved={async () => {}} />);
+    render(<SectionEditor section={{ id: 4, section_number: '1.1', title: 'Fences', body: '' }} allSectionsMap={new Map()} />);
     fireEvent.change(screen.getByLabelText('Section Title (required)'), { target: { value: 'Fences and walls' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Section' }));
     expect(await screen.findByText(/needs a real description/)).toBeTruthy();

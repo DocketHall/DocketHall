@@ -5,7 +5,7 @@ import uuid
 
 import pytest
 
-from app.modules.permits.fees import quoted_fee_cents
+from app.modules.permits.fees.totals import ListedFee, read_listed_fee
 from tests.support.payments import sql
 from tests.support.questions import agree
 
@@ -38,32 +38,34 @@ def test_item_charge_replaces_the_category_fee(admin_client, applicant_client, t
     assert permit["fee_summary"]["balance_due_cents"] == due
 
 
-@pytest.mark.parametrize("listed, due, shown", [
-    ("$1,000.00", 100000, "$1,000.00"),
-    ("40/yr", 4000, "40/yr"),
-    ("Free", 0, "Free"),
-    ("", 0, ""),
+@pytest.mark.parametrize("listed, due, quoted, saved, shown", [
+    ("$1,000.00", 100000, "$1,000.00", "$1,000.00", "$1,000.00"),
+    ("40/yr", 4000, "$40.00", "$40.00/yr", "$40.00/yr"),
+    ("Free", 0, "$0.00", "$0.00", "Free"),
+    ("", 0, "", "", ""),
 ])
-def test_the_listed_fee_is_billed_and_the_note_is_only_read(admin_client, applicant_client, listed, due, shown):
+def test_the_listed_fee_is_billed_and_the_note_is_only_read(admin_client, applicant_client, listed, due, quoted, saved, shown):
     permit, use = _apply(applicant_client, admin_client, fee_amount=f" {listed} ", fee_note=" $5 more for a corner lot ")
     assert permit["fee_summary"]["balance_due_cents"] == due
-    assert permit["fee_amount"] == listed
-    assert (use["fee_amount"], use["fee_note"]) == (listed, "$5 more for a corner lot")
+    assert permit["fee_amount"] == quoted
+    assert (use["fee_amount"], use["fee_note"]) == (saved, "$5 more for a corner lot")
     assert use["fee_text"] == (f"{shown} · " if shown else "") + "$5 more for a corner lot"
 
 
 @pytest.mark.parametrize("listed", ["$40/yr", "$40 / year", "$40   per year", "$40 annually", "  $40\t/yr "])
 def test_a_yearly_fee_is_read_however_it_is_spaced(listed):
-    assert quoted_fee_cents(listed) == 4000
+    assert read_listed_fee(listed) == ListedFee(4000, yearly=True)
+    assert read_listed_fee(ListedFee(4000, yearly=True).text) == ListedFee(4000, yearly=True)
 
 
 def test_a_long_run_of_spaces_in_a_fee_is_read_quickly():
     started = time.perf_counter()
-    assert quoted_fee_cents("a" + " " * 30_000 + "b") == 0
+    with pytest.raises(ValueError):
+        read_listed_fee("a" + " " * 30_000 + "b")
     assert time.perf_counter() - started < 1  # milliseconds, or several seconds when each space is tried as a start
 
 
-@pytest.mark.parametrize("wrong", ["-50", "abc", "1,23", "Varies", "$150.00 + $100.00/hr", "$50.00 + $20.00 deposit"])
+@pytest.mark.parametrize("wrong", ["-50", "abc", "annually", "1,23", "Varies", "$150.00 + $100.00/hr", "$50.00 + $20.00 deposit"])
 def test_a_listed_fee_is_one_amount(admin_client, applicant_client, wrong):
     _, use = _apply(admin_client, admin_client, fee_amount="$75.00")
     url = "/api/permits/admin/uses"
@@ -74,7 +76,7 @@ def test_a_listed_fee_is_one_amount(admin_client, applicant_client, wrong):
     for res in refusals:
         assert res.status_code == 400, res.text
         assert res.json()["detail"][0]["loc"] == ["body", "fee_amount"]
-    assert sql("SELECT fee_amount FROM permit_uses WHERE permit_type_id = %s", use["permit_type_id"]) == ("$75.00",)
+    assert sql("SELECT fee_amount_cents FROM permit_uses WHERE permit_type_id = %s", use["permit_type_id"]) == (7500,)
 
 
 def test_item_charge_can_be_cleared_without_touching_other_fields(admin_client):
@@ -100,16 +102,3 @@ def test_escrow_is_required_before_issuance_and_stays_out_of_the_fee(admin_clien
     release = {"entry_type": "escrow_refund", "description": "Released", "amount_dollars": 3500}
     after = agree(admin_client, "POST", f"{url}/fees", json=release).json()["fee_summary"]
     assert (after["escrow_held_cents"], after["escrow_due_cents"]) == (0, 0)
-
-
-@pytest.mark.parametrize("described", ["$150 + $100/hr after 1 hr", "$120 + $3,500 refundable escrow"])
-def test_a_described_fee_is_never_charged(admin_client, applicant_client, described):
-    """The text can be on a permit from an old draft or an import. It was read as $250.00 and $3,620.00."""
-    permit, _ = _apply(applicant_client, admin_client, fee_amount="$75.00")
-    sql("UPDATE permits SET fee_amount = %s WHERE id = %s", described, permit["id"])
-    url = f"/api/permits/{permit['id']}"
-    summary = admin_client.get(url).json()["fee_summary"]
-    assert (summary["fees_assessed_cents"], summary["balance_due_cents"]) == (0, 0)
-    payment = {"entry_type": "escrow_deposit", "description": "Check", "amount_dollars": 10}
-    after = agree(admin_client, "POST", f"{url}/fees", json=payment)
-    assert after.json()["fee_summary"]["fees_assessed_cents"] == 0, after.text

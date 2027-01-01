@@ -38,7 +38,7 @@ def _import(admin, path, *emails):
 
 @pytest.mark.parametrize("path", IMPORTS)
 def test_a_spreadsheet_with_too_many_rows_saves_nothing(admin_client, monkeypatch, path):
-    monkeypatch.setattr("app.csv_utils.MAX_UPLOAD_ROWS", 2)
+    monkeypatch.setattr("app.answers.csv_utils.MAX_UPLOAD_ROWS", 2)
     before = sql(f"SELECT count(*) FROM {IMPORTS[path][0]}")[0]
     refused = _import(admin_client, path, "", "", "")
     assert refused.status_code == 400
@@ -256,11 +256,13 @@ def test_a_paid_past_permit_records_the_payment_of_its_fee(admin_client, word):
     assert tuple(_money("OLD-2")) == ("unpaid", None)
 
 
-@pytest.mark.parametrize("fee, word", [("", "paid"), ("$150 + $100/hr", "paid"), ("$150 + $100/hr", "")])
-def test_a_paid_past_permit_without_one_plain_fee_is_left_out(admin_client, fee, word):
+@pytest.mark.parametrize(("fee", "word", "told"), [
+    ("", "paid", "needs the amount paid"), ("$150 + $100/hr", "paid", "must be one plain figure"), ("$150 + $100/hr", "unpaid", "must be one plain figure"),
+])
+def test_a_past_permit_without_one_plain_fee_is_left_out(admin_client, fee, word, told):
     answer = _import_fees(admin_client, f"OLD-1,Pat,{fee},{word}")
     assert answer["imported"] == 0
-    assert "needs the amount paid" in answer["errors"][0]
+    assert told in answer["errors"][0]
     assert _money("OLD-1") is None
 
 
@@ -290,9 +292,7 @@ def test_an_import_does_not_run_in_the_demo(admin_client, monkeypatch):
 
 @pytest.mark.parametrize("paid", ["paid", "unpaid", "waived"])
 def test_a_past_permit_with_an_overlong_fee_is_reported_and_left_out(admin_client, paid):
-    rows = [f"OLD-{n},Pat,closed,{paid},{'$5.00'.ljust(length, '.')}" for n, length in ((1, 501), (2, 500))]
-    text = "\n".join(["permit_number,applicant_name,status,payment_status,fee_amount", *rows])
+    text = f"permit_number,applicant_name,status,payment_status,fee_amount\nOLD-1,Pat,closed,{paid},{'$5.00'.ljust(501, '.')}"
     answer = ok(agree(admin_client, "POST", "/api/permits/import-csv", files={"file": ("a.csv", text, "text/csv")}))
-    assert answer["errors"][0] == "Row 2: fee_amount can have at most 500 characters"
-    # A paid row must also give one plain figure, which the shorter fee is not.
-    assert sql("SELECT array_agg(permit_number) FROM permits") == (None if paid == "paid" else ["OLD-2"],)
+    assert answer["errors"] == ["Row 2: fee_amount must be one plain figure, such as $150.00, or empty"]
+    assert sql("SELECT array_agg(permit_number) FROM permits") == (None,)

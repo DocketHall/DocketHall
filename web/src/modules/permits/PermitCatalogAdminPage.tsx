@@ -19,16 +19,27 @@ import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import TabList from '../../core/TabList.jsx';
 import { useKeepFocus } from '../../core/useKeepFocus.js';
-import { PERMIT_NOTIFICATION_EVENTS } from './catalog/constants.js';
-import { useCatalogAdmin } from './catalog/useCatalogAdmin.js';
+import { useApi } from '../../core/useApi.js';
+import { useTab } from '../../core/address.js';
+import { usePageTitle } from '../../core/pageTitle.js';
+import { listOf } from '../../core/loaded.js';
+import { PERMIT_ADMIN_TABS, PERMIT_NOTIFICATION_EVENTS } from './catalog/constants.js';
+import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import PortalSettingsForm from './catalog/PortalSettingsForm.jsx';
 import PermitCategoriesCard from './catalog/PermitCategoriesCard.jsx';
 import ValuationBracketsCard from './catalog/ValuationBracketsCard.jsx';
+import type { PortalSettingsOut, StaffCatalogOut } from '../../core/apiTypes/index.js';
 
-export default function PermitCatalogAdminPage({ initialTab = '' }: { initialTab?: string }) {
+const TITLES: Record<string, string> = { catalog: 'Catalog', portal: 'Portal Settings', notifications: 'Notifications' };
+
+export default function PermitCatalogAdminPage() {
   const keepRef = useKeepFocus();
-  const vm = useCatalogAdmin(initialTab);
-  const { types, loadError, loadFirst, tab, setTab } = vm;
+  const { data, error: loadError, reload, change } = useApi<StaffCatalogOut>('/api/permits/admin/catalog', { fallback: 'The permit settings could not be loaded.' });
+  const [tab, setTab] = useTab('preferences-permits', PERMIT_ADMIN_TABS);
+  usePageTitle(TITLES[tab]);
+  const settings = data?.settings;
+  const types = listOf(data?.types);
+  const putSettings = (saved: PortalSettingsOut) => change((now) => ({ ...now, settings: saved }));
 
   return (
     <section ref={keepRef} id="section-permits-catalog-admin">
@@ -50,15 +61,16 @@ export default function PermitCatalogAdminPage({ initialTab = '' }: { initialTab
 
       {/* Settings that were not read must not be saved over. */}
       {loadError && tab !== 'notifications' && (
-        <LoadError message={loadError} onRetry={loadFirst} />
+        <LoadError message={loadError} onRetry={reload} />
       )}
-      {tab === 'portal' && !loadError && <PortalSettingsForm vm={vm} />}
+      {tab !== 'notifications' && !loadError && !settings && <LoadingSkeleton variant="table" label="Loading permit settings…" />}
+      {tab === 'portal' && !loadError && settings && <PortalSettingsForm settings={settings} onSaved={putSettings} />}
 
-      {tab === 'catalog' && !loadError && (
+      {tab === 'catalog' && !loadError && settings && (
       <>
-      <PermitCategoriesCard vm={vm} />
+      <PermitCategoriesCard types={types} uses={listOf(data?.uses)} />
 
-      <ValuationBracketsCard vm={vm} />
+      <ValuationBracketsCard settings={settings} onSaved={putSettings} />
       </>
       )}
 

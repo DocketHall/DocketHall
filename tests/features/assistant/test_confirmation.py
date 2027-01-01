@@ -17,17 +17,17 @@
 
 from __future__ import annotations
 
-import asyncio
 import unittest
 from unittest import mock
 from unittest.mock import MagicMock, patch
 
 import pytest
-from fastapi import HTTPException
 
 from tests.support.assistant import ADMIN, sql
 from tests.support.payments import uid
 from tests.support.questions import agree
+
+from app.refusals import NotAllowed, Refusal
 
 
 class ConfirmationTests(unittest.TestCase):
@@ -46,7 +46,7 @@ class ConfirmationTests(unittest.TestCase):
         self.assertIsNone(verify_action("create_todo", args, tok, bob))
         self.assertIsNone(verify_action("create_todo", args, "0.deadbeef", alice))
 
-        with self.assertRaises(HTTPException) as ctx:
+        with self.assertRaises(Refusal) as ctx:
             run_confirmed_actions(
                 [AiPendingActionIn(tool="create_todo", args={"title": "Tampered"}, confirm_token=tok)],
                 alice,
@@ -82,7 +82,7 @@ class ConfirmationTests(unittest.TestCase):
             AiPendingActionIn(tool="create_todo", args=args, confirm_token=tok1),
             AiPendingActionIn(tool="create_todo", args=args, confirm_token=tok1),
         ]
-        with self.assertRaises(HTTPException) as ctx:
+        with self.assertRaises(Refusal) as ctx:
             run_confirmed_actions(dup_actions, user)
         self.assertEqual(ctx.exception.status_code, 409)
 
@@ -94,7 +94,7 @@ class ConfirmationTests(unittest.TestCase):
         fake_pool.connection.return_value.__enter__.return_value = fake_conn
 
         with mock.patch("app.ai_assistant.queries.pool", fake_pool):
-            with self.assertRaises(HTTPException) as ctx2:
+            with self.assertRaises(Refusal) as ctx2:
                 use_confirmations([parsed])
             self.assertEqual(ctx2.exception.status_code, 409)
 
@@ -105,10 +105,10 @@ class ConfirmationTests(unittest.TestCase):
         body = AiConfirmIn(pending_actions=[AiPendingActionIn(tool="update_user_role", args={}, confirm_token="token-1234567890")])
         with (
             patch("app.ai_assistant.routes.require_ai_module_enabled"),
-            patch("app.ai_assistant.routes.require_recent_reauth", side_effect=HTTPException(status_code=403, detail="reauth")) as mock_reauth,
+            patch("app.ai_assistant.routes.require_recent_reauth", side_effect=NotAllowed("reauth")) as mock_reauth,
         ):
-            with self.assertRaises(HTTPException) as ctx:
-                asyncio.run(confirm_ai_actions(body, MagicMock(), {"username": "admin", "role": "admin"}))
+            with self.assertRaises(Refusal) as ctx:
+                confirm_ai_actions(body, MagicMock(), {"username": "admin", "role": "admin"})
             self.assertEqual(ctx.exception.status_code, 403)
             mock_reauth.assert_called_once()
 
@@ -149,7 +149,7 @@ def test_modules_and_accounts_need_a_recent_password_check(admin_client, tool, a
 def asking_tool(monkeypatch):
     """A tool that asks one question, and the times it went on."""
     from app.ai_assistant import confirmations
-    from app.ask_first import ask_first
+    from app.saving.ask_first import ask_first
 
     went_on = []
 
@@ -186,7 +186,7 @@ def test_a_question_gives_back_only_the_action_it_is_about(admin_client, asking_
     use_confirmations([used, asked])
     release_confirmation(asked[1])
     use_confirmations([asked])
-    with pytest.raises(HTTPException, match="already been used"):
+    with pytest.raises(Refusal, match="already been used"):
         use_confirmations([used])
 
 

@@ -16,20 +16,23 @@
 """The company that prints and mails letters, and its settings."""
 from urllib.parse import urlparse
 
-from fastapi import APIRouter, Depends, HTTPException
-from psycopg.types.json import Jsonb
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from .. import external_search
+from ..other_sites import external_search
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_admin, require_infra_admin, require_recent_reauth
-from ..crypto import decrypt_config_secrets, decrypt_secret, encrypt_config_secrets, encrypt_secret
+from ..credentials.crypto import decrypt_config_secrets, decrypt_secret, encrypt_config_secrets, encrypt_secret
 from ..db import pool
 from ..env import is_managed_hosting, settings as env_settings
-from ..rows import Conn
-from ..key_masks import mask_key
-from ..saved_secrets import ask_to_replace_secrets, require_new_secret
+from ..db.rows import Conn
+from ..credentials.key_masks import mask_key
+from ..credentials.saved_secrets import ask_to_replace_secrets, require_new_secret
+from ..refusals import Refusal
+from . import settings_queries
+from .queries import delete_provider
+from .answers import PrintMailConfigOut
 
 
 router = APIRouter()
@@ -57,10 +60,7 @@ _PRINT_VENDOR_DEFAULT_URLS = {
 
 
 def _load_print_mail_state(conn: Conn) -> dict:
-    row = conn.execute(
-        "SELECT enabled, api_key, config, last_status, updated_by, updated_at "
-        "FROM core_integrations WHERE provider = 'print_mail'"
-    ).fetchone()
+    row = settings_queries.print_mail_state(conn)
     if not row:
         return {
             "provider": "print_mail",
@@ -106,7 +106,7 @@ def _load_print_mail_state(conn: Conn) -> dict:
     }
 
 
-@router.get("/print-mail")
+@router.get("/print-mail", response_model=PrintMailConfigOut, response_model_exclude_unset=True)
 def get_print_mail_config(user: dict = Depends(require_admin)):
     with pool.connection() as conn:
         state = _load_print_mail_state(conn)
@@ -138,18 +138,17 @@ def _checked_api_url(raw_api_url: str, vendor: str) -> str:
     parsed_url = urlparse(raw_api_url)
     allow_http = env_settings.allow_insecure_http_webhooks
     if parsed_url.scheme != "https" and not (allow_http and parsed_url.scheme == "http"):
-        raise HTTPException(status_code=400, detail="Print & Mail API URL must use https://")
+        raise Refusal("Print & Mail API URL must use https://")
     if vendor in _VENDOR_ALLOWED_HOSTS:
         host = (parsed_url.hostname or "").strip().lower()
         if host not in _VENDOR_ALLOWED_HOSTS[vendor]:
-            raise HTTPException(
-                status_code=400,
-                detail=f"API URL host must match official {vendor} endpoint ({', '.join(sorted(_VENDOR_ALLOWED_HOSTS[vendor]))})",
+            raise Refusal(
+                f"API URL host must match official {vendor} endpoint ({', '.join(sorted(_VENDOR_ALLOWED_HOSTS[vendor]))})",
             )
     try:
         return external_search.validate_public_url(raw_api_url, resolve_dns=True)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise Refusal(str(exc)) from exc
 
 
 def _apply_api_url(cfg: dict, api_url: str | None, vendor: str) -> None:
@@ -183,7 +182,7 @@ def _apply_letter_settings(cfg: dict, body: PrintMailConfigIn) -> None:
 def _require_own_webhook_url(cfg: dict) -> None:
     host = (urlparse(str(cfg.get("api_url") or "")).hostname or "").lower()
     if not host or any(host in hosts for hosts in _VENDOR_ALLOWED_HOSTS.values()):
-        raise HTTPException(status_code=400, detail="Enter the API endpoint URL of your print-mail webhook")
+        raise Refusal("Enter the API endpoint URL of your print-mail webhook")
 
 
 _KEY, _WEBHOOK_SECRET = "Print & Mail API key", "Print & Mail webhook secret"
@@ -191,17 +190,15 @@ _KEY, _WEBHOOK_SECRET = "Print & Mail API key", "Print & Mail webhook secret"
 
 def _require_ready_to_mail(key: str, cfg: dict) -> None:
     if not key:
-        raise HTTPException(status_code=400, detail="Print & Mail API key is required to enable automated mailing")
+        raise Refusal("Print & Mail API key is required to enable automated mailing")
     if not (cfg.get("from_address_line1") and cfg.get("from_city") and cfg.get("from_state") and cfg.get("from_zip")):
-        raise HTTPException(status_code=400, detail="Return street address, city, state, and ZIP are required")
+        raise Refusal("Return street address, city, state, and ZIP are required")
 
 
 def _saved_print_mail() -> tuple[bool, str, dict]:
     """Whether it is on, its key and its other settings."""
     with pool.connection() as conn:
-        existing = conn.execute(
-            "SELECT enabled, api_key, config FROM core_integrations WHERE provider = 'print_mail'"
-        ).fetchone()
+        existing = settings_queries.print_mail_settings(conn)
     enabled = bool(existing["enabled"]) if existing else False
     key = decrypt_secret((existing["api_key"] or "") if existing else "")
     cfg = decrypt_config_secrets(existing["config"] if (existing and isinstance(existing["config"], dict)) else {}, ("webhook_secret",))
@@ -210,25 +207,17 @@ def _saved_print_mail() -> tuple[bool, str, dict]:
 
 def _save_print_mail(enabled: bool, key: str, cfg: dict, username: str) -> dict:
     with pool.connection() as conn:
-        conn.execute(
-            """
-            INSERT INTO core_integrations
-                (provider, enabled, api_key, config, last_status, updated_by, updated_at)
-            VALUES ('print_mail', %s, %s, %s, 'Saved', %s, now())
-            ON CONFLICT (provider) DO UPDATE SET
-                enabled = EXCLUDED.enabled,
-                api_key = EXCLUDED.api_key,
-                config = EXCLUDED.config,
-                last_status = 'Saved',
-                updated_by = EXCLUDED.updated_by,
-                updated_at = now()
-            """,
-            (enabled, encrypt_secret(key), Jsonb(encrypt_config_secrets(cfg, ("webhook_secret",))), username),
+        settings_queries.save_print_mail(
+            conn, enabled=enabled, api_key=encrypt_secret(key), config=encrypt_config_secrets(cfg, ("webhook_secret",)), username=username,
+        )
+        record_audit(
+            username, "integrations.print_mail_updated", "core_integrations", "print_mail",
+            f"Updated Print & Mail integration (vendor={cfg.get('vendor') or 'lob'}, enabled={enabled})", conn=conn,
         )
         return _load_print_mail_state(conn)
 
 
-@router.put("/print-mail")
+@router.put("/print-mail", response_model=PrintMailConfigOut, response_model_exclude_unset=True)
 def update_print_mail_config(
     body: PrintMailConfigIn,
     admin: dict = Depends(require_infra_admin),
@@ -260,18 +249,11 @@ def update_print_mail_config(
         (_KEY, cur_key, new_key),
         (_WEBHOOK_SECRET, cur_webhook_secret, cur_cfg.get("webhook_secret") or ""),
     )
-    state = _save_print_mail(new_enabled, new_key, cur_cfg, admin["username"])
-    record_audit(
-        admin["username"],
-        "integrations.print_mail_updated",
-        "core_integrations",
-        "print_mail",
-        f"Updated Print & Mail integration (vendor={active_vendor}, enabled={new_enabled})",
-    )
-    return state
+    # audit-exempt: _save_print_mail calls record_audit()
+    return _save_print_mail(new_enabled, new_key, cur_cfg, admin["username"])
 
 
-@router.delete("/print-mail")
+@router.delete("/print-mail", response_model=PrintMailConfigOut, response_model_exclude_unset=True)
 def delete_print_mail_config(
     admin: dict = Depends(require_infra_admin),
     _reauth: dict = Depends(require_recent_reauth),
@@ -283,13 +265,14 @@ def delete_print_mail_config(
         also="Utility statements stop being mailed automatically, and the return address is deleted too.",
     )
     with pool.connection() as conn:
-        conn.execute("DELETE FROM core_integrations WHERE provider = 'print_mail'")
+        delete_provider(conn, "print_mail")
         state = _load_print_mail_state(conn)
-    record_audit(
-        admin["username"],
-        "integrations.print_mail_deleted",
-        "core_integrations",
-        "print_mail",
-        "Deleted Print & Mail integration",
-    )
+        record_audit(
+            admin["username"],
+            "integrations.print_mail_deleted",
+            "core_integrations",
+            "print_mail",
+            "Deleted Print & Mail integration",
+            conn=conn,
+        )
     return state

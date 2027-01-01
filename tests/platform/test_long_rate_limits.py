@@ -20,7 +20,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from app import rate_limit
+from app.limits import rate_limit
 from tests.support.payments import sql
 
 LONG = 86400
@@ -43,7 +43,6 @@ def clock(monkeypatch):
 def shared_clock(api_client, monkeypatch):
     """The time that limits kept in the database go by."""
     monkeypatch.setenv("SHARED_RATE_LIMIT", "true")
-    rate_limit.ensure_shared_schema()
     limiter = rate_limit.SlidingWindowLimiter()
     limiter.reset()
     yield _clock(monkeypatch)

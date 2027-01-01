@@ -21,8 +21,9 @@ from typing import Annotated, Literal
 
 from pydantic import AfterValidator, BaseModel, Field
 
-from ...bounded_types import Email, Phone, RequiredText
-from ...fee_formulas import FORMULA_LENGTH
+from ...values.bounded_types import Email, Phone, RequiredText
+from ...values.fee_formulas import FORMULA_LENGTH
+from .values import FeeStatus, ProgramStatus
 
 
 class ProgramIn(BaseModel):
@@ -41,7 +42,7 @@ class ProgramIn(BaseModel):
     fee_amount: str = Field("$0.00", max_length=FORMULA_LENGTH)
     fee_note: str = Field("", max_length=500)
     is_public: bool = True
-    status: Literal["open", "closed", "cancelled"] = "open"
+    status: ProgramStatus = "open"
 
 
 class ProgramPatch(BaseModel):
@@ -59,7 +60,7 @@ class ProgramPatch(BaseModel):
     fee_amount: str | None = Field(default=None, max_length=FORMULA_LENGTH)
     fee_note: str | None = Field(default=None, max_length=500)
     is_public: bool | None = None
-    status: Literal["open", "closed", "cancelled"] | None = None
+    status: ProgramStatus | None = None
 
 
 def _age(typed: str) -> str:
@@ -84,5 +85,5 @@ class PublicProgramRegisterIn(BaseModel):
 
 class RegistrationPatch(BaseModel):
     status: Literal["confirmed", "waitlisted", "cancelled"] | None = None
-    payment_status: Literal["unpaid", "paid", "waived"] | None = None
+    payment_status: FeeStatus | None = None
     staff_notes: str | None = Field(default=None, max_length=20000)

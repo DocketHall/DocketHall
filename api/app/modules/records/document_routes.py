@@ -15,18 +15,21 @@
 
 """Addresses for contracts, resolutions and other documents, for residents and staff."""
 from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
-from fastapi.concurrency import run_in_threadpool
 
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
 from ...auth.sessions import require_permission
 from ...db import pool
-from ...paging import Search, cut_page
+from ...answers.paging import Search, cut_page
 from ...registry import require_public_card_enabled
 from ...storage import RECORD_FILE, read_upload
 from . import documents, files
 from .answers import RecordFiltersOut, RecordOut
 from .models import RecordCreateIn, RecordPatchIn
+from ...answers import DeletedOut
+from .staff_answers import RecordPageOut, StaffRecordOut
+from ...pdf.answers import PdfReportOut
+from ...pdf.answers import FileProblemsOut
 
 router = APIRouter(prefix="/api/records", tags=["records"])
 
@@ -53,12 +56,12 @@ def list_public_record_filters():
         return documents.public_filters(conn)
 
 
-@router.get("/public/files/{file_id}/download", dependencies=[Depends(require_public_card_enabled("records"))])
+@router.get("/public/files/{file_id}/download", dependencies=[Depends(require_public_card_enabled("records"))], response_class=Response)
 def download_public_file(file_id: int):
     return files.send_public_file(file_id)
 
 
-@router.get("")
+@router.get("", response_model=RecordPageOut, response_model_exclude_unset=True)
 def list_records(
     response: Response,
     q: Search = "",
@@ -79,7 +82,7 @@ def list_records(
     return {"items": items, "expiring_count": expiring_count, "categories": categories}
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, response_model=StaffRecordOut, response_model_exclude_unset=True)
 def create_record(
     body: RecordCreateIn,
     user: dict = Depends(require_permission("records.manage")),
@@ -88,7 +91,7 @@ def create_record(
     return documents.add_record(body, user)
 
 
-@router.patch("/{doc_id}")
+@router.patch("/{doc_id}", response_model=StaffRecordOut, response_model_exclude_unset=True)
 def update_record(
     doc_id: int,
     body: RecordPatchIn,
@@ -98,30 +101,29 @@ def update_record(
     return documents.edit_record(doc_id, body, user)
 
 
-@router.delete("/{doc_id}")
+@router.delete("/{doc_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_record(doc_id: int, user: dict = Depends(require_permission("records.manage"))):
     # audit-exempt: documents.remove_record calls record_audit()
     documents.remove_record(doc_id, user)
     return {"deleted": True, "id": doc_id}
 
 
-@router.post("/{doc_id}/files", status_code=201)
-async def upload_record_file(
+@router.post("/{doc_id}/files", status_code=201, response_model=StaffRecordOut, response_model_exclude_unset=True)
+def upload_record_file(
     doc_id: int,
     file: UploadFile = File(...),
     title: str = Form("", max_length=300),
     user: dict = Depends(require_permission("records.manage")),
 ):
     require_not_demo_mode("Uploading repository files")
-    await run_in_threadpool(files.check_record_exists, doc_id)
-    raw = await read_upload(file, RECORD_FILE)
+    files.check_record_exists(doc_id)
+    raw = read_upload(file, RECORD_FILE)
     # audit-exempt: files.add_file calls record_audit()
-    return await run_in_threadpool(
-        files.add_file, doc_id, file.filename, raw, title=title, user=user
+    return files.add_file(doc_id, file.filename, raw, title=title, user=user
     )
 
 
-@router.get("/files/{file_id}/download")
+@router.get("/files/{file_id}/download", response_class=Response)
 def download_record_file(
     file_id: int,
     _: dict = Depends(require_permission("records.view", "records.manage")),
@@ -129,7 +131,9 @@ def download_record_file(
     return files.send_staff_file(file_id)
 
 
-@router.get("/files/{file_id}/compliance")
+@router.get(
+    "/files/{file_id}/compliance", response_model=PdfReportOut, response_model_exclude_unset=True,
+)
 def check_record_file_compliance(
     file_id: int,
     _: dict = Depends(require_permission("records.view", "records.manage")),
@@ -137,7 +141,9 @@ def check_record_file_compliance(
     return files.check_file(file_id)
 
 
-@router.get("/files/{file_id}/accessibility")
+@router.get(
+    "/files/{file_id}/accessibility", response_model=FileProblemsOut, response_model_exclude_unset=True,
+)
 def record_file_problems(
     file_id: int,
     _: dict = Depends(require_permission("records.view", "records.manage")),
@@ -145,7 +151,7 @@ def record_file_problems(
     return files.file_problems(file_id)
 
 
-@router.delete("/{doc_id}/files/{file_id}")
+@router.delete("/{doc_id}/files/{file_id}", response_model=StaffRecordOut, response_model_exclude_unset=True)
 def delete_record_file(
     doc_id: int,
     file_id: int,
@@ -156,7 +162,7 @@ def delete_record_file(
     return files.remove_file(doc_id, file_id, user)
 
 
-@router.get("/{doc_id}")
+@router.get("/{doc_id}", response_model=StaffRecordOut, response_model_exclude_unset=True)
 def get_record(
     doc_id: int,
     user: dict = Depends(require_permission("records.view", "records.manage")),

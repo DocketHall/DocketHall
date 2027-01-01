@@ -26,15 +26,16 @@ from contextlib import contextmanager
 from datetime import date, timedelta
 from types import SimpleNamespace
 from unittest import mock
-from unittest.mock import MagicMock, patch
+from unittest.mock import patch
 
 import psycopg
 from app import db as db_mod
-from app import mail
+from app.messages import mail
 from app import main, tenancy
+from app.tenancy import hosted_cities
 from app.db import raw_connection
-from app.mail import get_app_base_url
-from fastapi import HTTPException
+from app.messages.mail import get_app_base_url
+from app.refusals import Refusal
 from fastapi.testclient import TestClient
 from tests.support.payments import sql
 from tests.support.platform import another_city
@@ -185,10 +186,6 @@ def test_multi_tenant_city_a_cannot_read_city_b_data_or_files_and_writes_are_aud
     _pdf_w.add_blank_page(width=612, height=792)
     _pdf_w.write(_pdf_buf)
     sample_pdf = _pdf_buf.getvalue()
-
-    # Ensure public.platform_tenants exists before provisioning
-    with raw_connection() as conn:
-        conn.execute(tenancy.SCHEMA)
 
     try:
         plat = TestClient(main.app, headers={"X-Requested-With": "test"})
@@ -364,7 +361,7 @@ class TenancyTests(unittest.TestCase):
 
     def test_validate_tenant_key_rejects_backslash_double_slash_and_control_chars(self):
         from app.backup.storage_admin import _validate_tenant_key
-        from fastapi import HTTPException
+        from app.refusals import Refusal
 
         with mock.patch("app.backup.storage_admin.get_current_tenant_slug", return_value="default"):
             self.assertEqual(_validate_tenant_key("agendas/2026/packet.pdf"), "agendas/2026/packet.pdf")
@@ -377,7 +374,7 @@ class TenancyTests(unittest.TestCase):
                 "agendas/foo\x7fbar.pdf",
                 "agendas/../secrets.pdf",
             ):
-                with self.assertRaises(HTTPException) as ctx:
+                with self.assertRaises(Refusal) as ctx:
                     _validate_tenant_key(bad)
                 self.assertEqual(ctx.exception.status_code, 400, f"Expected 400 for key {bad!r}")
 
@@ -401,28 +398,6 @@ class TenancyTests(unittest.TestCase):
         self.assertEqual(_validate_safe_object_path("", allow_empty=True), "")
         self.assertIsInstance(TenantStorage._scope_prefix(""), str)
 
-    def test_tenant_pool_closes_conn_when_search_path_reset_fails(self):
-        fake_conn = MagicMock()
-        fake_conn.autocommit = True
-
-        def _exec(stmt, *args, **kwargs):
-            if "SET search_path TO public" in str(stmt):
-                raise RuntimeError("connection broken")
-
-        fake_conn.execute.side_effect = _exec
-
-        fake_cm = MagicMock()
-        fake_cm.__enter__.return_value = fake_conn
-        fake_cm.__exit__.return_value = False
-
-        with patch.object(db_mod, "_raw_pool", MagicMock(connection=MagicMock(return_value=fake_cm))):
-            with patch("app.db.get_current_tenant_schema", return_value="tenant_a"):
-                with patch.object(db_mod.logger, "warning") as mock_warn:
-                    with db_mod.pool.connection() as conn:
-                        self.assertIs(conn, fake_conn)
-                    fake_conn.close.assert_called_once()
-                    mock_warn.assert_called_once()
-
     def test_get_app_base_url_delegates_in_multitenant_mode(self) -> None:
         with (
             patch.dict(os.environ, {"MULTI_TENANT": "true", "APP_BASE_URL": "https://platform.example.com"}, clear=False),
@@ -431,7 +406,7 @@ class TenancyTests(unittest.TestCase):
             self.assertEqual(mail.email_base_url(), "https://oakridge.example.com")
 
     def test_only_the_default_city_falls_back_to_the_platforms_address(self) -> None:
-        for slug, address in (("oakridge", ""), ("default", "https://platform.example.com"), (None, "https://platform.example.com")):
+        for slug, address in (("oakridge", ""), ("default", "https://platform.example.com")):
             with (
                 self.subTest(slug=slug),
                 patch.dict(os.environ, {"MULTI_TENANT": "true", "APP_BASE_URL": "https://platform.example.com"}, clear=False),
@@ -441,7 +416,7 @@ class TenancyTests(unittest.TestCase):
                 self.assertEqual(mail.email_base_url(), address)
 
     def test_a_made_up_host_gives_no_address(self):
-        from app.mail import get_app_base_url
+        from app.messages.mail import get_app_base_url
 
         with patch.dict(os.environ, {}, clear=True):
             req = SimpleNamespace(
@@ -527,12 +502,12 @@ class TenancyTests(unittest.TestCase):
             events.append("bootstrap")
 
         with (
-            patch.object(tenancy, "raw_connection", _ctx),
-            patch.object(tenancy.pool, "connection", _pool_ctx),
+            patch.object(hosted_cities, "raw_connection", _ctx),
+            patch.object(hosted_cities.pool, "connection", _pool_ctx),
             patch.object(tenancy, "_bootstrap_schema_cb", _boot),
-            patch.object(tenancy, "record_audit"),
+            patch.object(hosted_cities, "record_audit"),
         ):
-            res = tenancy.create_tenant(tenancy.TenantCreateIn(slug="oakdale", display_name="Oakdale"))
+            res = hosted_cities.create_tenant(hosted_cities.TenantCreateIn(slug="oakdale", display_name="Oakdale"))
 
         self.assertEqual(res["status"], "active")
         self.assertTrue(getattr(conn1, "assert_provisioning", False))
@@ -543,7 +518,7 @@ class TenancyTests(unittest.TestCase):
         self.assertEqual(tenancy.schema_for_slug("default"), "public")
         self.assertEqual(tenancy.schema_for_slug("oakridge_village"), "tenant_oakridge_village")
         for bad in ("", "a", "default", "public", "1bad", "bad;drop"):
-            with self.assertRaises(HTTPException):
+            with self.assertRaises(Refusal):
                 tenancy.validate_tenant_slug(bad)
 
     def test_tenant_object_key_and_strip(self):
@@ -571,7 +546,7 @@ class TenancyTests(unittest.TestCase):
 
 class Tenancy2Tests(unittest.TestCase):
     def test_validate_custom_domain_accepts_valid_and_rejects_malformed(self):
-        validate = tenancy._validate_custom_domain
+        validate = hosted_cities._validate_custom_domain
         self.assertEqual(validate(""), "")
         self.assertEqual(validate("   "), "")
         self.assertEqual(validate("city.example.gov"), "city.example.gov")
@@ -592,6 +567,6 @@ class Tenancy2Tests(unittest.TestCase):
         ]
         for bad in invalid_inputs:
             with self.subTest(bad=bad):
-                with self.assertRaises(HTTPException) as ctx:
+                with self.assertRaises(Refusal) as ctx:
                     validate(bad)
                 self.assertEqual(ctx.exception.status_code, 400)

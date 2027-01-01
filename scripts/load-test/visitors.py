@@ -27,7 +27,7 @@ class Client:
             self.send("POST", "/api/login", {"username": username, "password": "admin"})
 
     def send(self, method: str, path: str, body: object = None, kind: str = "application/json") -> bytes:
-        """Send, and answer every question the server asks (api/app/ask_first.py) with yes."""
+        """Send, and answer every question the server asks (api/app/saving/ask_first.py) with yes."""
         answers: dict[str, dict[str, str]] = {}
         status, data = self.try_to(method, path, body, kind)
         while status == 409 and (asked := json.loads(data).get("question")) and asked["key"] not in answers:

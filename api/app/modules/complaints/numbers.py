@@ -15,7 +15,7 @@
 
 
 """The numbers that let anybody follow a complaint or a work order."""
-from ...lookup_guard import NumberGuard
+from ...limits.lookup_guard import NumberGuard
 
 CASE_NUMBERS = NumberGuard("complaints", r"CMP-[0-9]{4}-[0-9]{4,}-[0-9A-F]{8}")
 ORDER_NUMBERS = NumberGuard("work-orders", r"WO-[0-9]{4}-[0-9]{4,}-[0-9A-F]{8}")

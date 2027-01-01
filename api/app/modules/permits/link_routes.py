@@ -18,21 +18,24 @@
 """Links between permits, such as one that must be issued before another."""
 
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 
-from ...paging import Search
-from ...search_words import each_word
+from ...answers.paging import Search
+from ...refusals import NotAllowed, NotFound, Refusal, TooMany
 from ...env import settings as env_settings
 from ...audit import record_audit
 from ...auth.roles import has_permission
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
+from . import queries
 from .activity import log_activity
-from .loading import check_permit_access, get_permit_or_404
+from .access import check_permit_access, basic_permit_for
+from .loading import get_permit_or_404
 from .models import PermitLinkIn
 from .schema import FINISHED_PERMIT_STATUSES
-from ...words import in_sentence, words_for
+from ...text.words import in_sentence, words_for
+from .staff_answers import LinkCandidateOut, PermitDetailOut
 
 router = APIRouter()
 # Apart from the other link routes: it is registered later, with the routes that search across permits.
@@ -42,46 +45,28 @@ candidates_router = APIRouter()
 _MAX_LINKS_PER_PERMIT = env_settings.max_links_per_permit
 
 
-@router.post("/{permit_id}/links")
+@router.post("/{permit_id}/links", response_model=PermitDetailOut, response_model_exclude_unset=True)
 def add_permit_link(
     permit_id: int,
     body: PermitLinkIn,
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     if body.related_permit_id == permit_id:
-        raise HTTPException(status_code=400, detail="Cannot link a permit to itself")
+        raise Refusal("Cannot link a permit to itself")
     is_mgr = has_permission(user, "permits.manage")
     with pool.connection() as conn, conn.transaction():
-        conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,))
-        cur = get_permit_or_404(conn, permit_id, include_internal=is_mgr)
-        check_permit_access(cur, user)
+        queries.lock_permit(conn, permit_id)
+        cur = basic_permit_for(conn, permit_id, user)
         if not is_mgr:
             if cur["status"] in FINISHED_PERMIT_STATUSES:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Cannot link permits on a {in_sentence('permit_status', cur['status'])} permit",
-                )
+                raise Refusal(f"Cannot link permits on a {in_sentence('permit_status', cur['status'])} permit")
             if body.relationship in ("enables", "enabled_by") and cur["status"] != "draft":
-                raise HTTPException(
-                    status_code=403,
-                    detail="Prerequisite permit links can only be added by staff after submission",
-                )
-            link_row = conn.execute(
-                "SELECT COUNT(*) FROM permit_links WHERE source_permit_id = %s OR target_permit_id = %s",
-                (permit_id, permit_id),
-            ).fetchone()
-            link_count = link_row[0] if link_row else 0
-            if isinstance(link_count, int) and link_count >= _MAX_LINKS_PER_PERMIT:
-                raise HTTPException(
-                    status_code=429,
-                    detail=f"Maximum number of linked permits reached ({_MAX_LINKS_PER_PERMIT})",
-                )
-        other = conn.execute(
-            "SELECT id, applicant_user_id, permit_number FROM permits WHERE id = %s",
-            (body.related_permit_id,),
-        ).fetchone()
+                raise NotAllowed("Prerequisite permit links can only be added by staff after submission")
+            if queries.count_links(conn, permit_id) >= _MAX_LINKS_PER_PERMIT:
+                raise TooMany(f"Maximum number of linked permits reached ({_MAX_LINKS_PER_PERMIT})")
+        other = queries.permit_to_link(conn, body.related_permit_id)
         if not other:
-            raise HTTPException(status_code=404, detail="Related permit not found")
+            raise NotFound("Related permit not found")
         check_permit_access(other, user, "Cannot link to another applicant's permit")
         if body.relationship == "enabled_by":
             src_id, tgt_id, ltype = body.related_permit_id, permit_id, "enables"
@@ -89,11 +74,7 @@ def add_permit_link(
             src_id, tgt_id, ltype = permit_id, body.related_permit_id, "enables"
         else:
             src_id, tgt_id, ltype = permit_id, body.related_permit_id, "related"
-        conn.execute(
-            "INSERT INTO permit_links (source_permit_id, target_permit_id, link_type, notes) "
-            "VALUES (%s, %s, %s, %s) ON CONFLICT (source_permit_id, target_permit_id, link_type) DO NOTHING",
-            (src_id, tgt_id, ltype, body.notes.strip()),
-        )
+        queries.insert_link(conn, src_id, tgt_id, ltype, body.notes.strip())
         log_activity(conn, permit_id, "Linked Permit", user["username"], f"{words_for('permit_link', body.relationship)} -> {other['permit_number']}")
         record_audit(
             user["username"],
@@ -106,7 +87,7 @@ def add_permit_link(
         return get_permit_or_404(conn, permit_id, include_internal=is_mgr)
 
 
-@router.delete("/{permit_id}/links/{link_id}")
+@router.delete("/{permit_id}/links/{link_id}", response_model=PermitDetailOut, response_model_exclude_unset=True)
 def delete_permit_link(
     permit_id: int,
     link_id: int,
@@ -115,28 +96,20 @@ def delete_permit_link(
     require_not_demo_mode("Deleting permit links")
     is_mgr = has_permission(user, "permits.manage")
     with pool.connection() as conn, conn.transaction():
-        cur = get_permit_or_404(conn, permit_id, include_internal=is_mgr)
-        check_permit_access(cur, user)
-        link = conn.execute(
-            "SELECT id, source_permit_id, target_permit_id, link_type "
-            "FROM permit_links WHERE id = %s AND (source_permit_id = %s OR target_permit_id = %s)",
-            (link_id, permit_id, permit_id),
-        ).fetchone()
+        cur = basic_permit_for(conn, permit_id, user)
+        link = queries.link_of_permit(conn, permit_id, link_id)
         if not link:
-            raise HTTPException(status_code=404, detail="Permit link not found")
+            raise NotFound("Permit link not found")
         if not is_mgr:
             if cur["status"] != "draft":
-                raise HTTPException(status_code=403, detail="Only staff can remove permit links after submission")
+                raise NotAllowed("Only staff can remove permit links after submission")
             if (link["link_type"] or "").lower() == "enables":
-                raise HTTPException(status_code=403, detail="Prerequisite permit links can only be removed by staff")
+                raise NotAllowed("Prerequisite permit links can only be removed by staff")
             other_id = link["target_permit_id"] if link["source_permit_id"] == permit_id else link["source_permit_id"]
-            other = conn.execute(
-                "SELECT applicant_user_id FROM permits WHERE id = %s",
-                (other_id,),
-            ).fetchone()
+            other = queries.applicant_of(conn, other_id)
             if other:
                 check_permit_access(other, user, "Cannot remove a link to another applicant's permit")
-        conn.execute("DELETE FROM permit_links WHERE id = %s", (link_id,))
+        queries.delete_link(conn, link_id)
         log_activity(conn, permit_id, "Unlinked Permit", user["username"], f"Removed {link['link_type']} link #{link_id}")
         record_audit(
             user["username"],
@@ -149,20 +122,14 @@ def delete_permit_link(
         return get_permit_or_404(conn, permit_id, include_internal=is_mgr)
 
 
-@candidates_router.get("/link-candidates")
+@candidates_router.get("/link-candidates", response_model=list[LinkCandidateOut], response_model_exclude_unset=True)
 def list_link_candidates(
     q: Search = "",
     user: dict = Depends(require_permission("permits.submit", "permits.manage")),
 ):
     is_mgr = has_permission(user, "permits.manage")
     with pool.connection() as conn:
-        rows = conn.execute(
-            "SELECT id, permit_number, permit_type_name, permit_use_name, property_address, project_name, status "
-            "FROM permits WHERE (%s OR applicant_user_id = %s) "
-            "AND concat_ws(' ', permit_number, property_address, project_name, permit_type_name) ILIKE ALL(%s) "
-            "ORDER BY id DESC LIMIT 50",
-            (is_mgr, user["id"], each_word(q)),
-        ).fetchall()
+        rows = queries.permits_to_link(conn, q, user["id"], of_everyone=is_mgr)
     return [
         {
             "id": r["id"],

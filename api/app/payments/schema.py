@@ -15,7 +15,7 @@
 
 """Configurable Native Online Payments via Stripe Checkout REST API."""
 
-from ..rows import Conn
+from ..db.rows import Conn
 
 TABLES = """
 CREATE TABLE municipal_bills (

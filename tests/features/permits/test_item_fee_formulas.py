@@ -1,7 +1,7 @@
 """A permit item charged by a formula of its own, and what every screen is told that applying costs."""
 import pytest
 
-from app.modules.permits.catalog_fees import fee_to_apply
+from app.modules.permits.fees.catalog_fees import fee_to_apply
 from tests.features.permits.test_fees_by_project_value import URL, apply, application, brackets, choice, edit, fee_lines, seen  # noqa: F401
 from tests.support.payments import ok, sql
 
@@ -64,7 +64,7 @@ def test_a_formula_is_saved_tidied_changed_and_cleared(admin_client):
 KIND = {"pricing_mode": "base_plus_review", "base_fee_cents": 2950, "state_surcharge_cents": 100}
 QUOTED = {**KIND, "pricing_mode": "quote_required"}
 BY_VALUE = {**KIND, "pricing_mode": "valuation"}
-ITEM = {"fee_formula": "", "fee_amount": "", "fee_note": "", "upfront_fee_cents": None, "escrow_cents": 0}
+ITEM = {"fee_formula": "", "fee_amount_cents": None, "fee_is_yearly": False, "fee_note": "", "upfront_fee_cents": None, "escrow_cents": 0}
 
 
 @pytest.mark.parametrize(("kind", "item", "cents", "asks", "text"), [
@@ -76,11 +76,11 @@ ITEM = {"fee_formula": "", "fee_amount": "", "fee_note": "", "upfront_fee_cents"
     ({**KIND, "pricing_mode": "fixed_instant"}, {}, 2950, False, "$29.50 + $1.00 surcharge"),
     ({**KIND, "base_fee_cents": 0}, {}, None, False, "Assessed upon review"),
     (QUOTED, {"fee_note": "Based on size"}, None, False, "Based on size"),
-    (QUOTED, {"fee_amount": "$75"}, None, False, "$75.00"),
+    (QUOTED, {"fee_amount_cents": 7500}, None, False, "$75.00"),
     (QUOTED, {}, None, False, "Assessed upon review"),
     (QUOTED, {"escrow_cents": 5000}, None, False, "Assessed upon review + $50.00 refundable escrow"),
     (BY_VALUE, {}, None, True, "Worked out from your project value"),
-    (BY_VALUE, {"fee_amount": "$75"}, None, False, "$75.00"),
+    (BY_VALUE, {"fee_amount_cents": 7500}, None, False, "$75.00"),
     (BY_VALUE, {"upfront_fee_cents": 500}, 500, False, "$5.00 + $1.00 surcharge"),
     (QUOTED, {"fee_formula": "$50.00 + $8.00 per $1,000.00 of value", "escrow_cents": 5000}, None, True,
      "$50.00 + $8.00 per $1,000.00 of value + $50.00 refundable escrow"),
@@ -99,7 +99,7 @@ def test_the_public_catalog_says_what_applying_costs(admin_client, anon_client):
 
 def test_each_item_has_its_own_price(admin_client):
     from app.db import pool
-    from app.modules.permits.application_queries import price_columns
+    from app.modules.permits.applications.queries import price_columns
 
     ids = [choice(admin_client, use={"fee_formula": text})["permit_use_id"] for text in ("$20", FORMULA)]
     with pool.connection() as conn:

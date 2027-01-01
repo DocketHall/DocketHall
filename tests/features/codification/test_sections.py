@@ -27,7 +27,7 @@ from unittest.mock import MagicMock, patch
 
 import pymupdf
 import pytest
-from app import webhook_delivery
+from app.messages import webhook_delivery
 from app.modules.codification import (
     bulk_import,
     bulk_workers,
@@ -40,7 +40,7 @@ from app.modules.codification import (
 )
 from app.modules.codification import routes as codif_routes
 from app.db import pool
-from fastapi import HTTPException
+from app.refusals import Refusal
 from tests.support.pdf_files import small_pdf
 from tests.support.rows import row
 from tests.support.payments import ok
@@ -583,7 +583,7 @@ def test_codification_demo_guard_and_webhook_error_sanitization(admin_client, mo
     def _fail_urlopen(*_args, **_kwargs):
         raise OSError("gaierror: internal-dns.corp.local failed on fd 17")
 
-    from app import external_search
+    from app.other_sites import external_search
 
     monkeypatch.setattr(external_search, "ssrf_safe_urlopen", _fail_urlopen)
     delivery = webhook_delivery.send_delivery(wid, "https://example.com/hook", "whsec_test", "webhook.test", {"ok": True})
@@ -612,7 +612,7 @@ class SectionsTests(unittest.TestCase):
             patch.object(code_pdfs, "is_public_card_enabled", return_value=True),
             patch.object(code_pdfs, "pool", type("_P", (), {"connection": staticmethod(_ctx_pdf)})()),
             patch.object(codif_routes, "current_user", return_value=None),
-            self.assertRaises(HTTPException) as ctx_pdf,
+            self.assertRaises(Refusal) as ctx_pdf,
         ):
             codif_routes.get_section_pdf(10, req)
         self.assertEqual(ctx_pdf.exception.status_code, 404)
@@ -630,7 +630,7 @@ class SectionsTests(unittest.TestCase):
             patch.object(codif_routes, "is_public_card_enabled", return_value=True),
             patch.object(codif_routes, "current_user", return_value=None),
             patch.object(codif_routes, "pool", type("_P", (), {"connection": staticmethod(_ctx_img)})()),
-            self.assertRaises(HTTPException) as ctx_img,
+            self.assertRaises(Refusal) as ctx_img,
         ):
             codif_routes.serve_section_image(10, "abcdef123456.png", req)
         self.assertEqual(ctx_img.exception.status_code, 404)
@@ -638,30 +638,30 @@ class SectionsTests(unittest.TestCase):
     def test_codification_mutations_enforce_demo_mode(self):
         user = {"username": "demo"}
         with patch("app.auth.config.is_demo_mode", return_value=True):
-            with self.assertRaises(HTTPException) as c1:
+            with self.assertRaises(Refusal) as c1:
                 codif_routes.create_chapter(codif_routes.ChapterIn(code_prefix="Ch1", title="General"), user)
             self.assertEqual(c1.exception.status_code, 403)
-            with self.assertRaises(HTTPException) as c2:
+            with self.assertRaises(Refusal) as c2:
                 codif_routes.update_chapter(1, codif_routes.ChapterPatch(title="General"), user)
             self.assertEqual(c2.exception.status_code, 403)
-            with self.assertRaises(HTTPException) as c3:
+            with self.assertRaises(Refusal) as c3:
                 codif_routes.create_section(codif_routes.SectionIn(chapter_id=1, section_number="1.01", title="Sec"), user)
             self.assertEqual(c3.exception.status_code, 403)
-            with self.assertRaises(HTTPException) as c4:
+            with self.assertRaises(Refusal) as c4:
                 codif_routes.update_section(1, codif_routes.SectionPatch(title="Sec"), user)
             self.assertEqual(c4.exception.status_code, 403)
 
     def test_upsert_section_tree_depth_node_limit_and_parent_cycle_check(self):
         conn = _FakeConn_2([])
         stats = {"sections_created": 0, "sections_updated": 0, "sections_skipped": 0, "children_created": 0, "children_updated": 0, "warnings": []}
-        with self.assertRaises(HTTPException) as ctx_depth:
+        with self.assertRaises(Refusal) as ctx_depth:
             import_saving.upsert_section_tree(
                 conn, 1, [{"section_number": "1.01"}], None, True, {"username": "admin"}, stats, {}, "ch1",
                 depth=import_saving._MAX_TREE_DEPTH + 1,
             )
         self.assertEqual(ctx_depth.exception.status_code, 400)
 
-        with self.assertRaises(HTTPException) as ctx_nodes:
+        with self.assertRaises(Refusal) as ctx_nodes:
             import_saving.upsert_section_tree(
                 conn, 1, [{"section_number": "1.01"}], None, True, {"username": "admin"}, stats, {}, "ch1",
                 node_counter=[import_saving._MAX_TREE_NODES],
@@ -678,9 +678,9 @@ class SectionsTests(unittest.TestCase):
         ])
         with (
             patch.object(import_saving, "validate_parent_ref") as val_mock,
-            self.assertRaises(HTTPException) as ctx_cyc,
+            self.assertRaises(Refusal) as ctx_cyc,
         ):
-            val_mock.side_effect = HTTPException(status_code=400, detail="cycle")
+            val_mock.side_effect = Refusal("cycle")
             import_saving.upsert_section_tree(
                 conn_ovr, 1, [{"section_number": "1.01", "title": "New"}], 99, True, {"username": "admin"}, stats, {}, "ch1"
             )

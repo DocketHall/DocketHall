@@ -18,22 +18,22 @@ from __future__ import annotations
 
 
 from datetime import date
-from fastapi import HTTPException
 
-from ...ask_first import ask_to_delete
+from ...refusals import Conflict, NotFound, Refusal
+from ...saving.ask_first import ask_to_delete
 from ...audit import record_audit
-from ...civic_time import city_today
-from ...dates import day_text, in_words, parse_date, parse_optional_date
+from ...values.civic_time import city_today
+from ...values.dates import day_text, in_words, parse_date, parse_optional_date
 from ...db import pool
-from ...field_errors import field_error
-from ...rows import Conn, require_row
+from ...values.field_errors import field_error
+from ...db.rows import Conn, require_row
 from . import queries
 from .case_status import CLOSED, status_changes
 from .case_view import load_staff_case
 from .casework import tell_of_status
 from .models import ReinspectionIn
 from .schema import VALID_REINSPECTION_OUTCOMES
-from ...words import in_sentence
+from ...text.words import in_sentence
 
 
 def waiting_cases(limit: int, offset: int) -> list[dict]:
@@ -63,9 +63,9 @@ def _check_extension(new_deadline: str, today: date, nov_deadline: date | None, 
     parsed = parse_date(new_deadline, "Enter the new deadline (YYYY-MM-DD) to extend it")
     current = nov_deadline or reinspection_date
     if not current:
-        raise HTTPException(status_code=400, detail="This case has no deadline or reinspection date to extend")
+        raise Refusal("This case has no deadline or reinspection date to extend")
     if parsed < today or parsed <= current:
-        raise HTTPException(status_code=400, detail=f"The new deadline must be after the current one ({in_words(current)})")
+        raise Refusal(f"The new deadline must be after the current one ({in_words(current)})")
     return parsed
 
 
@@ -95,15 +95,15 @@ def add_visit(complaint_id: int, body: ReinspectionIn, user: dict) -> dict:
     """Record a visit, or a later deadline, and move the case on."""
     outcome = body.outcome.strip().lower()
     if outcome not in VALID_REINSPECTION_OUTCOMES:
-        raise HTTPException(status_code=400, detail="Invalid reinspection outcome")
+        raise Refusal("Invalid reinspection outcome")
     with pool.connection() as conn, conn.transaction():
         today = city_today(conn)
         dates = queries.lock_dates(conn, complaint_id)
         if not dates:
-            raise HTTPException(status_code=404, detail="Complaint not found")
+            raise NotFound("Complaint not found")
         closed = dates["status"] in CLOSED
         if closed and outcome in ("scheduled", "extended"):
-            raise HTTPException(status_code=409, detail="This case is closed. Reopen it to plan a visit or move its deadline.")
+            raise Conflict("This case is closed. Reopen it to plan a visit or move its deadline.")
         if outcome == "extended":
             visit_date = _check_extension(body.inspect_date, today, dates["nov_compliance_deadline"], dates["reinspection_date"])
         elif outcome == "scheduled":

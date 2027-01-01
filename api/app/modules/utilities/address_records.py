@@ -15,8 +15,8 @@
 """What Utility Billing offers the other modules (``offers.py``)."""
 from __future__ import annotations
 
-from ...offers import AddressRecord, AddressRecords
-from ...rows import Conn
+from ...registry.offers import AddressRecord, AddressRecords
+from ...db.rows import Conn
 
 
 def _by_house_number(conn: Conn, numbers: list[str]) -> list[AddressRecord]:

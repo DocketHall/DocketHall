@@ -20,8 +20,8 @@ motions, so a result is never filled in or refused for failing.
 """
 import re
 
-from ...field_errors import field_error
-from ...rows import Row
+from ...values.field_errors import field_error
+from ...db.rows import Row
 from .models import VOTES, ItemPatch
 
 _PASSED = re.compile(r"\s*(passed|approved|adopted|carried)\b", re.IGNORECASE)

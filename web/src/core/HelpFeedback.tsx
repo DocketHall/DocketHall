@@ -25,7 +25,7 @@ export default function HelpFeedback({ slug }: { slug: string }) {
   const statusRef = useRef<HTMLSpanElement>(null);
   // The buttons are gone once one is pressed.
   useEffect(() => { if (answered) focusElement(statusRef.current); }, [answered]);
-  const answer = (kind: string) => { setAnswered(true); sendHelpFeedback(kind, slug); };
+  const answer = (kind: string) => { setAnswered(true); void sendHelpFeedback(kind, slug); };
   return (
     <div className="cluster-center divided help-no-print">
       <span ref={statusRef} role="status">{answered ? 'Thank you for telling us.' : 'Was this helpful?'}</span>

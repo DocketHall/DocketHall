@@ -16,23 +16,24 @@
 """Launch readiness checks."""
 import logging
 from fastapi import APIRouter, Depends
-from psycopg import sql
 
 from ..auth.sessions import require_permission
 from ..db import pool
 from ..integrations import load_email_state
+from . import queries
 from .archive import load_backup_status
 from .offsite import load_backup_policy
 from ..registry import modules_shown
-from ..rows import returned_row
 from ..site_settings.general import get_preferences_branding
+from .answers import ReadinessOut
+from .unreadable_secrets import unreadable_secrets
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
 
-@router.get("/readiness")
+@router.get("/readiness", response_model=ReadinessOut, response_model_exclude_unset=True)
 def get_launch_readiness(_: dict = Depends(require_permission("settings.manage"))):
     """Return live city launch & onboarding readiness checks."""
 
@@ -41,7 +42,7 @@ def get_launch_readiness(_: dict = Depends(require_permission("settings.manage")
     logo_set = bool(branding.get("has_city_logo"))
 
     with pool.connection() as conn:
-        admin_row = conn.execute("SELECT is_default_password FROM users WHERE username = 'admin'").fetchone()
+        admin_row = queries.first_admin(conn)
         default_pw = bool(admin_row and admin_row[0])
         smtp_configured = load_email_state(conn)["configured"]
         policy, _secret = load_backup_policy(conn)
@@ -51,11 +52,12 @@ def get_launch_readiness(_: dict = Depends(require_permission("settings.manage")
         def _count(table: str) -> int:
             try:
                 with conn.transaction():
-                    return int(returned_row(conn.execute(sql.SQL("SELECT COUNT(*) FROM {}").format(sql.Identifier(table))))[0] or 0)
+                    return queries.count_rows(conn, table)
             except Exception:
                 logger.warning("Could not count rows", exc_info=True)
                 return 0
 
+        unreadable = unreadable_secrets(conn)
         counts = {table: _count(table) for m in modules_shown() for table in m.content_tables}
 
     return {
@@ -85,6 +87,13 @@ def get_launch_readiness(_: dict = Depends(require_permission("settings.manage")
                 "problem": "The last offsite backup failed." if offsite_failing else "",
                 "route": "/app/preferences-backup/offsite" if offsite_failing else "/app/preferences-backup",
             },
+            *([{
+                "id": "secrets",
+                "label": "Saved Passwords and Keys Can Be Read",
+                "done": False,
+                "problem": f"The server's key does not open what is saved for: {', '.join(unreadable)}. Enter them again.",
+                "route": "/app/integrations",
+            }] if unreadable else []),
             {
                 "id": "content",
                 "label": "Public Content Ready (Agenda, Code, Blog, or Permits)",

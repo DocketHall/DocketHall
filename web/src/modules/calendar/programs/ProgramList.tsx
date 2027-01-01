@@ -24,13 +24,13 @@ import ProgramRow from './ProgramRow.jsx';
 import type { Program } from '../types.js';
 
 export default function ProgramList({
-  programs, programsPg, loading, loadError, loadPrograms, openRoster, startEdit, deleteProgram,
+  programs, programsPg, loading, loadError, reload, openRoster, startEdit, deleteProgram,
 }: {
   programs: Program[];
   programsPg: ReturnType<typeof usePagination<Program>>;
   loading: boolean;
   loadError: string;
-  loadPrograms: () => void;
+  reload: () => void;
   openRoster: (program: Program) => void;
   startEdit: (program: Program) => void;
   deleteProgram: (program: Program) => void;
@@ -39,7 +39,7 @@ export default function ProgramList({
     <div className="card">
       <h2>Programs &amp; Activities ({programs.length})</h2>
       {loadError && (
-        <LoadError what="Programs" message={loadError} onRetry={loadPrograms} />
+        <LoadError what="Programs" message={loadError} onRetry={reload} />
       )}
       {!programs.length ? (
         !loadError && <LiveStatus className="muted">{loading ? 'Loading programs…' : 'No programs created yet.'}</LiveStatus>

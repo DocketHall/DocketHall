@@ -17,7 +17,7 @@
 
 
 import pytest
-from app.dates import in_words
+from app.values.dates import in_words
 
 from tests.support.complaints import staff
 from tests.support.days import day
@@ -33,7 +33,7 @@ DEFAULTS = [
 
 
 def noon(days):
-    from app.civic_time import city_timezone
+    from app.values.civic_time import city_timezone
 
     return f"{day(days)} 12:00 {city_timezone()}"
 
@@ -152,7 +152,7 @@ def test_requests_that_are_switched_off_are_not_late(admin_client):
 
 
 def test_a_city_starts_with_these_rules_and_keeps_its_changes(admin_client):
-    from app import startup
+    from app.setup import startup
 
     def rules():
         found = ok(admin_client.get("/api/sla/rules"))["rules"]

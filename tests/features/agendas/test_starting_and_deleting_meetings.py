@@ -18,7 +18,7 @@ import json
 
 import pytest
 
-from app.dates import in_words
+from app.values.dates import in_words
 from tests.support.agendas import finalize, get_agenda, make_agenda, patch_agenda
 from tests.support.complaints import audits, staff, stored
 from tests.support.payments import ok, sql

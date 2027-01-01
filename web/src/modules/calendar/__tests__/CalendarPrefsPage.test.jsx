@@ -23,10 +23,11 @@ import { ApiError } from '../../../core/http.js';
 import CalendarPrefsPage from '../CalendarPrefsPage.jsx';
 import { rowAction } from '../../../test/rowMenu.js';
 import { itHasAnAddress } from '../../../test/editAddress.js';
+import { refresh } from '../../../core/loaded.js';
 
 const mockApi = vi.fn();
 const mockToast = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../../../core/toast.jsx', () => ({ useToast: () => mockToast }));
 
 const FACILITIES = '/api/calendar/facilities';
@@ -37,7 +38,7 @@ const hall = { ...pavilion, id: 5, name: 'Elm Hall', description: '', daily_fee:
 const calls = (method, path) => apiCalls(mockApi, method, path);
 const sentBody = (method, path) => sentBodies(mockApi, method, path).at(-1);
 const writes = () => mockApi.mock.calls.filter(([, opts]) => opts?.method && opts.method !== 'GET');
-const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0); }); });
+const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 10); }); }); // the lists are drawn a tick after they arrive
 const press = (name) => fireEvent.click(rowAction(name));
 const row = (name) => within(screen.getByRole('table', { name: 'Reservable facilities' })).getByText(name).closest('tr');
 
@@ -79,7 +80,7 @@ describe('the facility list', () => {
 
   it('shows a failed load with a way to retry', async () => {
     const routes = await openPage(new Error('Lookup failed'));
-    expect(screen.getByRole('alert')).toHaveTextContent('Facilities could not be loaded: Lookup failed');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Facilities could not be loaded: Lookup failed');
     routes[FACILITIES] = [pavilion];
     press('Try Again');
     expect(await screen.findByText('Oakridge Pavilion')).toBeInTheDocument();
@@ -89,7 +90,7 @@ describe('the facility list', () => {
   it('reloads after the assistant changes something', async () => {
     const routes = await openPage([pavilion]);
     routes[FACILITIES] = [pavilion, hall];
-    act(() => { window.dispatchEvent(new Event('dockethall:ai-action')); });
+    act(() => { void refresh(); });
     expect(await screen.findByText('Elm Hall')).toBeInTheDocument();
   });
 
@@ -247,6 +248,16 @@ describe('editing a facility', () => {
     expect(sentBody('PATCH', `${FACILITIES}/4`)).toEqual({ rules: 'No glass' });
     expect(screen.queryByRole('form', { name: 'Edit facility Oakridge Pavilion' })).not.toBeInTheDocument();
   });
+});
+
+it('keeps what was typed about a facility when it is refused', async () => {
+  await openPage([pavilion], { [`PATCH ${FACILITIES}/4`]: new Error('Try later') });
+  press('Edit facility Oakridge Pavilion');
+  const form = within(screen.getByRole('form', { name: 'Edit facility Oakridge Pavilion' }));
+  fireEvent.change(form.getByLabelText('Description'), { target: { value: 'By the pond' } });
+  press('Save Facility');
+  expect(await form.findByRole('alert')).toHaveTextContent('Try later');
+  expect(form.getByLabelText('Description')).toHaveValue('By the pond');
 });
 
 describe('the address of a facility being edited', () => {

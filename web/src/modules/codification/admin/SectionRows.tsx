@@ -20,6 +20,7 @@ import React from 'react';
 import Tag from '../../../core/Tag.jsx';
 import { confirmAction } from '../../../core/ConfirmDialog.jsx';
 import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import RowActions from '../../../core/RowActions.jsx';
 import type { ReactElement } from 'react';
 import type { AdminView, CodeSection } from '../types.js';
@@ -55,7 +56,7 @@ function SectionNumberCell({ section: s, depth, isOpen, setExpandedAdminRows }: 
   );
 }
 
-function SectionRowActions({ section: s, openSection, loadCode }: { section: CodeSection } & Pick<AdminView, 'openSection' | 'loadCode'>) {
+function SectionRowActions({ section: s, openSection }: { section: CodeSection } & Pick<AdminView, 'openSection'>) {
   const hasChildren = (s.children || []).length > 0;
   return (
     <RowActions label={`More actions for section ${s.section_number}`}>
@@ -76,7 +77,7 @@ function SectionRowActions({ section: s, openSection, loadCode }: { section: Cod
         onClick={async () => {
           if (!(await confirmAction({ title: `Delete Section ${s.section_number}${hasChildren ? ' and its child sub-sections' : ''}?`, message: 'This cannot be undone.', confirmLabel: 'Delete', danger: true }))) return;
           await api(`/api/codification/sections/${s.id}`, { method: 'DELETE' });
-          await loadCode();
+          await refresh('/api/codification');
         }}
       >
         Delete
@@ -86,7 +87,7 @@ function SectionRowActions({ section: s, openSection, loadCode }: { section: Cod
 }
 
 function SectionRow({ section: s, depth, isOpen, view }: { section: CodeSection; depth: number; isOpen: boolean; view: AdminView }) {
-  const { selectedIds, toggleSelectId, setExpandedAdminRows, openSection, loadCode } = view;
+  const { selectedIds, toggleSelectId, setExpandedAdminRows, openSection } = view;
   return (
     <tr>
       <td className="input-xs">
@@ -106,7 +107,7 @@ function SectionRow({ section: s, depth, isOpen, view }: { section: CodeSection;
         {s.body ? ' · Has Text' : ''}
       </td>
       <td>
-        <SectionRowActions section={s} openSection={openSection} loadCode={loadCode} />
+        <SectionRowActions section={s} openSection={openSection} />
       </td>
     </tr>
   );

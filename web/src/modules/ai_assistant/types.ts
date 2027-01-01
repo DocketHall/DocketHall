@@ -15,6 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import type { AssistantActionOut, ConfirmedActionsOut } from '../../core/apiTypes/index.js';
+
 /** The shapes of the assistant's API data and of the conversation on screen. */
 
 /** One value a proposed change will save. */
@@ -40,17 +42,10 @@ export interface PendingAction {
 }
 
 /** A change the assistant made. */
-export interface DoneAction {
-  tool?: string;
-  summary: string;
-  route?: string;
-}
+export type DoneAction = AssistantActionOut;
 
 /** The answer to a confirmation. */
-export interface ConfirmReply {
-  reply: string;
-  actions: DoneAction[];
-}
+export type ConfirmReply = ConfirmedActionsOut;
 
 /** The answer to a command. Residents are sent both lists empty. */
 export interface CommandReply extends ConfirmReply {

@@ -17,46 +17,45 @@
 
 import EmptyState from '../../core/EmptyState.jsx';
 import LoadError from '../../core/LoadError.jsx';
-import Pagination from '../../core/Pagination.jsx';
+import Pagination, { usePagination } from '../../core/Pagination.jsx';
 import PhotoCard from './PhotoCard.jsx';
 import PhotoEditForm from './PhotoEditForm.jsx';
 import PhotoUploadForm from './PhotoUploadForm.jsx';
 import type { Album, Photo } from './types.js';
-import type { AlbumSelection, PhotoEditor, PhotoList } from './useGalleryState.js';
-import type { PhotoActions } from './usePhotoActions.js';
+import type { Ref } from 'react';
+import { listOf } from '../../core/loaded.js';
+import { useRows } from '../../core/useApi.js';
+import type { GalleryPhotoOut } from '../../core/apiTypes/index.js';
+import { useEditedRow } from './useEditedRow.js';
+import { usePhotoActions } from './usePhotoActions.js';
 
-/** The open album: upload form, photo being edited, and the photos. */
 interface AlbumPhotosProps {
-  selectedAlbum: Album;
-  selection: AlbumSelection;
-  photoList: PhotoList;
-  editor: PhotoEditor;
-  busy: boolean;
-  actions: PhotoActions;
-  loadPhotos: (albumId: number | null) => void;
+  album: Album;
+  headingRef: Ref<HTMLHeadingElement>;
 }
 
-export default function AlbumPhotos({ selectedAlbum, selection, photoList, editor, busy, actions, loadPhotos }: AlbumPhotosProps) {
-  const { selectedAlbumId, photosHeadingRef, uploadError } = selection;
-  const { photos, photosPg, photosError } = photoList;
-  const { editingPhoto, setEditingPhoto } = editor;
+/** The open album: upload form, photo being edited, and the photos. Give it another `key` for another album. */
+export default function AlbumPhotos({ album, headingRef }: AlbumPhotosProps) {
+  const photoList = useRows<GalleryPhotoOut>(`/api/gallery/photos?album_id=${album.id}`, { fallback: 'Request failed' });
+  const photos = listOf(photoList.data);
+  const photosPg = usePagination(photos, 50);
+  const editing = useEditedRow<Photo>('photo', photos);
+  const { confirmDialog, ...actions } = usePhotoActions(album.id);
   return (
     <div className="card">
-      <h2 ref={photosHeadingRef} tabIndex={-1}>Photos in &ldquo;{selectedAlbum.title}&rdquo;</h2>
-      <PhotoUploadForm editor={editor} uploadError={uploadError} busy={busy} uploadPhoto={actions.uploadPhoto} />
+      <h2 ref={headingRef} tabIndex={-1}>Photos in &ldquo;{album.title}&rdquo;</h2>
+      <PhotoUploadForm albumId={album.id} />
 
-      {editingPhoto && (
-        <PhotoEditForm editor={editor} busy={busy} savePhotoEdit={actions.savePhotoEdit} />
-      )}
+      {editing.row && <PhotoEditForm photo={editing.row} headingRef={editing.headingRef} onClose={editing.close} />}
 
-      {photosError ? (
-        <LoadError what="Photos" message={photosError} onRetry={() => loadPhotos(selectedAlbumId)} />
+      {photoList.error ? (
+        <LoadError what="Photos" message={photoList.error} onRetry={photoList.reload} />
       ) : photos.length === 0 ? (
         <EmptyState>No photos in this album yet.</EmptyState>
       ) : (
         <div className="card-grid">
           {photosPg.pageItems.map((p: Photo) => (
-            <PhotoCard key={p.id} p={p} coverPhotoId={selectedAlbum.cover_photo_id} setEditingPhoto={setEditingPhoto} actions={actions} />
+            <PhotoCard key={p.id} p={p} coverPhotoId={album.cover_photo_id} onEdit={editing.open} actions={actions} />
           ))}
         </div>
       )}
@@ -64,6 +63,7 @@ export default function AlbumPhotos({ selectedAlbum, selection, photoList, edito
         page={photosPg.page} totalPages={photosPg.totalPages} totalItems={photosPg.totalItems} pageSize={photosPg.pageSize}
         onPageChange={photosPg.setPage} onPageSizeChange={photosPg.setPageSize}
       />
+      {confirmDialog}
     </div>
   );
 }

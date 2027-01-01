@@ -29,6 +29,7 @@ import { isPastVisit } from './visitDays.js';
 import RequestChangesForm from './RequestChangesForm.jsx';
 import { counted } from '../../core/words.js';
 import type { PermitDetail, WorkflowStep } from './detailTypes.js';
+import type { PermitDetailOut } from '../../core/apiTypes/index.js';
 
 const OPEN = ['pending', 'in_progress', 'revisions_required'];
 
@@ -102,6 +103,8 @@ const LATER: NextStep['kind'][] = ['visits', 'results', 'as_built', 'close'];
 
 interface PermitNextStepProps {
   permit: NextStepPermit & Pick<PermitDetail, 'id' | 'review_notes' | 'statutory_clock' | 'applicant_email'>;
+  /** The address its forms are kept under. */
+  within?: string;
   username?: string;
   inspectionsEnabled?: boolean;
   onUpdated: (permit: PermitDetail) => void;
@@ -154,7 +157,7 @@ function GoOn({ next, go, busy, approveStep, approve, setStatus, onOpenFees, onO
   }
 }
 
-function NextStepPanel({ next, permit, onUpdated, onOpenFees, onOpenTab }: Omit<PermitNextStepProps, 'username' | 'inspectionsEnabled'> & { next: NextStep }) {
+function NextStepPanel({ next, permit, within, onUpdated, onOpenFees, onOpenTab }: Omit<PermitNextStepProps, 'username' | 'inspectionsEnabled'> & { next: NextStep }) {
   const [asking, setAsking] = useState<'' | 'changes' | 'deny'>('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
@@ -164,7 +167,7 @@ function NextStepPanel({ next, permit, onUpdated, onOpenFees, onOpenTab }: Omit<
   // What is in the way comes first, so the button that goes past it does not stand out.
   const go = `btn sm${left.answer?.left?.length ? '' : ' primary'}`;
 
-  const patch = (path: string, body: { status: string; approves_step?: number; review_notes?: string }) => api<PermitDetail>(`/api/permits/${permit.id}${path}`, { method: 'PATCH', body: JSON.stringify(body) });
+  const patch = (path: string, body: { status: string; approves_step?: number; review_notes?: string }) => api<PermitDetailOut>(`/api/permits/${permit.id}${path}`, { method: 'PATCH', body: JSON.stringify(body) });
   const run = async (work: () => Promise<PermitDetail>, done: string) => {
     if (busy) return;
     setBusy(true);
@@ -191,7 +194,7 @@ function NextStepPanel({ next, permit, onUpdated, onOpenFees, onOpenTab }: Omit<
 
   return (
     <section className="card box-info" aria-label="Next step">
-      <DecideBy permit={permit} onUpdated={onUpdated} onChange={() => onOpenTab('planning')} />
+      <DecideBy permit={permit} within={within} onUpdated={onUpdated} onChange={() => onOpenTab('planning')} />
       <div className="between wraps">
         <div>
           <strong>Next step:</strong> {nextStepText(next, permit, clear)}
@@ -218,10 +221,11 @@ function NextStepPanel({ next, permit, onUpdated, onOpenFees, onOpenTab }: Omit<
       <WhatIsLeft {...left} onOpenTab={onOpenTab} />
       <FormError error={error} />
       {asking === 'changes' && reviewing && (
-        <RequestChangesForm permit={permit} step={next.step} onUpdated={onUpdated} onClose={() => setAsking('')} />
+        <RequestChangesForm permit={permit} within={within} step={next.step} onUpdated={onUpdated} onClose={() => setAsking('')} />
       )}
       {asking === 'deny' && reviewing && (
         <TellApplicantForm<PermitDetail>
+          within={within}
           question="Why is the application denied?"
           button="Deny Application"
           done="Application denied"

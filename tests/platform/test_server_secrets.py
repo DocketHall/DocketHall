@@ -82,7 +82,7 @@ def test_the_mail_password_is_read_from_a_file_and_kept_encrypted(secret_file, m
 
 def test_the_saved_google_key_is_the_one_tested(admin_client, monkeypatch):
     from app.integrations import google_cloud
-    from app.crypto import encrypt_secret
+    from app.credentials.crypto import encrypt_secret
 
     tested = []
     monkeypatch.setattr(google_cloud, "_validate_google_api_key", lambda key: tested.append(key) or (True, "OK"))
@@ -92,7 +92,7 @@ def test_the_saved_google_key_is_the_one_tested(admin_client, monkeypatch):
 
 
 def test_online_payment_is_not_offered_when_its_key_cannot_be_read(applicant_client, monkeypatch):
-    from app.crypto import encrypt_secret
+    from app.credentials.crypto import encrypt_secret
 
     sql("INSERT INTO core_integrations (provider, enabled, api_key) VALUES ('stripe', TRUE, %s) "
         "ON CONFLICT (provider) DO UPDATE SET enabled = TRUE, api_key = EXCLUDED.api_key", encrypt_secret("sk_test_1"))

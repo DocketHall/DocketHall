@@ -14,19 +14,20 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """What the form and poll endpoints accept."""
-from typing import Any, Literal
+from typing import Any
 
 from pydantic import BaseModel, Field, field_validator
 
-from ....bounded_types import Email, Phone, RequiredText
-from ....email_addresses import normalize_forward_emails
+from ....values.bounded_types import Email, Phone, RequiredText
+from ....values.email_addresses import normalize_forward_emails
 from .questions import MAX_ANSWERS
+from .values import FormKind, FormSubmissionStatus
 
 
 class FormIn(BaseModel):
     title: RequiredText = Field(..., max_length=200)
     slug: str = Field("", max_length=100)
-    form_kind: Literal["form", "poll"] = "form"
+    form_kind: FormKind = "form"
     description: str = Field("", max_length=5000)
     fields: list[dict[str, Any]] = Field(default_factory=list, max_length=100)
     allow_anonymous: bool = True
@@ -44,7 +45,7 @@ class FormIn(BaseModel):
 
 class FormPatch(BaseModel):
     title: RequiredText | None = Field(None, max_length=200)
-    form_kind: Literal["form", "poll"] | None = None
+    form_kind: FormKind | None = None
     description: str | None = Field(None, max_length=5000)
     fields: list[dict[str, Any]] | None = Field(None, max_length=100)
     allow_anonymous: bool | None = None
@@ -71,5 +72,5 @@ class FormSubmitIn(BaseModel):
 
 
 class SubmissionPatch(BaseModel):
-    status: Literal["new", "reviewed", "archived"] | None = None
+    status: FormSubmissionStatus | None = None
     staff_notes: str | None = Field(None, max_length=5000)

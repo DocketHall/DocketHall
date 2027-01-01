@@ -16,7 +16,7 @@
 
 import pytest
 
-from app.modules.permits.fees import normalize_valuation_brackets
+from app.modules.permits.fees.totals import normalize_valuation_brackets
 from app.modules.permits.schema import DEFAULT_VALUATION_BRACKETS
 from tests.support.payments import make_permit, ok, sql
 from tests.support.questions import agree
@@ -56,16 +56,16 @@ def test_an_area_is_charged_to_the_cent(admin_client, permit, square_feet, rate,
     (501, True, 32.55), (600, True, 32.55), (601, True, 35.6), (500, True, 29.5),
 ])
 def test_a_valuation_is_charged_by_the_citys_table(valuation, whole_units, fee):
-    from app.modules.permits.fees import compute_valuation_fee
+    from app.modules.permits.fees.totals import compute_valuation_fee
 
-    assert compute_valuation_fee(valuation, [{**BRACKETS[0], "round_up_fraction": whole_units}]) == fee
+    assert compute_valuation_fee(valuation * 100, [{**BRACKETS[0], "round_up_fraction": whole_units}]) == round(fee * 100)
 
 
 def test_the_top_of_a_bracket_belongs_to_it():
-    from app.modules.permits.fees import compute_valuation_fee
+    from app.modules.permits.fees.totals import compute_valuation_fee
 
     table = [{"max_valuation": 2000, "base_fee": 75}, {"base_fee": 100, "excess_over": 2000, "rate_per_unit": 12}]
-    assert [compute_valuation_fee(v, table) for v in (2000, 2000.01, 3000)] == [75, 100, 112]
+    assert [compute_valuation_fee(v, table) for v in (200000, 200001, 300000)] == [7500, 10000, 11200]
 
 
 def test_the_shares_in_the_state_report_are_rounded_up_too(admin_client, permit):

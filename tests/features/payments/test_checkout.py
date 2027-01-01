@@ -17,7 +17,7 @@
 
 import pytest
 
-from app import stripe_api
+from app.payments import stripe_api
 from tests.support.payments import make_bill, make_permit, make_registration, make_reservation, ok, sql
 
 
@@ -51,7 +51,7 @@ def refused(res, status, words):
 def disable(monkeypatch, *modules):
     from app.modules.reservations import online_payments as calendar_payments
     from app.payments import bill_checkout
-    from app.modules.permits import online_payments as permit_payments
+    from app.modules.permits.fees import online_payments as permit_payments
 
     for module in (bill_checkout, calendar_payments, permit_payments):
         monkeypatch.setattr(module, "is_module_enabled", lambda m: m not in modules)
@@ -188,15 +188,15 @@ def test_a_permit_that_owes_nothing_cannot_be_paid(admin_client, applicant_clien
 
 
 def test_nothing_can_be_paid_in_a_module_that_is_off(admin_client, applicant_client, anon_client, stripe, monkeypatch):
-    items = {
-        "permits": ("permit", make_permit(admin_client, applicant_client)["id"]),
-        "citations": ("bill", make_bill(admin_client)["id"]),
-        "utilities": ("bill", make_bill(admin_client, bill_type="utility")["id"]),
-        "licensing": ("bill", make_bill(admin_client, bill_type="license")["id"]),
-        "reservations": ("reservation", make_reservation()["id"]),
-    }
+    items = [
+        ("permits", "permit", make_permit(admin_client, applicant_client)["id"]),
+        ("citations", "bill", make_bill(admin_client)["id"]),
+        ("utilities", "bill", make_bill(admin_client, bill_type="utility")["id"]),
+        ("permits", "bill", make_bill(admin_client, bill_type="license")["id"]),
+        ("reservations", "reservation", make_reservation()["id"]),
+    ]
     registration = make_registration(admin_client, anon_client)["id"]
-    for module, (kind, item_id) in items.items():
+    for module, kind, item_id in items:
         disable(monkeypatch, module)
         refused(checkout(admin_client, kind, item_id), 404, "disabled")
     refused(checkout(admin_client, "program_registration", registration), 404, "disabled")

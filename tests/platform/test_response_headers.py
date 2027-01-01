@@ -28,7 +28,7 @@ SHARED = {"/api/pdf/public/companions", "/api/public/share-card", "/api/branding
 
 
 def test_answers_to_signed_in_people_are_private(api_app, admin_client, monkeypatch):
-    from app import updates
+    from app.setup import updates
 
     monkeypatch.setattr(updates, "_fetch_github_commits", lambda _repo: ([], ""))
     shared, guessed, seen = [], [], 0

@@ -22,7 +22,8 @@ import unittest
 from unittest import mock
 from unittest.mock import patch
 
-from fastapi import HTTPException
+
+from app.refusals import Refusal
 
 
 class ProviderAndSpendingTests(unittest.TestCase):
@@ -51,22 +52,22 @@ class ProviderAndSpendingTests(unittest.TestCase):
 
     def test_sse_ai_stream_enforces_concurrency_limit(self):
         from app.ai_assistant import streaming
-        from fastapi import HTTPException
+        from app.refusals import Refusal
 
         none = streaming.Places(0, a_city=0)
         with mock.patch.object(streaming, "PUBLIC_PLACES", none):
-            with self.assertRaises(HTTPException) as ctx:
+            with self.assertRaises(Refusal) as ctx:
                 streaming.stream_answer("hello", [], {"username": "public"}, None, public_mode=True)
             self.assertEqual(ctx.exception.status_code, 429)
 
         with mock.patch.object(streaming, "STAFF_PLACES", none):
-            with self.assertRaises(HTTPException) as ctx:
+            with self.assertRaises(Refusal) as ctx:
                 streaming.stream_answer("hello", [], {"username": "staff"}, None, public_mode=False)
             self.assertEqual(ctx.exception.status_code, 429)
 
     def test_ai_pydantic_models_enforce_bounds(self):
         from app.ai_assistant.models import AiConfigIn, AiPendingActionIn
-        from app.modules.permits.ai_review_routes import PermitEvaluateIn
+        from app.modules.permits.review.ai_review_routes import PermitEvaluateIn
         from pydantic import ValidationError
 
         with self.assertRaises(ValidationError):
@@ -85,8 +86,8 @@ class ProviderAndSpendingTests(unittest.TestCase):
         from app.modules.communications.notices import NoticeResponseIn
         from app.modules.citations.routes import ContestCitationIn
         from app.modules.records.models import FoiaRequestIn
-        from app.webhooks import _validate_webhook_events
-        from fastapi import HTTPException
+        from app.messages.webhooks import _validate_webhook_events
+        from app.refusals import Refusal
         from pydantic import ValidationError
 
         with self.assertRaises(ValidationError):
@@ -108,7 +109,7 @@ class ProviderAndSpendingTests(unittest.TestCase):
             PublicWorkOrderIn(description="Pothole", longitude=float("nan"))
 
         self.assertEqual(_validate_webhook_events(["permit.created"]), ["permit.created"])
-        with self.assertRaises(HTTPException):
+        with self.assertRaises(Refusal):
             _validate_webhook_events(["unknown.event"])
 
     def test_per_tenant_inflight_budget_isolation(self):
@@ -121,7 +122,7 @@ class ProviderAndSpendingTests(unittest.TestCase):
         ):
             with patch("app.tenancy.get_current_tenant_slug", return_value="city_a"):
                 with providers._reserve_daily_budget(enforce=True):
-                    with self.assertRaises(HTTPException) as ctx_a:
+                    with self.assertRaises(Refusal) as ctx_a:
                         providers.enforce_daily_budget()
                     self.assertEqual(ctx_a.exception.status_code, 429)
 

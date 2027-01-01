@@ -34,7 +34,7 @@ BAD_LINK = "/api/subscriptions/unsubscribe?token=no-such-token"
     ("reserve/hall", ""),
 ])
 def test_only_a_link_into_the_workspace_says_to_sign_in(api_client, monkeypatch, path, note):
-    from app.mail import send_direct_email
+    from app.messages.mail import send_direct_email
 
     waiting = working_mail(monkeypatch)
     send_direct_email(["pat@example.com"], "News", "Hello", link_path=path)

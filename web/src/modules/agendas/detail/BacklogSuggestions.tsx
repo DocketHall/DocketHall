@@ -20,25 +20,24 @@ import { formatDateOnly } from '../../../core/api.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import { holdFocus } from '../../../core/holdFocus.js';
 import { recurrenceLabel } from '../backlog/agendaRules.js';
-import type { Dispatch, SetStateAction } from 'react';
 import type { BacklogItem } from '../types.js';
 import { counted } from '../../../core/words.js';
 
 interface BacklogSuggestionsProps {
   backlogMatches: BacklogItem[];
   busy: boolean;
-  setPopupDismissed: Dispatch<SetStateAction<boolean>>;
+  onDismiss: () => void;
   assignBacklogItem: (item: BacklogItem, copy: boolean | string) => void;
 }
 
-export default function BacklogSuggestions({ backlogMatches, busy, setPopupDismissed, assignBacklogItem }: BacklogSuggestionsProps) {
+export default function BacklogSuggestions({ backlogMatches, busy, onDismiss, assignBacklogItem }: BacklogSuggestionsProps) {
   return (
     <div className="card box-warn gap-below">
       <div className="between gap-below">
         <strong className="text-warn">
           {counted(backlogMatches.length, 'scheduled / backlog item')} ready for this agenda
         </strong>
-        <button type="button" className="btn sm" aria-label="Dismiss backlog suggestions" onClick={(e) => { const restore = holdFocus(e.currentTarget); setPopupDismissed(true); restore(); }}>Dismiss</button>
+        <button type="button" className="btn sm" aria-label="Dismiss backlog suggestions" onClick={(e) => { const restore = holdFocus(e.currentTarget); onDismiss(); restore(); }}>Dismiss</button>
       </div>
       <div className="stack-md">
         {backlogMatches.map(it => {

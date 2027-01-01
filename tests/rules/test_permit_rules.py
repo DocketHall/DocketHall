@@ -34,24 +34,24 @@ def files_with(root, pattern: str, suffix: str = "*.py") -> set[str]:
 
 
 def test_open_checklist_items_are_counted_in_one_place():
-    assert files_with(PERMITS, r"""["']pass["'], ["']na["']""") == {"visit_rules.py"}
+    assert files_with(PERMITS, r"""["']pass["'], ["']na["']""") == {"inspections/visit_rules.py"}
 
 
 def test_only_the_field_inspectors_screen_sends_what_a_device_kept():
     """A draft kept on a device is not a result. `useInspectionSync` and Submit Result tell them apart."""
-    assert files_with(WEB, r"\bsendDraft\(", "*.ts*") == {"inspector/useInspectionSync.ts", "inspector/useInspectionActions.ts"}
+    assert files_with(WEB, r"\bsendDraft\(", "*.ts*") == {"inspector/useInspectionSync.ts", "inspector/useVisitDrafts.ts", "inspector/InspectionDetail.tsx"}
 
 
 def test_whose_permit_it_is_is_decided_in_one_place():
     compares_address_with_account = r"(?i)lower\(trim\((\w+\.)?applicant_email\)\)|applicant_email_set_by[\"']\]"
-    assert files_with(APP, compares_address_with_account) == {"modules/permits/whose_permit.py"}
+    assert files_with(APP, compares_address_with_account) == {"modules/permits/applications/whose_permit.py"}
 
 
 def test_only_holds_decides_what_holds_a_permit_back():
     """Approving, issuing and closing ask `holding_back`. A second list lets one way through what another stops."""
-    owner = {"holds.py"}
+    owner = {"status/holds.py"}
     assert files_with(PERMITS, r"permits\.go_past|With Override") <= owner
-    assert files_with(PERMITS, r"holding_back\(") <= owner | {"status_changes.py"}
+    assert files_with(PERMITS, r"holding_back\(") <= owner | {"status/changes.py"}
     assert files_with(PERMITS, r"override_(gates|compliance|unpaid_balance|inspections)") == set()
     assert files_with(WEB, r"override_(gates|compliance|unpaid|inspections|reason)|ReadinessCheck", "*.ts*") == set()
 
@@ -59,9 +59,8 @@ def test_only_holds_decides_what_holds_a_permit_back():
 def test_a_permit_changes_status_in_one_place():
     """`move_permit` also writes the logs and says what to send. A second writer leaves some of that out."""
     writes = r"(?s)UPDATE permits SET (?:(?!WHERE).)*?(?<![a-z_])status = "
-    # Sending in a draft is an application, with a receipt and a webhook of its own.
-    assert files_with(APP, writes) == {"modules/permits/status_changes.py", "modules/permits/application_routes.py"}
-    assert files_with(APP, r"dispatch_webhook_event\(\s*\"permit.status_changed") == {"modules/permits/status_changes.py"}
+    assert files_with(APP, writes) == {"modules/permits/status/changes.py"}
+    assert files_with(APP, r"dispatch_webhook_event\(\s*\"permit.status_changed") == {"modules/permits/status/changes.py"}
 
 
 def test_who_may_be_given_work_is_asked_in_one_place():
@@ -74,7 +73,7 @@ def test_what_a_visit_is_called_is_decided_in_one_place():
     """An unconfirmed request is not "scheduled". Reading `awaiting_confirmation` elsewhere is how some lists forgot."""
     reads = r"""\[["']awaiting_confirmation["']\]"""
     # inspections.py asks whether staff have just answered the request.
-    assert files_with(PERMITS, reads) == {"visit_rules.py", "inspections.py"}
+    assert files_with(PERMITS, reads) == {"inspections/visit_rules.py", "inspections/visits.py"}
     assert files_with(WEB, r"awaiting_confirmation", "*.ts*") == set()
 
 
@@ -88,7 +87,7 @@ def test_the_address_of_a_record_is_written_once():
 
 def test_which_permits_wait_is_written_once():
     """Each list had its own statuses for "waits for review", and one had four that no permit can have."""
-    assert files_with(PERMITS, r"""["']under_review["'],\s*["'](needs_info|approved)["']""") == {"schema.py"}
+    assert files_with(PERMITS, r"""["']under_review["'],\s*["'](needs_info|approved)["']""") == {"schema.py", "values.py", "migrations.py", "status/allowed.py"}
     assert files_with(PERMITS, r"""["'](in_review|incomplete|corrections_required)["']""") == set()
 
 
@@ -112,31 +111,31 @@ def test_the_browsers_status_lists_are_the_servers():
 
 def test_a_used_license_number_is_refused_in_one_place():
     """Four statements saved one, with four messages. The index in the database decides; `unused_license_number` says so."""
-    for name, statements in {"contractor_changes.py": 2, "contractor_self_routes.py": 1}.items():
+    for name, statements in {"contractors/changes.py": 2, "contractors/self_routes.py": 1}.items():
         text = (PERMITS / name).read_text(encoding="utf-8")
-        assert text.count("except UniqueViolation") == (name == "contractor_changes.py"), name  # the one that says so
+        assert text.count("except UniqueViolation") == (name == "contractors/changes.py"), name  # the one that says so
         assert text.count("with unused_license_number(") == statements, name
 
 
 # Route files whose deletions ask nothing, and why.
 UNASKED_DELETIONS = {
     "link_routes.py": "the link can be added again",
-    "fee_routes.py": "a ledger line is money, which asks in its own way",
+    "fees/routes.py": "a ledger line is money, which asks in its own way",
 }
 
 
 def test_every_deletion_asks_on_the_server():
     """The screens asked in ten wordings, and the assistant and other programs were never asked."""
-    for path in PERMITS.glob("*.py"):
+    for path in PERMITS.rglob("*.py"):
         for route in path.read_text(encoding="utf-8").split("@router.delete(")[1:]:
             body = route.split("\n@router.")[0]
-            assert re.search(r"\bask_\w+\(|_ask_\w+\(", body) or path.name in UNASKED_DELETIONS, f"{path.name}: {body[:80]}"
+            assert re.search(r"\bask_\w+\(|_ask_\w+\(", body) or str(path.relative_to(PERMITS)) in UNASKED_DELETIONS, f"{path.name}: {body[:80]}"
 
 
 def test_a_permit_screen_asks_only_about_what_it_alone_knows():
     """Unsaved rows, photos still on the phone and documents not attached yet. The server asks about everything else."""
     assert files_with(WEB, r"\bconfirmAction\(", "*.ts*") == {
-        "apply/useSaveApplication.ts", "catalog/CustomFieldsEditor.tsx", "catalog/WorkflowTemplateEditor.tsx",
+        "apply/useApplicationForm.ts", "catalog/CustomFieldsEditor.tsx", "catalog/WorkflowTemplateEditor.tsx",
         "inspector/FieldPhotos.tsx",
     }
 
@@ -150,9 +149,9 @@ def test_the_ledger_decides_whether_a_permit_is_paid_or_waived():
     """Setting the word alone left $100 due on a "waived" permit, which was then asked for by email."""
     writes = r"(?s)UPDATE permits SET (?:(?!WHERE).)*?payment_status = "
     # A cancelled purchase gives its whole price back.
-    assert files_with(APP, writes) == {f"modules/permits/{name}.py" for name in ("fees", "sold_permits")}
+    assert files_with(APP, writes) == {f"modules/permits/{name}.py" for name in ("fees/totals", "status/sold_permits")}
     by_hand = files_with(PERMITS, r"set_status_without_ledger\(")
-    assert by_hand == {"fees.py", "edits.py"}, "Only for a permit with no fee lines"
+    assert by_hand == {"fees/totals.py", "edits.py"}, "Only for a permit with no fee lines"
 
 
 def test_every_list_of_permit_statuses_names_real_ones():
@@ -166,7 +165,7 @@ def test_every_list_of_permit_statuses_names_real_ones():
         if name.endswith("PERMIT_STATUSES"):
             assert set(getattr(schema, name)) <= real, name
     lists = []
-    for path in PERMITS.glob("*.py"):
+    for path in PERMITS.rglob("*.py"):
         for node in ast.walk(ast.parse(path.read_text(encoding="utf-8"))):
             if isinstance(node, ast.Set | ast.Tuple | ast.List) and path.name != "schema.py":
                 words = {e.value for e in node.elts if isinstance(e, ast.Constant) and isinstance(e.value, str)}
@@ -176,25 +175,34 @@ def test_every_list_of_permit_statuses_names_real_ones():
 
 
 def test_a_renewal_bill_is_found_by_its_number_in_one_place():
-    assert files_with(APP, r"REN-LIC-") == {"modules/permits/renewal_bills.py"}
+    assert files_with(APP, r"REN-LIC-") == {"modules/permits/renewals/bills.py"}
 
 
 def test_how_renewal_bill_numbers_begin_is_known_in_one_place():
-    assert files_with(APP, r"REN-(CTR|COMP)-") <= {"modules/permits/renewal_bills.py"}
+    assert files_with(APP, r"REN-(CTR|COMP)-") <= {"modules/permits/renewals/bills.py"}
 
 
 def test_starting_a_review_has_one_owner():
     """In Progress on a step left the permit Submitted, while Request Review moved it."""
-    assert files_with(PERMITS, r"""== ["']submitted["']""") <= {"status_changes.py"}, "Use status_changes.review_started"
+    assert files_with(PERMITS, r"""== ["']submitted["']""") <= {"status/changes.py"}, "Use status.changes.review_started"
 
 
 def test_when_an_application_was_sent_in_has_one_owner():
     """The page and the PDF showed when the draft was begun."""
-    assert files_with(APP, r"action = 'Submitted'") == {"modules/permits/loading.py"}, "Use loading.SUBMITTED_AT"
+    assert files_with(APP, r"action = 'Submitted'") == {"modules/permits/access.py"}, "Use access.SUBMITTED_AT"
     assert files_with(PERMITS, r"""["']Submitted( At)?["'],.*created_at""") == set()
 
 
 def test_the_deadline_to_decide_is_worked_out_in_one_place():
-    owner = {"decision_deadline.py"}
+    owner = {"catalog/decision_deadline.py"}
     assert files_with(PERMITS, r"timedelta\(days=days\)|def compute_statutory_clock") == owner
-    assert files_with(PERMITS, r"compute_statutory_clock\(") <= owner | {"loading.py", "operational_report.py"}
+    assert files_with(PERMITS, r"compute_statutory_clock\(") <= owner | {"loading.py", "reports/operational.py"}
+
+
+def test_every_stored_status_says_what_it_may_become():
+    from app.modules.permits.schema import PERMIT_STATUSES, STORED_PERMIT_STATUSES
+    from app.modules.permits.status.allowed import MAY_BECOME
+
+    assert set(MAY_BECOME) == set(STORED_PERMIT_STATUSES)
+    reachable = set().union(*MAY_BECOME.values())
+    assert reachable == {*PERMIT_STATUSES, "revoked"}

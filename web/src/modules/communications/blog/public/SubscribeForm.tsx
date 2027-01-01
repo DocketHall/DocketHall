@@ -15,22 +15,32 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import RequiredMark from '../../../../core/RequiredMark.jsx';
 import BusyButton from '../../../../core/BusyButton.jsx';
-import FormError from '../../../../core/FormError.jsx';
+import Form from '../../../../core/Form.jsx';
+import { useAppForm } from '../../../../core/form.js';
+import { publicFetch } from '../../../../core/publicFetch.js';
 import SentConfirmation from '../../../../core/SentConfirmation.jsx';
-import type { useSubscribe } from './useSubscribe.js';
 import { EMAIL_LENGTH } from '../../../../core/contactLimits.js';
+import type { SubscribeOut } from '../../../../core/apiTypes/index.js';
 
-type SubscribeFormProps = Omit<ReturnType<typeof useSubscribe>, 'subOpen' | 'setSubOpen'>;
-
-export default function SubscribeForm({ handleSubscribe, subEmail, setSubEmail, subBusy, subMsg }: SubscribeFormProps) {
+export default function SubscribeForm() {
+  const [confirmation, setConfirmation] = useState('');
+  const form = useAppForm({
+    values: { email: '' },
+    blankAfter: true,
+    send: async ({ email }) => {
+      setConfirmation('');
+      const answer = await publicFetch<SubscribeOut>('/api/subscriptions/subscribe', { body: { email: email.trim(), topics: ['blog'] } });
+      const message = answer.message || 'Subscribed to blog email alerts.';
+      if (answer.email_sent === false) throw new Error(message);
+      return message;
+    },
+    done: setConfirmation,
+  });
   return (
-    <form
-      onSubmit={handleSubscribe}
-      className="surface box-pad gap-below"
-    >
+    <Form of={form} className="surface box-pad gap-below">
       <div className="row inline-row">
         <label className="labelled-field">
           <span>Enter your email for new blog post alerts<RequiredMark /></span>
@@ -39,17 +49,15 @@ export default function SubscribeForm({ handleSubscribe, subEmail, setSubEmail, 
             maxLength={EMAIL_LENGTH}
             autoComplete="email"
             required
-            value={subEmail}
-            onChange={(e) => setSubEmail(e.target.value)}
             className="field-lg"
+            {...form.register('email')}
           />
         </label>
-        <BusyButton type="submit" className="btn sm primary" busy={subBusy}>
-          {subBusy ? 'Subscribing…' : 'Subscribe'}
+        <BusyButton type="submit" className="btn sm primary" busy={form.busy}>
+          {form.busy ? 'Subscribing…' : 'Subscribe'}
         </BusyButton>
       </div>
-      <FormError error={subMsg.isError ? subMsg.text : null} />
-      {subMsg.text && !subMsg.isError && <SentConfirmation heading={subMsg.text} />}
-    </form>
+      {confirmation && <SentConfirmation heading={confirmation} />}
+    </Form>
   );
 }

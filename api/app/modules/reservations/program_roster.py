@@ -19,15 +19,17 @@ from __future__ import annotations
 
 import re
 
-from fastapi import HTTPException, Response
-from ...civic_time import city_timezone
-from ...csv_utils import Downloaded, csv_download, csv_moment
-from ...told import was_told, who_is_told
-from ...ask_first import ask_first
+from fastapi import Response
+from ...audit import record_audit
+from ...refusals import Conflict, NotFound
+from ...values.civic_time import city_timezone
+from ...answers.csv_utils import Downloaded, csv_download, csv_moment
+from ...messages.told import was_told, who_is_told
+from ...saving.ask_first import ask_first
 from ...db import pool
-from ...notification_items import ActionItem, Bell
-from ...payment_receipts import ask_to_settle, email_payment_receipt
-from ...rows import Conn, Row
+from ...registry.notification_items import ActionItem, Bell
+from ...payments.payment_receipts import ask_to_settle, email_payment_receipt
+from ...db.rows import Conn, Row
 from . import program_queries as queries
 from .booking_fees import place_fee
 from .links import roster_link
@@ -35,7 +37,7 @@ from .program_mail import Promotion, email_new_status, email_promotions
 from .program_models import RegistrationPatch
 from .program_places import is_current, promote_waitlist, sweep_expired_holds
 from .program_registration import registration_dict
-from ...words import in_sentence, words_for, counted
+from ...text.words import in_sentence, words_for, counted
 
 _CSV_COLUMNS = {
     "registration_number": "Registration #", "participant_name": "Participant", "participant_age": "Age",
@@ -49,7 +51,7 @@ def list_registrations(program_id: int, limit: int, offset: int) -> list[dict]:
     sweep_expired_holds()
     with pool.connection() as conn:
         if queries.program_title(conn, program_id) is None:
-            raise HTTPException(status_code=404, detail="Program not found")
+            raise NotFound("Program not found")
         return [registration_dict(r, program=r) for r in queries.registrations_of_program(conn, program_id, limit, offset)]
 
 
@@ -65,7 +67,7 @@ def roster_csv(program_id: int, username: str) -> Response:
     with pool.connection() as conn:
         title = queries.program_title(conn, program_id)
         if title is None:
-            raise HTTPException(status_code=404, detail="Program not found")
+            raise NotFound("Program not found")
         rows = queries.roster(conn, program_id)
     zone = city_timezone()
     lines: list[list] = [[*_CSV_COLUMNS.values(), "Registered At"]]
@@ -83,13 +85,13 @@ def _lock_registration(conn: Conn, registration_id: int) -> tuple[Row, Row]:
     program = queries.lock_program(conn, program_id) if program_id is not None else None
     registration = queries.lock_registration(conn, registration_id) if program else None
     if program is None or registration is None:
-        raise HTTPException(status_code=404, detail="Registration not found")
+        raise NotFound("Registration not found")
     return program, registration
 
 
 def _require_open_place(conn: Conn, program: Row) -> None:
     if program["capacity"] and queries.count_registrations(conn, program["id"], "confirmed") >= program["capacity"]:
-        raise HTTPException(status_code=409, detail="Program is already at capacity")
+        raise Conflict("Program is already at capacity")
 
 
 _LOSES = {
@@ -114,7 +116,7 @@ def _ask_to_take_away(conn: Conn, registration: Row, program: Row, status: str) 
     )
 
 
-def update_registration(registration_id: int, body: RegistrationPatch) -> dict:
+def update_registration(registration_id: int, body: RegistrationPatch, actor: str) -> dict:
     """Save the changes. When a place opens, the first on the waitlist gets it and their number is added to the answer."""
     changes = body.model_dump(exclude_none=True)
     if body.staff_notes is not None:
@@ -147,6 +149,7 @@ def update_registration(registration_id: int, body: RegistrationPatch) -> dict:
         email_promotions(conn, promoted, program)
         if moves:
             told = was_told(row["contact_email"], email_new_status(conn, row, program))
+        record_audit(actor, "calendar.registration_update", "program_registrations", registration_id, f"Updated registration #{registration_id}", conn=conn)
     result = {**registration_dict(row), "told": told}
     if promoted:
         result["promoted_registration_number"] = promoted[0].number

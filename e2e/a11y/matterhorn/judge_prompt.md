@@ -1,6 +1,6 @@
 # Instructions to the AI judge of DocketHall's PDFs for the Matterhorn Protocol
 
-`scripts/matterhorn.py bundle` copies everything below the line into each batch folder as `instructions.md`.
+`e2e/a11y/tools/matterhorn.py bundle` copies everything below the line into each batch folder as `instructions.md`.
 For each folder, start a fresh agent (model: Claude Opus) with only these words, and nothing else about the files:
 
 > Read instructions.md in <the batch folder> and do what it says. Read and write only inside that folder.

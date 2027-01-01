@@ -35,7 +35,7 @@ def deliver_after_requests(monkeypatch) -> None:
 
 
 def deliver() -> int:
-    from app import outbox
+    from app.messages import outbox
     from app.tenancy import tenant_context
 
     with tenant_context("default", "public"):
@@ -44,7 +44,7 @@ def deliver() -> int:
 
 def waiting_mail() -> list[tuple[str, str, str]]:
     """The (address, subject, body) of every email that waits to be sent, oldest first."""
-    from app.crypto import decrypt_secret
+    from app.credentials.crypto import decrypt_secret
 
     from app.db import pool
 
@@ -59,7 +59,7 @@ def make_due() -> None:
 
 
 def mail_settings(sender: str = "city@example.com") -> None:
-    from app.crypto import encrypt_secret
+    from app.credentials.crypto import encrypt_secret
 
     sql("INSERT INTO core_integrations (provider, enabled, api_key, project_id) VALUES ('gmail_smtp', TRUE, %s, %s) "
         "ON CONFLICT (provider) DO UPDATE SET enabled = TRUE, api_key = EXCLUDED.api_key, project_id = EXCLUDED.project_id",

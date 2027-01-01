@@ -18,6 +18,7 @@
 /** Data and shapes that the public pages share. */
 
 import type { BrandingPayload, MePayload } from '../core/types.js';
+import type { ModulePageOut } from '../core/apiTypes/index.js';
 
 /** `/api/branding`, as the public pages read it: what was kept from an earlier visit until the answer arrives. */
 export type PublicBranding = BrandingPayload;
@@ -29,13 +30,7 @@ export type PublicUser = MePayload;
 export type PublicFeatures = Record<string, Record<string, boolean>>;
 
 /** A page that a module supplies, from `/api/modules/public`. */
-export interface ModulePageInfo {
-  id: string;
-  label: string;
-  description: string;
-  action_label: string;
-  category: string;
-}
+export type ModulePageInfo = ModulePageOut;
 
 /** A card on the home page. */
 export interface ServiceCard {

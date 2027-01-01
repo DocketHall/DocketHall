@@ -25,7 +25,7 @@ def renewal_bill(admin, contractor, year=2099, **over):
 
 
 def state(bill):
-    return tuple(sql("SELECT payment_status, amount_paid_cents, statement_meta ? 'waived_on_revocation' "
+    return tuple(sql("SELECT payment_status, amount_paid_cents, waived_on_revocation "
                      "FROM municipal_bills WHERE id = %s", bill["id"]))
 
 

@@ -50,7 +50,7 @@ class ComplianceProgramsTests(unittest.TestCase):
     def test_record_compliance_inspection_rejects_an_unknown_result(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app.modules.permits import compliance
+        from app.modules.permits.compliance import programs as compliance
 
         with patch.object(compliance, "pool") as fake_pool:
             res, action = act(

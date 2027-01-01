@@ -23,10 +23,20 @@ import AuditResults from './AuditResults.jsx';
 import AuditSummary from './AuditSummary.jsx';
 import BulkTriage from './BulkTriage.jsx';
 import RepairResult from './RepairResult.jsx';
-import type { AuditView } from './useAuditActions.js';
+import type { RowActions } from './AuditRow.jsx';
+import type { Audit } from './useAudit.js';
+import type { BulkSorting } from './useBulkTriage.js';
+import type { Repairs } from './useRepair.js';
 
-export default function AuditTab(props: AuditView) {
-  const { loadAudit, loadingAudit, waitingForScan, auditErr, auditSummary, auditItems } = props;
+interface AuditTabProps extends RowActions {
+  audit: Audit;
+  bulk: BulkSorting;
+  repairs: Repairs;
+  onRescan: () => void;
+}
+
+export default function AuditTab({ audit, bulk, repairs, onRescan, ...rowActions }: AuditTabProps) {
+  const { items, summary, loading, waitingForScan, error } = audit;
   return (
     <div className="card">
       <div className="between gap-below">
@@ -39,39 +49,41 @@ export default function AuditTab(props: AuditView) {
             Not listed: packets, minutes and code book PDFs that DocketHall makes itself, and notice files linked from other websites.
           </p>
         </div>
-        <BusyButton className="btn sm" onClick={() => loadAudit()} busy={loadingAudit}>
-          {loadingAudit ? 'Scanning…' : 'Rescan PDFs'}
+        <BusyButton className="btn sm" onClick={onRescan} busy={loading}>
+          {loading ? 'Scanning…' : 'Rescan PDFs'}
         </BusyButton>
       </div>
 
-      <RepairResult {...props} />
+      <RepairResult repairResult={repairs.result} setRepairResult={repairs.setResult} />
 
-      {auditSummary && <AuditSummary auditSummary={auditSummary} />}
+      {summary && <AuditSummary auditSummary={summary} />}
 
-      <AuditFilters {...props} />
+      <AuditFilters filters={audit.filters} setFilter={audit.setFilter} />
 
       {waitingForScan && (
         <p role="status" className="muted">
           Another scan is running, perhaps from a page that you closed. This one starts by itself when there is room.
         </p>
       )}
-      {auditErr && <LoadError what="Stored files" message={auditErr} busy={loadingAudit} onRetry={() => loadAudit()} />}
+      {error && <LoadError what="Stored files" message={error} busy={loading} onRetry={onRescan} />}
 
-      {!loadingAudit && !!auditSummary?.total_available && auditSummary.total_available > 0 && (
+      {!loading && !!summary?.total_available && summary.total_available > 0 && (
         <div className="between gap-below small-text" role="status">
           <span>
-            Checked {auditSummary.scanned} of {auditSummary.total_available} stored PDFs. {auditItems.length} match the filters.
+            Checked {summary.scanned} of {summary.total_available} stored PDFs. {items.length} match the filters.
           </span>
-          {auditSummary.has_more && (
-            <button type="button" className="btn sm" onClick={() => loadAudit(auditSummary.next_offset)}>
+          {summary.has_more && (
+            <button type="button" className="btn sm" onClick={audit.checkMore}>
               Check More PDFs
             </button>
           )}
         </div>
       )}
 
-      <BulkTriage {...props} />
-      <AuditResults {...props} />
+      <BulkTriage selected={bulk.selected} busy={bulk.busy} result={bulk.result} sort={bulk.sort} />
+      {items.length > 0
+        ? <AuditResults items={items} bulk={bulk} repairs={repairs} {...rowActions} />
+        : !loading && !error && <p className="muted flush">{summary?.has_more ? 'No match in the PDFs checked so far.' : 'No stored PDFs match the current filter.'}</p>}
     </div>
   );
 }

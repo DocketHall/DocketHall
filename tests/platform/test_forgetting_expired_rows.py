@@ -34,7 +34,7 @@ def names(query) -> set[str]:
 
 def start_again():
     """What every start of the server does to a city that is already set up."""
-    from app.startup import bootstrap_tenant_schema
+    from app.setup.startup import bootstrap_tenant_schema
 
     bootstrap_tenant_schema("default", "public")
 
@@ -48,29 +48,29 @@ def test_a_start_ends_only_the_sessions_that_expired():
 
 
 def test_a_signed_out_support_session_is_remembered_until_it_expires():
-    from app.auth.platform_support import ensure_shared_schema
+    from app.auth.platform_support import forget_expired_tokens
 
     for name, ends in (("over", "-1 minute"), ("still valid", "1 minute")):
         sql("INSERT INTO public.revoked_platform_tokens VALUES (%s, now() + %s::interval)", name, ends)
-    ensure_shared_schema()
+    forget_expired_tokens()
     assert names("SELECT array_agg(token_hash) FROM public.revoked_platform_tokens") == {"still valid"}
 
 
 def test_a_used_assistant_confirmation_is_remembered_until_it_expires():
     from app.ai_assistant.queries import use_confirmations
-    from fastapi import HTTPException
+    from app.refusals import Refusal
 
     soon = int(time.time()) + 60
     sql("INSERT INTO ai_consumed_confirm_tokens (jti, expires_at) VALUES ('over', now() - interval '1 minute')")
     use_confirmations([(soon, "first")])
     use_confirmations([(soon, "second")])
     assert names("SELECT array_agg(jti) FROM ai_consumed_confirm_tokens") == {"first", "second"}
-    with pytest.raises(HTTPException):
+    with pytest.raises(Refusal):
         use_confirmations([(soon, "first")])
 
 
 def test_only_failed_messages_older_than_a_month_are_dropped(monkeypatch):
-    from app import outbox
+    from app.messages import outbox
 
     monkeypatch.setattr(outbox, "_send_next", lambda: False)
 
@@ -110,3 +110,12 @@ def test_a_sign_in_that_never_came_back_is_forgotten():
     with pool.connection() as conn:
         save_oidc_state(conn, "new", "n", "v", "", 600)
     assert {s.split()[0] for s in names("SELECT array_agg(state) FROM oidc_states")} == {"590", "new"}
+
+
+def test_the_daily_work_forgets_expired_support_sessions_once_for_all_cities(monkeypatch):
+    from app import background
+
+    monkeypatch.setattr(background, "_in_each_city", lambda *_: None)
+    sql("INSERT INTO public.revoked_platform_tokens VALUES ('over', now() - interval '1 minute')")
+    background.run_daily_jobs_for_all_tenants()
+    assert sql("SELECT count(*) FROM public.revoked_platform_tokens WHERE token_hash = 'over'") == (0,)

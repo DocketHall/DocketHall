@@ -18,12 +18,13 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from ..dates import parse_date
-from ..bounded_types import Email, ListedPhone
-from ..rows import Conn
+from ..refusals import Refusal
+from ..values.dates import parse_date
+from ..values.bounded_types import Email, ListedPhone
+from ..db.rows import Conn
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_permission
@@ -31,8 +32,9 @@ from ..db import pool
 from ..pdf.access import require_pdf_tools
 from .companions import VALID_POLICIES, get_pdf_settings_row
 from .status import _CONTACT_KEYS, get_accessibility_contact, setup_warnings
-from ..words import counted
-from ..writes import NOW, upsert_row
+from ..text.words import counted
+from ..saving.writes import NOW, upsert_row
+from .answers import PdfPolicyOut
 
 router = APIRouter(prefix="/api/pdf", tags=["pdf"])
 
@@ -53,7 +55,7 @@ def _settings_view(conn: Conn) -> dict[str, Any]:
     return {**get_pdf_settings_row(conn), **get_accessibility_contact(conn), "warnings": setup_warnings(conn)}
 
 
-@router.get("/settings")
+@router.get("/settings", response_model=PdfPolicyOut, response_model_exclude_unset=True)
 def get_pdf_accessibility_settings(
     _: dict = Depends(require_pdf_tools),
 ):
@@ -61,7 +63,7 @@ def get_pdf_accessibility_settings(
         return _settings_view(conn)
 
 
-@router.put("/settings")
+@router.put("/settings", response_model=PdfPolicyOut, response_model_exclude_unset=True)
 def update_pdf_accessibility_settings(
     body: PdfAccessibilitySettingsIn,
     user: dict = Depends(require_permission("settings.manage")),
@@ -69,7 +71,7 @@ def update_pdf_accessibility_settings(
     require_not_demo_mode("Updating PDF accessibility settings")
     policy = (body.publish_policy or "strict").strip().lower()
     if policy not in VALID_POLICIES:
-        raise HTTPException(status_code=400, detail="publish_policy must be 'advisory' or 'strict'")
+        raise Refusal("publish_policy must be 'advisory' or 'strict'")
     sla_days = max(1, min(30, int(body.remediation_sla_days)))
     changes: dict[str, Any] = {
         key: value.strip() for key in _CONTACT_KEYS if (value := getattr(body, key)) is not None
@@ -81,11 +83,12 @@ def update_pdf_accessibility_settings(
             "id": 1, "publish_policy": policy, "remediation_sla_days": sla_days, **changes, "updated_by": user["username"], "updated_at": NOW,
         }, logged=("settings", "pdf_accessibility"), shown=lambda _: _settings_view(conn))
         out = _settings_view(conn)
-    record_audit(
-        user["username"],
-        "pdf.settings_update",
-        "settings",
-        "pdf_accessibility",
-        f"Set PDF publish policy to {policy}, SLA {counted(sla_days, 'day')}",
-    )
+        record_audit(
+            user["username"],
+            "pdf.settings_update",
+            "settings",
+            "pdf_accessibility",
+            f"Set PDF publish policy to {policy}, SLA {counted(sla_days, 'day')}",
+            conn=conn,
+        )
     return out

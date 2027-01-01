@@ -17,10 +17,11 @@
 """Who is told they may manage the server, what the support account looks like, and which record a change is filed under."""
 
 import pytest
-from fastapi import HTTPException
 
 from tests.support.accounts import make_user, request_to, sign_in
 from tests.support.payments import ok
+
+from app.refusals import Refusal
 
 
 def test_only_an_administrator_is_told_they_may_manage_the_server(api_client, monkeypatch):
@@ -33,7 +34,6 @@ def test_only_an_administrator_is_told_they_may_manage_the_server(api_client, mo
     (False, False, "default", False, None),
     (False, False, "elmwood", False, None),
     (False, True, "default", False, None),
-    (False, True, None, False, None),
     (False, True, "elmwood", False, "platform administrator"),
     (False, True, "elmwood", True, None),
     (True, False, "default", False, "hosting provider"),
@@ -52,7 +52,7 @@ def test_server_settings_belong_to_whoever_runs_the_server(monkeypatch, managed,
     if refusal is None:
         assert sessions.require_infra_admin(request_to()) is user
     else:
-        with pytest.raises(HTTPException) as refused:
+        with pytest.raises(Refusal) as refused:
             sessions.require_infra_admin(request_to())
         assert refused.value.status_code == 403 and refusal in refused.value.detail
 

@@ -15,68 +15,33 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useState } from 'react';
+import React, { useState } from 'react';
 import Field from './Field.jsx';
-import type { FormEvent } from 'react';
 import { api, formatDate } from './api.js';
 import DataTable from './DataTable.jsx';
 import { paidItemLabel } from './billPayments.js';
 import { useToast } from './toast.jsx';
 import BusyButton from './BusyButton.jsx';
-import FormError from './FormError.jsx';
-import { useLoad } from './useLoad.js';
+import Form from './Form.jsx';
+import { useAppForm } from './form.js';
+import { listOf, refresh } from './loaded.js';
+import { useApi } from './useApi.js';
 import LoadError from './LoadError.jsx';
+import type { OkOut, PaymentReversalOut } from './apiTypes/index.js';
 
-interface Reversal {
-  id: number;
-  created_at: string;
-  kind: 'dispute' | 'refund' | 'refund_failed';
-  amount: string;
-  currency: string;
-  reason: string;
-  stripe_id: string;
-  item_type: string;
-  item_id: number;
-  bill_type: string;
-  reference_number: string;
-}
+type Reversal = PaymentReversalOut;
 
 const KIND_LABELS: Record<string, string> = { dispute: 'Disputed', refund: 'Refunded in Stripe', refund_failed: 'Refund failed' };
 
 /** Online payments that were disputed or refunded in Stripe, and refunds that failed, until staff have dealt with each. */
 export default function PaymentReversalsCard() {
-  const showToast = useToast();
-  const [reversals, setReversals] = useState<Reversal[]>([]);
+  const { data, error: loadError, reload } = useApi<PaymentReversalOut[]>('/api/payments/reversals', { fallback: 'Could not check for disputed and refunded payments.' });
+  const reversals = listOf(data);
   const [handling, setHandling] = useState<Reversal | null>(null);
-  const [note, setNote] = useState('');
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<unknown>('');
-
-  const fetchReversals = useCallback(async () => {
-    const data = await api('/api/payments/reversals');
-    setReversals(Array.isArray(data) ? data : []);
-  }, []);
-  const { loadError, reload: load } = useLoad(fetchReversals, 'Could not check for disputed and refunded payments.');
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    setError('');
-    try {
-      await api(`/api/payments/reversals/${handling?.id}/resolve`, { method: 'POST', body: JSON.stringify({ note: note.trim() }) });
-      showToast('Marked as handled', 'ok');
-      setHandling(null);
-      await load();
-    } catch (err) {
-      setError(err);
-    } finally {
-      setSaving(false);
-    }
-  };
 
   if (loadError) {
     return (
-      <LoadError message={loadError} onRetry={load} />
+      <LoadError message={loadError} onRetry={reload} />
     );
   }
   if (!reversals.length) return null;
@@ -116,7 +81,7 @@ export default function PaymentReversalsCard() {
                     type="button"
                     className="btn sm"
                     aria-label={`Mark ${r.amount} for ${paidItemLabel(r)} as handled`}
-                    onClick={() => { setHandling(r); setNote(''); setError(''); }}
+                    onClick={() => setHandling(r)}
                   >
                     Mark Handled
                   </button>
@@ -126,19 +91,32 @@ export default function PaymentReversalsCard() {
           </tbody>
         </DataTable>
       </div>
-      {handling && (
-        <form onSubmit={submit} className="stack gap-above column-narrow">
-          <h3 className="flush">{paidItemLabel(handling)}: {handling.amount}</h3>
-          <FormError error={error} fields={{ note: 'reversal-note' }} />
-          <Field label="What was done?" required>
-            <input id="reversal-note" maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
-          </Field>
-          <div className="actions">
-            <BusyButton type="submit" className="btn primary" busy={saving}>{saving ? 'Saving…' : 'Save'}</BusyButton>
-            <BusyButton type="button" className="btn" busy={saving} onClick={() => setHandling(null)}>Cancel</BusyButton>
-          </div>
-        </form>
-      )}
+      {handling && <HandledForm key={handling.id} reversal={handling} onClose={() => setHandling(null)} />}
     </div>
+  );
+}
+
+function HandledForm({ reversal, onClose }: { reversal: Reversal; onClose: () => void }) {
+  const showToast = useToast();
+  const form = useAppForm({
+    values: { note: '' },
+    send: ({ note }) => api<OkOut>(`/api/payments/reversals/${reversal.id}/resolve`, { method: 'POST', body: JSON.stringify({ note: note.trim() }) }),
+    done: async () => {
+      showToast('Marked as handled', 'ok');
+      onClose();
+      await refresh('/api/payments');
+    },
+  });
+  return (
+    <Form of={form} className="stack gap-above column-narrow">
+      <h3 className="flush">{paidItemLabel(reversal)}: {reversal.amount}</h3>
+      <Field label="What was done?" required>
+        <input id="reversal-note" maxLength={500} {...form.register('note')} />
+      </Field>
+      <div className="actions">
+        <BusyButton type="submit" className="btn primary" busy={form.busy}>{form.busy ? 'Saving…' : 'Save'}</BusyButton>
+        <BusyButton type="button" className="btn" busy={form.busy} onClick={onClose}>Cancel</BusyButton>
+      </div>
+    </Form>
   );
 }

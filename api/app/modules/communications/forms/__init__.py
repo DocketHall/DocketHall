@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Forms and opinion polls that a city makes for its residents."""
-from ....email_addresses import normalize_forward_emails, parse_and_validate_forward_emails
+from ....values.email_addresses import normalize_forward_emails, parse_and_validate_forward_emails
 from .forwarding import send_waiting_answers
 from .models import FormIn, FormPatch, FormSubmitIn
 from .routes import router

@@ -18,20 +18,12 @@
 /** What GET /api/my-account/summary sends (api/app/my_account.py). */
 
 import type { AccountUser, ModuleList } from '../componentTypes.js';
-import type { BillPayload } from '../types.js';
+import type { AddressCheckOut, MyAccountBillOut } from '../apiTypes/index.js';
 
-export interface AddressChecks {
-  enabled: boolean;
-  connections: string[];
-  must_live_there: boolean;
-}
+export type AddressChecks = AddressCheckOut;
 
 /** A bill on My Account (api/app/payments/my_bills.py): the billed person's own view, with what is still owed. */
-export interface AccountBill extends Pick<BillPayload,
-  'id' | 'reference_number' | 'bill_type' | 'account_number' | 'service_address' | 'amount_due'
-  | 'due_date' | 'payment_status' | 'created_at' | 'amount_paid' | 'balance_due'> {
-  description: string;
-}
+export type AccountBill = MyAccountBillOut;
 
 /** `/api/my-account/summary`. Each module adds lists of its own, under names core does not know. */
 export interface AccountData {

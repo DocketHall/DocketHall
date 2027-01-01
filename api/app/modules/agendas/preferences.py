@@ -18,17 +18,19 @@
 
 from collections.abc import Iterator
 from contextlib import contextmanager
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
 
-from ...ask_first import ask_first, ask_to_delete
+from ...refusals import Conflict, NotFound, Refusal
+from ...saving.ask_first import ask_first, ask_to_delete
 from ...audit import record_audit
-from ...offers import MeetingDefaults
+from ...registry.offers import MeetingDefaults
 from ...site_settings.queries import save_preference_columns
 from ...auth.config import require_not_demo_mode
 
 from ...db import pool
+from . import template_queries
 from .helpers import load_preferences, get_staff_user
 from .queries import save_agenda_settings
 from .services import require_clock_time
@@ -37,13 +39,15 @@ from .models import (
     DocTemplateIn,
     DocTemplatePatch,
 )
-from ...rows import Conn, returned_row
-from ...two_editors import ask_before_overwriting
-from ...words import counted
+from ...db.rows import Conn
+from ...saving.two_editors import ask_before_overwriting
+from ...text.words import counted
+from ...answers import DeletedOut
+from .staff_answers import AgendaPreferencesOut, AgendaTemplateOut, DocTemplateOut
 
 router = APIRouter()
 
-@router.get("/preferences")
+@router.get("/preferences", response_model=AgendaPreferencesOut, response_model_exclude_unset=True)
 def get_preferences(_: dict = Depends(get_staff_user)):
     with pool.connection() as conn:
         return load_preferences(conn)
@@ -60,7 +64,7 @@ def _first_of_each(names: list[str]) -> list[str]:
 def _clean_names(field: str, value: list[str]) -> list[str]:
     names = _first_of_each([v.strip() for v in value if v.strip()])
     if field == "bodies" and not names:
-        raise HTTPException(status_code=400, detail="At least one governing body is required")
+        raise Refusal("At least one governing body is required")
     return names
 
 
@@ -79,25 +83,21 @@ def _clean_categories(value: list) -> list[dict]:
         {"name": name, "warn_on_leave": warns[name]} for name in _first_of_each([c.name.strip() for c in value if c.name.strip()])
     ]
     if not clean_categories:
-        raise HTTPException(status_code=400, detail="At least one agenda category is required")
+        raise Refusal("At least one agenda category is required")
     return clean_categories
 
 
 def _require_categories_in_use(conn: Conn, kept: set[str]) -> None:
     """Refuse to remove a category that agendas are still in."""
-    in_use = conn.execute(
-        "SELECT status, COUNT(*) AS agendas FROM agendas WHERE status <> '' GROUP BY status"
-    ).fetchall()
-    for r in in_use:
+    for r in template_queries.categories_in_use(conn):
         cat_name, count = r["status"], r["agendas"]
         if cat_name not in kept:
-            raise HTTPException(
-                status_code=400,
-                detail=f'Cannot remove category "{cat_name}" while {counted(count, "agenda is", "agendas are")} assigned to it',
+            raise Refusal(
+                f'Cannot remove category "{cat_name}" while {counted(count, "agenda is", "agendas are")} assigned to it',
             )
 
 
-@router.put("/preferences")
+@router.put("/preferences", response_model=AgendaPreferencesOut, response_model_exclude_unset=True)
 def update_preferences(body: AgendaPreferencesIn, user: dict = Depends(get_staff_user)):
     """Change only the agenda settings that were sent."""
     require_not_demo_mode("Updating agenda preferences")
@@ -144,13 +144,10 @@ def _save_meeting_defaults(values: dict[str, str], user: dict) -> None:
 MEETING_DEFAULTS = MeetingDefaults(save=_save_meeting_defaults)
 
 
-@router.get("/templates")
+@router.get("/templates", response_model=list[AgendaTemplateOut], response_model_exclude_unset=True)
 def list_templates(_: dict = Depends(get_staff_user)):
     with pool.connection() as conn:
-        rows = conn.execute(
-            "SELECT id, name, body, meeting_time, items, created_at, updated_at "
-            "FROM agenda_templates ORDER BY name, id"
-        ).fetchall()
+        rows = template_queries.meeting_templates(conn)
     return [
         {
             "id": r["id"],
@@ -166,15 +163,13 @@ def list_templates(_: dict = Depends(get_staff_user)):
     ]
 
 
-@router.delete("/templates/{template_id}")
+@router.delete("/templates/{template_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_template(template_id: int, user: dict = Depends(get_staff_user)):
     require_not_demo_mode("Deleting agenda templates")
     with pool.connection() as conn:
-        row = conn.execute(
-            "DELETE FROM agenda_templates WHERE id = %s RETURNING id, name", (template_id,)
-        ).fetchone()
+        row = template_queries.delete_meeting_template(conn, template_id)
         if not row:
-            raise HTTPException(status_code=404, detail="Template not found")
+            raise NotFound("Template not found")
         ask_to_delete(f"the meeting template “{row['name']}”", because=["Meetings made from it stay as they are."])
         record_audit(
             user["username"],
@@ -187,13 +182,10 @@ def delete_template(template_id: int, user: dict = Depends(get_staff_user)):
     return {"deleted": True, "id": template_id}
 
 
-@router.get("/doc-templates")
+@router.get("/doc-templates", response_model=list[DocTemplateOut], response_model_exclude_unset=True)
 def list_doc_templates(_: dict = Depends(get_staff_user)):
     with pool.connection() as conn:
-        rows = conn.execute(
-            "SELECT id, name, doc_kind, description, body_template, is_system, created_at, updated_at "
-            "FROM document_templates ORDER BY is_system DESC, doc_kind, name, id"
-        ).fetchall()
+        rows = template_queries.document_templates_with_text(conn)
     return [
         {
             "id": r["id"],
@@ -214,20 +206,17 @@ def _refuse_taken_name(name: str) -> Iterator[None]:
     try:
         yield
     except UniqueViolation:
-        raise HTTPException(status_code=409, detail=f"A document template named '{name}' already exists. Use another name.") from None
+        raise Conflict(f"A document template named '{name}' already exists. Use another name.") from None
 
 
-@router.post("/doc-templates", status_code=201)
+@router.post("/doc-templates", status_code=201, response_model=DocTemplateOut, response_model_exclude_unset=True)
 def create_doc_template(body: DocTemplateIn, _: dict = Depends(get_staff_user)):
     name = body.name
     tpl = body.body_template
     with _refuse_taken_name(name), pool.connection() as conn:
-        row = returned_row(conn.execute(
-            "INSERT INTO document_templates (name, doc_kind, description, body_template, is_system) "
-            "VALUES (%s, %s, %s, %s, FALSE) "
-            "RETURNING id, name, doc_kind, description, body_template, is_system, created_at, updated_at",
-            (name, body.doc_kind, body.description.strip(), tpl),
-        ))
+        row = template_queries.insert_document_template(
+            conn, name=name, doc_kind=body.doc_kind, description=body.description.strip(), body_template=tpl
+        )
     return {
         "id": row["id"],
         "name": row["name"],
@@ -240,15 +229,12 @@ def create_doc_template(body: DocTemplateIn, _: dict = Depends(get_staff_user)):
     }
 
 
-@router.patch("/doc-templates/{tpl_id}")
+@router.patch("/doc-templates/{tpl_id}", response_model=DocTemplateOut, response_model_exclude_unset=True)
 def update_doc_template(tpl_id: int, body: DocTemplatePatch, _: dict = Depends(get_staff_user)):
     with pool.connection() as conn:
-        cur = conn.execute(
-            "SELECT name, doc_kind, description, body_template FROM document_templates WHERE id = %s",
-            (tpl_id,),
-        ).fetchone()
+        cur = template_queries.document_template_to_edit(conn, tpl_id)
         if not cur:
-            raise HTTPException(status_code=404, detail="Document template not found")
+            raise NotFound("Document template not found")
         ask_before_overwriting(conn, "document_templates", body.model_dump(exclude_none=True), {"id": tpl_id})
         new_name = body.name if body.name is not None else cur["name"]
         new_kind = body.doc_kind if body.doc_kind is not None else cur["doc_kind"]
@@ -260,14 +246,11 @@ def update_doc_template(tpl_id: int, body: DocTemplatePatch, _: dict = Depends(g
                 because="Everyone who starts a document from it gets the new text. The old text is not kept.",
             )
         with _refuse_taken_name(new_name):
-            row = conn.execute(
-                "UPDATE document_templates SET name = %s, doc_kind = %s, description = %s, body_template = %s, updated_at = now() "
-                "WHERE id = %s "
-                "RETURNING id, name, doc_kind, description, body_template, is_system, created_at, updated_at",
-                (new_name, new_kind, new_desc, new_body, tpl_id),
-            ).fetchone()
+            row = template_queries.update_document_template(
+                conn, tpl_id, name=new_name, doc_kind=new_kind, description=new_desc, body_template=new_body
+            )
         if not row:
-            raise HTTPException(status_code=404, detail="Document template not found")
+            raise NotFound("Document template not found")
     return {
         "id": row["id"],
         "name": row["name"],
@@ -280,16 +263,13 @@ def update_doc_template(tpl_id: int, body: DocTemplatePatch, _: dict = Depends(g
     }
 
 
-@router.delete("/doc-templates/{tpl_id}")
+@router.delete("/doc-templates/{tpl_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_doc_template(tpl_id: int, user: dict = Depends(get_staff_user)):
     require_not_demo_mode("Deleting document templates")
     with pool.connection() as conn:
-        row = conn.execute(
-            "DELETE FROM document_templates WHERE id = %s AND is_system = FALSE RETURNING id, name",
-            (tpl_id,),
-        ).fetchone()
+        row = template_queries.delete_custom_document_template(conn, tpl_id)
         if not row:
-            raise HTTPException(status_code=404, detail="Custom document template not found")
+            raise NotFound("Custom document template not found")
         ask_to_delete(f"the document template “{row['name']}”", because=["Documents made from it stay as they are."])
         record_audit(
             user["username"],

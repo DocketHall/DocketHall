@@ -16,7 +16,8 @@
  */
 
 import React, { lazy } from 'react';
-import type { BrandingPayload } from '../../core/types.js';
+import type { SitePart } from '../../core/siteParts.js';
+import type { Features } from '../../core/features.js';
 
 const PublicAiAssistant = lazy(() => import('./PublicAiAssistant.jsx'));
 
@@ -51,7 +52,7 @@ export default {
       actionLabel: 'Ask City Hall →',
       category: 'pay_report',
       opensAlways: true,
-      on: (enabled: string[], features: BrandingPayload['public_features']) => enabled.includes('ai_assistant') && Boolean(features?.ai_assistant?.public_front_page),
+      on: (enabled: string[], features: Features) => enabled.includes('ai_assistant') && Boolean(features?.ai_assistant?.public_front_page),
       Page: PublicAiAssistant,
       props: () => ({ activeTab: 'assistant', embedded: true }),
     },
@@ -60,4 +61,4 @@ export default {
     { column: 'City Hall', order: 45, label: 'Ask City Hall', tab: 'assistant' },
   ],
   floating: [{ order: 10, tab: 'assistant', Tool: PublicAiAssistant }],
-};
+} satisfies SitePart;

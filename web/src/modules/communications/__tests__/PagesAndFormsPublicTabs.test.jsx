@@ -128,6 +128,32 @@ describe('FormsPublicTab', () => {
     expect(document.activeElement).toHaveTextContent('Records');
   });
 
+  it('keeps a refused form as it was typed, and the name for the next one', async () => {
+    const fields = [{ key: 'why', label: 'Why', type: 'text' }];
+    routes['/api/forms/public'] = reply([{ ...form, fields }, { ...form, id: 4, title: 'Parade', fields }]);
+    routes['/api/forms/public/2/submit'] = reply({ detail: 'Too many forms' }, 429);
+    const { rerender } = render(<FormsPublicTab />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Form: Records' }));
+    fireEvent.change(await screen.findByLabelText(/^Your Name/), { target: { value: 'Pat' } });
+    fireEvent.change(screen.getByLabelText('Why'), { target: { value: 'A long story' } });
+    rerender(<FormsPublicTab me={{ email: 'pat@example.com', first_name: 'Patricia' }} />);
+    expect(screen.getByLabelText(/^Your Name/)).toHaveValue('Pat');
+    expect(screen.getByLabelText(/^Email/)).toHaveValue('pat@example.com');
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Form' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Too many forms');
+    expect(screen.getByLabelText('Why')).toHaveValue('A long story');
+
+    routes['/api/forms/public/2/submit'] = reply({ id: 57 });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Form' }));
+    await screen.findByText(/Your form has been submitted/);
+    expect(JSON.parse(requests('/api/forms/public/2/submit')[1][1].body)).toEqual({
+      submitter_name: 'Pat', submitter_email: 'pat@example.com', submitter_phone: '', responses: { why: 'A long story' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Open Form: Parade' }));
+    expect(await screen.findByLabelText('Why')).toHaveValue('');
+    expect(screen.queryByText(/has been submitted/)).toBeNull();
+  });
+
   it('starts questions about the sender with their account details, and sends what they change', async () => {
     const fields = [{ key: 'who', label: 'Full name', type: 'name' }, { key: 'mail', label: 'Best email', type: 'email' }];
     routes['/api/forms/public'] = reply([{ ...form, fields }]);

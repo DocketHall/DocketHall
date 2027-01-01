@@ -7,15 +7,17 @@
  * License, or (at your option) any later version.
  */
 
-import React, { useState } from 'react';
+import React from 'react';
 import RequiredMark from '../../core/RequiredMark.jsx';
-import type { FormEvent } from 'react';
 import { api } from '../../core/api.js';
+import { refresh } from '../../core/loaded.js';
 import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
-import FormError from '../../core/FormError.jsx';
+import Form from '../../core/Form.jsx';
+import { useAppForm } from '../../core/form.js';
 import { EMAIL_LENGTH } from '../../core/contactLimits.js';
+import type { UtilityAccountOut } from '../../core/apiTypes/index.js';
 
 const EMPTY_ACCT = {
   account_number: '',
@@ -29,65 +31,50 @@ const EMPTY_ACCT = {
   mailing_state: '',
   mailing_zip: '',
   last_read_value: '0',
-  outside_city: false,
+  outside_city: 'false',
 };
 
 /** Opens a utility account. It stays mounted while closed, so what was typed is still there. */
-export default function UtilityNewAccountForm({ open, setShowNew, load }: {
+export default function UtilityNewAccountForm({ open, setShowNew }: {
   open: boolean;
   setShowNew: (open: boolean) => void;
-  load: () => unknown;
 }) {
   const showToast = useToast();
-  const [form, setForm] = useState(EMPTY_ACCT);
-  const [saving, setSaving] = useState(false);
-
-  const [createError, setCreateError] = useState<unknown>(null);
-  const handleCreate = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    setCreateError(null);
-    setSaving(true);
-    try {
-      await api('/api/utilities/accounts', {
-        method: 'POST',
-        body: JSON.stringify({
-          ...form,
-          last_read_value: Number(form.last_read_value || 0),
-        }),
-      });
+  const form = useAppForm({
+    values: EMPTY_ACCT,
+    blankAfter: true,
+    send: ({ last_read_value, outside_city, ...values }) => api<UtilityAccountOut>('/api/utilities/accounts', {
+      method: 'POST',
+      body: JSON.stringify({ ...values, last_read_value: Number(last_read_value || 0), outside_city: outside_city === 'true' }),
+    }),
+    done: async () => {
       showToast('Utility account created', 'ok');
-      setForm(EMPTY_ACCT);
       setShowNew(false);
-      await load();
-    } catch (err) {
-      setCreateError(err);
-    } finally {
-      setSaving(false);
-    }
-  };
+      await refresh('/api/utilities');
+    },
+  });
 
   if (!open) return null;
   return (
-    <form onSubmit={handleCreate} className="surface gap-below boxed-pad">
-      <FormError error={createError} />
+    <Form of={form} className="surface gap-below boxed-pad">
       <div className="row gap-below-sm">
-        <label className="field field-grow"><span>Account #<RequiredMark /></span><input name="account_number" required value={form.account_number} onChange={(e) => setForm({ ...form, account_number: e.target.value })} placeholder="e.g. 1042-01" /></label>
-        <label className="field field-grow"><span>Customer / Resident Name<RequiredMark /></span><input name="customer_name" required value={form.customer_name} onChange={(e) => setForm({ ...form, customer_name: e.target.value })} /></label>
-        <label className="field field-grow"><span>Email</span><input name="customer_email" type="email" maxLength={EMAIL_LENGTH} autoComplete="email" value={form.customer_email} onChange={(e) => setForm({ ...form, customer_email: e.target.value })} /></label>
+        <label className="field field-grow"><span>Account #<RequiredMark /></span><input required {...form.register('account_number')} placeholder="e.g. 1042-01" /></label>
+        <label className="field field-grow"><span>Customer / Resident Name<RequiredMark /></span><input required {...form.register('customer_name')} /></label>
+        <label className="field field-grow"><span>Email</span><input type="email" maxLength={EMAIL_LENGTH} autoComplete="email" {...form.register('customer_email')} /></label>
       </div>
       <div className="row gap-below-sm">
-        <label className="field field-wide"><span>Service Address<RequiredMark /></span><input name="service_address" required value={form.service_address} onChange={(e) => setForm({ ...form, service_address: e.target.value })} /></label>
-        <label className="field field-grow"><span>Water Meter ID</span><input name="meter_id" value={form.meter_id} onChange={(e) => setForm({ ...form, meter_id: e.target.value })} /></label>
-        <label className="field field-grow"><span>Parcel ID</span><input name="parcel_id" value={form.parcel_id} onChange={(e) => setForm({ ...form, parcel_id: e.target.value })} /></label>
-        <label className="field field-grow"><span>Starting Meter Read</span><input name="last_read_value" type="number" step="0.01" value={form.last_read_value} onChange={(e) => setForm({ ...form, last_read_value: e.target.value })} /></label>
+        <label className="field field-wide"><span>Service Address<RequiredMark /></span><input required {...form.register('service_address')} /></label>
+        <label className="field field-grow"><span>Water Meter ID</span><input {...form.register('meter_id')} /></label>
+        <label className="field field-grow"><span>Parcel ID</span><input {...form.register('parcel_id')} /></label>
+        <label className="field field-grow"><span>Starting Meter Read</span><input type="number" step="0.01" {...form.register('last_read_value')} /></label>
       </div>
       <Field label="Service Location" className="form-block" hint="Accounts outside the city are billed at the outside rates.">
-        <select name="outside_city" value={String(form.outside_city)} onChange={(e) => setForm({ ...form, outside_city: e.target.value === 'true' })}>
+        <select {...form.register('outside_city')}>
           <option value="false">Inside the city</option>
           <option value="true">Outside the city</option>
         </select>
       </Field>
-      <BusyButton type="submit" className="btn primary" busy={saving}>{saving ? 'Creating…' : 'Create Account'}</BusyButton>
-    </form>
+      <BusyButton type="submit" className="btn primary" busy={form.busy}>{form.busy ? 'Creating…' : 'Create Account'}</BusyButton>
+    </Form>
   );
 }

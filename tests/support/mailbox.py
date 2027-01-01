@@ -22,7 +22,7 @@ from tests.support.outbox import mail_settings
 
 def working_mail(monkeypatch):
     """Outgoing email set up. Returns a reader of the (address, subject, body) of what waits, oldest first."""
-    from app.crypto import decrypt_secret
+    from app.credentials.crypto import decrypt_secret
     from app.db import pool
 
     monkeypatch.setenv("APP_BASE_URL", "https://city.example")

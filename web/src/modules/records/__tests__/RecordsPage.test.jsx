@@ -21,9 +21,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import RecordsPage from '../RecordsPage.jsx';
 import { ToastProvider } from '../../../core/toast.jsx';
 import { FeaturesContext } from '../../../core/features.js';
+import { refresh } from '../../../core/loaded.js';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../../../core/ModuleNotificationsCard.jsx', () => ({ default: () => null }));
 vi.mock('../../../core/PdfComplianceButton.jsx', () => ({ default: () => null }));
 
@@ -46,16 +47,15 @@ describe('editing and listing records', () => {
 
   it.each([['records.manage', 1], ['records.view', 0]])('lists the records requests for %s only with the right to answer them', async (permission, asked) => {
     window.history.replaceState(null, '', '/app/records-repo/foia');
-    render(<RecordsPage me={{ username: 'pat', role: 'non_admin_staff', permissions: [permission] }} initialTab="foia" />);
+    render(<RecordsPage me={{ username: 'pat', role: 'non_admin_staff', permissions: [permission] }} />, { at: '/app/records-repo/foia' });
     await waitFor(() => expect(calls('GET', '/api/records')).toHaveLength(1));
     await waitFor(() => expect(calls('GET', '/api/records/requests')).toHaveLength(asked));
     expect(screen.queryAllByRole('tab', { name: /FOIA/ })).toHaveLength(asked);
   });
 
   it('opens the request that an email links to', async () => {
-    window.history.replaceState(null, '', '/app/records-repo/foia?edit=request-7');
-    handlers['GET /api/records/requests'] = () => [{ id: 7, request_number: 'PRR-7', subject: 'Budget', status: 'received', assigned_to: 'Lee' }];
-    render(<RecordsPage me={admin} initialTab="foia" />);
+    handlers['GET /api/records/requests'] = () => [{ id: 7, request_number: 'PRR-7', subject: 'Budget', status: 'in_review', assigned_to: 'Lee' }];
+    render(<RecordsPage me={admin} />, { at: '/app/records-repo/foia?edit=request-7' });
     const dialog = await screen.findByRole('dialog', { name: /PRR-7/ });
     expect(within(dialog).getByDisplayValue('Lee')).toBeInTheDocument();
   });
@@ -97,14 +97,32 @@ describe('editing and listing records', () => {
     expect(JSON.parse(calls('PATCH', '/api/records/4')[0][1].body)).toEqual({ tags: 'roads' });
   });
 
+  it('keeps the edits of a record that could not be saved, and asks nothing once they are', async () => {
+    handlers['GET /api/records'] = () => ({ items: [record, { ...record, id: 5, title: 'Lease' }] });
+    handlers['PATCH /api/records/4'] = () => { throw new Error('The record is locked'); };
+    window.confirm = vi.fn(() => false);
+    render(<RecordsPage me={admin} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Paving contract' }));
+    fireEvent.change(screen.getByLabelText('Notes'), { target: { value: 'Signed' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('The record is locked');
+    expect(screen.getByLabelText('Notes')).toHaveValue('Signed');
+    handlers['PATCH /api/records/4'] = ({ body }) => ({ ...record, ...JSON.parse(body) });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
+    await waitFor(() => expect(calls('PATCH', '/api/records/4')).toHaveLength(2));
+    expect(calls('PATCH', '/api/records/4')[1][1].opened).toMatchObject({ notes: 'Keep me', title: 'Paving contract' });
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    fireEvent.click(await screen.findByRole('button', { name: 'Lease' }));
+    expect(await screen.findByRole('heading', { name: 'Lease' })).toBeInTheDocument();
+    expect(window.confirm).not.toHaveBeenCalled();
+  });
+
   it('opens a linked record that is not in the list, and stays closed after Close', async () => {
-    window.history.replaceState(null, '', '/app/records-repo/50');
     handlers['GET /api/records/50'] = () => ({ ...record, id: 50, title: 'Old lease' });
-    const { rerender } = render(<RecordsPage me={admin} initialId={50} />);
+    render(<RecordsPage me={admin} />, { at: '/app/records-repo/50' });
     expect(await screen.findByRole('heading', { name: 'Old lease' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Close' }));
-    rerender(<RecordsPage me={admin} initialId={null} />);
-    await act(async () => { window.dispatchEvent(new Event('dockethall:ai-action')); });
+    await act(async () => { refresh(); });
     expect(screen.queryByRole('heading', { name: 'Old lease' })).not.toBeInTheDocument();
     expect(window.location.pathname).toBe('/app/records-repo');
   });
@@ -127,7 +145,7 @@ describe('editing and listing records', () => {
   it('makes a record with everything that was typed', async () => {
     window.history.replaceState(null, '', '/app/records-repo/add');
     handlers['POST /api/records'] = ({ body }) => ({ ...record, ...JSON.parse(body), id: 9 });
-    render(<RecordsPage me={admin} initialTab="add" />);
+    render(<RecordsPage me={admin} />, { at: '/app/records-repo/add' });
     const typed = {
       doc_number: 'RES-14', category: 'Resolution', title: 'Snow routes', counterparty: 'County', effective_date: '2026-01-05',
       expiration_date: '2027-01-05', renewal_notice_days: '45', status: 'pending', tags: 'roads, winter', notes: 'Signed copy at the desk',
@@ -147,7 +165,7 @@ describe('editing and listing records', () => {
   it('keeps what was typed when a new record is refused', async () => {
     window.history.replaceState(null, '', '/app/records-repo/add');
     handlers['POST /api/records'] = () => { throw new Error('That number is taken'); };
-    render(<RecordsPage me={admin} initialTab="add" />);
+    render(<RecordsPage me={admin} />, { at: '/app/records-repo/add' });
     fireEvent.change(await screen.findByLabelText(/^Title/), { target: { value: 'Snow routes' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Record' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('That number is taken');
@@ -184,6 +202,24 @@ describe('editing and listing records', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(window.confirm).toHaveBeenCalledTimes(1));
     expect(screen.getByLabelText('Assigned To')).toHaveValue('Lee');
+  });
+
+  it('saves only what was changed in a request, and keeps the typing when it is refused', async () => {
+    const row = { id: 7, request_number: 'PRR-7', status: 'in_review', assigned_to: 'Lee', due_date: '2026-12-15', fee_estimate: '', response_notes: '' };
+    handlers['GET /api/records/requests'] = () => [row];
+    handlers['PATCH /api/records/requests/7'] = () => { throw new Error('Enter one amount'); };
+    render(<RecordsPage me={admin} />, { at: '/app/records-repo/foia?edit=request-7' });
+    fireEvent.change(await screen.findByLabelText('Fee Estimate'), { target: { value: 'some' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Details' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter one amount');
+    expect(screen.getByLabelText('Fee Estimate')).toHaveValue('some');
+    handlers['PATCH /api/records/requests/7'] = ({ body }) => ({ ...row, ...JSON.parse(body) });
+    fireEvent.change(screen.getByLabelText('Fee Estimate'), { target: { value: '$25.00' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Details' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const { body, opened } = calls('PATCH', '/api/records/requests/7')[1][1];
+    expect(JSON.parse(body)).toEqual({ fee_estimate: '$25.00' });
+    expect(opened).toEqual({ assigned_to: 'Lee', due_date: '2026-12-15', fee_estimate: '', response_notes: '' });
   });
 
   it('says when the list is cut off and loads the next page', async () => {
@@ -239,7 +275,7 @@ describe('FOIA requests', () => {
     };
 
     mockApi.mockImplementation(async (path, opts) => {
-      if (path === '/api/records') return { items: [], expiring_soon_count: 0 };
+      if (path === '/api/records') return { items: [] };
       if (path === '/api/records/requests') return [foiaRow];
       if (path === '/api/records/requests/7' && opts?.method === 'PATCH') {
         const body = JSON.parse(opts.body);
@@ -286,9 +322,8 @@ describe('switched-off FOIA requests', () => {
   it('has no FOIA tab and asks for no requests', async () => {
     render(
       <FeaturesContext.Provider value={{ records: { foia_requests: false } }}>
-        <RecordsPage me={{ role: 'admin', permissions: ['records.manage'] }} initialTab="foia" />
-      </FeaturesContext.Provider>,
-    );
+        <RecordsPage me={{ role: 'admin', permissions: ['records.manage'] }} />
+      </FeaturesContext.Provider>, { at: '/app/records-repo/foia' });
     expect(await screen.findByRole('tab', { name: /Document Repository/ })).toHaveAttribute('aria-selected', 'true');
     expect(screen.queryByRole('tab', { name: /FOIA/ })).not.toBeInTheDocument();
     expect(mockApi.mock.calls.some(([path]) => path.startsWith('/api/records/requests'))).toBe(false);

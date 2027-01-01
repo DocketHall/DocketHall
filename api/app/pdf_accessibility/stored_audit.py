@@ -22,12 +22,12 @@ import os
 import time
 from typing import Any, NamedTuple
 
-from fastapi import HTTPException
 from psycopg.errors import UndefinedTable
 
 from ..db import pool
+from ..refusals import Busy, NotFound, Refusal
 from ..registry import is_module_enabled, stored_pdf_kinds
-from ..rows import Conn, Row
+from ..db.rows import Conn, Row
 from ..storage import document_bucket
 from ..tenancy import get_current_tenant_slug
 from ..pdf import check as pdf_check
@@ -43,7 +43,7 @@ def _collect_audit_targets(
     conn: Conn, module_filter: str = "all", limit: int | None = 100, source_types: list[str] | None = None
 ) -> list[dict[str, Any]]:
     """Stored documents to check. `source_types` limits them to the kinds a person may open."""
-    slug = get_current_tenant_slug() or "default"
+    slug = get_current_tenant_slug()
     targets: list[dict[str, Any]] = []
     for mod_id, kind in stored_pdf_kinds():
         source_type = kind.source_type
@@ -214,7 +214,7 @@ def _check_audit_target(bucket, target: dict[str, Any]) -> tuple[dict[str, Any],
             expected = target["title"] if stored_pdf_kind(target["source_type"]).has_typed_title else ""
             rep = pdf_check.check_pdf_compliance(raw, filename=target["filename"], expected_title=expected)
         return rep, size, hashlib.sha256(raw).hexdigest()
-    except HTTPException as exc:
+    except Refusal as exc:
         return _failed_read_report(target["filename"], str(exc.detail)), size, ""
     except Exception:
         logger.warning("Failed reading or checking stored PDF %s", target["object_key"], exc_info=True)
@@ -357,12 +357,12 @@ def _audit_report(
 @contextmanager
 def _check_slot() -> Iterator[None]:
     """One turn with the checker, or a 503 when it is busy."""
-    tenant_slug = get_current_tenant_slug() or "default"
+    tenant_slug = get_current_tenant_slug()
     if not _TENANT_CHECK_LIMITER.acquire(tenant_slug):
-        raise HTTPException(status_code=503, detail="PDF compliance checker is busy for this organization. Please retry shortly.")
+        raise Busy("PDF compliance checker is busy for this organization. Please retry shortly.")
     try:
         if not pdf_check._PDF_CHECK_SEMAPHORE.acquire(blocking=False):
-            raise HTTPException(status_code=503, detail="PDF compliance checker is busy. Please retry shortly.")
+            raise Busy("PDF compliance checker is busy. Please retry shortly.")
         try:
             yield
         finally:
@@ -377,7 +377,7 @@ def check_stored_document(source_type: str, source_id: int) -> tuple[dict[str, A
         targets = _collect_audit_targets(conn, limit=None, source_types=[source_type])
     target = next((t for t in targets if t["source_id"] == source_id), None)
     if target is None:
-        raise HTTPException(status_code=404, detail="There is no stored file for this document")
+        raise NotFound("There is no stored file for this document")
     with _check_slot():
         report, _, digest = _check_audit_target(document_bucket(), target)
     return report, digest

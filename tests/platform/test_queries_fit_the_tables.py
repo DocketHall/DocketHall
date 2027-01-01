@@ -38,18 +38,22 @@ APP = REPO / "api" / "app"
 
 # Queries that cannot be read against the finished tables, by file and function, and why.
 EXEMPT = {
-    ("db.py", "_prepare_app_role_once"): "makes the login; the commands come from PostgreSQL itself, and every start runs them",
-    ("migration.py", "apply"): "a migration is for the tables as they were then; every new city runs all of them",
+    ("payments/migrations.py", "_split_bills"): "part of a migration, which every new city runs",
+    ("db/__init__.py", "_prepare_app_role_once"): "makes the login; the commands come from PostgreSQL itself, and every start runs them",
+    ("schema_changes/migration.py", "apply"): "a migration is for the tables as they were then; every new city runs all of them",
+    ("modules/permits/migrations.py", "_add_references"): "part of a migration, which every new city runs",
+    ("setup/new_city.py", "bring_up_to_date"): "makes the tables, which every new city does",
+    ("db/__init__.py", "inside_schema"): "names the tables of one city; an update of a city runs it",
+    ("schema_changes/text_to_cents.py", "filled_in"): "part of a migration: the columns are text until it has run",
+    ("schema_changes/text_to_cents.py", "_change"): "part of a migration: the columns are text until it has run",
+    ("schema_changes/text_to_cents.py", "make_way"): "part of a migration: the columns are text until it has run",
+    ("schema_changes/text_to_dates.py", "_filled_in"): "part of a migration: the columns are text until it has run",
+    ("schema_changes/text_to_dates.py", "_change"): "part of a migration: the columns are text until it has run",
+    ("schema_changes/text_to_dates.py", "make_way"): "part of a migration: the columns are text until it has run",
+    ("schema_changes/unique_names.py", "_keep_one_of_each"): "part of a migration, for names that a later version makes unique",
+    ("schema_changes/unique_names.py", "make_way"): "part of a migration, for names that a later version makes unique",
     ("modules/reservations/migrations.py", "_booked_fees"): "part of a migration: it takes away the columns it reads",
     ("modules/reservations/migrations.py", "apply"): "part of a migration: it takes away the columns it reads",
-    ("new_city.py", "bring_up_to_date"): "makes the tables, which every new city does",
-    ("rate_limit.py", "ensure_shared_schema"): "makes tables, at every start",
-    ("tenancy.py", "bootstrap"): "makes tables, at every start",
-    ("text_to_dates.py", "_filled_in"): "part of a migration: the columns are text until it has run",
-    ("text_to_dates.py", "_change"): "part of a migration: the columns are text until it has run",
-    ("text_to_dates.py", "make_way"): "part of a migration: the columns are text until it has run",
-    ("unique_names.py", "_keep_one_of_each"): "part of a migration, for names that a later version makes unique",
-    ("unique_names.py", "make_way"): "part of a migration, for names that a later version makes unique",
 }
 
 
@@ -57,19 +61,19 @@ def _examples() -> dict[tuple[str, str], list[dict]]:
     """Values for functions whose tables and columns come from lists that the modules declare."""
     from app import registry
     from app.backup.tables import get_export_tables
-    from app.offers import ArchivedFile, BacklogItem
+    from app.registry.offers import ArchivedFile, BacklogItem
 
     stored = [{"self": kind.stored_in} for _, kind in registry.stored_pdf_kinds()]
     return {
         ("backup/restore.py", "_restore_table"): [{"tname": table[0], "cols": table[1], "has_serial": table[3]} for table in get_export_tables()],
         ("backup/export.py", "_default_fetch_table"): [{"table": table[0], "cols": table[1]} for table in get_export_tables()],
         ("modules/agendas/services.py", "add_backlog_item"): [{"values": dict.fromkeys(BacklogItem._fields, "")}],
-        **{("module_parts.py", name): stored for name in ("files", "find", "stored_at", "filename", "replace")},
-        ("module_parts.py", "key"): [{**kind, "lock": lock} for kind in stored for lock in ("", "FOR SHARE", "FOR UPDATE")],
+        **{("registry/module_parts.py", name): stored for name in ("files", "find", "stored_at", "filename", "replace")},
+        ("registry/module_parts.py", "key"): [{**kind, "lock": lock} for kind in stored for lock in ("", "FOR SHARE", "FOR UPDATE")],
         ("modules/records/queries.py", "insert_record_file"): [
             {"values": dict.fromkeys((*ArchivedFile._fields, "document_id", "uploaded_by"), "")}
         ],
-        ("new_city.py", "_link"): [{"link": link} for m in registry.get_all_registered_modules() for link in m.table_links],
+        ("setup/new_city.py", "_link"): [{"link": link} for m in registry.get_all_registered_modules() for link in m.table_links],
     }
 
 
@@ -79,11 +83,11 @@ def _answers() -> dict[tuple[str, str], Callable[[dict], Any]]:
 
     return {
         ("ai_assistant/catalog.py", "find_tool"): lambda _: OneOf(("", tool) for tool in all_tools() if tool.changes or tool.new_title),
-        ("civic_time.py", "city_timezone"): lambda _: ZoneInfo("America/Chicago"),
+        ("values/civic_time.py", "city_timezone"): lambda _: ZoneInfo("America/Chicago"),
+        ("tenancy/__init__.py", "validate_tenant_slug"): lambda _: "sample",
+        ("db/tenant_state.py", "get_current_tenant_schema"): lambda _: "public",
+        ("saving/two_editors.py", "ask_before_overwriting"): lambda given: given["changes"],
         ("modules/reservations/booking_fees.py", "require_prices"): lambda given: dict.fromkeys(given["readers"], ""),
-        ("tenancy.py", "validate_tenant_slug"): lambda _: "sample",
-        ("tenant_state.py", "get_current_tenant_schema"): lambda _: "public",
-        ("two_editors.py", "ask_before_overwriting"): lambda given: given["changes"],
     }
 
 

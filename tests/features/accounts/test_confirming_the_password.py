@@ -72,7 +72,7 @@ def test_only_administrators_may_make_these_changes(applicant_client, method, pa
 @pytest.fixture()
 def two_factor(api_client):
     """An administrator with an authenticator app, and the codes it shows."""
-    from app import crypto
+    from app.credentials import crypto
     from app.auth import two_factor as auth_two_factor
 
     secret = base64.b32encode(secrets.token_bytes(20)).decode()

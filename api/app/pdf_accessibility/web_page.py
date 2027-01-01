@@ -23,11 +23,11 @@ from typing import Any
 
 from fastapi.responses import HTMLResponse
 
-from ..dates import shown_date
+from ..values.dates import shown_date
 from .br_paragraphs import rewrite_paragraphs
 from .safe_html import TAG_STRIP_RE, sanitize_accessible_html
 from .web_versions import own_headings_and_links, scrollable_tables
-from ..words import counted
+from ..text.words import counted
 
 _OUTER_ARTICLE_RE = re.compile(r"^\s*<article[^>]*>(.*)</article>\s*$", re.I | re.S)
 _LEADING_H1_RE = re.compile(r"^\s*<h1[^>]*>(.*?)</h1>\s*", re.I | re.S)

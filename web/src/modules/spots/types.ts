@@ -15,52 +15,30 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import type {
+  PublicSpotBookingOut,
+  PublicSpotMapOut,
+  PublicSpotOrderOut,
+  PublicSpotOut,
+  SpotBookingOut,
+  SpotFieldOut,
+  SpotGroupOut,
+  SpotMapOut,
+  SpotOrderOut,
+  SpotOut,
+  SpotPeriodOnSaleOut,
+  StaffSpotPeriodOut,
+} from '../../core/apiTypes/index.js';
+
 /** Shapes of the spot reservation data the API sends. See api/app/modules/spots/. */
 
-export interface SpotField {
-  key: string;
-  label: string;
-  type: 'text' | 'select';
-  options: string[];
-  required: boolean;
-}
-
-export interface SpotPeriod {
-  id: number;
-  name: string;
-  sales_open_at: string;
-  sales_close_at: string;
-  starts_at: string;
-  ends_at: string;
-  price_cents: number;
-  hold_minutes: number;
-  fields: SpotField[];
-  waiver_text: string;
-  address_required: boolean;
-  attachment_required: boolean;
-  attachment_label: string;
-  is_active: boolean;
-  pay_later_days: number;
-  pay_later_instructions: string;
-  link_name: string;
-  on_sale: boolean;
-  sales_closed: boolean;
-  residents_only: boolean;
-  household_limit: number;
-}
+export type SpotField = SpotFieldOut;
 
 /** A period as the public list sends it. */
-export interface PublicSpotPeriod extends SpotPeriod {
-  maps: { id: number; name: string; description: string }[];
-  email_required: boolean;
-}
+export type PublicSpotPeriod = SpotPeriodOnSaleOut;
 
 /** A period as staff see it. */
-export interface StaffSpotPeriod extends SpotPeriod {
-  map_ids: number[];
-  /** Whether residents see any of its maps. */
-  has_shown_map: boolean;
-}
+export type StaffSpotPeriod = StaffSpotPeriodOut;
 
 /** What every diagram needs of a spot and of a group, whoever is looking. */
 export interface DiagramSpot {
@@ -84,100 +62,27 @@ export interface MapLook {
   group_style?: '' | 'rack';
 }
 
-export interface PublicSpot extends DiagramSpot {
-  price_cents: number;
-  state: 'open' | 'taken' | 'unavailable';
-}
+export type PublicSpot = PublicSpotOut;
 
-export interface PublicSpotMap extends Required<MapLook> {
-  id: number;
-  name: string;
-  description: string;
-  groups: DiagramGroup<PublicSpot>[];
-}
+export type PublicSpotMap = PublicSpotMapOut;
 
-export interface StaffSpot extends DiagramSpot {
-  is_blocked: boolean;
-}
+export type StaffSpot = SpotOut;
 
-export interface StaffSpotGroup extends DiagramGroup<StaffSpot> {
-  price_cents: number | null;
-}
+export type StaffSpotGroup = SpotGroupOut;
 
-export interface StaffSpotMap extends Required<MapLook> {
-  id: number;
-  name: string;
-  description: string;
-  permit_type_id: number | null;
-  is_active: boolean;
-  sort_order: number;
-  groups: StaffSpotGroup[];
-}
+export type StaffSpotMap = SpotMapOut;
 
-export interface PublicSpotBooking {
-  id: number;
-  spot_id: number;
-  spot_label: string;
-  map_name: string;
-  price_cents: number;
-  status: 'held' | 'confirmed' | 'expired' | 'cancelled';
-  tag_number: string;
-}
-
-type OrderStatus = 'held' | 'confirmed' | 'expired' | 'cancelled' | 'awaiting_payment';
-type OrderPaymentStatus = 'unpaid' | 'paid' | 'partial_refund' | 'refunded';
+export type PublicSpotBooking = PublicSpotBookingOut;
 
 /** A buyer's own order. */
-export interface PublicSpotOrder {
-  id: number;
-  order_number: string;
-  status: OrderStatus;
-  payment_status: OrderPaymentStatus;
-  total_cents: number;
-  hold_expires_at: string;
-  hold_seconds_left: number;
-  can_extend_hold: boolean;
-  details_complete: boolean;
-  buyer_name: string;
-  pay_by: string;
-  payment_url: string;
-  other_ways_to_pay: string;
-  online_payment: boolean;
-  emails_payment_link: boolean;
-  needs_email_confirmation: boolean;
-  period: SpotPeriod;
-  bookings: PublicSpotBooking[];
-}
+export type PublicSpotOrder = PublicSpotOrderOut;
 
 /** An order on screen: `endsAt` is when the hold ends by this device's clock. */
 export type ShownSpotOrder = PublicSpotOrder & { endsAt: number };
 
-export interface StaffSpotBooking extends PublicSpotBooking {
-  map_id: number;
-  answers: SpotAnswers;
-  permit_id: number | null;
-  refunded_cents: number;
-}
+export type StaffSpotBooking = SpotBookingOut;
 
-export interface StaffSpotOrder {
-  id: number;
-  order_number: string;
-  period_id: number;
-  buyer_name: string;
-  buyer_email: string;
-  buyer_phone: string;
-  buyer_address: string;
-  total_cents: number;
-  status: OrderStatus;
-  payment_status: OrderPaymentStatus;
-  payment_method: string;
-  payment_ref: string;
-  has_attachment: boolean;
-  attachment_name: string;
-  created_at: string;
-  pay_by: string;
-  bookings: StaffSpotBooking[];
-}
+export type StaffSpotOrder = SpotOrderOut;
 
 /** The answers about one spot, by question key. */
 export type SpotAnswers = Record<string, string>;
@@ -186,7 +91,7 @@ export type SpotAnswers = Record<string, string>;
 export interface SpotDraft {
   answers: Record<string, SpotAnswers>;
   address: string;
-  accepted: boolean;
+  waiver_accepted: boolean;
   file: File | null;
 }
 
@@ -212,6 +117,8 @@ export interface PaperSale {
   payment_method: string;
   payment_ref: string;
   application_received: boolean;
+  /** By spot id. */
+  answers: Record<number, SpotAnswers>;
 }
 
 export interface ReceivedPayment {
@@ -219,5 +126,5 @@ export interface ReceivedPayment {
   payment_ref: string;
 }
 
-/** Runs one request. A refusal is a toast, unless `onError` shows it in a form. Resolves to whether it worked. */
-export type RunAction = (action: () => Promise<unknown>, done: string, onError?: (err: unknown) => void) => Promise<boolean>;
+/** Runs one request. A refusal is a toast. Resolves to whether it worked. */
+export type RunAction = (action: () => Promise<unknown>, done: string) => Promise<boolean>;

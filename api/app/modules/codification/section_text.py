@@ -22,24 +22,25 @@ import logging
 from typing import Any
 import uuid
 
-from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadFile
-from fastapi.concurrency import run_in_threadpool
+from fastapi import APIRouter, Body, Depends, File, Form, UploadFile
 from pydantic import BaseModel, Field
 
-from ...dates import day_from, day_text
-from ...file_use import remove_unused_files
+from ...refusals import NotFound, Refusal, TooMany
+from ...values.dates import day_from, day_text
+from ...registry.file_use import remove_unused_files
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
-from ...separate_process import PdfJobError
+from ...processes.separate_process import PdfJobError
 from ...pdf_accessibility import companions as pdf_companions
 from ...pdf_accessibility.companions import mark_companion_stale_if_changed
-from ...rate_limit import is_rate_limiting_enabled, rate_limiter
-from ...two_editors import ask_before_overwriting
-from ...rows import Conn, Row, returned_row
+from ...limits.rate_limit import is_rate_limiting_enabled, rate_limiter
+from ...saving.two_editors import ask_before_overwriting
+from ...db.rows import Conn, Row, require_row
 from ...storage import CODE_PDF, document_bucket, document_storage, read_upload, staged_object, validate_document_upload
 from ...tenancy import get_current_tenant_slug, tenant_object_key
+from . import text_queries
 from .queries import insert_revision
 from .import_saving import upsert_section_tree
 from .parser import (
@@ -54,14 +55,18 @@ from .schema import _SAFE_FILENAME_RE
 from .services import require_printable
 from .url_discovery import fetch_public_pdf_bytes
 from .questions import ask_to_split
-from ...words import counted
+from ...text.words import counted
+from .staff_answers import (
+    SectionPdfTextOut, SectionReformattedOut, SectionPdfOut, SectionRevisionOut,
+    SectionSplitOut,
+)
 
 router = APIRouter()
 logger = logging.getLogger(__name__)
 
 
 def _attached_without_text(exc: Exception) -> str:
-    if isinstance(exc, HTTPException):
+    if isinstance(exc, Refusal):
         return f"The PDF was attached, but its text was not used. {exc.detail}"
     return "The PDF was attached, but its text could not be extracted."
 
@@ -126,9 +131,9 @@ def _ask_before_new_text(conn: Conn, section_id: int) -> None:
 def _check_upload(section_id: int, raw: bytes, orig_name: str, replace_text: bool, user: dict) -> tuple[Row, dict[str, Any]]:
     """The section as it is now, and how the file did."""
     with pool.connection() as pre_conn:
-        current = pre_conn.execute("SELECT body FROM code_sections WHERE id = %s", (section_id,)).fetchone()
+        current = text_queries.section_body(pre_conn, section_id)
         if not current:
-            raise HTTPException(status_code=404, detail="Section not found")
+            raise NotFound("Section not found")
         if replace_text:
             _ask_before_new_text(pre_conn, section_id)
         check = pdf_companions.enforce_pdf_upload_policy(
@@ -161,9 +166,9 @@ def _save_extracted_text(
     next_eff = old["effective_date"] or found.effective_date
     next_art = old["article"] or found.article
     next_ntype = "series" if found.children else (old["node_type"] or "section")
-    conn.execute(
-        "UPDATE code_sections SET object_key = %s, node_type = %s, body = %s, ordinance_ref = %s, effective_date = %s, article = %s, updated_at = now() WHERE id = %s",
-        (obj_key, next_ntype, found.body, next_ord, next_eff, next_art, section_id),
+    text_queries.save_pdf_with_text(
+        conn, section_id, object_key=obj_key, node_type=next_ntype, body=found.body, ordinance_ref=next_ord,
+        effective_date=next_eff, article=next_art,
     )
     insert_revision(conn, {
         "section_id": section_id, "ordinance_number": next_ord, "effective_date": next_eff,
@@ -179,7 +184,7 @@ def _save_extracted_text(
 
 
 def _attach_pdf_only(conn: Conn, section_id: int, obj_key: str, orig_name: str, user: dict) -> None:
-    conn.execute("UPDATE code_sections SET object_key = %s, updated_at = now() WHERE id = %s", (obj_key, section_id))
+    text_queries.attach_pdf(conn, section_id, obj_key)
     insert_revision(conn, {
         "section_id": section_id, "change_summary": f"Uploaded PDF: {orig_name}", "edited_by": user["username"],
     })
@@ -200,13 +205,9 @@ def _save_section_pdf(
     Returns what changed, the key of the PDF it replaces, and the originals to remove.
     """
     with pool.connection() as conn:
-        old = conn.execute(
-            "SELECT chapter_id, object_key, body, ordinance_ref, effective_date, article, node_type "
-            "FROM code_sections WHERE id = %s FOR UPDATE",
-            (section_id,),
-        ).fetchone()
+        old = text_queries.lock_section_for_pdf(conn, section_id)
         if not old:
-            raise HTTPException(status_code=404, detail="Section not found")
+            raise NotFound("Section not found")
         final_body = old["body"] or ""
         text_kept = _keep_existing_text(old, found, replace_text)
         children_created = 0
@@ -231,9 +232,7 @@ def _save_section_pdf(
         mark_companion_stale_if_changed(conn, "codification", section_id, hashlib.sha256(raw).hexdigest())
         originals = pdf_companions.forget_originals(conn, "codification", [section_id])
         pdf_companions.record_override(conn, user, "codification", section_id, check)
-        updated_at = returned_row(conn.execute(
-            "SELECT updated_at FROM code_sections WHERE id = %s", (section_id,)
-        ))[0].isoformat()
+        updated_at = text_queries.section_updated_at(conn, section_id).isoformat()
     changed = {
         "text_kept": text_kept,
         "children_created": children_created,
@@ -281,8 +280,8 @@ def _store_section_pdf(
     }
 
 
-@router.post("/sections/{section_id}/pdf")
-async def upload_section_pdf(
+@router.post("/sections/{section_id}/pdf", response_model=SectionPdfOut, response_model_exclude_unset=True)
+def upload_section_pdf(
     section_id: int,
     file: UploadFile = File(...),
     auto_extract: bool = Form(True),
@@ -294,12 +293,11 @@ async def upload_section_pdf(
     """Attach a PDF to a section. Its text fills an empty section; existing text is replaced only with ``replace_text``."""
     # audit-exempt: _save_section_pdf calls record_audit()
     require_not_demo_mode("Uploading code section PDFs")
-    raw = await read_upload(file, CODE_PDF)
-    await run_in_threadpool(validate_document_upload, file.filename or "", raw, kind=CODE_PDF)
+    raw = read_upload(file, CODE_PDF)
+    validate_document_upload(file.filename or "", raw, kind=CODE_PDF)
 
     orig_name = _SAFE_FILENAME_RE.sub("_", (file.filename or "section.pdf").strip()) or "section.pdf"
-    return await run_in_threadpool(
-        _store_section_pdf,
+    return _store_section_pdf(
         section_id,
         raw,
         orig_name,
@@ -311,14 +309,12 @@ async def upload_section_pdf(
     )
 
 
-@router.get("/sections/{section_id}/revisions")
+@router.get(
+    "/sections/{section_id}/revisions", response_model=list[SectionRevisionOut], response_model_exclude_unset=True,
+)
 def list_section_revisions(section_id: int, _: dict = Depends(require_permission("codification.manage"))):
     with pool.connection() as conn:
-        rows = conn.execute(
-            "SELECT id, ordinance_number, effective_date, change_summary, previous_body, new_body, edited_by, created_at "
-            "FROM code_revisions WHERE section_id = %s ORDER BY id DESC",
-            (section_id,),
-        ).fetchall()
+        rows = text_queries.revisions(conn, section_id)
     return [
         {
             "id": r["id"], "ordinance_number": r["ordinance_number"], "effective_date": day_text(r["effective_date"]),
@@ -329,8 +325,10 @@ def list_section_revisions(section_id: int, _: dict = Depends(require_permission
     ]
 
 
-@router.post("/sections/{section_id}/extract-pdf")
-async def extract_section_pdf_text(
+@router.post(
+    "/sections/{section_id}/extract-pdf", response_model=SectionPdfTextOut, response_model_exclude_unset=True,
+)
+def extract_section_pdf_text(
     section_id: int,
     raw: bool = False,
     enable_ocr: bool = True,
@@ -340,11 +338,9 @@ async def extract_section_pdf_text(
     require_not_demo_mode("Extracting section PDF text")
     def _run_extract() -> dict:
         with pool.connection() as conn:
-            row = conn.execute(
-                "SELECT object_key, source_pdf_url FROM code_sections WHERE id = %s", (section_id,)
-            ).fetchone()
+            row = text_queries.pdf_of_section(conn, section_id)
             if not row:
-                raise HTTPException(status_code=404, detail="Section not found")
+                raise NotFound("Section not found")
         obj_key, src_url = row["object_key"], (row["source_pdf_url"] or "").strip()
         pdf_bytes: bytes | None = None
         if obj_key:
@@ -378,26 +374,25 @@ async def extract_section_pdf_text(
         }
 
     try:
-        return await run_in_threadpool(_run_extract)
+        return _run_extract()
     except PdfJobError as exc:
-        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+        raise Refusal(str(exc), status_code=exc.status_code) from exc
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise Refusal(str(exc)) from exc
     except Exception as exc:
         logger.warning("Could not extract PDF text for section %s", section_id, exc_info=True)
-        raise HTTPException(status_code=400, detail="Could not extract PDF text") from exc
+        raise Refusal("Could not extract PDF text") from exc
 
 
 def _limit_text_parsing(user: dict) -> None:
     """Hold each account to 30 reformat or split runs a minute; every run parses the whole section."""
     if not is_rate_limiting_enabled():
         return
-    key = f"{get_current_tenant_slug() or 'default'}:{user['username']}"
+    key = f"{get_current_tenant_slug()}:{user['username']}"
     allowed, _, retry_after = rate_limiter.check("codification_text_parsing", key, 30, 60)
     if not allowed:
-        raise HTTPException(
-            status_code=429,
-            detail="Too many reformat or split requests. Please wait a moment and try again.",
+        raise TooMany(
+            "Too many reformat or split requests. Please wait a moment and try again.",
             headers={"Retry-After": str(retry_after)},
         )
 
@@ -406,7 +401,9 @@ class SectionBodyIn(BaseModel):
     body: str | None = Field(default=None, max_length=500000)
 
 
-@router.post("/sections/{section_id}/reformat")
+@router.post(
+    "/sections/{section_id}/reformat", response_model=SectionReformattedOut, response_model_exclude_unset=True,
+)
 def reformat_section_body(
     section_id: int,
     apply: bool = False,
@@ -416,14 +413,9 @@ def reformat_section_body(
     require_not_demo_mode("Reformatting code sections")
     _limit_text_parsing(user)
     with pool.connection() as conn:
-        q = (
-            "SELECT body, ordinance_ref, effective_date, updated_at FROM code_sections WHERE id = %s FOR UPDATE"
-            if apply
-            else "SELECT body, ordinance_ref, effective_date, updated_at FROM code_sections WHERE id = %s"
-        )
-        row = conn.execute(q, (section_id,)).fetchone()
+        row = text_queries.lock_section_to_reformat(conn, section_id) if apply else text_queries.section_to_reformat(conn, section_id)
         if not row:
-            raise HTTPException(status_code=404, detail="Section not found")
+            raise NotFound("Section not found")
         cur_body, cur_ord, cur_eff = row["body"] or "", row["ordinance_ref"] or "", row["effective_date"]
         updated_at = row["updated_at"]
         source_body = payload.body if (payload is not None and payload.body is not None) else cur_body
@@ -435,10 +427,9 @@ def reformat_section_body(
         next_eff = cur_eff or day_from(meta["effective_date"])
         if apply and (cleaned != cur_body or next_ord != cur_ord or next_eff != cur_eff):
             require_printable(cleaned)
-            updated_at = returned_row(conn.execute(
-                "UPDATE code_sections SET body = %s, ordinance_ref = %s, effective_date = %s, updated_at = now() WHERE id = %s RETURNING updated_at",
-                (cleaned, next_ord, next_eff, section_id),
-            ))[0]
+            updated_at = require_row(text_queries.save_reformatted_text(
+                conn, section_id, body=cleaned, ordinance_ref=next_ord, effective_date=next_eff
+            ))["updated_at"]
             insert_revision(conn, {
                 "section_id": section_id, "ordinance_number": next_ord, "effective_date": next_eff,
                 "change_summary": "Reformatted code text", "previous_body": cur_body, "new_body": cleaned,
@@ -463,7 +454,10 @@ def reformat_section_body(
     }
 
 
-@router.post("/sections/{section_id}/split")
+@router.post(
+    "/sections/{section_id}/split",
+    response_model=SectionSplitOut, response_model_exclude_unset=True,
+)
 def split_section_into_children_endpoint(
     section_id: int,
     apply: bool = False,
@@ -473,14 +467,9 @@ def split_section_into_children_endpoint(
     require_not_demo_mode("Splitting code sections")
     _limit_text_parsing(user)
     with pool.connection() as conn:
-        q = (
-            "SELECT chapter_id, section_number, body, ordinance_ref, effective_date, updated_at FROM code_sections WHERE id = %s FOR UPDATE"
-            if apply
-            else "SELECT chapter_id, section_number, body, ordinance_ref, effective_date, updated_at FROM code_sections WHERE id = %s"
-        )
-        row = conn.execute(q, (section_id,)).fetchone()
+        row = text_queries.lock_section_to_split(conn, section_id) if apply else text_queries.section_to_split(conn, section_id)
         if not row:
-            raise HTTPException(status_code=404, detail="Section not found")
+            raise NotFound("Section not found")
         chap_id, sec_num, cur_body, cur_ord, cur_eff = row["chapter_id"], row["section_number"], row["body"] or "", row["ordinance_ref"] or "", row["effective_date"]
         updated_at = row["updated_at"]
         source_body = payload.body if (payload is not None and payload.body is not None) else cur_body
@@ -497,10 +486,9 @@ def split_section_into_children_endpoint(
         if apply and len(children) >= 2:
             ask_to_split(sec_num, len(children))
             require_printable(preamble)
-            updated_at = returned_row(conn.execute(
-                "UPDATE code_sections SET node_type = 'series', body = %s, ordinance_ref = %s, effective_date = %s, updated_at = now() WHERE id = %s RETURNING updated_at",
-                (preamble, next_ord, next_eff, section_id),
-            ))[0]
+            updated_at = require_row(text_queries.save_text_before_children(
+                conn, section_id, body=preamble, ordinance_ref=next_ord, effective_date=next_eff
+            ))["updated_at"]
             insert_revision(conn, {
                 "section_id": section_id, "ordinance_number": next_ord, "effective_date": next_eff,
                 "change_summary": f"Split into {len(children)} child sections ({scheme})", "previous_body": cur_body,

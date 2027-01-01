@@ -22,14 +22,14 @@ import { reply, serveFetch } from '../../test/fetch.js';
 import StatusLookup from '../StatusLookup.jsx';
 import { useStatusLookup } from '../useStatusLookup.js';
 
-const FIND = 'GET /api/x/public-lookup?request_number=PRR%201';
+const FIND = 'GET /api/records/requests/public-lookup?request_number=PRR%201';
 
 function Page({ onFound, ...props }) {
-  const lookup = useStatusLookup('/api/x/public-lookup', 'request_number', onFound);
+  const lookup = useStatusLookup('/api/records/requests/public-lookup', 'request_number', onFound);
   return (
     <>
       <StatusLookup lookup={lookup} label="Request number" hint="On your receipt." kind="records_request_status" about={(f) => f.subject} {...props}>
-        {(f) => <p>{f.note}</p>}
+        {(f) => <p>{f.response_notes}</p>}
       </StatusLookup>
       <button type="button" onClick={() => lookup.lookUp('PRR 1')}>From a link</button>
     </>
@@ -55,7 +55,7 @@ describe('StatusLookup', () => {
 
   it('reads out the status in words', async () => {
     const onFound = vi.fn();
-    serveFetch({ [FIND]: () => reply({ request_number: 'PRR 1', status: 'in_review', subject: 'Budget', note: 'Soon' }) });
+    serveFetch({ [FIND]: () => reply({ request_number: 'PRR 1', status: 'in_review', subject: 'Budget', response_notes: 'Soon' }) });
     render(<Page onFound={onFound} />);
     check(' PRR 1 ');
     await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent('PRR 1 — Budget In Review'));

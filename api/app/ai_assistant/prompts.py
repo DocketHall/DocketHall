@@ -19,11 +19,11 @@ import re
 
 from ..auth.config import is_demo_mode
 from ..auth.roles import has_permission
-from ..civic_time import city_today
+from ..values.civic_time import city_today
 from ..db import pool
 from ..registry import all_permissions_catalog
 from ..site_settings.queries import load_city_title_or_name
-from ..untrusted_text import wrap_untrusted
+from ..text.untrusted_text import wrap_untrusted
 from .providers import load_external_search_urls
 
 _SAFE_PAGE_ROUTE_RE = re.compile(r"^/?[A-Za-z0-9/_\-#?&=.]{1,199}$")

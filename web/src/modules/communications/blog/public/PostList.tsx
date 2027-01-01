@@ -22,13 +22,13 @@ import EmptyState from '../../../../core/EmptyState.jsx';
 import LoadingSkeleton from '../../../../core/LoadingSkeleton.jsx';
 import Pagination from '../../../../core/Pagination.jsx';
 import PostCard from './PostCard.jsx';
-import type { BlogPost } from '../types.js';
+import type { ReadPost } from '../types.js';
 import type { useBlogFeed } from './useBlogFeed.js';
 
 type PostListProps = Pick<ReturnType<typeof useBlogFeed>,
   'loading' | 'feedError' | 'loadFeed' | 'posts' | 'postsPg' | 'hasMore' | 'moreBusy' | 'loadMorePosts'> & {
   canEdit: boolean;
-  onEdit: (post: BlogPost) => void;
+  onEdit: (post: ReadPost) => void;
   onRead: (slug: string) => void;
 };
 
@@ -61,7 +61,7 @@ export default function PostList({
   return (
     <>
       <div className="card-grid">
-        {postsPg.pageItems.map((p: BlogPost) => (
+        {postsPg.pageItems.map((p: ReadPost) => (
           <PostCard key={p.id} p={p} canEdit={canEdit} onEdit={onEdit} onRead={onRead} />
         ))}
       </div>

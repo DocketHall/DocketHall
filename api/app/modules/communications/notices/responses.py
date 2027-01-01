@@ -15,23 +15,24 @@
 
 """Job applications and plan holders: what people send in answer to a job or bid posting."""
 
-from fastapi import HTTPException, Request, Response
+from fastapi import Request, Response
 
 from . import queries
 from .models import NoticeResponseIn
-from ....civic_time import city_timezone
-from ....csv_utils import MOST_ROWS, Downloaded, csv_download, csv_moment, rows_that_fit
+from ....refusals import Conflict, NotFound, Refusal, TooMany
+from ....values.civic_time import city_timezone
+from ....answers.csv_utils import MOST_ROWS, Downloaded, csv_download, csv_moment, rows_that_fit
 from ....db import pool
-from ....field_errors import require_contact
-from ....mail import send_notification_email
+from ....values.field_errors import require_contact
+from ....messages.mail import send_notification_email
 from .categories import require_notice_category
-from ....public_limits import client_key, may_email_staff
-from ....rate_limit import get_client_ip
-from ....receipts import send_receipt
-from ....paging import cut_page
-from ....notification_items import ActionItem, Bell
-from ....rows import Row
-from ....words import counted
+from ....limits.public_limits import client_key, may_email_staff
+from ....limits.rate_limit import get_client_ip
+from ....messages.receipts import send_receipt
+from ....answers.paging import cut_page
+from ....registry.notification_items import ActionItem, Bell
+from ....db.rows import Row
+from ....text.words import counted
 
 _MAX_RESPONSES_PER_NOTICE = 500
 # People at a library or a job center share one address, so this is far more than one person needs.
@@ -42,12 +43,12 @@ _MAX_RESPONSES_PER_CLIENT_WHEN_FULL = 5
 
 def _require_open(posting: Row | None) -> Row:
     if not posting or not posting["is_public_now"]:
-        raise HTTPException(status_code=404, detail="Posting not found")
+        raise NotFound("Posting not found")
     require_notice_category(posting["category"])
     if posting["deadline_passed"]:
-        raise HTTPException(status_code=400, detail="The response deadline for this posting has passed")
+        raise Refusal("The response deadline for this posting has passed")
     if posting["category"] not in ("job", "bid"):
-        raise HTTPException(status_code=400, detail="Responses are only enabled for job and bid postings")
+        raise Refusal("Responses are only enabled for job and bid postings")
     return posting
 
 
@@ -74,14 +75,13 @@ def submit(notice_id: int, body: NoticeResponseIn, *, request: Request) -> dict:
         from_client = queries.count_responses(conn, notice_id, client)
         is_full = queries.count_responses(conn, notice_id) >= _MAX_RESPONSES_PER_NOTICE
         if is_full and from_client >= _MAX_RESPONSES_PER_CLIENT_WHEN_FULL:
-            raise HTTPException(status_code=409, detail="Response limit reached for this posting")
+            raise Conflict("Response limit reached for this posting")
         if from_client >= _MAX_RESPONSES_PER_CLIENT:
-            raise HTTPException(
-                status_code=429,
-                detail="Too many responses to this posting have come from this connection. Please contact the city to respond.",
+            raise TooMany(
+                "Too many responses to this posting have come from this connection. Please contact the city to respond.",
             )
         row = queries.insert_response(conn, {**answer, "client_key": client})
-        if may_email_staff(request, "notices_responses"):
+        if may_email_staff(conn, request, "notices_responses"):
             send_notification_email(
                 "notices_responses",
                 f"New {'Job Application' if is_job else 'Bid Plan-Holder'}: {posting['title']}",

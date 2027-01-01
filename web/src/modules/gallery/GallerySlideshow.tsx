@@ -19,17 +19,17 @@ import React from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import CloseDialogButton from '../../core/CloseDialogButton.jsx';
-import type { AlbumDetail, Photo } from './types.js';
+import type { AlbumDetail, PublicPhoto } from './types.js';
 
 interface GallerySlideshowProps {
-  activePhoto: Photo;
+  activePhoto: PublicPhoto;
   setSlideIdx: (index: number | null) => void;
   slideSpoken: string;
   slideIdx: number;
-  photos: Photo[];
+  photos: PublicPhoto[];
   selectedAlbum: AlbumDetail | null;
   likedIds: Set<number>;
-  handleLike: (photo: Photo) => void;
+  handleLike: (photo: PublicPhoto) => void;
   handleShare: () => void;
   shareMsg: string;
 }

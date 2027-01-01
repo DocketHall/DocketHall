@@ -18,9 +18,9 @@
 A module made for one city. ``docs/SPOT_RESERVATIONS_DESIGN.md`` describes it, and the web pages are in
 ``web/src/modules/spots``.
 """
-from ...module_parts import Account, AccountList, BackupTable, Billing, Files, Jobs, PublicSite, SoldPermits, StoredFiles, TableLink
+from ...registry.module_parts import Account, AccountList, BackupTable, Billing, Files, Jobs, PublicSite, SoldPermits, StoredFiles, TableLink
 from ...registry import CivicModule
-from ...search_words import SERVICE
+from ...text.search_words import SERVICE
 from . import account, orders, routes, schema, search, tools
 from .migrations import MIGRATIONS
 from .online_payments import SPOT_PAYMENTS

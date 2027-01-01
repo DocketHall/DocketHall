@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Subscribers hear of something new through `app/announcements.py`, which emails once and only after staff agreed."""
+"""Subscribers hear of something new through `app/subscriptions/announcements.py`, which emails once and only after staff agreed."""
 
 import ast
 import re
@@ -41,12 +41,12 @@ def _callers(name):
 
 def test_only_the_owner_emails_the_subscribers_of_a_topic():
     outside = {c for c in _callers("notify_topic_subscribers") if c[0] != _EACH_CHANGE}
-    assert outside == {("announcements.py", "announce"), *_OTHERS}
+    assert outside == {("subscriptions/announcements.py", "announce"), *_OTHERS}
 
 
 def test_only_the_owner_words_how_many_people_are_emailed():
     # The City Code only asks whether there is anybody to email, and shows no number of its own.
-    assert {file for file, _ in _callers("count_recipients")} == {"announcements.py", "modules/codification/questions.py"}
+    assert {file for file, _ in _callers("count_recipients")} == {"subscriptions/announcements.py", "modules/codification/questions.py"}
 
 
 def test_whether_one_person_is_emailed_is_worded_in_one_place():
@@ -55,4 +55,4 @@ def test_whether_one_person_is_emailed_is_worded_in_one_place():
         path.relative_to(APP).as_posix() for path in APP.rglob("*.py")
         if re.search(r"tell them yourself|\} (?:will be|was|is) emailed", path.read_text(encoding="utf-8"), re.IGNORECASE)
     }
-    assert own == {"told.py"}, "Use who_is_told or was_told."
+    assert own == {"messages/told.py"}, "Use who_is_told or was_told."

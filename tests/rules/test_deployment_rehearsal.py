@@ -150,10 +150,55 @@ case "$1 $2" in
 esac""")
     stub(tmp_path / "bin", "curl", f"""echo "$*" >> "{tmp_path}/calls"; echo '{{"status":"ok"}}'""")
     (tmp_path / "health.env").write_text("HEALTH_PING_URL=https://ping.example.org/x\n", encoding="utf-8")
-    proc = run(tmp_path / "bin", ["bash", SCRIPTS / "health-check.sh"], HEALTH_ENV_FILE=str(tmp_path / "health.env"), DISK_WARN_PCT="101")
+    proc = run(tmp_path / "bin", ["bash", SCRIPTS / "health-check.sh"], HEALTH_ENV_FILE=str(tmp_path / "health.env"), HEALTH_STATE_FILE=str(tmp_path / "failures"), DISK_WARN_PCT="101")
     assert proc.returncode == code, proc.stderr
     assert calls(tmp_path).split().count("https://ping.example.org/x") == int(pinged)
     assert ("database" in proc.stderr) == bool(code)
+
+
+def test_somebody_is_told_of_the_second_failure_in_a_row_and_when_it_is_over(tmp_path):
+    """One failure may be the moment of an upgrade, and an email every five minutes is not read."""
+    stub(tmp_path / "bin", "docker", f"""
+case "$1 $2" in
+  "service ls") for s in api web db; do echo "dockethall_$s 1/1"; done ;;
+  "ps -q") echo cid ;;
+  "exec -i") echo "$7: $(cat)" >> "{tmp_path}/calls" ;;
+  "exec cid") cat "{tmp_path}/ready"; ! grep -q closed "{tmp_path}/ready" ;;
+esac""")
+    stub(tmp_path / "bin", "curl", """
+case "$*" in *hooks*) cat >> "$HOOKS" ;; *) echo '{"status":"ok"}' ;; esac""")
+    (tmp_path / "health.env").write_text("ALERT_WEBHOOK_URL=https://hooks.example.org/x\n", encoding="utf-8")
+    told = []
+    for ready in ("ready", "closed", "closed", "closed", "ready", "closed", "ready"):
+        (tmp_path / "ready").write_text(ready, encoding="utf-8")
+        run(
+            tmp_path / "bin", ["bash", SCRIPTS / "health-check.sh"], HEALTH_ENV_FILE=str(tmp_path / "health.env"),
+            HEALTH_STATE_FILE=str(tmp_path / "failures"), HOOKS=str(tmp_path / "hooks"), DISK_WARN_PCT="101",
+        )
+        told.append(calls(tmp_path).count("\n") if (tmp_path / "calls").exists() else 0)
+    assert told == [0, 0, 1, 1, 2, 2, 2]
+    assert calls(tmp_path).splitlines()[0].startswith("The health check failed: the site is not ready")
+    assert (tmp_path / "hooks").read_text(encoding="utf-8").count('{"text": "') == 2
+
+
+@pytest.mark.parametrize("works", [True, False])
+def test_a_failed_nightly_backup_is_told_and_a_good_one_is_reported(tmp_path, works):
+    for name in ("backup-all.sh", "alert.sh"):
+        (tmp_path / name).write_text((SCRIPTS / name).read_text(encoding="utf-8"), encoding="utf-8")
+    stub(tmp_path, "backup-offsite.sh", f"exit {0 if works else 1}")
+    stub(tmp_path / "bin", "docker", f"""
+case "$1 $2" in
+  "ps -q") echo cid ;;
+  "exec -i") echo "$7: $(cat)" >> "{tmp_path}/calls" ;;
+esac""")
+    stub(tmp_path / "bin", "curl", f'echo "$*" >> "{tmp_path}/calls"')
+    proc = run(
+        tmp_path / "bin", ["bash", tmp_path / "backup-all.sh"], STACKS_DIR=str(tmp_path / "none"), STACK_NAME="oak",
+        BACKUP_PING_URL="https://ping.example.org/b", ALERT_ENV_FILE=str(tmp_path / "none"),
+    )
+    assert proc.returncode == (0 if works else 1)
+    assert ("https://ping.example.org/b" in calls(tmp_path)) == works
+    assert ("The nightly backup failed: No backup was made for: oak." in calls(tmp_path)) != works
 
 
 def make_backup(folder: Path, inside: str = "records/a.txt", key: bool = True) -> Path:

@@ -58,11 +58,9 @@ def test_the_starting_tables_have_not_changed():
 
 def test_every_table_is_in_the_starting_tables_or_a_migration():
     """``CREATE TABLE`` anywhere else would be missing from the cities that do not run that code."""
-    # Kept in the public schema for the whole server, and made at each start.
-    whole_server = {"tenancy.py", "rate_limit.py", "auth/platform_support.py"}
     found = set()
     for path in APP.rglob("*.py"):
         if "CREATE TABLE" in path.read_text(encoding="utf-8"):
             found.add(path.relative_to(APP).as_posix())
-    allowed = _starting_tables().keys() | whole_server | {"migrations.py"}
+    allowed = _starting_tables().keys() | {"schema_changes/server_tables.py"}  # with migrations of its own
     assert {name for name in found - allowed if not name.endswith("/migrations.py")} == set()

@@ -20,7 +20,7 @@ import { publicFetch } from './publicFetch.js';
 
 /** Send one anonymous count. Feedback that cannot be sent is not the reader's problem. */
 export function sendHelpFeedback(kind: string, subject: string) {
-  return publicFetch('/api/docs/feedback', { body: { kind, subject: subject.slice(0, 80) }, saves: false }).catch(() => {});
+  return publicFetch('/api/docs/feedback', { body: { kind, subject: subject.slice(0, 80) } }).catch(() => {});
 }
 
 /** Count a search that found nothing, once the reader has stopped typing. */

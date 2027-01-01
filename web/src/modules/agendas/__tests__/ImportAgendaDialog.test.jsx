@@ -21,7 +21,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ImportAgendaDialog from '../ImportAgendaDialog.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const sent = (method) => mockApi.mock.calls
   .filter(([, opts]) => opts?.method === method)
@@ -44,7 +44,7 @@ beforeEach(() => {
     }),
   };
   mockApi.mockImplementation(async (path, opts = {}) => {
-    const route = routes[`${opts.method || 'GET'} ${path}`];
+    const route = routes[`${opts.method || 'GET'} ${path.replace('?limit=500&offset=0', '')}`];
     return route ? route(opts) : [];
   });
 });

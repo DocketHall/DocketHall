@@ -17,17 +17,19 @@
 
 import React from 'react';
 import type { ComponentProps } from 'react';
-import type { LedgerFilters, LedgerState } from '../componentTypes.js';
 import BillTable from './BillTable.jsx';
+import type { BillFilters } from './useBills.js';
 import WordOptions from '../WordOptions.jsx';
 import { SEARCH_LENGTH } from '../searchWords.js';
 
-type LedgerTabProps = Omit<ComponentProps<typeof BillTable>, 'ledgerState'> & { ledgerState: LedgerState & LedgerFilters };
+type LedgerTabProps = Omit<ComponentProps<typeof BillTable>, 'isFiltered'> & {
+  filters: BillFilters;
+  setFilters: (filters: BillFilters) => void;
+};
 
-export default function LedgerTab({ ledger, ledgerState, pg, rowActions }: LedgerTabProps) {
+export default function LedgerTab({ ledger, filters, setFilters, bills, pg, rowActions }: LedgerTabProps) {
   const allTypes = ledger.types.join(',');
   const hasTypeChoice = ledger.types.length > 1;
-  const { q, setQ, typeFilter, setTypeFilter, statusFilter, setStatusFilter } = ledgerState;
   return (
     <div className="card">
       <div className="row gap-below">
@@ -35,23 +37,23 @@ export default function LedgerTab({ ledger, ledgerState, pg, rowActions }: Ledge
           maxLength={SEARCH_LENGTH}
           aria-label="Search bills and citations"
           placeholder="Search reference #, account #, payer, address…"
-          value={q}
-          onChange={e => setQ(e.target.value)}
+          value={filters.q}
+          onChange={e => setFilters({ ...filters, q: e.target.value })}
           className="field-main"
         />
         {hasTypeChoice && (
-          <select aria-label="Filter by bill type" value={typeFilter} onChange={e => setTypeFilter(e.target.value)}>
+          <select aria-label="Filter by bill type" value={filters.type} onChange={e => setFilters({ ...filters, type: e.target.value })}>
             <option value={allTypes}>All Types</option>
             <WordOptions kind="bill_type" only={ledger.types} />
           </select>
         )}
-        <select aria-label="Filter by payment status" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}>
+        <select aria-label="Filter by payment status" value={filters.status} onChange={e => setFilters({ ...filters, status: e.target.value })}>
           <option value="">All Statuses</option>
           <WordOptions kind="bill_status" />
         </select>
       </div>
 
-      <BillTable ledger={ledger} ledgerState={ledgerState} pg={pg} rowActions={rowActions} />
+      <BillTable ledger={ledger} bills={bills} isFiltered={Boolean(filters.q.trim() || filters.status)} pg={pg} rowActions={rowActions} />
     </div>
   );
 }

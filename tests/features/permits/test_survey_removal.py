@@ -18,7 +18,7 @@
 
 from datetime import timedelta
 
-from app.civic_time import city_today
+from app.values.civic_time import city_today
 from tests.support.payments import make_permit, ok, sql, uid
 from tests.support.pdf_files import small_pdf
 from tests.support.platform import stored

@@ -18,11 +18,15 @@
 import BusyButton from '../../../core/BusyButton.jsx';
 import LoadError from '../../../core/LoadError.jsx';
 import Tag from '../../../core/Tag.jsx';
-import type { InspectorView } from './useInspectionActions.js';
+import { loadQueue } from './useQueueLoading.js';
 import { counted } from '../../../core/words.js';
 
-export default function InspectorHeader({ vm }: { vm: InspectorView }) {
-  const { online, pendingIds, syncAll, syncing, loadQueue, loading, loadError, syncErrors } = vm;
+export default function InspectorHeader({ online, waiting, syncing, syncAll, syncErrors, loading, loadError }: {
+  online: boolean;
+  /** How many visits have something to send. */
+  waiting: number;
+  syncing: boolean; syncAll: () => Promise<void>; syncErrors: string[]; loading: boolean; loadError: string;
+}) {
   return (
     <>
       <div className="between wraps-head">
@@ -36,9 +40,9 @@ export default function InspectorHeader({ vm }: { vm: InspectorView }) {
           <Tag tone={online ? 'ok' : 'danger'}>
             {online ? 'Online' : 'Offline Mode'}
           </Tag>
-          {pendingIds.size > 0 && (
+          {waiting > 0 && (
             <BusyButton type="button" className="btn sm primary" onClick={syncAll} unavailable={!online || syncing}>
-              {syncing ? 'Syncing…' : `Sync ${counted(pendingIds.size, 'Saved Visit')}`}
+              {syncing ? 'Syncing…' : `Sync ${counted(waiting, 'Saved Visit')}`}
             </BusyButton>
           )}
           <BusyButton type="button" className="btn sm" onClick={loadQueue} busy={loading}>Refresh</BusyButton>

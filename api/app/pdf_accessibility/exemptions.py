@@ -20,15 +20,15 @@ there. A preexisting document (35.201) stays where it is.
 """
 from datetime import date
 
-from fastapi import HTTPException
 from fastapi.responses import RedirectResponse
 
 from .. import registry
-from ..civic_time import city_timezone, city_today
-from ..dates import long_date, parse_date
+from ..refusals import Refusal
+from ..values.civic_time import city_timezone, city_today
+from ..values.dates import long_date, parse_date
 from ..db import pool
-from ..field_errors import field_error
-from ..rows import Conn
+from ..values.field_errors import field_error
+from ..db.rows import Conn
 from .stored_files import stored_pdf_kind
 from .status import compliance_date
 
@@ -70,7 +70,7 @@ def checked(
         raise field_error("Choose which exemption applies.", "exemption_type")
     kind = stored_pdf_kind(source_type)
     if refusal := kind.never_exempt(conn, source_id):
-        raise HTTPException(status_code=400, detail=refusal)
+        raise Refusal(refusal)
     made = parse_date(document_date, "Enter the date of the document.", field="document_date")
     limit = compliance_date(conn)
     if made >= limit or made > city_today(conn):
@@ -83,12 +83,9 @@ def checked(
         stored_at = kind.stored_in.stored_at(conn, source_id)
         stored_on = stored_at.astimezone(city_timezone(conn)).date() if stored_at else None
         if stored_on and stored_on >= limit:
-            raise HTTPException(
-                status_code=400,
-                detail=(
-                    f"This file was added or replaced here on {long_date(stored_on)}. A preexisting document must be "
-                    f"a file posted before the compliance date ({long_date(limit)}) and not replaced on or after that date."
-                ),
+            raise Refusal(
+                f"This file was added or replaced here on {long_date(stored_on)}. A preexisting document must be "
+                    f"a file posted before the compliance date ({long_date(limit)}) and not replaced on or after that date.",
             )
     missing = [k for k in CONDITIONS[exemption_type] if not conditions.get(k)]
     if missing:

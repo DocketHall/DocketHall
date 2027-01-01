@@ -24,7 +24,9 @@ from fastapi import Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
-from .. import metrics, observability, rate_limit, tenancy
+from .. import tenancy
+from ..limits import rate_limit
+from ..monitoring import metrics, observability
 from ..auth import config as auth_config
 
 logger = logging.getLogger(__name__)
@@ -72,7 +74,7 @@ async def _refuse_over_limit(request: Request, req_id: str, started: float) -> J
     if not rule:
         return None
     rule_key, limit, window = rule
-    tenant_slug = tenancy.get_current_tenant_slug() or "default"
+    tenant_slug = tenancy.tenant_slug_or_server()
     scoped_key = f"{tenant_slug}:{rule_key}"
     client_ip = rate_limit.get_client_ip(request)
     if rate_limit.is_shared_rate_limiting_enabled():
@@ -99,7 +101,7 @@ async def _refuse_over_limit(request: Request, req_id: str, started: float) -> J
 def _log_fields(request: Request, req_id: str, status_code: int, duration_ms: float) -> dict:
     return {
         "request_id": req_id,
-        "tenant": tenancy.get_current_tenant_slug(),
+        "tenant": tenancy.tenant_slug_or_server(),
         "method": request.method,
         "path": request.scope["path"],
         "status_code": status_code,

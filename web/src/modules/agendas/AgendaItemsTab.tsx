@@ -33,7 +33,6 @@ interface AgendaItemsTabProps {
   onAgendaUpdated: UpdateAgenda;
   onNavigate: (hash: string) => void;
   onOpenImportDialog: () => void;
-  onRefreshAgenda: () => Promise<void>;
 }
 
 export default function AgendaItemsTab({
@@ -45,7 +44,6 @@ export default function AgendaItemsTab({
   onAgendaUpdated,
   onNavigate,
   onOpenImportDialog,
-  onRefreshAgenda,
 }: AgendaItemsTabProps) {
   const [collapsedItems, setCollapsedItems] = useState(() => new Set<number>());
   const [collapsedSections, setCollapsedSections] = useState(() => new Set<string>());
@@ -175,7 +173,6 @@ export default function AgendaItemsTab({
           context={todoModalCtx}
           bodies={configuredBodies}
           onClose={() => setTodoModalCtx(null)}
-          onCreated={onRefreshAgenda}
         />
       )}
     </div>

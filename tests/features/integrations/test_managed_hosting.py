@@ -23,7 +23,7 @@ from tests.support.payments import ok, sql
 
 @pytest.fixture()
 def hosted(admin_client, monkeypatch):
-    from app.crypto import encrypt_secret
+    from app.credentials.crypto import encrypt_secret
 
     monkeypatch.setenv("SECRETS_ENCRYPTION_KEY", "a-key-for-this-test-only")
     for provider, project, config in (

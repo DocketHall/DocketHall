@@ -22,6 +22,11 @@ export const MONTHS = [
   'July', 'August', 'September', 'October', 'November', 'December',
 ];
 
+const STARTING_CATEGORIES: AgendaCategory[] = [
+  { name: 'In-Progress Agendas', warn_on_leave: false },
+  { name: 'Finalized Agendas', warn_on_leave: true },
+];
+
 export function recurrenceLabel(item: Pick<BacklogItem, 'recurrence' | 'recurrence_month'>) {
   if (item.recurrence === 'every_agenda') return 'Every Agenda';
   if (item.recurrence === 'monthly') return 'Monthly';
@@ -35,11 +40,16 @@ export function recurrenceLabel(item: Pick<BacklogItem, 'recurrence' | 'recurren
   return 'One-time';
 }
 
+/** The categories a city has set up, or the two it starts with. */
+export function categoriesOf(prefs: { categories?: AgendaCategory[] } | undefined): AgendaCategory[] {
+  return prefs?.categories?.length ? prefs.categories : STARTING_CATEGORIES;
+}
+
 /** A category that means an agenda is final: by its name, or because the city marked it. As `means_final` on the server. */
 export function isFinalCategory(name: string | null | undefined, categories: AgendaCategory[] = []) {
   const wanted = String(name || '').trim();
   return wanted.toLowerCase().startsWith('finalized')
-    || (Array.isArray(categories) && categories.some((c) => c && (c.warn_on_leave || c.is_final) && c.name === wanted));
+    || (Array.isArray(categories) && categories.some((c) => c && c.warn_on_leave && c.name === wanted));
 }
 
 export function isAgendaFinalized(

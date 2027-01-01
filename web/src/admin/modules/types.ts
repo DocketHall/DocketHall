@@ -15,27 +15,11 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-export interface ModuleFeature {
-  key: string;
-  label: string;
-  description: string;
-  default: boolean;
-  enabled: boolean;
-}
+import type { AdminModuleOut, ModuleFeatureOut, ModulePresetOut } from '../../core/apiTypes/index.js';
+
+export type ModuleFeature = ModuleFeatureOut;
 
 /** A module as `/api/modules/admin` sends it (api/app/registry_routes.py). */
-export interface AdminModule {
-  id: string;
-  name: string;
-  description: string;
-  enabled: boolean;
-  permissions: { key: string; label: string }[];
-  features: ModuleFeature[];
-}
+export type AdminModule = AdminModuleOut;
 
-export interface ModulePreset {
-  id: string;
-  label: string;
-  description: string;
-  enabled_modules: string[];
-}
+export type ModulePreset = ModulePresetOut;

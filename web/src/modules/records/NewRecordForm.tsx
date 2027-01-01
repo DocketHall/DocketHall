@@ -15,58 +15,50 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { api } from '../../core/api.js';
 import BusyButton from '../../core/BusyButton.jsx';
-import FormError from '../../core/FormError.jsx';
+import Form from '../../core/Form.jsx';
+import { useAppForm } from '../../core/form.js';
+import { validationError } from '../../core/http.js';
 import NewRecordFields from './NewRecordFields.jsx';
-import type { FormEvent } from 'react';
-import type { RecordForm } from './recordFields.js';
+import { EMPTY_FORM, renewalDays } from './recordFields.js';
+import type { StaffRecordOut } from '../../core/apiTypes/index.js';
 
-export default function NewRecordForm({ newForm, setNewForm, onSubmit, createError, savingNew, onCancel }: {
-  newForm: RecordForm;
-  setNewForm: (form: RecordForm) => void;
-  onSubmit: (e: FormEvent<HTMLFormElement>) => void;
-  createError: unknown;
-  savingNew: boolean;
+export default function NewRecordForm({ onCreated, onCancel }: {
+  onCreated: (created: StaffRecordOut) => unknown;
   onCancel: () => void;
 }) {
+  const form = useAppForm({
+    values: EMPTY_FORM,
+    blankAfter: true,
+    send: (values) => {
+      if (!values.title.trim()) throw validationError([{ loc: ['body', 'title'], msg: 'Title is required' }]);
+      return api<StaffRecordOut>('/api/records', {
+        method: 'POST',
+        body: JSON.stringify({ ...values, renewal_notice_days: renewalDays(values.renewal_notice_days) }),
+      });
+    },
+    done: onCreated,
+  });
   return (
-    <form className="card stack" onSubmit={onSubmit}>
-      <FormError error={createError} />
+    <Form of={form} className="card stack">
       <h2 className="card-title">New Repository Record</h2>
-      <NewRecordFields newForm={newForm} setNewForm={setNewForm} />
+      <NewRecordFields register={form.register} />
       <label>
         <div className="muted small-text">Notes</div>
-        <textarea
-          className="input"
-          rows={2}
-          name="notes"
-          value={newForm.notes}
-          onChange={(e) => setNewForm({ ...newForm, notes: e.target.value })}
-        />
+        <textarea className="input" rows={2} {...form.register('notes')} />
       </label>
       <label className="check">
-        <input
-          type="checkbox"
-          className="keep-size"
-          name="is_public"
-          checked={newForm.is_public}
-          onChange={(e) => setNewForm({ ...newForm, is_public: e.target.checked })}
-        />
+        <input type="checkbox" className="keep-size" {...form.register('is_public')} />
         <span>Publish to public repository endpoint</span>
       </label>
       <label className="check">
-        <input
-          type="checkbox"
-          className="keep-size"
-          name="auto_unpublish_on_expire"
-          checked={newForm.auto_unpublish_on_expire}
-          onChange={(e) => setNewForm({ ...newForm, auto_unpublish_on_expire: e.target.checked })}
-        />
+        <input type="checkbox" className="keep-size" {...form.register('auto_unpublish_on_expire')} />
         <span>Auto-unpublish from Public Portal after Expiration Date</span>
       </label>
       <div className="actions">
-        <BusyButton type="submit" className="btn primary" busy={savingNew}>
-          {savingNew ? 'Saving...' : 'Save Record'}
+        <BusyButton type="submit" className="btn primary" busy={form.busy}>
+          {form.busy ? 'Saving...' : 'Save Record'}
         </BusyButton>
         <button
           type="button"
@@ -76,6 +68,6 @@ export default function NewRecordForm({ newForm, setNewForm, onSubmit, createErr
           Cancel
         </button>
       </div>
-    </form>
+    </Form>
   );
 }

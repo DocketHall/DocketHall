@@ -15,32 +15,56 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { api } from '../../core/api.js';
 import BusyButton from '../../core/BusyButton.jsx';
-import FormError from '../../core/FormError.jsx';
+import Form from '../../core/Form.jsx';
+import { NOT_SENT, useAppForm } from '../../core/form.js';
+import { refresh } from '../../core/loaded.js';
 import RecordEditFields from './RecordEditFields.jsx';
-import type { FormEvent } from 'react';
-import type { RecordForm } from './recordFields.js';
+import { recordToForm, renewalDays } from './recordFields.js';
+import type { useToast } from '../../core/toast.jsx';
 import type { RepositoryRecord } from './types.js';
+import type { StaffRecordOut } from '../../core/apiTypes/index.js';
 
-export default function RecordEditForm({ selected, editForm, setEditForm, canManage, editError, savingEdit, onSubmit, onDelete }: {
+export default function RecordEditForm({ selected, canManage, onSaved, onDelete, showToast }: {
   selected: RepositoryRecord;
-  editForm: RecordForm;
-  setEditForm: (form: RecordForm) => void;
   canManage: boolean;
-  editError: unknown;
-  savingEdit: boolean;
-  onSubmit: (e: FormEvent<HTMLFormElement>) => void;
+  onSaved: (updated: StaffRecordOut) => void;
   onDelete: (rec: RepositoryRecord) => void;
+  showToast: ReturnType<typeof useToast>;
 }) {
+  const form = useAppForm({
+    values: recordToForm(selected),
+    record: selected.id,
+    send: async (values, { changes, opened }) => {
+      if (!Object.keys(changes).length) {
+        showToast('No changes to save', 'ok');
+        return NOT_SENT;
+      }
+      return api<StaffRecordOut>(`/api/records/${selected.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(
+          'renewal_notice_days' in changes
+            ? { ...changes, renewal_notice_days: renewalDays(values.renewal_notice_days) }
+            : changes,
+        ),
+        opened,
+      });
+    },
+    done: async (updated) => {
+      showToast('Record updated', 'ok');
+      onSaved(updated);
+      await refresh('/api/records');
+    },
+  });
   return (
-    <form onSubmit={onSubmit} className="stack">
-      <FormError error={editError} />
-      <RecordEditFields editForm={editForm} setEditForm={setEditForm} canManage={canManage} />
+    <Form of={form} className="stack">
+      <RecordEditFields form={form} canManage={canManage} />
 
       {canManage && (
         <div className="between">
-          <BusyButton type="submit" className="btn primary" busy={savingEdit}>
-            {savingEdit ? 'Saving...' : 'Save Changes'}
+          <BusyButton type="submit" className="btn primary" busy={form.busy}>
+            {form.busy ? 'Saving...' : 'Save Changes'}
           </BusyButton>
           <button
             type="button"
@@ -51,6 +75,6 @@ export default function RecordEditForm({ selected, editForm, setEditForm, canMan
           </button>
         </div>
       )}
-    </form>
+    </Form>
   );
 }

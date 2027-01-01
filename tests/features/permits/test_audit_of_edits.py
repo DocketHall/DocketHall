@@ -19,9 +19,9 @@ from datetime import date
 import pytest
 
 from app.db import pool
-from app.modules.permits.sold_permits import issue_sold_permit, revoke_sold_permit
-from app.offers import SoldPermit
-from app import stripe_api
+from app.modules.permits.status.sold_permits import issue_sold_permit, revoke_sold_permit
+from app.registry.offers import SoldPermit
+from app.payments import stripe_api
 from tests.support.payments import WEBHOOK_SECRET, deliver, event, make_permit, ok, sql, uid
 from tests.support.permits import catch_mail, make_contractor
 from tests.support.questions import agree

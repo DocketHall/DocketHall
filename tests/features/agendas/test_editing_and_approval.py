@@ -36,7 +36,8 @@ from tests.support.questions import agree
 
 @pytest.fixture()
 def notices(monkeypatch):
-    from app import announcements, webhooks
+    from app.messages import webhooks
+    from app.subscriptions import announcements
     from app.modules.agendas import publishing
 
     sent = []
@@ -502,7 +503,7 @@ class EditingAndApprovalTests(unittest.TestCase):
             pass
         from app.modules.agendas import finality
         from app.modules.agendas import items as ag_items
-        from fastapi import HTTPException
+        from app.refusals import Refusal
 
         custom_cats = [
             {"name": "Drafts", "warn_on_leave": False},
@@ -530,7 +531,7 @@ class EditingAndApprovalTests(unittest.TestCase):
 
         conn = _FinalizedAgendaConn()
         # require_agenda_not_finalized rejects custom warn_on_leave category
-        with self.assertRaises(HTTPException) as ctx:
+        with self.assertRaises(Refusal) as ctx:
             finality.require_agenda_not_finalized(conn, 1)
         self.assertEqual(ctx.exception.status_code, 400)
 
@@ -539,23 +540,23 @@ class EditingAndApprovalTests(unittest.TestCase):
         staff = {"id": 1, "username": "clerk", "role": "admin_staff"}
 
         with patch.object(ag_items, "pool", fake_pool), patch.object(ag_items, "require_not_demo_mode"):
-            with self.assertRaises(HTTPException) as c1:
+            with self.assertRaises(Refusal) as c1:
                 ag_items.reorder_items(1, ag_items.ReorderItemsIn(item_ids=[10, 11]), staff)
             self.assertEqual(c1.exception.status_code, 400)
 
-            with self.assertRaises(HTTPException) as c2:
+            with self.assertRaises(Refusal) as c2:
                 ag_items.delete_item(1, 10, staff)
             self.assertEqual(c2.exception.status_code, 400)
 
-            with self.assertRaises(HTTPException) as c3:
+            with self.assertRaises(Refusal) as c3:
                 ag_items.move_item(1, 10, ag_items.MoveItemIn(target_agenda_id=2, copy=False), staff)
             self.assertEqual(c3.exception.status_code, 400)
 
-            with self.assertRaises(HTTPException) as c4:
+            with self.assertRaises(Refusal) as c4:
                 ag_items.move_item_to_backlog(1, 10, None, staff)
             self.assertEqual(c4.exception.status_code, 400)
 
-            with self.assertRaises(HTTPException) as c5:
+            with self.assertRaises(Refusal) as c5:
                 ag_items.move_section(1, ag_items.MoveSectionIn(section="Consent", target_agenda_id=2, copy=False), staff)
             self.assertEqual(c5.exception.status_code, 400)
 

@@ -18,23 +18,24 @@ from __future__ import annotations
 
 from datetime import date, datetime, UTC
 
-from fastapi import HTTPException, Response
+from fastapi import Response
 from psycopg.types.json import Jsonb
 
-from ....dates import parse_optional_date, parse_optional_timestamp
-from ....announcements import STILL_PUBLIC
-from ....ask_first import ask_to_delete, goes_too
+from ....refusals import NotFound
+from ....values.dates import parse_optional_date, parse_optional_timestamp
+from ....subscriptions.announcements import STILL_PUBLIC
+from ....saving.ask_first import ask_to_delete, goes_too
 from . import queries
 from .helpers import PostIn, PostPatch, row_to_post
 from .publishing import announce, ask_to_publish
 from .rules import normalize_tags, post_included_in_rss
-from ....file_use import remove_unused_files
+from ....registry.file_use import remove_unused_files
 from ....audit import record_audit
 from ....auth.config import require_not_demo_mode
-from ....civic_time import require_day_on_show
+from ....values.civic_time import require_day_on_show
 from ....db import pool
-from ....paging import cut_page
-from ....rows import Conn
+from ....answers.paging import cut_page
+from ....db.rows import Conn
 
 
 def page_of(response: Response, *, category_id: int | None, status: str, search: str, limit: int, offset: int) -> list[dict]:
@@ -48,7 +49,7 @@ def page_of(response: Response, *, category_id: int | None, status: str, search:
 def _rss_policy(conn: Conn, category_id: int) -> str:
     policy = queries.category_rss_policy(conn, category_id)
     if policy is None:
-        raise HTTPException(status_code=404, detail="Selected blog category not found")
+        raise NotFound("Selected blog category not found")
     return policy
 
 
@@ -94,7 +95,7 @@ def add_post(body: PostIn, user: dict) -> dict:
         post = row_to_post(queries.post(conn, queries.insert_post(conn, values)))
         ask_to_publish(conn, post, emails=body.notify_subscribers)
         announce(conn, post, send_subscribers=body.notify_subscribers, actor=user["username"])
-    record_audit(user["username"], "blog.post_create", "blog_posts", str(post["id"]), f"Created blog post '{title}' ({post['computed_status']})")
+        record_audit(user["username"], "blog.post_create", "blog_posts", str(post["id"]), f"Created blog post '{title}' ({post['computed_status']})", conn=conn)
     return post
 
 
@@ -131,7 +132,7 @@ def edit_post(post_id: int, body: PostPatch, user: dict) -> dict:
     with pool.connection() as conn, conn.transaction():
         prev = queries.lock_post(conn, post_id)
         if not prev:
-            raise HTTPException(status_code=404, detail="Blog post not found")
+            raise NotFound("Blog post not found")
         policy = _rss_policy(conn, prev["category_id"] if body.category_id is None else body.category_id)
         queries.update_post(conn, post_id, {**changes, **_rss_changes(policy, body)})
         saved = queries.post(conn, post_id)
@@ -160,20 +161,21 @@ def edit_post(post_id: int, body: PostPatch, user: dict) -> dict:
             ask_to_publish(conn, post, emails=bool(send_subscribers))
         if goes_out_now:
             announce(conn, post, send_subscribers=send_subscribers, actor=user["username"])
-    record_audit(user["username"], "blog.post_update", "blog_posts", str(post_id), f"Updated blog post #{post_id}")
+        record_audit(user["username"], "blog.post_update", "blog_posts", str(post_id), f"Updated blog post #{post_id}", conn=conn)
     return post
 
 
-def remove_post(post_id: int) -> str:
+def remove_post(post_id: int, actor: str) -> str:
     """Remove a post and its picture. Returns its title."""
     with pool.connection() as conn:
         comments = queries.count_comments(conn, post_id)
         row = queries.delete_post(conn, post_id)
         if not row:
-            raise HTTPException(status_code=404, detail="Blog post not found")
+            raise NotFound("Blog post not found")
         ask_to_delete(f"the post “{row['title']}”", because=[
             STILL_PUBLIC if row["is_public_now"] else "", goes_too((comments, "comment")),
         ])
+        record_audit(actor, "blog.post_delete", "blog_posts", post_id, f"Deleted blog post #{post_id}: {row['title']}", conn=conn)
     if row["image_key"]:
         remove_unused_files([row["image_key"]])
     return row["title"]

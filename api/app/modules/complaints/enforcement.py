@@ -17,17 +17,18 @@
 
 The rules are in ``violation_notices``, ``documents``, ``messages`` and ``casework``.
 """
-from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
-from fastapi.concurrency import run_in_threadpool
+from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
 
-from ...audit import record_audit
 from ...pdf_accessibility.file_problems import stored_file_problems
-from ...public_limits import enforce_visitor_limit
+from ...limits.public_limits import enforce_visitor_limit
 from ...storage import COMPLAINT_FILE, read_upload, StoredFileResponse
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import current_user, require_permission
 from . import casework, documents, messages, violation_notices
 from .models import ComplaintDocumentPatch, ComplaintMessageIn, NoticeOfViolationIn
+from ...answers import DeletedOut
+from .staff_answers import StaffComplaintOut
+from ...pdf.answers import FileProblemsOut
 
 router = APIRouter()
 
@@ -35,7 +36,7 @@ router = APIRouter()
 _MAX_FILES_PER_VISITOR = 60
 
 
-@router.post("/{complaint_id}/nov")
+@router.post("/{complaint_id}/nov", response_model=StaffComplaintOut, response_model_exclude_unset=True)
 def issue_notice_of_violation(
     complaint_id: int,
     body: NoticeOfViolationIn,
@@ -46,8 +47,8 @@ def issue_notice_of_violation(
     return violation_notices.issue_notice(complaint_id, body, user)
 
 
-@router.post("/{complaint_id}/documents")
-async def upload_complaint_document(
+@router.post("/{complaint_id}/documents", response_model=StaffComplaintOut, response_model_exclude_unset=True)
+def upload_complaint_document(
     complaint_id: int,
     request: Request,
     file: UploadFile = File(...),
@@ -58,17 +59,16 @@ async def upload_complaint_document(
 ):
     require_not_demo_mode("Uploading complaint documents")
     user = current_user(request)
-    sender = await run_in_threadpool(documents.check_sender, complaint_id, user, upload_token)
+    sender = documents.check_sender(complaint_id, user, upload_token)
     if not sender.is_staff:
-        await run_in_threadpool(enforce_visitor_limit, request, "complaint_files", _MAX_FILES_PER_VISITOR, 86400)
-    raw = await read_upload(file, COMPLAINT_FILE)
-    return await run_in_threadpool(
-        documents.add_document, complaint_id, sender, raw,
+        enforce_visitor_limit(request, "complaint_files", _MAX_FILES_PER_VISITOR, 86400)
+    raw = read_upload(file, COMPLAINT_FILE)
+    return documents.add_document(complaint_id, sender, raw,
         filename=file.filename, category=doc_category, title=title, is_confidential=is_confidential,
     )
 
 
-@router.get("/documents/{doc_id}/download")
+@router.get("/documents/{doc_id}/download", response_class=Response)
 def download_complaint_document(doc_id: int, request: Request, complaint_number: str = Query("", max_length=64)):
     stored, media_type, disposition, safe_name = documents.open_document(
         doc_id, current_user(request), complaint_number, request
@@ -84,14 +84,17 @@ def download_complaint_document(doc_id: int, request: Request, complaint_number:
     )
 
 
-@router.get("/documents/{doc_id}/accessibility")
+@router.get(
+    "/documents/{doc_id}/accessibility",
+    response_model=FileProblemsOut, response_model_exclude_unset=True,
+)
 def check_complaint_document(doc_id: int, user: dict = Depends(require_permission("complaints.manage"))):
     """What a screen reader would have trouble with. Staff are warned; no upload is refused for it."""
     doc = documents.stored_document(doc_id, user)
     return stored_file_problems(doc["object_key"], doc["filename"])
 
 
-@router.patch("/{complaint_id}/documents/{doc_id}")
+@router.patch("/{complaint_id}/documents/{doc_id}", response_model=StaffComplaintOut, response_model_exclude_unset=True)
 def update_complaint_document(
     complaint_id: int,
     doc_id: int,
@@ -104,7 +107,10 @@ def update_complaint_document(
     return documents.set_visibility(complaint_id, doc_id, body.is_confidential, user)
 
 
-@router.delete("/{complaint_id}/documents/{doc_id}", dependencies=[Depends(require_permission("complaints.delete"))])
+@router.delete(
+    "/{complaint_id}/documents/{doc_id}", dependencies=[Depends(require_permission("complaints.delete"))],
+    response_model=StaffComplaintOut, response_model_exclude_unset=True,
+)
 def delete_complaint_document(
     complaint_id: int,
     doc_id: int,
@@ -115,7 +121,9 @@ def delete_complaint_document(
     return documents.delete_document(complaint_id, doc_id, user)
 
 
-@router.post("/{complaint_id}/messages", status_code=201)
+@router.post(
+    "/{complaint_id}/messages", status_code=201, response_model=StaffComplaintOut, response_model_exclude_unset=True,
+)
 def post_complaint_message(
     complaint_id: int,
     body: ComplaintMessageIn,
@@ -126,9 +134,12 @@ def post_complaint_message(
     return messages.post_message(complaint_id, body, user)
 
 
-@router.delete("/{complaint_id}", dependencies=[Depends(require_permission("complaints.delete"))])
+@router.delete(
+    "/{complaint_id}", dependencies=[Depends(require_permission("complaints.delete"))],
+    response_model=DeletedOut, response_model_exclude_unset=True,
+)
 def delete_complaint(complaint_id: int, user: dict = Depends(require_permission("complaints.manage"))):
     require_not_demo_mode("Deleting complaints")
-    number = casework.delete_case(complaint_id, user)
-    record_audit(user["username"], "complaints.deleted", "complaints", number, f"Deleted complaint {number}")
+    # audit-exempt: delete_case calls record_audit()
+    casework.delete_case(complaint_id, user)
     return {"deleted": True, "id": complaint_id}

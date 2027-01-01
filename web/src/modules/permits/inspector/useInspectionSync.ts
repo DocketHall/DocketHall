@@ -15,26 +15,32 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useEffectEvent } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { NotConfirmed } from '../../../core/http.js';
 import { isConnectionError } from './storage.js';
-import type { InspectionDraft } from './storage.js';
-import type { LoadedQueue } from './useQueueLoading.js';
+import { loadQueue } from './useQueueLoading.js';
+import { sendDraft } from './useVisitDrafts.js';
+import type { Drafts, FieldPhoto, InspectionDraft, QueuedInspection } from './storage.js';
+import type { UpdateDrafts } from './useVisitDrafts.js';
+import type { Me } from '../detailTypes.js';
+import { useToast } from '../../../core/toast.jsx';
 import { counted } from '../../../core/words.js';
 
-export type SyncedQueue = ReturnType<typeof useInspectionSync>;
-
-export function useInspectionSync(state: LoadedQueue) {
-  const { photos, scope, drafts, online, syncingRef, setSyncing, queue, draftsRef, me, sendDraft, updateDrafts, uploadPhoto, setSyncErrors, toast, loadQueue } = state;
-  const pendingPhotos = photos.filter((p) => p.scope === scope);
-  // Sending records the result and emails the applicant, so only visits the inspector submitted go out.
-  const finishedIds = Object.keys(drafts).filter((id) => drafts[id].finished);
-  const draftIds = new Set(Object.keys(drafts).filter((id) => !drafts[id].finished));
-  const pendingIds = new Set([...finishedIds, ...pendingPhotos.map((p) => String(p.inspectionId))]);
+/** Sends what waits on this device: the visits the inspector finished, and photos. */
+export function useInspectionSync({ me, online, queue, pendingIds, photos, latestDrafts, updateDrafts, uploadPhoto }: {
+  me?: Me | null; online: boolean; queue: QueuedInspection[];
+  /** The visits with something to send. */
+  pendingIds: Set<string>;
+  photos: FieldPhoto[]; latestDrafts: () => Drafts; updateDrafts: UpdateDrafts; uploadPhoto: (photo: FieldPhoto) => Promise<void>;
+}) {
+  const [syncing, setSyncing] = useState(false);
+  const [syncErrors, setSyncErrors] = useState<string[]>([]);
+  const running = useRef(false);
+  const toast = useToast();
 
   const syncAll = async () => {
-    if (!online || syncingRef.current || !pendingIds.size) return;
-    syncingRef.current = true;
+    if (!online || running.current || !pendingIds.size) return;
+    running.current = true;
     setSyncing(true);
     const errors: string[] = [];
     const describe = (inspId: string | number) => {
@@ -65,10 +71,10 @@ export function useInspectionSync(state: LoadedQueue) {
     };
     const mine = (draft: InspectionDraft) => draft.owner_user_id == null || me?.id == null || Number(draft.owner_user_id) === Number(me.id);
     try {
-      for (const [inspId, draft] of Object.entries(draftsRef.current)) {
+      for (const [inspId, draft] of Object.entries(latestDrafts())) {
         if (draft.finished && mine(draft)) await sendVisit(inspId, draft);
       }
-      for (const photo of pendingPhotos) {
+      for (const photo of photos) {
         try {
           await uploadPhoto(photo);
           synced += 1;
@@ -77,22 +83,22 @@ export function useInspectionSync(state: LoadedQueue) {
         }
       }
     } catch { /* connection lost: everything not sent stays on the device */ }
-    syncingRef.current = false;
+    running.current = false;
     setSyncing(false);
     setSyncErrors(errors);
     if (synced > 0) {
       toast(`Synced ${counted(synced, 'saved item')}`);
-      loadQueue();
+      void loadQueue();
     }
   };
 
   // Send what is waiting when the connection returns, not after every save or new syncAll.
   const sendWaiting = useEffectEvent(() => {
-    if (online && pendingIds.size > 0) syncAll();
+    if (online && pendingIds.size > 0) void syncAll();
   });
   useEffect(() => {
     sendWaiting();
   }, [online]);
 
-  return { ...state, pendingPhotos, pendingIds, draftIds, syncAll };
+  return { syncing, syncAll, syncErrors, setSyncErrors };
 }

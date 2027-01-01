@@ -21,7 +21,7 @@ from pathlib import Path
 
 import pytest
 
-from tests.support.connections import nested, watch_connections
+from tests.support.connections import nested, on_the_event_loop, watch_connections
 from tests.support.database import create_worker_database
 from tests.support.email_links import watch_email_links
 from tests.support.row_reads import by_position, watch_row_reads
@@ -100,8 +100,10 @@ def api_app(test_storage_dir):
         pytest.skip("Postgres test environment not configured (set DOCKETHALL_TEST_PG=1)")
     os.environ.setdefault("DAILY_DIGEST_ENABLED", "false")
     os.environ.setdefault("APP_BASE_URL", "http://testserver")
+    from app.answers import Answer
     from app.main import app  # noqa: WPS433
 
+    Answer.strict = True  # an answer that is not what its model says fails the test
     watch_connections()
     watch_row_reads()
     watch_email_links()
@@ -145,6 +147,14 @@ def _one_connection_at_a_time():
 
 
 @pytest.fixture(autouse=True)
+def _no_database_on_the_event_loop():
+    """While an async function waits for the database, the server answers nobody."""
+    on_the_event_loop.clear()
+    yield
+    assert not on_the_event_loop, "Make the route a plain function (`def`), or use run_in_threadpool:\n" + "\n".join(sorted(set(on_the_event_loop)))
+
+
+@pytest.fixture(autouse=True)
 def _columns_by_name():
     """A row read by position gives the wrong value, without an error, once a column is added before it."""
     by_position.clear()
@@ -158,8 +168,8 @@ _started = None
 @pytest.fixture(autouse=True)
 def _isolated_database(request):
     """Every test starts from a freshly installed city, whatever ran before it."""
-    from app import rate_limit
-    from app.lookup_guard import forget_wrong_guesses
+    from app.limits import rate_limit
+    from app.limits.lookup_guard import forget_wrong_guesses
 
     global _started
     forget_wrong_guesses()
@@ -227,3 +237,17 @@ def applicant_client(api_client, api_app):
     )
     assert res.status_code == 201, f"Applicant register failed: {res.status_code} {res.text}"
     return client
+
+
+@pytest.fixture
+def one_connection(api_client, monkeypatch):
+    """The busiest moment there can be: every other connection is taken."""
+    from psycopg_pool import ConnectionPool
+
+    from app import db
+
+    with ConnectionPool(
+        db._pool_conninfo, connection_class=db._Connection, min_size=1, max_size=1, timeout=3, kwargs={"row_factory": db.named_rows}, open=True
+    ) as only:
+        monkeypatch.setattr(db, "_raw_pool", only)
+        yield

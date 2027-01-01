@@ -4,7 +4,7 @@
 
 ## Testing: GitHub runs it
 
-Run `./scripts/install-hooks.sh` to enable pre-commit verification, which runs `./scripts/test-docker.sh` when Docker is available. Use `git commit --no-verify` only when skipping local verification intentionally. CI runs the full lint, type checks, tests and build on every pull request.
+Run `./scripts/install-hooks.sh` once. The hook runs the quick checks (security guard, Ruff, `mypy`, web lint and types) before each commit, and no tests. CI runs the full lint, type checks, tests and build on every pull request.
 
 After pushing, check the pull request's checks and fix what fails. A branch with no pull request is not tested.
 
@@ -24,9 +24,10 @@ The `planted-bugs-in-changes` check makes small mistakes in the lines of `api/ap
 
 - **Backend (`api/app/`):** FastAPI + `psycopg` (PostgreSQL). New modules or database tables must be registered in `api/app/modules/` with `*_BACKUP_TABLES` kept in sync with SQL schemas (validated by `tests/rules/test_database.py`).
 - **Frontend (`web/src/`):** React + Vite. Relative imports and JSX component references are checked by `tests/rules/test_frontend.py`. It is written in TypeScript; see [`docs/TYPESCRIPT.md`](docs/TYPESCRIPT.md).
+- **Answers of the API:** A route names its answer in `response_model`. After a change to a route or a model, run `python scripts/describe_api.py` and commit `web/openapi.json`; the web app's types are made from it.
 - **One owner per rule:** Before writing a check, a format, a confirmation or a status rule, look it up in [`docs/decisions/0004-one-owner-per-rule.md`](docs/decisions/0004-one-owner-per-rule.md). Call the owner; never write a second copy.
 - **AI Assistant (`api/app/ai_assistant/`):** Update/publish actions must use `list_*` / `update_*` tools rather than creating duplicate records.
-- **Python types:** `mypy` checks the files listed under `[tool.mypy]` in `pyproject.toml`. Add to that list; never remove from it.
+- **Python types:** `mypy` checks all of `api/app`.
 - **Help guides (`api/app/help_docs/`, or `help_docs/` in the module's folder):** A change to a screen updates its guide in the same pull request. Bold is only for on-screen names (checked by `tests/rules/test_help_guides.py`).
 - **Python dependencies:** Edit `api/requirements*.in`, then run `./scripts/lock-requirements.sh`; never edit the hash-locked `api/requirements*.txt` by hand.
 - **Local Docker Stack (`localhost:8080`):** Always redeploy/reinitialize in-place with `./scripts/deploy.sh` (which preserves `pgdata` and `records_data` volumes). Never run `./scripts/teardown.sh --purge` unless the user explicitly asks to wipe the database.

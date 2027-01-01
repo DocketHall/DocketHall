@@ -16,7 +16,6 @@
  */
 
 import type { PermitUse, ChecklistItem } from '../detailTypes.js';
-import type { ApplicationForm } from './useApplicationFields.js';
 
 const BUILT_IN: ['requires_plans' | 'requires_coi' | 'requires_survey', string, string][] = [
   ['requires_plans', 'Design Plans', 'plan'],
@@ -38,7 +37,7 @@ export function documentChecklist(
     name, required: true, note: '', built_in: true,
     done: have.includes(word) || (word === 'insurance' && Boolean(contractorInsured)),
   }));
-  const extra = (use?.extra_documents || []).map((d) => ({ ...d, built_in: false, done: answered.has(d.name.toLowerCase()) }));
+  const extra = (use?.extra_documents || []).map((d) => ({ note: '', ...d, built_in: false, done: answered.has(d.name.toLowerCase()) }));
   return [...builtIn, ...extra];
 }
 
@@ -46,15 +45,4 @@ export function missingDocuments(
   use: PermitUse | null | undefined, categories: string[], contractorInsured: boolean | undefined, items: (string | undefined)[] = [],
 ) {
   return documentChecklist(use, categories, contractorInsured, items).filter((d) => d.required && !d.done).map((d) => d.name);
-}
-
-/** The required documents an application on screen still lacks, counting its saved and chosen files. */
-export function formMissingDocuments(
-  { draftDocs, queuedDocs, performedBy, contractorCheck }: Pick<ApplicationForm, 'draftDocs' | 'queuedDocs' | 'performedBy' | 'contractorCheck'>,
-  use: PermitUse | null | undefined,
-) {
-  const attached = [...draftDocs, ...queuedDocs];
-  return missingDocuments(
-    use, attached.map((d) => d.category), performedBy === 'contractor' && contractorCheck?.contractor?.coi_on_file, attached.map((d) => d.item),
-  );
 }

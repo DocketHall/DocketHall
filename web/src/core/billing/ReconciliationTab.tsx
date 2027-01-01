@@ -17,30 +17,51 @@
 
 import React from 'react';
 import CsvLink from '../CsvLink.jsx';
-import type { Ledger, Reconciliation } from '../componentTypes.js';
+import type { Ledger } from '../componentTypes.js';
 import DataTable from '../DataTable.jsx';
 import EmptyState from '../EmptyState.jsx';
 import LoadError from '../LoadError.jsx';
 import WordOptions from '../WordOptions.jsx';
+import { listOf } from '../loaded.js';
+import { useApi } from '../useApi.js';
+import type { ReconciliationOut } from '../apiTypes/index.js';
 
-export default function ReconciliationTab({ ledger, rec }: { ledger: Ledger; rec: Reconciliation }) {
+export interface ReconciliationFilters {
+  from: string;
+  to: string;
+  type: string;
+  status: string;
+}
+
+interface ReconciliationTabProps {
+  ledger: Ledger;
+  filters: ReconciliationFilters;
+  setFilters: (filters: ReconciliationFilters) => void;
+}
+
+export default function ReconciliationTab({ ledger, filters, setFilters }: ReconciliationTabProps) {
   const allTypes = ledger.types.join(',');
   const hasTypeChoice = ledger.types.length > 1;
-  const {
-    recFrom, setRecFrom, recTo, setRecTo, recType, setRecType, recStatus, setRecStatus, recTotalRows, recParams,
-  } = rec;
+  const { from, to, type, status } = filters;
+  const params = new URLSearchParams({
+    ...(type ? { bill_type: type } : {}),
+    ...(status ? { payment_status: status } : {}),
+    ...(from ? { date_from: from } : {}),
+    ...(to ? { date_to: to } : {}),
+  }).toString();
+  const totals = useApi<ReconciliationOut>(`/api/payments/reconciliation${params && `?${params}`}`, { fallback: 'Failed to load reconciliation' });
   return (
       <div className="card stack">
         <div className="between">
           <div>
             <h2 className="flush">GL Account Summary &amp; Accounting Export</h2>
             <p className="muted subtitle">
-              Reconcile billed vs. collected revenue by General Ledger code and export batch CSVs ({recTotalRows} matching records).
+              Reconcile billed vs. collected revenue by General Ledger code and export batch CSVs ({totals.data?.total_rows ?? 0} matching records).
             </p>
           </div>
           <div className="actions">
             {hasTypeChoice && (
-              <label className="cluster-center">Bill type <select value={recType} onChange={e => setRecType(e.target.value)}>
+              <label className="cluster-center">Bill type <select value={type} onChange={e => setFilters({ ...filters, type: e.target.value })}>
                 <option value={allTypes}>All Types</option>
                 <WordOptions kind="bill_type" only={ledger.types} />
                 <option value="permit">Permit Fee</option>
@@ -49,34 +70,32 @@ export default function ReconciliationTab({ ledger, rec }: { ledger: Ledger; rec
                 <option value="">All city billing</option>
               </select></label>
             )}
-            <label className="cluster-center">Payment status <select value={recStatus} onChange={e => setRecStatus(e.target.value)}>
+            <label className="cluster-center">Payment status <select value={status} onChange={e => setFilters({ ...filters, status: e.target.value })}>
               <option value="">All Statuses</option>
               <WordOptions kind="bill_status" />
             </select></label>
-            <label className="cluster-center">From date <input type="date" value={recFrom} onChange={e => setRecFrom(e.target.value)} /></label>
-            <label className="cluster-center">To date <input type="date" value={recTo} onChange={e => setRecTo(e.target.value)} /></label>
-            <CsvLink className="btn sm primary" href={`/api/payments/reconciliation.csv?${recParams}`}>
+            <label className="cluster-center">From date <input type="date" value={from} onChange={e => setFilters({ ...filters, from: e.target.value })} /></label>
+            <label className="cluster-center">To date <input type="date" value={to} onChange={e => setFilters({ ...filters, to: e.target.value })} /></label>
+            <CsvLink className="btn sm primary" href={`/api/payments/reconciliation.csv?${params}`}>
               Export Reconciliation CSV
             </CsvLink>
           </div>
         </div>
-      <ReconciliationSummary rec={rec} />
+      {totals.loading ? (
+        <p className="muted flush">Calculating GL totals…</p>
+      ) : totals.error ? (
+        <LoadError message={totals.error} onRetry={totals.reload} />
+      ) : (
+        <SummaryTable summary={listOf(totals.data?.summary)} />
+      )}
     </div>
   );
 }
 
-function ReconciliationSummary({ rec }: { rec: Reconciliation }) {
-  const { recLoading, recError, recSummary, loadReconciliation } = rec;
+function SummaryTable({ summary }: { summary: ReconciliationOut['summary'] }) {
+  if (!summary.length) return <EmptyState>No billing records match the selected filters.</EmptyState>;
   return (
-    <>
-      {recLoading ? (
-        <p className="muted flush">Calculating GL totals…</p>
-      ) : recError ? (
-        <LoadError message={recError} onRetry={loadReconciliation} />
-      ) : !recSummary.length ? (
-        <EmptyState>No billing records match the selected filters.</EmptyState>
-      ) : (
-        <div role="region" tabIndex={0} aria-label="GL account reconciliation summary" className="scroll-x">
+    <div role="region" tabIndex={0} aria-label="GL account reconciliation summary" className="scroll-x">
         <DataTable aria-label="GL account reconciliation summary">
           <thead>
             <tr>
@@ -88,7 +107,7 @@ function ReconciliationSummary({ rec }: { rec: Reconciliation }) {
             </tr>
           </thead>
           <tbody>
-            {recSummary.map(row => (
+            {summary.map(row => (
               <tr key={row.gl_account_code}>
                 <td><code>{row.gl_account_code}</code></td>
                 <td>{row.count}</td>
@@ -99,8 +118,6 @@ function ReconciliationSummary({ rec }: { rec: Reconciliation }) {
             ))}
           </tbody>
         </DataTable>
-        </div>
-      )}
-    </>
+    </div>
   );
 }

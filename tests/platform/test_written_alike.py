@@ -19,11 +19,11 @@ import json
 
 import pytest
 
-from app.civic_time import clock_in_words
-from app.csv_utils import csv_safe
-from app.dates import dates_in, in_words
-from app.slugs import slugify
-from app.two_editors import mark
+from app.values.civic_time import clock_in_words
+from app.answers.csv_utils import csv_safe
+from app.values.dates import dates_in, in_words
+from app.values.slugs import slugify
+from app.saving.two_editors import mark
 from tests.support.paths import REPO
 
 _SAMPLES = json.loads((REPO / "tests/fixtures/written_alike.json").read_text(encoding="utf-8"))

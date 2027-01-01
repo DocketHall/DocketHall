@@ -46,13 +46,13 @@ def seed(resident):
     """One row of everything the bell reports, each a minute newer than the last."""
     permit = (
         "INSERT INTO permits (permit_number, applicant_user_id, applicant_username, applicant_name, property_address, "
-        "status, payment_status, fee_amount, as_built_status) VALUES (%s, %s, 'r', %s, %s, %s, %s, %s, %s)"
+        "status, payment_status, fee_amount_cents, as_built_status) VALUES (%s, %s, 'r', %s, %s, %s, %s, %s, %s)"
     )
     who, name = resident["id"], "Rae"
-    pay = one(permit, "P-1", who, name, "1 A St", "approved", "unpaid", "$50", "not_required")
-    one(permit, "P-2", who, name, "2 A St", "needs_info", "unpaid", "", "not_required")
-    one(permit, "P-3", who, name, "3 A St", "issued", "paid", "", "not_required")
-    sent = one(permit, "P-4", who, "", "4 A St", "submitted", "unpaid", "", "under_review")
+    pay = one(permit, "P-1", who, name, "1 A St", "approved", "unpaid", 5000, "not_required")
+    one(permit, "P-2", who, name, "2 A St", "needs_info", "unpaid", None, "not_required")
+    one(permit, "P-3", who, name, "3 A St", "issued", "paid", None, "not_required")
+    sent = one(permit, "P-4", who, "", "4 A St", "submitted", "unpaid", None, "under_review")
     sql("INSERT INTO permit_messages (permit_id, sender_username, sender_role, is_internal, body) "
         "VALUES (%s, 'inspector', 'admin', FALSE, 'Looks   good.')", pay)
     sql("INSERT INTO permit_workflow_steps (permit_id, step_name, department, assigned_to, status) "
@@ -81,8 +81,9 @@ def seed(resident):
     sql("INSERT INTO blog_comments (post_id, author_name, body, status) VALUES (%s, 'Vi', 'Nice', 'pending')", post)
     notice = one("INSERT INTO city_notices (title) VALUES ('Clerk wanted')")
     sql("INSERT INTO city_notice_responses (notice_id, response_type, applicant_name) VALUES (%s, 'job_application', 'Al')", notice)
-    sql("INSERT INTO municipal_bills (reference_number, bill_type, description, dispute_status, payment_status, dispute_notes) "
-        "VALUES ('T-1', 'citation', 'Parking', 'contested', 'unpaid', 'Not mine')")
+    sql("WITH bill AS (INSERT INTO municipal_bills (reference_number, bill_type, description, payment_status) "
+        "VALUES ('T-1', 'citation', 'Parking', 'unpaid') RETURNING id) "
+        "INSERT INTO citation_bills (bill_id, dispute_status, dispute_notes) SELECT id, 'contested', 'Not mine' FROM bill")
     sql("INSERT INTO unapplied_payments (session_id, reference_number, item_type, bill_type, amount_cents, reason, status) "
         "VALUES ('cs_1', 'T-9', 'bill', 'citation', 1250, 'Already paid', 'open')")
     sql("INSERT INTO accessible_html_companions (source_type, source_id, title, html_content, status) "

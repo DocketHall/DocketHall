@@ -15,19 +15,16 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useState } from 'react';
-import { useAssistantChanges } from '../../core/assistantChanges.js';
+import React from 'react';
 import LoadError from '../../core/LoadError.jsx';
 import { useFeature } from '../../core/features.js';
-import { api } from '../../core/api.js';
-import { useToast } from '../../core/toast.jsx';
 import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
-import { useLoad } from '../../core/useLoad.js';
+import { listOf } from '../../core/loaded.js';
+import { useApi } from '../../core/useApi.js';
 import FacilityAddForm from './prefs/FacilityAddForm.jsx';
 import FacilityTable from './prefs/FacilityTable.jsx';
 import useFacilityFees from './prefs/useFacilityFees.jsx';
-import type { FormEvent } from 'react';
-import type { Facility } from './types.js';
+import type { ReservationFacilityOut } from '../../core/apiTypes/index.js';
 
 const CALENDAR_NOTIFICATION_EVENTS = [
   {
@@ -42,51 +39,15 @@ const CALENDAR_NOTIFICATION_EVENTS = [
   },
 ];
 
-const EMPTY_FACILITY = { name: '', daily_fee: '$75.00', hourly_fee: '', hour_rounding: 'exact', deposit_amount: '', capacity: '', description: '', rules: '' };
-
 export default function CalendarPrefsPage() {
-  const showToast = useToast();
   const rentalsOn = useFeature('reservations', 'reservations');
   const programsOn = useFeature('reservations', 'programs');
   const events = CALENDAR_NOTIFICATION_EVENTS.filter(
     (e) => (e.key === 'calendar_reservation_requested' ? rentalsOn : programsOn),
   );
-  const [facilities, setFacilities] = useState<Facility[]>([]);
-  const [form, setForm] = useState(EMPTY_FACILITY);
-
-  const [adding, setAdding] = useState(false);
-  const [addErr, setAddErr] = useState<unknown>(null);
-
-  const fetchFacilities = useCallback(async () => {
-    if (!rentalsOn) return;
-    const list = await api('/api/calendar/facilities');
-    setFacilities(Array.isArray(list) ? list : []);
-  }, [rentalsOn]);
-  const { loadError, reload: load } = useLoad(fetchFacilities, 'Facilities could not be loaded');
-
-  useAssistantChanges(load);
-
-  const { saveFee, feeErrorProps, feeError } = useFacilityFees(load);
-
-  const addFacility = async (e: FormEvent) => {
-    e.preventDefault();
-    if (adding) return;
-    setAdding(true);
-    setAddErr(null);
-    try {
-      await api('/api/calendar/facilities', {
-        method: 'POST',
-        body: JSON.stringify({ ...form, sort_order: facilities.length + 1 }),
-      });
-      setForm(EMPTY_FACILITY);
-      showToast('Facility added', 'ok');
-      await load();
-    } catch (err) {
-      setAddErr(err);
-    } finally {
-      setAdding(false);
-    }
-  };
+  const { data, error: loadError, reload } = useApi<ReservationFacilityOut[]>(rentalsOn ? '/api/calendar/facilities' : null, { fallback: 'Facilities could not be loaded' });
+  const facilities = listOf(data);
+  const { saveFee, feeErrorProps, feeError } = useFacilityFees();
 
   return (
     <section id="section-preferences-calendar">
@@ -99,12 +60,12 @@ export default function CalendarPrefsPage() {
           Configure which municipal spaces or facilities residents can request to reserve on the Public Portal and their daily rental fee.
         </p>
 
-        <FacilityAddForm form={form} setForm={setForm} adding={adding} addErr={addErr} onSubmit={addFacility} />
+        <FacilityAddForm count={facilities.length} />
 
         {loadError && (
-          <LoadError what="Facilities" message={loadError} onRetry={load} />
+          <LoadError what="Facilities" message={loadError} onRetry={reload} />
         )}
-        <FacilityTable facilities={facilities} feeErrorProps={feeErrorProps} feeError={feeError} saveFee={saveFee} load={load} />
+        <FacilityTable facilities={facilities} feeErrorProps={feeErrorProps} feeError={feeError} saveFee={saveFee} />
       </div>
       )}
 

@@ -22,15 +22,9 @@ const SpotsManagePage = lazy(() => import('./SpotsManagePage.jsx'));
 const spotsModule = {
   id: 'spots',
   routes: [
-    {
-      match: (hash: string) => {
-        // Emails sent before this had a page of its own link to calendar-manage/spots.
-        const m = hash.match(/^(?:calendar-manage\/)?spots(?:\/([a-z]+))?$/);
-        return m ? { initialTab: m[1] || '' } : null;
-      },
-      permission: 'calendar.manage',
-      component: SpotsManagePage,
-    },
+    { path: 'spots/:tab?', permission: 'calendar.manage', component: SpotsManagePage },
+    // Emails sent before this had a page of its own link to calendar-manage/spots.
+    { path: 'calendar-manage/spots/*', movedTo: 'spots/*' },
   ],
 };
 

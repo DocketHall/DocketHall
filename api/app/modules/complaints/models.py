@@ -16,13 +16,14 @@
 """The bodies of complaint, work order and asset requests."""
 from __future__ import annotations
 
-from typing import Annotated, Literal
+from typing import Annotated
 
 from pydantic import BaseModel, Field, field_validator
 
-from ...bounded_types import Email, Phone, RequiredText
-from ...money import require_one_amount
+from ...values.bounded_types import Email, Phone, RequiredText
+from ...values.money import require_one_amount
 from .schema import DEFAULT_HEARING_BODY, DEFAULT_HEARING_DAYS, DEFAULT_ORDINANCE_PRESETS, check_finite_coord
+from .values import AssetCondition, AssetStatus
 
 
 class ComplaintSettingsIn(BaseModel):
@@ -151,8 +152,8 @@ class AssetIn(BaseModel):
     name: RequiredText = Field(..., max_length=200)
     category: str = Field("Streets & Sidewalks", max_length=100)
     location: str = Field("", max_length=240)
-    status: Literal["operational", "needs_maintenance", "out_of_service", "retired"] = "operational"
-    condition: Literal["excellent", "good", "fair", "poor", "critical"] = "good"
+    status: AssetStatus = "operational"
+    condition: AssetCondition = "good"
     manufacturer: str = Field("", max_length=160)
     model_serial: str = Field("", max_length=160)
     installed_date: str = Field(default="", max_length=64)
@@ -167,8 +168,8 @@ class AssetPatch(BaseModel):
     name: RequiredText | None = Field(None, max_length=200)
     category: str | None = Field(None, max_length=100)
     location: str | None = Field(None, max_length=240)
-    status: Literal["operational", "needs_maintenance", "out_of_service", "retired"] | None = None
-    condition: Literal["excellent", "good", "fair", "poor", "critical"] | None = None
+    status: AssetStatus | None = None
+    condition: AssetCondition | None = None
     manufacturer: str | None = Field(None, max_length=160)
     model_serial: str | None = Field(None, max_length=160)
     installed_date: str | None = Field(default=None, max_length=64)

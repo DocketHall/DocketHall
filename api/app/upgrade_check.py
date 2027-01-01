@@ -31,8 +31,8 @@ from psycopg import sql
 from . import migrations, registry, tenancy
 from .db import read_only_connection
 from .modules import register_builtin_modules
-from .rows import Conn, returned_row
-from .words import counted
+from .db.rows import Conn, returned_row
+from .text.words import counted
 
 PROBLEMS_FOUND = 3
 _LISTED = 50

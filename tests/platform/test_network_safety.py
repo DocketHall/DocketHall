@@ -25,7 +25,7 @@ from unittest import mock
 
 class NetworkSafetyTests(unittest.TestCase):
     def test_ssrf_safe_redirect_handler_blocks_non_public_targets(self):
-        from app.external_search import _SSRFSafeRedirectHandler
+        from app.other_sites.external_search import _SSRFSafeRedirectHandler
 
         handler = _SSRFSafeRedirectHandler(allowed_hosts={"example.gov"}, max_redirects=2)
         with self.assertRaises(ValueError):
@@ -38,7 +38,7 @@ class NetworkSafetyTests(unittest.TestCase):
             no_redir.redirect_request(None, None, 302, "Found", {}, "https://example.com/")
 
     def test_is_public_ip_rejects_ipv4_mapped_and_non_global_ips(self):
-        from app.external_search import _is_public_ip
+        from app.other_sites.external_search import _is_public_ip
 
         for bad in (
             "::ffff:127.0.0.1",
@@ -57,7 +57,7 @@ class NetworkSafetyTests(unittest.TestCase):
 
     def test_ssrf_safe_urlopen_pins_validated_ip(self):
         """ssrf_safe_urlopen must connect strictly to the validated IP without re-resolving DNS."""
-        from app.external_search import ssrf_safe_urlopen
+        from app.other_sites.external_search import ssrf_safe_urlopen
 
         dns_calls = 0
 
@@ -74,8 +74,8 @@ class NetworkSafetyTests(unittest.TestCase):
             connected_targets.append(address)
             raise OSError("stop-after-capture")
 
-        with mock.patch("app.external_search.socket.getaddrinfo", side_effect=fake_getaddrinfo), mock.patch(
-            "app.external_search.socket.create_connection", side_effect=fake_create_connection
+        with mock.patch("app.other_sites.external_search.socket.getaddrinfo", side_effect=fake_getaddrinfo), mock.patch(
+            "app.other_sites.external_search.socket.create_connection", side_effect=fake_create_connection
         ):
             with self.assertRaises((OSError, urllib.error.URLError)):
                 ssrf_safe_urlopen("http://example.org/hook", timeout=2, max_redirects=0)
@@ -84,7 +84,7 @@ class NetworkSafetyTests(unittest.TestCase):
         self.assertEqual(connected_targets, [("93.184.216.34", 80)])
 
     def test_validate_public_url_rejects_embedded_credentials(self):
-        from app.external_search import validate_public_url
+        from app.other_sites.external_search import validate_public_url
 
         scheme = "https://"
         host = "93.184.216.34"
@@ -97,7 +97,7 @@ class NetworkSafetyTests(unittest.TestCase):
         self.assertEqual(validate_public_url(ok, resolve_dns=False), ok)
 
     def test_is_public_ip_rejects_nat64_sixtofour_and_teredo_private_ips(self):
-        from app.external_search import _is_public_ip
+        from app.other_sites.external_search import _is_public_ip
 
         # NAT64 well-known prefix (64:ff9b::127.0.0.1)
         self.assertFalse(_is_public_ip("fec0::1"))
@@ -112,7 +112,7 @@ class NetworkSafetyTests(unittest.TestCase):
         self.assertTrue(_is_public_ip("2002:808:808::1"))
 
     def test_validate_public_url_blocks_trailing_dot_and_preserves_query(self):
-        from app.external_search import validate_public_url
+        from app.other_sites.external_search import validate_public_url
 
         for bad in ("http://localhost./api", "https://metadata.google.internal./", "https://foo.local./"):
             with self.assertRaises(ValueError):

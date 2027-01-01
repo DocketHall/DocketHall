@@ -17,7 +17,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import io
 import math
 import unittest
@@ -59,7 +58,7 @@ def _public_json(anon_client, number):
 def sent_emails(monkeypatch):
     sent = []
     monkeypatch.setattr(
-        "app.mail.send_direct_email",
+        "app.messages.mail.send_direct_email",
         lambda to, subject, body, **kw: sent.append({"to": to, "subject": subject, "body": body, **kw}),
     )
     return sent
@@ -93,10 +92,7 @@ def _doc_urls(c, doc):
 class _FakeUpload:
     def __init__(self, filename: str, data: bytes):
         self.filename = filename
-        self._buf = io.BytesIO(data)
-
-    async def read(self, n: int = -1) -> bytes:
-        return self._buf.read(n)
+        self.file = io.BytesIO(data)
 
 
 def test_public_log_and_lookup_never_show_message_or_inspector_text(admin_client, anon_client):
@@ -476,7 +472,7 @@ class CasesTests(unittest.TestCase):
     def test_complaint_public_quota_recheck_cleans_up_orphan_on_race(self):
         from app.modules.complaints import documents, enforcement
         from app.modules.complaints.filing import hash_upload_token
-        from fastapi import HTTPException
+        from app.refusals import Refusal
 
         tok = "secret-upload-token"
         tok_hash = hash_upload_token(tok)
@@ -518,17 +514,15 @@ class CasesTests(unittest.TestCase):
         ), patch.object(
             documents, "document_bucket", return_value="test-bucket"
         ):
-            with self.assertRaises(HTTPException) as ctx:
-                asyncio.run(
-                    enforcement.upload_complaint_document(
-                        complaint_id=1,
-                        request=MagicMock(),
-                        file=_FakeUpload("note.txt", b"hello world"),
-                        doc_category="evidence",
-                        title="Note",
-                        is_confidential=False,
-                        upload_token=tok,
-                    )
+            with self.assertRaises(Refusal) as ctx:
+                enforcement.upload_complaint_document(
+                    complaint_id=1,
+                    request=MagicMock(),
+                    file=_FakeUpload("note.txt", b"hello world"),
+                    doc_category="evidence",
+                    title="Note",
+                    is_confidential=False,
+                    upload_token=tok,
                 )
         self.assertEqual(ctx.exception.status_code, 429)
         self.assertEqual(len(removed), 1)

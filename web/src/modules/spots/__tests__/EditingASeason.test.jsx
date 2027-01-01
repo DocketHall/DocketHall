@@ -25,7 +25,7 @@ import SpotPeriodsPanel from '../SpotPeriodsPanel.jsx';
 import { addressNow, backTo, goTo } from '../../../test/editAddress.js';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../../../core/toast.jsx', () => ({ useToast: () => vi.fn() }));
 
 const season = {
@@ -34,7 +34,7 @@ const season = {
   address_required: false, attachment_required: false, attachment_label: '', is_active: true, map_ids: [1], pay_later_days: 0, pay_later_instructions: '', link_name: 'docks', on_sale: true,
 };
 const URL = '/api/calendar/spots/periods/8';
-const show = () => render(<SpotPeriodsPanel maps={[{ id: 1, name: 'Marina' }]} periods={[season]} onChange={() => Promise.resolve()} />);
+const show = () => render(<SpotPeriodsPanel maps={[{ id: 1, name: 'Marina' }]} periods={[season]} />);
 const press = (name) => fireEvent.click(screen.getByRole('button', { name }));
 
 beforeEach(() => mockApi.mockReset());
@@ -47,7 +47,7 @@ describe('editing a season', () => {
   });
 
   it('says that a season on sale is hidden while none of its maps is shown', () => {
-    const panel = (shown) => <SpotPeriodsPanel maps={[]} periods={[{ ...season, has_shown_map: shown }]} onChange={() => Promise.resolve()} />;
+    const panel = (shown) => <SpotPeriodsPanel maps={[]} periods={[{ ...season, has_shown_map: shown }]} />;
     const { rerender } = render(panel(false));
     expect(screen.getByText('Hidden: none of its maps is shown to the public')).toBeInTheDocument();
     rerender(panel(true));
@@ -76,6 +76,34 @@ describe('editing a season', () => {
     await waitFor(() => expect(closes).toHaveFocus());
     expect(closes).toHaveValue('2031-02-01T08:00');
     expect(screen.getByLabelText(/^Sales open/)).toHaveAttribute('aria-invalid', 'true');
+  });
+
+  it('sends a new season whole, and marks a price that is no amount', async () => {
+    serveApi(mockApi, { 'POST /api/calendar/spots/periods': season });
+    show();
+    const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    type(/^Name/, 'Winter show');
+    type(/^Sales open/, '2031-11-01T08:00');
+    type(/^Starts/, '2031-12-01T08:00');
+    type(/^Ends/, '2031-12-02T17:00');
+    type(/^Price per spot/, 'lots');
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Marina' }));
+    press('Add a question');
+    fireEvent.change(screen.getByLabelText(/^Question 1/, { selector: 'input' }), { target: { value: 'Stall size' } });
+    fireEvent.change(screen.getByLabelText('Answer type'), { target: { value: 'select' } });
+    type(/^Choices/, 'Small, Large');
+    press('Save');
+    await waitFor(() => expect(screen.getByLabelText(/^Price per spot/)).toHaveAttribute('aria-invalid', 'true'));
+    expect(mockApi).not.toHaveBeenCalled();
+    type(/^Price per spot/, '12.50');
+    press('Save');
+    await waitFor(() => expect(screen.getByLabelText(/^Name/)).toHaveValue(''));
+    expect(apiCalls(mockApi, 'POST', '/api/calendar/spots/periods')[0][1].body).toEqual({
+      name: 'Winter show', sales_open_at: '2031-11-01T08:00', sales_close_at: '', starts_at: '2031-12-01T08:00', ends_at: '2031-12-02T17:00',
+      price_cents: 1250, hold_minutes: 10, map_ids: [1], waiver_text: '', address_required: false, attachment_required: false, attachment_label: '',
+      is_active: true, pay_later_days: 0, pay_later_instructions: '', link_name: '', residents_only: false, household_limit: 0,
+      fields: [{ key: 'stall_size', label: 'Stall size', type: 'select', required: false, options: ['Small', 'Large'] }],
+    });
   });
 
   it('says that a map is needed instead of refusing to save without a word', async () => {

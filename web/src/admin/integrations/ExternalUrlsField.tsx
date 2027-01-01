@@ -19,7 +19,7 @@ import React from 'react';
 
 interface ExternalUrlsFieldProps {
   externalUrls: string[];
-  setExternalUrls: (next: string[] | ((prev: string[]) => string[])) => void;
+  setExternalUrls: (next: string[]) => void;
 }
 
 export default function ExternalUrlsField({ externalUrls, setExternalUrls }: ExternalUrlsFieldProps) {
@@ -30,7 +30,7 @@ export default function ExternalUrlsField({ externalUrls, setExternalUrls }: Ext
         <button
           type="button"
           className="btn sm"
-          onClick={() => setExternalUrls((prev) => [...prev, ''])}
+          onClick={() => setExternalUrls([...externalUrls, ''])}
         >
           + Add Website
         </button>
@@ -57,7 +57,7 @@ export default function ExternalUrlsField({ externalUrls, setExternalUrls }: Ext
             type="button"
             className="btn sm"
             aria-label={`Remove external URL ${url || idx + 1}`}
-            onClick={() => setExternalUrls((prev) => prev.filter((_, i) => i !== idx))}
+            onClick={() => setExternalUrls(externalUrls.filter((_, i) => i !== idx))}
           >
             Remove
           </button>

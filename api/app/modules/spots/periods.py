@@ -18,18 +18,19 @@ from __future__ import annotations
 
 from datetime import datetime, UTC
 
-from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 
-from ...dates import box_text, parse_optional_timestamp
-from ... import residency
-from ...ask_first import ask_to_delete
-from ...file_use import remove_unused_files
-from ...civic_time import city_timezone
+from ...refusals import Conflict, NotFound, Refusal
+from ...values.dates import box_text, parse_optional_timestamp
+from ...people import residency
+from ...saving.ask_first import ask_to_delete
+from ...audit import record_audit
+from ...registry.file_use import remove_unused_files
+from ...values.civic_time import city_timezone
 from ...db import pool
-from ...field_errors import field_error
-from ...reserve_links import is_link_name
-from ...rows import Conn, Row
+from ...values.field_errors import field_error
+from ...registry.reserve_links import is_link_name
+from ...db.rows import Conn, Row
 from . import queries
 from .links import new_link_name, period_link_name
 from .models import PeriodIn
@@ -85,7 +86,7 @@ def period_dict(conn: Conn, row: Row, tz) -> dict:
 def get_period(conn: Conn, period_id: int) -> Row:
     row = queries.period_row(conn, period_id)
     if not row:
-        raise HTTPException(status_code=404, detail="Period not found")
+        raise NotFound("Period not found")
     return row
 
 
@@ -124,10 +125,10 @@ def _write(conn: Conn, body: PeriodIn, current: Row | None) -> int:
         raise field_error("Turn on address verification first, under Resident Addresses. Otherwise nobody could buy.", "residents_only")
     keys = [f.key for f in body.fields]
     if len(keys) != len(set(keys)):
-        raise HTTPException(status_code=400, detail="Application field keys must be unique")
+        raise Refusal("Application field keys must be unique")
     map_ids = sorted(set(body.map_ids))
     if queries.count_maps(conn, map_ids) != len(map_ids):
-        raise HTTPException(status_code=400, detail="Map not found")
+        raise Refusal("Map not found")
     values = {
         **body.model_dump(exclude={"map_ids"}),
         "name": body.name,
@@ -146,7 +147,7 @@ def _write(conn: Conn, body: PeriodIn, current: Row | None) -> int:
         period_id = current["id"]
         moved = current["starts_at"] != starts or current["ends_at"] != ends
         if moved and queries.period_has_live_orders(conn, period_id):
-            raise HTTPException(status_code=409, detail="Dates cannot change once spots are reserved")
+            raise Conflict("Dates cannot change once spots are reserved")
         queries.update_period(conn, period_id, values, shown=lambda _: _load(conn, period_id))
     queries.set_period_maps(conn, period_id, map_ids)
     return period_id
@@ -158,14 +159,18 @@ def list_periods() -> list[dict]:
         return [period_dict(conn, r, tz) for r in queries.all_periods(conn)]
 
 
-def create_period(body: PeriodIn) -> dict:
+def create_period(body: PeriodIn, actor: str) -> dict:
     with pool.connection() as conn, conn.transaction():
-        return _load(conn, _write(conn, body, None))
+        result = _load(conn, _write(conn, body, None))
+        record_audit(actor, "spot_period.created", "spot_periods", result["id"], body.name, conn=conn)
+        return result
 
 
-def replace_period(period_id: int, body: PeriodIn) -> dict:
+def replace_period(period_id: int, body: PeriodIn, actor: str) -> dict:
     with pool.connection() as conn, conn.transaction():
-        return _load(conn, _write(conn, body, get_period(conn, period_id)))
+        result = _load(conn, _write(conn, body, get_period(conn, period_id)))
+        record_audit(actor, "spot_period.updated", "spot_periods", period_id, body.name, conn=conn)
+        return result
 
 
 def _next_year(value: str) -> str:
@@ -177,7 +182,7 @@ def _next_year(value: str) -> str:
     return dt.strftime("%Y-%m-%dT%H:%M")
 
 
-def copy_period(period_id: int) -> dict:
+def copy_period(period_id: int, actor: str) -> dict:
     """Next year's period: same maps, price and form, every date moved one year on."""
     with pool.connection() as conn, conn.transaction():
         src = _load(conn, period_id)
@@ -189,18 +194,21 @@ def copy_period(period_id: int) -> dict:
                 src[key] = _next_year(src[key])
         src["is_active"] = False
         body = PeriodIn.model_validate({k: src[k] for k in PeriodIn.model_fields})
-        return _load(conn, _write(conn, body, None))
+        result = _load(conn, _write(conn, body, None))
+        record_audit(actor, "spot_period.copied", "spot_periods", result["id"], result["name"], conn=conn)
+        return result
 
 
-def delete_period(period_id: int) -> str:
+def delete_period(period_id: int, actor: str) -> str:
     """Delete a period nobody has reserved in. Returns its name."""
     with pool.connection() as conn, conn.transaction():
         name = get_period(conn, period_id)["name"]
         expire_holds(conn)
         files = queries.delete_abandoned_orders(conn, period_id)
         if queries.period_has_orders(conn, period_id):
-            raise HTTPException(status_code=409, detail="This period has reservations. Turn it off instead.")
+            raise Conflict("This period has reservations. Turn it off instead.")
         ask_to_delete(f'"{name}"')
         queries.delete_period(conn, period_id)
+        record_audit(actor, "spot_period.deleted", "spot_periods", period_id, name, conn=conn)
     remove_unused_files(files)
     return name

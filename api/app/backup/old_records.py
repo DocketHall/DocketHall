@@ -14,10 +14,10 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Deleting the records that are older than the city keeps them, and the question that comes first."""
-from ..ask_first import ask_first
+from ..saving.ask_first import ask_first
 from ..audit import delete_old_entries
 from ..registry import get_all_registered_modules
-from ..rows import Conn
+from ..db.rows import Conn
 
 _AUDIT_LOG = "retention_audit_years"
 

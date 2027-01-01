@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useState } from 'react';
 import Tag from '../../core/Tag.jsx';
 import { useFeature } from '../../core/features.js';
 import { api, formatDate, formatSize, formatDateOnly, formatTime } from '../../core/api.js';
@@ -23,10 +23,10 @@ import DataTable from '../../core/DataTable.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import Pagination, { usePagination } from '../../core/Pagination.jsx';
-import { pushAppUrl } from '../../core/useUrlTab.js';
+import { useOpenRecord } from '../../core/address.js';
 import LoadError from '../../core/LoadError.jsx';
 import { useDetailFromUrl } from '../../core/useDetailFromUrl.js';
-import { usePagedList } from '../../core/usePagedList.js';
+import { useLoadedPages, useSettled } from '../../core/loaded.js';
 import { isClosedStatus } from './constants.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
@@ -38,8 +38,10 @@ import StatusBadge from '../../core/StatusBadge.jsx';
 import { inWords, wordChoices } from '../../core/words.js';
 import OpenProblem from '../../core/OpenProblem.jsx';
 import { SEARCH_LENGTH } from '../../core/searchWords.js';
+import type { PublicComplaintLogOut } from '../../core/apiTypes/index.js';
 
-const LOG_PAGE_SIZE = 100;
+/** The server sends pages of 100. */
+const LOG_PAGES = { rowsOf: (log: PublicComplaintLogOut) => log.items, moreAfter: (log: PublicComplaintLogOut) => log.items.length >= 100 };
 
 interface FiltersProps {
   q: string;
@@ -235,45 +237,41 @@ function CaseDetail({ selected, headingRef, novOn, onClose }: CaseDetailProps) {
   );
 }
 
-export default function ComplaintLogPage({ initialId = null }: { initialId?: number | string | null }) {
+/** The entries that match a search and a status. */
+function useLog(q: string, statusFilter: string) {
+  const search = useSettled(q.trim(), 150);
+  const params = new URLSearchParams();
+  if (search) params.set('q', search);
+  if (statusFilter) params.set('status', statusFilter);
+  const pages = useLoadedPages(
+    `/api/complaints/public-log${params.size ? `?${params}` : ''}`, LOG_PAGES, (at) => api<PublicComplaintLogOut>(at), { keep: true },
+  );
+  return { ...pages, loading: pages.asking, error: pages.error || pages.moreError };
+}
+
+export default function ComplaintLogPage() {
   const novOn = useFeature('complaints', 'nov_enforcement');
   const [q, setQ] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
-  const [selected, setSelected] = useState<Complaint | null>(null);
+  const [chosen, setChosen] = useState<Complaint | null>(null);
 
-  const loadPage = useCallback(async (offset: number) => {
-    const params = new URLSearchParams();
-    if (q.trim()) params.set('q', q.trim());
-    if (statusFilter) params.set('status', statusFilter);
-    if (offset) params.set('offset', String(offset));
-    const qs = params.toString();
-    const data = await api(`/api/complaints/public-log${qs ? `?${qs}` : ''}`);
-    return (data.items || []) as Complaint[];
-  }, [q, statusFilter]);
-  const log = usePagedList(loadPage, { pageSize: LOG_PAGE_SIZE, delay: q ? 150 : 0 });
-  const { items } = log;
+  const log = useLog(q, statusFilter);
+  const items = log.items as Complaint[];
+  // As the log has it now; it stays open when a search leaves it out.
+  const selected = chosen && (items.find((c) => c.id === chosen.id) ?? chosen);
   const pg = usePagination(items, 25);
 
   const detailHeadingRef = useViewFocus(selected?.id);
   usePageTitle(selected ? selected.complaint_number : '');
 
-  function selectCase(c: Complaint | null, pushUrl = true) {
-    setSelected(c);
-    const target = c ? `/app/complaints-log/${c.id}` : '/app/complaints-log';
-    if (pushUrl && location.pathname !== target) pushAppUrl(target);
-  }
-
-  useEffect(() => {
-    setSelected((prev) => (prev ? items.find((r) => r.id === prev.id) || prev : null));
-  }, [items]);
-
+  const [openId, openEntry] = useOpenRecord('complaints-log');
   const opened = useDetailFromUrl({
-    initialId,
+    id: openId,
     selectedId: selected?.id,
     items,
-    ready: log.loaded,
-    onOpen: (c) => selectCase(c, false),
-    onClose: () => setSelected(null),
+    ready: log.first !== undefined && !log.asking, // an entry that is new in the log is not missing
+    onOpen: setChosen,
+    onClose: () => setChosen(null),
     fetchOne: () => Promise.reject(Object.assign(new Error(), { status: 404 })), // the log has no request for one entry
   });
 
@@ -299,7 +297,7 @@ export default function ComplaintLogPage({ initialId = null }: { initialId?: num
             <EmptyState>No complaints in the log book match the current filters.</EmptyState>
           ) : (
             <>
-            <LogTable rows={pg.pageItems} selectedId={selected?.id} onSelect={selectCase} />
+            <LogTable rows={pg.pageItems} selectedId={selected?.id} onSelect={(c) => openEntry(c.id)} />
             <Pagination
               page={pg.page}
               totalPages={pg.totalPages}
@@ -313,7 +311,7 @@ export default function ComplaintLogPage({ initialId = null }: { initialId?: num
           )}
         </div>
 
-        {selected && <CaseDetail selected={selected} headingRef={detailHeadingRef} novOn={novOn} onClose={() => selectCase(null)} />}
+        {selected && <CaseDetail selected={selected} headingRef={detailHeadingRef} novOn={novOn} onClose={() => openEntry(null)} />}
       </div>
     </div>
   );

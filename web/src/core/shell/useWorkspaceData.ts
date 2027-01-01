@@ -15,131 +15,94 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useState } from 'react';
+import { useEffect, useMemo } from 'react';
 import { api, hasPermission, isAdministrator } from '../api.js';
 import { expireFieldWork } from '../fieldWork.js';
 import { saveKnownContact } from '../contactPrefill.js';
 import { forgetOtherUsers } from '../session.js';
+import { listOf, refresh, useLoaded } from '../loaded.js';
 import { loadEnabledFrontendModules } from '../registry.js';
 import type { FrontendModule } from '../registry.js';
-import type { JsonAnswer, ModuleStatusPayload, UserPayload } from '../types.js';
 import { applyTheme } from '../theme.js';
 import { featuresFromModules, isFeatureOn } from '../features.js';
+import { useApi, useEachApi } from '../useApi.js';
+import type { BackupStatusOut, BrandingOut, MeOut, ModulesOut } from '../apiTypes/index.js';
 
-/** The city's name and logo, the backup reminder and the numbers in the menu. */
-function useCityStatus() {
-  const [branding, setBranding] = useState(() => ({ cityTitle: '', hasLogo: false, logoVer: Date.now(), demoMode: false }));
-  const [backupStatus, setBackupStatus] = useState({ overdue: false, reminder_days: 0, days_since_backup: 0, last_backup_at: null });
-  // The numbers beside menu entries, by the name of the switch they belong to.
-  const [badges, setBadges] = useState<Record<string, number>>({});
-
-  const applyBranding = useCallback((
-    { cityTitle, hasLogo, logoVer, demoMode }: { cityTitle?: string; hasLogo?: boolean; logoVer?: number; demoMode?: boolean },
-  ) => {
-    const t = (cityTitle || '').trim();
-    setBranding(prev => ({
-      cityTitle: t,
-      hasLogo: hasLogo ?? prev.hasLogo,
-      logoVer: logoVer ?? prev.logoVer,
-      demoMode: demoMode ?? prev.demoMode,
-    }));
-  }, []);
-
-  const refreshBackupBanner = useCallback(async () => {
-    try {
-      const st = await api('/api/backup/status');
-      setBackupStatus(st);
-    } catch {
-      setBackupStatus(prev => ({ ...prev, overdue: false }));
-    }
-  }, []);
-  const setBadge = useCallback((name: string, count: number) => setBadges((all) => ({ ...all, [name]: count })), []);
-
-  return { branding, applyBranding, backupStatus, refreshBackupBanner, badges, setBadge };
+/** What is installed, together with the pages of each module. */
+async function loadModules(address: string) {
+  const { modules, permissions_catalog: permissions } = await api<ModulesOut>(address);
+  return { modules, permissions, pages: await loadEnabledFrontendModules(modules.map((m) => m.id)) };
 }
 
-function contactOf(user: UserPayload | null | undefined) {
-  const fullName = [user?.first_name, user?.last_name].filter(Boolean).join(' ');
-  if (fullName || user?.email) saveKnownContact({ name: fullName, email: user?.email || '' });
+const NO_PAGES: Record<string, FrontendModule> = {};
+
+/** The numbers beside menu entries, by the name of the switch they belong to. */
+function useBadges(me: MeOut | undefined, pages: Record<string, FrontendModule>, features: ReturnType<typeof featuresFromModules>) {
+  const wanted = Object.values(pages).flatMap((mod) => (mod.badges || []).filter(
+    (badge) => me && hasPermission(me, badge.permission) && isFeatureOn(features, mod.id, badge.name),
+  ));
+  const answers = useEachApi(wanted.map((badge) => badge.address));
+  return Object.fromEntries(wanted.map((badge, i) => [badge.name, answers[i] === undefined ? 0 : badge.count(answers[i])]));
 }
 
-/** Who is signed in, what is installed, and everything else the shell needs before drawing. */
-export function useWorkspaceData() {
-  const [me, setMe] = useState<UserPayload | null>(null);
-  const [modulesMeta, setModulesMeta] = useState<ModuleStatusPayload[]>([]);
-  const [permissionsCatalog, setPermissionsCatalog] = useState<JsonAnswer[]>([]);
-  const [frontendMods, setFrontendMods] = useState<Record<string, FrontendModule>>({});
-  const [startup, setStartup] = useState<'loading' | 'ready' | 'error'>('loading');
-  const [sessionExpiresAt, setSessionExpiresAt] = useState<string | null>(null);
-  const status = useCityStatus();
-  const { applyBranding, refreshBackupBanner, setBadge } = status;
-
-  const reloadModules = useCallback(async () => {
-    const modResp = await api('/api/modules');
-    const mods: ModuleStatusPayload[] = Array.isArray(modResp.modules) ? modResp.modules : [];
-    setModulesMeta(mods);
-    setPermissionsCatalog(Array.isArray(modResp.permissions_catalog) ? modResp.permissions_catalog : []);
-    const loaded = await loadEnabledFrontendModules(mods.map(m => m.id));
-    setFrontendMods(loaded);
-  }, []);
-
+/** What this browser keeps for the person who is signed in. */
+function useOwnTraces(me: MeOut | undefined) {
   useEffect(() => {
-    const onMeUpdated = (e: Event) => {
-      const detail = (e as CustomEvent | undefined)?.detail;  // the only kind sent under this name
-      if (!detail) return;
-      setMe(prev => (prev ? { ...prev, ...detail } : prev));
-    };
-    window.addEventListener('dockethall:me-updated', onMeUpdated);
-    return () => window.removeEventListener('dockethall:me-updated', onMeUpdated);
-  }, []);
+    if (!me) return;
+    forgetOtherUsers(me);
+    void expireFieldWork(me);
+    const name = [me.first_name, me.last_name].filter(Boolean).join(' ');
+    if (name || me.email) saveKnownContact({ name, email: me.email || '' });
+  }, [me]);
+}
 
-  const startWorkspace = useCallback(() => {
-    setStartup('loading');
-    return (async () => {
-      const [user, modResp, brand] = await Promise.all([
-        // The server refuses everything else until a first password is changed, so show who that is without the rest.
-        api('/api/me').then((user) => { if (user?.must_change_password) setMe(user); return user; }),
-        api('/api/modules'),
-        api('/api/branding').catch(() => ({ city_title: '', has_city_logo: false })),
-      ]);
-      setMe(user);
-      forgetOtherUsers(user);
-      expireFieldWork(user);
-      contactOf(user);
-      if (user?.session_expires_at) setSessionExpiresAt(user.session_expires_at);
-      const mods: ModuleStatusPayload[] = Array.isArray(modResp.modules) ? modResp.modules : [];
-      setModulesMeta(mods);
-      setPermissionsCatalog(Array.isArray(modResp.permissions_catalog) ? modResp.permissions_catalog : []);
-      applyBranding({
-        cityTitle: brand.city_title || '',
-        hasLogo: !!brand.has_city_logo,
-        logoVer: Date.now(),
-        demoMode: !!brand.demo_mode,
-      });
-      applyTheme(brand);
+/** The city's name, logo and colors. Without them the workspace still opens. */
+function useCity() {
+  const { data, loading } = useApi<BrandingOut>('/api/branding');
+  useEffect(() => { if (data) applyTheme(data); }, [data]);
+  const branding = {
+    cityTitle: (data?.city_title || '').trim(), hasLogo: Boolean(data?.has_city_logo),
+    logoVersion: data?.logo_version || '', demoMode: Boolean(data?.demo_mode),
+  };
+  return { branding, loading };
+}
 
-      const loaded = await loadEnabledFrontendModules(mods.map(m => m.id));
-      setFrontendMods(loaded);
+/**
+ * Who is signed in, what is installed, and everything else the shell needs before drawing. After a change to any of
+ * it, `refresh` its address, such as `/api/me` or `/api/modules`; nothing has to be handed down for that.
+ */
+export function useWorkspaceData() {
+  const user = useApi<MeOut>('/api/me');
+  const me = user.data;
+  // The server refuses everything else until a first password is changed.
+  const refused = Boolean(me?.must_change_password);
+  const installed = useLoaded('one', refused ? null : '/api/modules', loadModules);
+  const city = useCity();
+  const backup = useApi<BackupStatusOut>(isAdministrator(me) && !refused ? '/api/backup/status' : null);
+  const modulesMeta = listOf(installed.data?.modules);
+  const frontendMods = installed.data?.pages ?? NO_PAGES;
+  const features = useMemo(() => featuresFromModules(modulesMeta), [modulesMeta]);
+  const badges = useBadges(me, frontendMods, features);
 
-      if (isAdministrator(user)) {
-        refreshBackupBanner();
-      }
-      const features = featuresFromModules(mods);
-      for (const mod of Object.values(loaded)) {
-        for (const badge of mod.badges || []) {
-          if (hasPermission(user, badge.permission) && isFeatureOn(features, mod.id, badge.name)) {
-            badge.count().then((count) => setBadge(badge.name, count)).catch(() => {});
-          }
-        }
-      }
-      setStartup('ready');
-    })().catch(() => setStartup('error'));
-  }, [applyBranding, refreshBackupBanner, setBadge]);
+  useOwnTraces(me);
 
-  useEffect(() => { startWorkspace(); }, [startWorkspace]);
+  let startup: 'loading' | 'ready' | 'error' = 'loading';
+  if (me && installed.data && !city.loading) startup = 'ready';
+  else if (user.error || installed.error) startup = 'error';
 
   return {
-    ...status, me, setMe, modulesMeta, permissionsCatalog, frontendMods, startup, startWorkspace, reloadModules,
-    sessionExpiresAt, setSessionExpiresAt,
+    me: me ?? null,
+    modulesMeta,
+    permissionsCatalog: listOf(installed.data?.permissions),
+    frontendMods,
+    features,
+    badges,
+    branding: city.branding,
+    /** An answer that could not be renewed says nothing about being overdue. */
+    overdueBackup: backup.data?.overdue && !backup.error ? backup.data : null,
+    startup,
+    startWorkspace: () => refresh(),
+    sessionExpiresAt: me?.session_expires_at ?? null,
+    setSessionExpiresAt: (expiresAt: string) => user.change((now) => ({ ...now, session_expires_at: expiresAt })),
   };
 }

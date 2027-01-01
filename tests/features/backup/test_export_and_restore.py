@@ -17,7 +17,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import hashlib
 import io
 import json
@@ -27,7 +26,7 @@ import uuid
 import zipfile
 from contextlib import contextmanager, nullcontext
 from unittest import mock
-from unittest.mock import AsyncMock, MagicMock, patch
+from unittest.mock import MagicMock, patch
 
 import pytest
 from app.backup import archive, export, offsite, restore, tables
@@ -232,7 +231,7 @@ def test_backup_export_and_import_restores_all_stored_data(admin_client):  # noq
     mods_res = admin_client.get("/api/modules/admin")
     assert mods_res.status_code == 200, mods_res.text
     mods = {m["id"]: m["enabled"] for m in mods_res.json()}
-    assert mods["licensing"] is True
+    assert mods["permits"] is True
     assert mods["codification"] is True
 
     contractors_after = admin_client.get("/api/permits/contractors").json()
@@ -387,6 +386,7 @@ def test_backup_covers_all_persistent_tables_and_columns(admin_client):
         "personal_access_tokens",
         "core_help_feedback",  # anonymous counts, not city records
         "password_reset_tokens",
+        "server_migrations",
         "platform_tenants",
         "revoked_platform_tokens",
         "email_verification_tokens",
@@ -713,7 +713,7 @@ class ExportAndRestoreTests(unittest.TestCase):
         import zipfile
 
         from app.backup.zip_reading import read_zip_member_bounded, sha256_zip_member
-        from fastapi import HTTPException
+        from app.refusals import Refusal
 
         buf = io.BytesIO()
         with zipfile.ZipFile(buf, "w", compression=zipfile.ZIP_DEFLATED) as zf:
@@ -727,11 +727,11 @@ class ExportAndRestoreTests(unittest.TestCase):
             self.assertEqual(size, 5)
             self.assertEqual(len(digest), 64)
 
-            with self.assertRaises(HTTPException) as ctx1:
+            with self.assertRaises(Refusal) as ctx1:
                 read_zip_member_bounded(zf, "large.txt", 1024)
             self.assertEqual(ctx1.exception.status_code, 413)
 
-            with self.assertRaises(HTTPException) as ctx2:
+            with self.assertRaises(Refusal) as ctx2:
                 sha256_zip_member(zf, "large.txt", max_bytes=1024)
             self.assertEqual(ctx2.exception.status_code, 413)
 
@@ -853,17 +853,17 @@ class ExportAndRestoreTests(unittest.TestCase):
 
         fake_pool = type("_FakePool", (), {"connection": staticmethod(_fake_conn_ctx)})()
         fake_file = MagicMock()
-        fake_file.read = AsyncMock(side_effect=[buf.getvalue(), b""])
+        fake_file.file.read = MagicMock(side_effect=[buf.getvalue(), b""])
         with (
             patch.object(archive, "require_not_demo_mode"),
             patch.object(archive, "ask_first"),
             patch.object(restore, "get_export_tables", return_value=tables._CORE_TABLES),
             patch.object(restore, "pool", fake_pool),
-            patch.object(archive, "record_audit"),
+            patch.object(archive, "record_event"),
             patch.object(restore, "document_storage", return_value=MagicMock()),
             patch.object(restore, "document_bucket", return_value="bkt"),
         ):
-            res = asyncio.run(archive.import_archive(fake_file, {"username": "admin", "role": "admin"}, {}))
+            res = archive.import_archive(fake_file, {"username": "admin", "role": "admin"}, {})
 
         self.assertEqual(res["status"], "restored")
         inserts = [p for q, p in conn.executed if "INSERT INTO" in str(q) and p]

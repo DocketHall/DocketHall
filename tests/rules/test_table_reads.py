@@ -40,18 +40,19 @@ from functools import cache
 
 import pytest
 
-from tests.rules.test_import_boundaries import LAYERS
+from tests.rules.test_import_boundaries import layers
 from tests.rules.test_module_names import _module_ids
 from tests.rules.test_table_owners import APP, CREATE, EXEMPT, _feature, _owners, _strings
 
 SHARED_FEATURES = {"branding", "branding_models", "docs", "docs_models", "payments", "pdf_accessibility", "sla"}
 
 # Who is signed in, what was done, which modules are on, and what is owed: every feature is about these.
-ANYONE_MAY_READ = {"users", "core_audit_log", "core_modules", "municipal_bills"}
+ANYONE_MAY_READ = {"users", "core_audit_log", "core_modules", "municipal_bills", "citation_bills", "utility_statements"}
 
 # Of the code in EXEMPT, whose tables _owners() leaves out.
 OF_EXEMPT = {
     "schema_migrations": "migrations",
+    "server_migrations": "server_tables",
     "first_publications": "announcements",
     "payment_reversals": "payments",
     "user_addresses": "saved_contact",
@@ -216,7 +217,7 @@ def _app():
 def test_the_check_knows_whose_each_table_and_feature_is():
     unknown = {table for _, text in _strings() for table in CREATE.findall(text)} - _owner_of().keys()
     assert not unknown, f"Add to OF_EXEMPT: {sorted(unknown)}"
-    unknown = set(LAYERS["features"].split()) - SHARED_FEATURES
+    unknown = set(layers()["features"]) - SHARED_FEATURES
     assert not unknown, f"Move into modules/, or add to SHARED_FEATURES if no city can turn it off: {sorted(unknown)}"
 
 
@@ -259,7 +260,7 @@ def test_a_read_is_found_however_it_is_written(code):
 
 def test_a_table_named_in_a_call_from_another_file_is_found():
     planted = {
-        APP / "rows.py": ast.parse('def count(conn, table):\n    return conn.execute(f"SELECT COUNT(*) FROM {table}")'),
+        APP / "db/rows.py": ast.parse('def count(conn, table):\n    return conn.execute(f"SELECT COUNT(*) FROM {table}")'),
         APP / "permits" / "planted.py": ast.parse('count(conn, "complaints")'),
     }
     assert _reads_of_others(planted) == {"permits -> complaints": {"permits/planted.py"}}

@@ -19,17 +19,18 @@ import os
 import re
 from datetime import date
 
-from fastapi import HTTPException, Request
+from fastapi import Request
 
-from ...web_addresses import web_address
-from ...dates import add_months
-from ...civic_time import city_timezone
+from ...refusals import NotAllowed, NotSignedIn, Refusal
+from ...values.web_addresses import web_address
+from ...values.dates import add_months
+from ...values.civic_time import city_timezone
 from ...auth.sessions import current_user
 from ...auth.roles import has_permission
 from ...pdf.check_office import OFFICE_EXTENSIONS
 from ...pdf.ua import is_placeholder_alt
 from ...pdf_accessibility import companions as pdf_companions
-from ...rows import Conn, Row, returned_row
+from ...db.rows import Conn, Row, returned_row
 from ...site_settings.queries import load_city_name, load_site_settings
 from ...storage import AGENDA_FILE, document_bucket, get_object_or_404, read_object_limited, validate_document_upload
 from .finality import is_council_finalized
@@ -52,9 +53,9 @@ def _is_agenda_staff(user: dict) -> bool:
 def get_staff_user(request: Request) -> dict:
     user = current_user(request)
     if not user:
-        raise HTTPException(status_code=401, detail="Not authenticated")
+        raise NotSignedIn("Not authenticated")
     if not _is_agenda_staff(user):
-        raise HTTPException(status_code=403, detail="Staff access required")
+        raise NotAllowed("Staff access required")
     return user
 
 
@@ -62,9 +63,9 @@ def get_agenda_viewer_user(request: Request) -> dict:
     """Require someone who may open finalized agendas in the workspace."""
     user = current_user(request)
     if not user:
-        raise HTTPException(status_code=401, detail="Not authenticated")
+        raise NotSignedIn("Not authenticated")
     if not (_is_agenda_staff(user) or has_permission(user, "agendas.view")):
-        raise HTTPException(status_code=403, detail="Permission to view agendas required")
+        raise NotAllowed("Permission to view agendas required")
     return user
 
 
@@ -72,9 +73,9 @@ def get_council_or_staff_user(request: Request) -> dict:
     """Require someone who may propose agenda items, or agenda staff."""
     user = current_user(request)
     if not user:
-        raise HTTPException(status_code=401, detail="Not authenticated")
+        raise NotSignedIn("Not authenticated")
     if not (_is_agenda_staff(user) or has_permission(user, "agendas.submit")):
-        raise HTTPException(status_code=403, detail="Permission to propose agenda items required")
+        raise NotAllowed("Permission to propose agenda items required")
     return user
 
 
@@ -127,18 +128,14 @@ def _require_office_file_for_packet(ext: str, data: bytes) -> None:
     try:
         readable = is_readable_office_file(ext, data)
     except OfficeFileTooLarge as exc:
-        raise HTTPException(
-            status_code=400,
-            detail=(
-                f"This file is too large to show in the packet. Unpacked, it can hold up to {MAX_TOTAL_BYTES // 1024**2} MB in all, "
+        raise Refusal(
+            f"This file is too large to show in the packet. Unpacked, it can hold up to {MAX_TOTAL_BYTES // 1024**2} MB in all, "
                 f"{MAX_PART_BYTES // 1024**2} MB for one picture or other part, and {MAX_PARTS} parts. "
-                "Compress its pictures, remove any video or sound, or split it, and upload it again. You can also save it as a PDF and upload that."
-            ),
+                "Compress its pictures, remove any video or sound, or split it, and upload it again. You can also save it as a PDF and upload that.",
         ) from exc
     if not readable:
-        raise HTTPException(
-            status_code=400,
-            detail="This file is damaged and could not be read. Open it in the program that made it, save a new copy and upload that.",
+        raise Refusal(
+            "This file is damaged and could not be read. Open it in the program that made it, save a new copy and upload that.",
         )
 
 
@@ -167,10 +164,7 @@ def require_image_descriptions(conn: Conn, agenda_id: int, item_ids: list[int] |
     """Block publishing while an attached picture has no description."""
     missing = [f"item {r['position']} \"{r['title']}\"" for r in images_without_description(conn, agenda_id, item_ids)]
     if missing:
-        raise HTTPException(
-            status_code=400,
-            detail="Add an image description before publishing: " + ", ".join(missing[:10]),
-        )
+        raise Refusal("Add an image description before publishing: " + ", ".join(missing[:10]))
 
 
 def media_text_problem(media_url: str, media_type: str, transcript: str, confirmed: bool) -> str:
@@ -201,7 +195,7 @@ def require_media_accessibility(conn: Conn, agenda_id: int) -> None:
     """Block publishing a recording without reviewed captions or a transcript."""
     problem = media_text_problem(*media_row(conn, agenda_id))
     if problem:
-        raise HTTPException(status_code=400, detail=problem)
+        raise Refusal(problem)
 
 
 def _read_agenda_pdf_bytes(object_key: str) -> bytes:

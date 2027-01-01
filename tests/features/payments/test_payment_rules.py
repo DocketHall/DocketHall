@@ -24,10 +24,10 @@ import time
 import uuid
 
 import pytest
-from app import stripe_api
+from app.payments import stripe_api
 from app.db import pool
 from app.modules.citations.bills import bill_fine
-from app import lookup_guard
+from app.limits import lookup_guard
 from tests.support.questions import agree
 from tests.support.payments import post_bill
 from tests.support.pdf_files import small_pdf
@@ -104,7 +104,7 @@ def sent(monkeypatch):
         mails.append({"to": to_emails, "subject": subject, "body": body, **kwargs})
         return len(to_emails)
 
-    for mod in ("permits.applications", "permits.routes", "permits.notices", "permits.status_changes", "reservations.program_mail"):
+    for mod in ("permits.applications.applying", "permits.routes", "permits.notices", "permits.status.changes", "reservations.program_mail"):
         monkeypatch.setattr(f"app.modules.{mod}.send_direct_email", capture)
     return mails
 
@@ -250,12 +250,12 @@ def test_staff_only_fields_are_hidden_from_the_applicant(admin_client, applicant
     _ok(agree(admin_client, "POST", f"/api/permits/{pid}/fees", json={"entry_type": "fee", "description": "Extra", "amount_dollars": 5, "notes": "internal note"}), 201)
     _sql(
         "UPDATE permits SET assigned_to = 'reviewer1', "
-        "planning_data = '{\"abutting_owners\": [{\"name\": \"Neighbor\"}], \"agenda_backlog_id\": 4, \"zone\": \"R1\"}' WHERE id = %s", pid,
+        "planning_data = '{\"abutting_owners\": [{\"name\": \"Neighbor\", \"address\": \"\", \"parcel_id\": \"\"}], \"agenda_backlog_id\": 4, \"zoning_district\": \"R1\"}' WHERE id = %s", pid,
     )
     mine = _ok(applicant_client.get(f"/api/permits/{pid}"))
     staff = _ok(admin_client.get(f"/api/permits/{pid}"))
     assert mine["assigned_to"] == "" and staff["assigned_to"] == "reviewer1"
-    assert mine["planning_data"] == {"zone": "R1"} and "abutting_owners" in staff["planning_data"]
+    assert mine["planning_data"] == {"zoning_district": "R1"} and "abutting_owners" in staff["planning_data"]
     assert {(e["notes"], e["recorded_by"]) for e in mine["fee_entries"]} == {("", "")}
     assert "internal note" in {e["notes"] for e in staff["fee_entries"]}
     assert "internal note" not in applicant_client.get("/api/permits/mine").text
@@ -303,7 +303,7 @@ def test_contest_and_receipt_need_a_second_detail(admin_client, anon_client):
     contest = {"reference_number": ref, "reason": "Not my car", "contact_email": "pat@example.com"}
     assert anon_client.get(receipt).status_code == 404
     assert anon_client.post("/api/payments/public/bills/contest", json=contest).status_code == 404
-    assert _sql("SELECT dispute_status FROM municipal_bills WHERE reference_number = %s", ref)[0] == ""
+    assert _sql("SELECT count(*) FROM citation_bills WHERE dispute_status <> ''")[0] == 0
     assert anon_client.get(receipt, params={"verify": "doe"}).content.startswith(b"%PDF")
     _ok(anon_client.post("/api/payments/public/bills/contest", json={**contest, "verify": "doe"}))
 

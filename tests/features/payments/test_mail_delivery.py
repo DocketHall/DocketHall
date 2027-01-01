@@ -22,7 +22,7 @@ import time
 
 import pytest
 
-from tests.support.payments import import_batch, make_account, ok, sql, uid, upload_confirmed
+from tests.support.payments import import_batch, make_account, ok, set_on_bill, sql, uid, upload_confirmed
 from tests.support.questions import agree, question as asked
 
 SETTINGS = "/api/integrations/print-mail"
@@ -60,7 +60,7 @@ def mail(admin, batch, **params):
 
 
 def stored(bill):
-    return sql("SELECT mail_status, mail_job_id FROM municipal_bills WHERE id = %s", bill["id"])
+    return sql("SELECT mail_status, mail_job_id FROM utility_statements WHERE bill_id = %s", bill["id"])
 
 
 def report(client, status="letter.delivered", job="ltr_1", secret=SECRET, age=0, headers=None):
@@ -89,7 +89,7 @@ def test_a_statement_someone_else_just_mailed_is_not_mailed_again(admin_client, 
 
     def then_someone_else_mails_it(conn, bill):
         found = find_address(conn, bill)
-        sql("UPDATE municipal_bills SET mail_status = %s, mail_job_id = %s WHERE id = %s", status, job, bill["id"])
+        set_on_bill(bill["id"], mail_status=status, mail_job_id=job)
         return found
 
     url = f"/api/utilities/batches/{batch['batch_id']}/mail"
@@ -229,7 +229,7 @@ def test_an_oversized_report_is_refused(mail_on, anon_client, sized):
     ("postgrid", "https://print.example.net/send", "api.postgrid.com"),
 ])
 def test_statements_go_only_to_the_chosen_service(admin_client, monkeypatch, vendor, url, words):
-    from app import external_search
+    from app.other_sites import external_search
 
     monkeypatch.setattr(external_search, "validate_public_url", lambda checked, **_: checked)
     res = admin_client.put(SETTINGS, json={"vendor": vendor, "api_url": url, "api_key": "k"})
@@ -286,7 +286,7 @@ def test_an_imported_statement_is_mailed_to_the_address_in_the_file(admin_client
     ("Oakridge MN 55000-1234", None),
 ])
 def test_the_second_address_line_is_mailed_unless_it_is_the_city_line(admin_client, mail_on, monkeypatch, line2, sent):
-    from app import http_client
+    from app.other_sites import http_client
 
     requests = []
 

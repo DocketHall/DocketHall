@@ -19,16 +19,15 @@ The rules are in ``filing``, ``listings``, ``settings`` and ``work_orders``.
 """
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, Response, UploadFile
-from fastapi.concurrency import run_in_threadpool
+from fastapi import APIRouter, Depends, File, Form, Query, Request, Response, UploadFile
 
-from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
 from ...auth.sessions import current_user, in_person, require_permission
 from ...db import pool
-from ...paging import Limit, Offset, PAGE_SIZE, Search, cut_page
-from ...public_limits import enforce_visitor_limit
+from ...answers.paging import Limit, Offset, PAGE_SIZE, Search, cut_page
+from ...limits.public_limits import enforce_visitor_limit
+from ...refusals import NotFound
 from ...registry import is_public_card_enabled, require_public_card_enabled
 from ...storage import WORK_ORDER_PHOTO, read_upload, StoredFileResponse
 from . import listings, settings, work_orders
@@ -46,6 +45,8 @@ from .filing import create_complaint_row
 from .models import ComplaintCreateIn, ComplaintSettingsIn, PublicWorkOrderIn, WorkOrderIn, WorkOrderPatch
 from .schema import load_complaint_settings
 from .work_orders import add_work_order, edit_work_order
+from ...answers import DeletedOut
+from .staff_answers import StaffComplaintOut, ComplaintPageOut, MyComplaintsOut, StaffWorkOrderOut
 
 router = APIRouter()
 
@@ -58,19 +59,18 @@ def get_complaint_settings(request: Request):
     if not is_public_card_enabled("complaints"):
         user = current_user(request)
         if not user or not any(has_permission(user, p) for p in ("complaints.manage", "complaints.settings")):
-            raise HTTPException(status_code=404, detail="Not found")
+            raise NotFound("Not found")
     with pool.connection() as conn:
         return load_complaint_settings(conn)
 
 
-@router.put("/settings")
+@router.put("/settings", response_model=ComplaintSettingsOut, response_model_exclude_unset=True)
 def update_complaint_settings(
     body: ComplaintSettingsIn,
     user: dict = Depends(require_permission("complaints.settings")),
 ):
-    saved = settings.save_settings(body)
-    record_audit(user["username"], "complaints.settings.update", "complaint_settings", "1", "Updated complaint settings")
-    return saved
+    # audit-exempt: save_settings calls record_audit()
+    return settings.save_settings(body, user["username"])
 
 
 @router.post("/public", dependencies=[Depends(require_public_card_enabled("complaints"))], response_model=FiledComplaintOut, response_model_exclude_unset=True)
@@ -81,7 +81,7 @@ def file_public_complaint(body: ComplaintCreateIn, request: Request):
     return create_complaint_row(body, user, allow_staff_channel=False, request=request)
 
 
-@router.post("")
+@router.post("", response_model=StaffComplaintOut, response_model_exclude_unset=True)
 def file_complaint(
     body: ComplaintCreateIn,
     request: Request,
@@ -116,7 +116,7 @@ def public_complaint_lookup(request: Request, number: str = Query(..., min_lengt
     return listings.public_case(number, request)
 
 
-@router.get("/mine")
+@router.get("/mine", response_model=MyComplaintsOut, response_model_exclude_unset=True)
 def my_complaints(
     response: Response, limit: Limit = 200, offset: Offset = 0,
     user: dict = Depends(require_permission("complaints.submit", "complaints.manage")),
@@ -128,7 +128,7 @@ def my_complaints(
     }
 
 
-@router.get("")
+@router.get("", response_model=ComplaintPageOut, response_model_exclude_unset=True)
 def list_complaints_staff(
     response: Response,
     q: Search = "",
@@ -142,7 +142,7 @@ def list_complaints_staff(
     return {"items": cut_page(response, items, limit, offset), "stats": stats}
 
 
-@router.get("/{complaint_id:int}")
+@router.get("/{complaint_id:int}", response_model=StaffComplaintOut, response_model_exclude_unset=True)
 def get_complaint_staff(complaint_id: int, user: dict = Depends(require_permission("complaints.manage"))):
     """One case for the staff workspace, whatever page or filter the queue is showing."""
     with pool.connection() as conn:
@@ -159,18 +159,18 @@ def submit_public_311_request(body: PublicWorkOrderIn, request: Request):
 
 
 @router.post("/work-orders/public/photo", status_code=201, dependencies=[Depends(require_public_card_enabled("complaints"))], response_model=PhotoAddedOut)
-async def add_public_311_photo(
+def add_public_311_photo(
     request: Request, file: UploadFile = File(...), work_order_number: str = Form(..., max_length=64),
 ):
     """The photo that goes with a request just sent."""
     # audit-exempt: add_photo calls record_audit()
     require_not_demo_mode("Uploading photos")
-    raw = await read_upload(file, WORK_ORDER_PHOTO)
-    await run_in_threadpool(work_orders.add_photo, work_order_number, file.filename, raw, request)
+    raw = read_upload(file, WORK_ORDER_PHOTO)
+    work_orders.add_photo(work_order_number, file.filename, raw, request)
     return {"added": True}
 
 
-@router.get("/work-orders/{wo_id}/photo", dependencies=[Depends(require_permission("complaints.work_orders"))])
+@router.get("/work-orders/{wo_id}/photo", dependencies=[Depends(require_permission("complaints.work_orders"))], response_class=Response)
 def download_work_order_photo(wo_id: int):
     stored, media_type, name = work_orders.open_photo(wo_id)
     return StoredFileResponse(
@@ -189,7 +189,7 @@ def lookup_public_311_request(request: Request, work_order_number: str = Query("
     return work_orders.look_up(work_order_number, request)
 
 
-@router.get("/work-orders")
+@router.get("/work-orders", response_model=list[StaffWorkOrderOut], response_model_exclude_unset=True)
 def list_work_orders(
     response: Response,
     status: Annotated[str, Query(max_length=64)] = "",
@@ -202,19 +202,22 @@ def list_work_orders(
     return cut_page(response, rows, limit, offset)
 
 
-@router.post("/work-orders", status_code=201)
+@router.post("/work-orders", status_code=201, response_model=StaffWorkOrderOut, response_model_exclude_unset=True)
 def create_work_order_staff(body: WorkOrderIn, user: dict = Depends(require_permission("complaints.work_orders"))):
     # audit-exempt: add_work_order calls record_audit()
     return add_work_order(body, user)
 
 
-@router.patch("/work-orders/{wo_id}")
+@router.patch("/work-orders/{wo_id}", response_model=StaffWorkOrderOut, response_model_exclude_unset=True)
 def update_work_order(wo_id: int, body: WorkOrderPatch, user: dict = Depends(require_permission("complaints.work_orders"))):
     # audit-exempt: edit_work_order calls record_audit()
     return edit_work_order(wo_id, body, user)
 
 
-@router.delete("/work-orders/{wo_id}", dependencies=[Depends(require_permission("complaints.delete"))])
+@router.delete(
+    "/work-orders/{wo_id}", dependencies=[Depends(require_permission("complaints.delete"))],
+    response_model=DeletedOut, response_model_exclude_unset=True,
+)
 def delete_work_order(wo_id: int, user: dict = Depends(require_permission("complaints.work_orders"))):
     # audit-exempt: delete_order calls record_audit()
     require_not_demo_mode("Deleting work orders")

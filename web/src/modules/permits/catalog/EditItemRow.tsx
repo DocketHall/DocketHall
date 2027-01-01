@@ -15,39 +15,82 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { useWatch } from 'react-hook-form';
 import { api } from '../../../core/api.js';
-import { useState } from 'react';
+import { refresh } from '../../../core/loaded.js';
+import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
+import { useAppForm } from '../../../core/form.js';
 import { validationError } from '../../../core/http.js';
-import { readCents } from '../../../core/money.js';
+import { centsToAmount, readCents } from '../../../core/money.js';
 import ExtraDocumentsEditor from './ExtraDocumentsEditor.jsx';
-import type { PermitUse } from '../detailTypes.js';
-import type { ItemDraft, PermitCategory } from './usePermitCategory.js';
+import type { PermitUse, ShowToast } from '../detailTypes.js';
 
-/** The row's view of the category while one of its items is being edited. */
-type Editing = Omit<PermitCategory, 'useDraft' | 'setUseDraft'> & {
-  useDraft: ItemDraft;
-  setUseDraft: (next: null | ((draft: ItemDraft) => ItemDraft)) => void;
-};
+/** An item as its row is being edited, with money as typed. */
+const formOf = (use: PermitUse) => ({
+  name: use.name || '',
+  fee_amount: use.fee_amount || '',
+  fee_note: use.fee_note || '',
+  fee_formula: use.fee_formula || '',
+  upfront_fee: use.upfront_fee_cents != null ? centsToAmount(use.upfront_fee_cents) : '',
+  escrow: use.escrow_cents ? centsToAmount(use.escrow_cents) : '',
+  gl_account_code: use.gl_account_code || '',
+  requires_coi: Boolean(use.requires_coi),
+  requires_plans: Boolean(use.requires_plans),
+  requires_survey: Boolean(use.requires_survey),
+  gives_occupancy: Boolean(use.gives_occupancy),
+  extra_documents: use.extra_documents || [],
+});
 
-export default function EditItemRow({ u, vm }: { u: PermitUse; vm: PermitCategory }) {
-  // As it was when the row was opened for editing: the list may be loaded again while somebody types.
-  const [opened] = useState(() => ({
-    name: u.name, fee_amount: u.fee_amount || '', fee_note: u.fee_note || '', fee_formula: u.fee_formula || '', gl_account_code: u.gl_account_code || '', extra_documents: u.extra_documents || [],
-  }));
-  // PermitItemsTable shows this row only while there is a draft.
-  const { useDraft, setUseDraft, showToast, closeUse, onReload } = vm as Editing;
-  const [saveError, setSaveError] = useState<unknown>(null);
-  const fieldId = (field: string) => `permit-item-${u.id}-${field}`;
+function payloadOf({ upfront_fee, escrow, ...values }: ReturnType<typeof formOf>) {
+  const upfront = readCents(upfront_fee);
+  const held = readCents(escrow);
+  const wrong = [
+    ...(values.name.trim() ? [] : [{ loc: ['body', 'name'], msg: 'Enter a name for the item' }]),
+    ...([['upfront_fee_cents', upfront], ['escrow_cents', held]] as const)
+      .filter(([, cents]) => Number.isNaN(cents))
+      .map(([field]) => ({ loc: ['body', String(field)], msg: 'Enter a dollar amount, such as 200 or 200.00' })),
+  ];
+  if (wrong.length) throw validationError(wrong);
+  return {
+    ...values,
+    name: values.name.trim(),
+    fee_amount: values.fee_amount.trim(),
+    fee_note: values.fee_note.trim(),
+    fee_formula: values.fee_formula.trim(),
+    gl_account_code: values.gl_account_code.trim(),
+    upfront_fee_cents: upfront,
+    escrow_cents: held ?? 0,
+    // A row left without a name is one that was added and not used.
+    extra_documents: values.extra_documents.filter((d) => d.name.trim()),
+  };
+}
+
+export default function EditItemRow({ use, showToast, onClose }: { use: PermitUse; showToast: ShowToast; onClose: () => void }) {
+  const form = useAppForm({
+    values: formOf(use),
+    send: async (values, { opened }) => {
+      const { name, fee_amount, fee_note, fee_formula, gl_account_code, extra_documents } = opened;
+      await api(`/api/permits/admin/uses/${use.id}`, {
+        method: 'PATCH', opened: { name, fee_amount, fee_note, fee_formula, gl_account_code, extra_documents }, body: JSON.stringify(payloadOf(values)),
+      });
+    },
+    done: async () => {
+      onClose();
+      await refresh('/api/permits');
+      showToast('Permit item updated', 'ok');
+    },
+  });
+  const documents = useWatch({ control: form.control, name: 'extra_documents' });
+  const fieldId = (field: string) => `permit-item-${use.id}-${field}`;
   const fields = Object.fromEntries(['name', 'fee_amount', 'fee_note', 'fee_formula', 'gl_account_code', 'upfront_fee_cents', 'escrow_cents'].map((f) => [f, fieldId(f)]));
   return (
-    <tr key={`u-${u.id}`}>
+    <tr>
       <td>
         <input
           aria-label="Item name"
           id={fieldId('name')}
-          value={useDraft.name}
-          onChange={(e) => { const { value } = e.target; setUseDraft(d => ({ ...d, name: value })); }}
+          {...form.register('name')}
         />
       </td>
       <td>
@@ -55,8 +98,7 @@ export default function EditItemRow({ u, vm }: { u: PermitUse; vm: PermitCategor
           aria-label="Fee"
           id={fieldId('fee_amount')}
           placeholder="$75"
-          value={useDraft.fee_amount}
-          onChange={(e) => { const { value } = e.target; setUseDraft(d => ({ ...d, fee_amount: value })); }}
+          {...form.register('fee_amount')}
           className="input-xs"
         />
         <label className="stack-sm gap-above-sm">
@@ -64,8 +106,7 @@ export default function EditItemRow({ u, vm }: { u: PermitUse; vm: PermitCategor
           <input
             id={fieldId('fee_note')}
             placeholder="Varies by size"
-            value={useDraft.fee_note}
-            onChange={(e) => { const { value } = e.target; setUseDraft(d => ({ ...d, fee_note: value })); }}
+            {...form.register('fee_note')}
             className="input-xs"
           />
         </label>
@@ -75,8 +116,7 @@ export default function EditItemRow({ u, vm }: { u: PermitUse; vm: PermitCategor
             inputMode="decimal"
             id={fieldId('upfront_fee_cents')}
             placeholder="Category fee"
-            value={useDraft.upfront_fee}
-            onChange={(e) => { const { value } = e.target; setUseDraft(d => ({ ...d, upfront_fee: value })); }}
+            {...form.register('upfront_fee')}
             className="input-xs"
           />
         </label>
@@ -86,8 +126,7 @@ export default function EditItemRow({ u, vm }: { u: PermitUse; vm: PermitCategor
             id={fieldId('fee_formula')}
             placeholder="$50 + $8 per $1,000 of value"
             maxLength={200}
-            value={useDraft.fee_formula}
-            onChange={(e) => { const { value } = e.target; setUseDraft(d => ({ ...d, fee_formula: value })); }}
+            {...form.register('fee_formula')}
           />
         </label>
         <label className="stack-sm gap-above-sm">
@@ -96,8 +135,7 @@ export default function EditItemRow({ u, vm }: { u: PermitUse; vm: PermitCategor
             inputMode="decimal"
             id={fieldId('escrow_cents')}
             placeholder="None"
-            value={useDraft.escrow}
-            onChange={(e) => { const { value } = e.target; setUseDraft(d => ({ ...d, escrow: value })); }}
+            {...form.register('escrow')}
             className="input-xs"
           />
         </label>
@@ -107,8 +145,7 @@ export default function EditItemRow({ u, vm }: { u: PermitUse; vm: PermitCategor
           aria-label="GL Code"
           id={fieldId('gl_account_code')}
           placeholder="100-32100"
-          value={useDraft.gl_account_code || ''}
-          onChange={(e) => { const { value } = e.target; setUseDraft(d => ({ ...d, gl_account_code: value })); }}
+          {...form.register('gl_account_code')}
           className="input-xs"
         />
       </td>
@@ -123,70 +160,22 @@ export default function EditItemRow({ u, vm }: { u: PermitUse; vm: PermitCategor
             <label key={prop} className="check-label">
               <input
                 type="checkbox"
-                checked={Boolean(useDraft[prop])}
-                onChange={(e) => { const { checked } = e.target; setUseDraft(d => ({ ...d, [prop]: checked })); }}
+                {...form.register(prop)}
               />
               {lbl}
             </label>
           ))}
         </div>
         <ExtraDocumentsEditor
-          documents={useDraft.extra_documents || []}
-          onChange={(extra) => setUseDraft(d => ({ ...d, extra_documents: extra }))}
+          documents={documents}
+          onChange={(next) => form.set('extra_documents', next)}
         />
       </td>
       <td>
-        <FormError error={saveError} fields={fields} />
+        <FormError error={form.error} fields={fields} />
         <div className="actions">
-          <button
-            type="button"
-            className="btn sm primary"
-            aria-label={`Save permit item ${u.name}`}
-            onClick={async () => {
-              setSaveError(null);
-              const upfront = readCents(useDraft.upfront_fee);
-              const escrow = readCents(useDraft.escrow);
-              const wrong = [
-                ...(useDraft.name.trim() ? [] : [{ loc: ['body', 'name'], msg: 'Enter a name for the item' }]),
-                ...([['upfront_fee_cents', upfront], ['escrow_cents', escrow]] as const)
-                  .filter(([, cents]) => Number.isNaN(cents))
-                  .map(([field]) => ({ loc: ['body', String(field)], msg: 'Enter a dollar amount, such as 200 or 200.00' })),
-              ];
-              if (wrong.length) {
-                setSaveError(validationError(wrong));
-                return;
-              }
-              try {
-                await api(`/api/permits/admin/uses/${u.id}`, {
-                  method: 'PATCH',
-                  opened,
-                  body: JSON.stringify({
-                    name: useDraft.name.trim(),
-                    fee_amount: useDraft.fee_amount.trim(),
-                    fee_note: useDraft.fee_note.trim(),
-                    fee_formula: useDraft.fee_formula.trim(),
-                    upfront_fee_cents: upfront,
-                    escrow_cents: escrow ?? 0,
-                    gl_account_code: (useDraft.gl_account_code || '').trim(),
-                    requires_coi: Boolean(useDraft.requires_coi),
-                    requires_plans: Boolean(useDraft.requires_plans),
-                    requires_survey: Boolean(useDraft.requires_survey),
-                    gives_occupancy: Boolean(useDraft.gives_occupancy),
-                    // A row left without a name is one that was added and not used.
-                    extra_documents: (useDraft.extra_documents || []).filter((d) => d.name.trim()),
-                  }),
-                });
-                closeUse();
-                await onReload();
-                showToast('Permit item updated', 'ok');
-              } catch (err) {
-                setSaveError(err);
-              }
-            }}
-          >
-            Save
-          </button>
-          <button type="button" className="btn sm" aria-label={`Cancel editing ${u.name}`} onClick={closeUse}>
+          <BusyButton className="btn sm primary" aria-label={`Save permit item ${use.name}`} busy={form.busy} onClick={() => form.submit()}>Save</BusyButton>
+          <button type="button" className="btn sm" aria-label={`Cancel editing ${use.name}`} onClick={onClose}>
             Cancel
           </button>
         </div>

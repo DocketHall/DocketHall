@@ -29,8 +29,8 @@ from app import storage as storage_mod
 from app import tenancy as tenancy_mod
 from app.auth.sessions import require_infra_admin
 from app.backup import storage_admin
+from app.refusals import Refusal
 from app.storage import LocalStorageClient, staged_object
-from fastapi import HTTPException
 
 TenantStorage = storage_mod.TenantStorage
 
@@ -38,7 +38,7 @@ TenantStorage = storage_mod.TenantStorage
 class StorageTests(unittest.TestCase):
     def test_read_object_limited_enforces_cap(self):
         from app.storage import read_object_limited
-        from fastapi import HTTPException
+        from app.refusals import Refusal
 
         small = io.BytesIO(b"hello")
         self.assertEqual(read_object_limited(small, max_bytes=10), b"hello")
@@ -47,30 +47,27 @@ class StorageTests(unittest.TestCase):
         self.assertEqual(read_object_limited(exact, max_bytes=10), b"a" * 10)
 
         oversized = io.BytesIO(b"a" * 11)
-        with self.assertRaises(HTTPException) as ctx:
+        with self.assertRaises(Refusal) as ctx:
             read_object_limited(oversized, max_bytes=10, detail="Too big")
         self.assertEqual(ctx.exception.status_code, 413)
         self.assertEqual(ctx.exception.detail, "Too big")
 
     def test_an_upload_is_read_up_to_its_limit_and_no_further(self):
-        import asyncio
-
         from fastapi import UploadFile
 
         from app.storage.file_types import UploadKind
-        from app.storage.reading import read_upload, read_upload_now
+        from app.storage.reading import read_upload
 
         kind = UploadKind(".txt", max_bytes=10)
-        for read in (lambda file: asyncio.run(read_upload(file, kind)), lambda file: read_upload_now(file, kind)):
-            self.assertEqual(read(UploadFile(io.BytesIO(b"a" * 10))), b"a" * 10)
-            for size, status in ((11, 413), (0, 400)):
-                with self.assertRaises(HTTPException) as ctx:
-                    read(UploadFile(io.BytesIO(b"a" * size)))
-                self.assertEqual((ctx.exception.status_code, ctx.exception.detail[0]["loc"]), (status, ["body", "file"]))
-            much = io.BytesIO(b"a" * 99)
-            with self.assertRaises(HTTPException):
-                read(UploadFile(much))
-            self.assertEqual(much.tell(), 11)
+        self.assertEqual(read_upload(UploadFile(io.BytesIO(b"a" * 10)), kind), b"a" * 10)
+        for size, status in ((11, 413), (0, 400)):
+            with self.assertRaises(Refusal) as ctx:
+                read_upload(UploadFile(io.BytesIO(b"a" * size)), kind)
+            self.assertEqual((ctx.exception.status_code, ctx.exception.detail[0]["loc"]), (status, ["body", "file"]))
+        much = io.BytesIO(b"a" * 99)
+        with self.assertRaises(Refusal):
+            read_upload(UploadFile(much), kind)
+        self.assertEqual(much.tell(), 11)
 
     def test_a_stored_file_at_its_limit_is_sent_and_one_over_it_is_not(self):
         obj = MagicMock(size=10)
@@ -78,7 +75,7 @@ class StorageTests(unittest.TestCase):
         obj.close.assert_not_called()
 
         obj = MagicMock(size=11)
-        with self.assertRaises(HTTPException) as ctx:
+        with self.assertRaises(Refusal) as ctx:
             storage_mod.StoredFile(obj, 10, "Too big")
         self.assertEqual((ctx.exception.status_code, ctx.exception.detail), (413, "Too big"))
         obj.close.assert_called_once()
@@ -176,7 +173,7 @@ class StorageTests(unittest.TestCase):
                     client._resolve("records", bad_key)
 
     def test_bounded_storage_object_reader(self):
-        from app.tool_helpers import read_storage_object_limited
+        from app.registry.tool_helpers import read_storage_object_limited
 
         class _FakeObj:
             def __init__(self, payload: bytes):
@@ -435,7 +432,7 @@ def test_only_a_missing_file_is_reported_as_not_found(monkeypatch, fault, not_fo
         raise fault
 
     monkeypatch.setattr(storage_mod, "get_storage_client", lambda: SimpleNamespace(get_object=fail))
-    with pytest.raises(HTTPException if not_found else RuntimeError):
+    with pytest.raises(Refusal if not_found else RuntimeError):
         storage_mod.get_object_or_404("records", "a.pdf")
 
 

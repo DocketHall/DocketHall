@@ -17,7 +17,6 @@
 
 import React from 'react';
 import { formatNodePrefix } from './format.js';
-import type { Dispatch, SetStateAction } from 'react';
 import type { CodeChapter, CodeSection, OpenSection, SubsectionEntry, TreeSection, ViewMode } from '../types.js';
 
 interface TocSubsectionsProps {
@@ -54,10 +53,9 @@ interface TocNodeProps {
   viewMode: ViewMode;
   searchQuery: string;
   expandedSections: Record<number, boolean>;
-  setExpandedSections: Dispatch<SetStateAction<Record<number, boolean>>>;
   subsectionTocCache: Map<number, SubsectionEntry[]>;
   onSelectSection: OpenSection;
-  onToggleExpand: (sectionId: number, open: boolean) => void;
+  onExpand: (sectionId: number, open: boolean) => void;
 }
 
 export default function TocNode({
@@ -68,10 +66,9 @@ export default function TocNode({
   viewMode,
   searchQuery,
   expandedSections,
-  setExpandedSections,
   subsectionTocCache,
   onSelectSection,
-  onToggleExpand,
+  onExpand,
 }: TocNodeProps) {
   const children = Array.isArray(sec.children) ? sec.children : [];
   const hasChildren = children.length > 0;
@@ -95,7 +92,7 @@ export default function TocNode({
             className="code-toc-caret"
             aria-label={isOpen ? `Collapse ${sec.section_number}` : `Expand ${sec.section_number}`}
             aria-expanded={isOpen}
-            onClick={() => onToggleExpand(sec.id, !isOpen)}
+            onClick={() => onExpand(sec.id, !isOpen)}
           >
             <span aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
           </button>
@@ -107,9 +104,7 @@ export default function TocNode({
           className={`code-toc-link${isSecActive ? ' active' : ''}`}
           aria-current={isSecActive && !activeAnchorId ? 'true' : undefined}
           onClick={() => {
-            if (hasChildren) {
-              setExpandedSections((prev) => ({ ...prev, [sec.id]: true }));
-            }
+            if (hasChildren) onExpand(sec.id, true);
             onSelectSection(enriched);
           }}
         >
@@ -130,10 +125,9 @@ export default function TocNode({
               viewMode={viewMode}
               searchQuery={searchQuery}
               expandedSections={expandedSections}
-              setExpandedSections={setExpandedSections}
               subsectionTocCache={subsectionTocCache}
               onSelectSection={onSelectSection}
-              onToggleExpand={onToggleExpand}
+              onExpand={onExpand}
             />
           ))}
         </div>

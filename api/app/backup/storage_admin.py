@@ -20,23 +20,26 @@ import logging
 import re
 from datetime import datetime, timedelta, UTC
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Query, Request
 from psycopg.errors import UndefinedTable
 from pydantic import BaseModel, Field
 
-from ..paging import Search
+from ..answers.paging import Search
+from ..refusals import NotAllowed, Refusal
 from ..storage import document_bucket, document_storage, removals
 from ..audit import record_audit
 from ..auth.sessions import require_infra_admin, require_recent_reauth
 from ..auth.config import require_not_demo_mode
 from ..db import pool
 from ..tenancy import get_current_tenant_slug, tenant_object_key
-from ..file_use import file_columns, unused_files
-from ..module_parts import StoredFiles
+from ..registry.file_use import file_columns, unused_files
+from ..registry.module_parts import StoredFiles
 from ..registry import get_all_registered_modules
-from ..rows import Conn
-from ..ask_first import ask_first
-from ..words import counted
+from ..db.rows import Conn
+from ..saving.ask_first import ask_first
+from ..text.words import counted
+from . import queries
+from .answers import PurgeResultOut, StorageListingOut, StorageObjectOut
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -62,10 +65,9 @@ def _add_ref(refs: dict[str, list[str]], key: str, label: str) -> None:
 def _add_column_refs(conn: Conn, refs: dict[str, list[str]]) -> None:
     """The files named in a column of a table."""
     for files in (*file_columns(), _WEB_VERSIONS):
-        sql_query = f"SELECT {files.column} AS key, {files.label_sql} AS label FROM {files.table} WHERE {files.column} <> ''"
         try:
             with conn.transaction():
-                rows = conn.execute(sql_query).fetchall()
+                rows = queries.files_named_in(conn, files)
             for r in rows:
                 label = files.label.format(label=r["label"])
                 _add_ref(refs, r["key"], label)
@@ -77,7 +79,7 @@ def _add_column_refs(conn: Conn, refs: dict[str, list[str]]) -> None:
                     with suppress(ValueError):
                         _add_ref(refs, tenant_object_key(sidecar), label)
         except UndefinedTable:
-            logger.debug("Skipping unbootstrapped table in storage ref query %s", sql_query, exc_info=True)
+            logger.debug("Skipping unbootstrapped table in storage ref query %s", files.table, exc_info=True)
 
 
 def _add_embedded_refs(conn: Conn, refs: dict[str, list[str]]) -> None:
@@ -98,9 +100,7 @@ def _offsite_backup_prefix(conn: Conn) -> str:
     backup_prefix = "backups/"
     try:
         with conn.transaction():
-            row = conn.execute(
-                "SELECT config FROM core_integrations WHERE provider = 'offsite_backup_policy'"
-            ).fetchone()
+            row = queries.offsite_config(conn)
         if row and isinstance(row[0], dict):
             raw_prefix = (row[0].get("s3_prefix") or "backups/").strip().lstrip("/")
             if raw_prefix and not raw_prefix.endswith("/"):
@@ -118,7 +118,7 @@ def _collect_referenced_keys(conn: Conn) -> tuple[dict[str, list[str]], str]:
     _add_column_refs(conn, refs)
     _add_embedded_refs(conn, refs)
     backup_prefix = _offsite_backup_prefix(conn)
-    tenant = get_current_tenant_slug() or "default"
+    tenant = get_current_tenant_slug()
     return refs, f"{backup_prefix}{tenant}/"
 
 
@@ -141,7 +141,7 @@ def _infer_module(key: str) -> str:
 
 
 def _list_tenant_objects() -> list:
-    slug = get_current_tenant_slug() or "default"
+    slug = get_current_tenant_slug()
     prefix = "" if slug == "default" else f"tenants/{slug}/"
     objs = document_storage().list_objects(document_bucket(), prefix=prefix, recursive=True)
     if slug == "default":
@@ -158,14 +158,14 @@ def _validate_tenant_key(key: str) -> str:
         or any(ord(c) < 32 or ord(c) == 127 for c in clean)
         or ".." in clean.split("/")
     ):
-        raise HTTPException(status_code=400, detail="Invalid storage object key")
-    slug = get_current_tenant_slug() or "default"
+        raise Refusal("Invalid storage object key")
+    slug = get_current_tenant_slug()
     if slug == "default":
         if clean.startswith("tenants/"):
-            raise HTTPException(status_code=403, detail="Cannot access cross-tenant storage key")
+            raise NotAllowed("Cannot access cross-tenant storage key")
     else:
         if not clean.startswith(f"tenants/{slug}/"):
-            raise HTTPException(status_code=403, detail="Cannot access cross-tenant storage key")
+            raise NotAllowed("Cannot access cross-tenant storage key")
     return clean
 
 
@@ -175,7 +175,7 @@ def _saved_copies(conn: Conn) -> list[tuple[re.Pattern[str], set[int], str]]:
     for copies in (c for module in get_all_registered_modules() for c in module.files.saved_copies):
         try:
             with conn.transaction():
-                ids = {int(row[0]) for row in conn.execute(f"SELECT id FROM {copies.table}").fetchall()}
+                ids = queries.ids_with_copies(conn, copies)
             found.append((re.compile(copies.key), ids, copies.label))
         except UndefinedTable:
             logger.debug("Skipping %s lookup in storage scan", copies.table, exc_info=True)
@@ -291,7 +291,7 @@ def _waiting_removals() -> list[dict]:
     ]
 
 
-@router.get("/storage")
+@router.get("/storage", response_model=StorageListingOut, response_model_exclude_unset=True)
 def list_storage_objects(
     status: str = Query("all", pattern="^(all|orphaned|referenced|recent)$"),
     q: Search = "",
@@ -314,7 +314,7 @@ def list_storage_objects(
     return {"summary": summary, "items": items, "waiting_removals": _waiting_removals()}
 
 
-@router.delete("/storage/object")
+@router.delete("/storage/object", response_model=StorageObjectOut, response_model_exclude_unset=True)
 def delete_storage_object(
     request: Request,
     key: str = Query(..., min_length=1, max_length=512),
@@ -342,13 +342,14 @@ def delete_storage_object(
     document_storage().remove_object(document_bucket(), clean_key)
     with pool.connection() as conn:
         removals.forget(conn, [clean_key])
-    record_audit(
-        user["username"],
-        "backup.storage_delete",
-        "storage_object",
-        clean_key,
-        f"Deleted storage object {clean_key}" + (f", which was still used: {reason}" if ref_labels else ""),
-    )
+        record_audit(
+            user["username"],
+            "backup.storage_delete",
+            "storage_object",
+            clean_key,
+            f"Deleted storage object {clean_key}" + (f", which was still used: {reason}" if ref_labels else ""),
+            conn=conn,
+        )
     return {"deleted": True, "key": clean_key, "was_referenced": bool(ref_labels)}
 
 
@@ -356,7 +357,7 @@ class PurgeOrphansIn(BaseModel):
     grace_hours: int = Field(24, ge=1, le=720)
 
 
-@router.post("/storage/purge-orphans")
+@router.post("/storage/purge-orphans", response_model=PurgeResultOut, response_model_exclude_unset=True)
 def purge_orphaned_storage(
     body: PurgeOrphansIn,
     request: Request,
@@ -392,13 +393,14 @@ def purge_orphaned_storage(
     with pool.connection() as conn:
         removals.forget(conn, removed)
 
-    record_audit(
-        user["username"],
-        "backup.storage_purge",
-        "storage_object",
-        "orphans",
-        f"Purged {counted(deleted_count, 'orphaned storage object')} ({freed_bytes} bytes, grace={body.grace_hours}h)",
-    )
+        record_audit(
+            user["username"],
+            "backup.storage_purge",
+            "storage_object",
+            "orphans",
+            f"Purged {counted(deleted_count, 'orphaned storage object')} ({freed_bytes} bytes, grace={body.grace_hours}h)",
+            conn=conn,
+        )
     return {
         "deleted_count": deleted_count,
         "freed_bytes": freed_bytes,

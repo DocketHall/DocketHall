@@ -14,7 +14,6 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """The legal pages a city can start from, and keeping its accessibility statement true."""
-from fastapi import HTTPException
 from psycopg.errors import UndefinedTable
 
 from . import queries
@@ -22,7 +21,8 @@ from .accessibility_results import RESULTS_PLACEHOLDER, summary
 from ....audit import record_audit
 from ....db import pool
 from ....pdf_accessibility.status import get_accessibility_contact
-from ....rows import Conn
+from ....db.rows import Conn
+from ....refusals import NotFound
 
 STATEMENT_SLUG = "accessibility-statement"
 
@@ -156,6 +156,8 @@ def add_legal_pages(username: str) -> tuple[list[str], list[str]]:
         for position, template in enumerate(LEGAL_TEMPLATES, start=90):
             values = {**template, "sort_order": position, "is_public": False, "updated_by": username}
             (created if queries.insert_page_if_new(conn, values) else skipped).append(template["slug"])
+        if created:
+            record_audit(username, "pages.seed_legal_templates", "city_pages", "legal_templates", f"Created {', '.join(created)}", conn=conn)
     return created, skipped
 
 
@@ -164,7 +166,7 @@ def use_current_template(username: str) -> int:
     with pool.connection() as conn:
         row = queries.lock_page_by_slug(conn, STATEMENT_SLUG)
         if not row:
-            raise HTTPException(status_code=404, detail="There is no accessibility statement page yet")
+            raise NotFound("There is no accessibility statement page yet")
         _replace_statement(conn, row["id"], username)
         # The replaced text is kept in the audit log so it can be recovered
         record_audit(

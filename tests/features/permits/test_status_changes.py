@@ -129,7 +129,7 @@ def test_a_step_that_asks_for_changes_sends_one_email_that_names_it(admin_client
 
 def test_a_cancelled_purchase_tells_the_webhooks_once_and_leaves_the_email_to_the_seller(admin_client, applicant_client, permit, sent):
     from app.db import pool
-    from app.modules.permits.sold_permits import revoke_sold_permit
+    from app.modules.permits.status.sold_permits import revoke_sold_permit
 
     other = make_permit(admin_client, applicant_client)
     for each in (permit, other):
@@ -144,7 +144,7 @@ def test_a_cancelled_purchase_tells_the_webhooks_once_and_leaves_the_email_to_th
 
 def test_cancelling_a_purchase_goes_on_when_its_permit_was_deleted(admin_client, permit):
     from app.db import pool
-    from app.modules.permits.sold_permits import revoke_sold_permit
+    from app.modules.permits.status.sold_permits import revoke_sold_permit
 
     with pool.connection() as conn, conn.transaction():
         revoke_sold_permit(conn, permit["id"] + 1, actor="pat", refund_cents=500, method="", reference="", source="Spot")
@@ -156,3 +156,37 @@ def test_saving_the_status_a_permit_has_is_no_change_of_status(admin_client, per
     ok(admin_client.patch(f"/api/permits/{permit['id']}", json={"status": "submitted"}))
     assert hooks() == 0 and to(sent, HOLDER) == []
     assert sql("SELECT count(*) FROM permit_activity_log WHERE permit_id = %s", permit["id"]) == before
+
+
+def test_staff_cannot_send_in_a_draft_or_make_one(admin_client, applicant_client):
+    draft = make_permit(admin_client, applicant_client, save_as_draft=True)
+    refused = admin_client.patch(f"/api/permits/{draft['id']}", json={"status": "issued"})
+    assert (refused.status_code, refused.json()["detail"]) == (409, "The applicant has not submitted this application yet.")
+    sent_in = make_permit(admin_client, applicant_client)
+    assert admin_client.patch(f"/api/permits/{sent_in['id']}", json={"status": "draft"}).status_code == 400
+
+
+def test_a_revoked_permit_only_goes_back_by_being_reinstated(admin_client, applicant_client):
+    revoked = make_permit(admin_client, applicant_client)
+    set_status(revoked, "revoked")
+    refused = admin_client.patch(f"/api/permits/{revoked['id']}", json={"status": "issued"})
+    assert refused.status_code == 409 and "only when it is reinstated" in refused.json()["detail"]
+
+
+def test_a_status_the_table_does_not_allow_is_refused_whoever_asks():
+    from app.refusals import Refusal
+
+    from app.modules.permits.status.allowed import refuse_change
+
+    refuse_change("draft", "submitted")
+    for before, after in (("draft", "issued"), ("denied", "withdrawn"), ("revoked", "closed"), ("issued", "expired")):
+        with pytest.raises(Refusal) as refused:
+            refuse_change(before, after)
+        assert refused.value.status_code == 409
+
+
+def test_sending_in_a_draft_is_in_the_audit_log(admin_client, applicant_client):
+    draft = make_permit(admin_client, applicant_client, save_as_draft=True)
+    ok(applicant_client.post(f"/api/permits/{draft['id']}/submit"))
+    count, summary = sql("SELECT COUNT(*), MIN(summary) FROM core_audit_log WHERE action = 'permit.status_changed' AND target_id = %s", draft["permit_number"])
+    assert (count, summary.lower()) == (1, f"{draft['permit_number']}: draft -> submitted".lower())

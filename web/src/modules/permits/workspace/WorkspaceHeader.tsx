@@ -16,6 +16,7 @@
  */
 
 
+import { useNavigate } from 'react-router';
 import React from 'react';
 import Tag from '../../../core/Tag.jsx';
 import { FINISHED_STATUSES } from '../statuses.js';
@@ -58,6 +59,7 @@ function permitPapers(permit: PermitDetail, inspectionsEnabled: boolean | undefi
 export default function WorkspaceHeader({
   permit, me = null, inspectionsEnabled, isManager, outstandingTags, headingRef, sendReviewOpen, setSendReviewOpen, onBack, onUpdated, onDeleted, showToast,
 }: WorkspaceHeaderProps) {
+  const navigate = useNavigate();
   return (
     <div className="between gap-below">
       <div className="cluster-center">
@@ -91,7 +93,7 @@ export default function WorkspaceHeader({
         )}
         <ActionMenu
           label="More permit actions"
-          items={permitMenuItems({ permit, inspectionsEnabled, isManager, onUpdated, onDeleted, showToast })}
+          items={permitMenuItems({ permit, inspectionsEnabled, isManager, onUpdated, onDeleted, showToast, navigate })}
         />
       </div>
     </div>

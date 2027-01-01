@@ -17,39 +17,34 @@
 
 import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
-import FormError from '../../../core/FormError.jsx';
+import Form from '../../../core/Form.jsx';
 import ProgramRegistrationFields from './ProgramRegistrationFields.jsx';
-import type { ChangeEvent, FormEvent } from 'react';
-import type { RegistrationDraft } from './ProgramRegistrationFields.jsx';
+import type { AppForm } from '../../../core/form.js';
+import type { RegistrationDraft } from './useProgramRegistration.js';
 import type { Program } from '../types.js';
 
 export default function ProgramRegistrationForm({
-  program: selectedProg, single, regForm, setReg, error, submitting, submitRegistration, onCancel,
+  program: selectedProg, single, form, onCancel,
 }: {
   program: Program;
   single: boolean;
-  regForm: RegistrationDraft;
-  setReg: (e: ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => void;
-  error: unknown;
-  submitting: boolean;
-  submitRegistration: (e: FormEvent) => void;
+  form: AppForm<RegistrationDraft>;
   onCancel: () => void;
 }) {
   return (
-    <form onSubmit={submitRegistration} className="form-stack gap-above">
+    <Form of={form} className="form-stack gap-above">
       <div className="between">
         <h3 id="prog-reg-form-heading" tabIndex={-1}>
           {selectedProg.is_full ? 'Join Waitlist' : 'Register'}: {selectedProg.title} ({selectedProg.fee_text})
         </h3>
         {!single && <button type="button" className="btn sm" onClick={onCancel}>Cancel</button>}
       </div>
-      <ProgramRegistrationFields regForm={regForm} setReg={setReg} />
-      <FormError error={error} />
+      <ProgramRegistrationFields form={form} />
       <div className="form-actions">
-        <BusyButton type="submit" className="btn primary" busy={submitting}>
-          {submitting ? 'Submitting…' : (selectedProg.is_full ? 'Submit Waitlist Request' : 'Complete Registration')}
+        <BusyButton type="submit" className="btn primary" busy={form.busy}>
+          {form.busy ? 'Submitting…' : (selectedProg.is_full ? 'Submit Waitlist Request' : 'Complete Registration')}
         </BusyButton>
       </div>
-    </form>
+    </Form>
   );
 }

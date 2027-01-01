@@ -15,75 +15,33 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useState } from 'react';
+import React, { useState } from 'react';
+import { useWatch } from 'react-hook-form';
 import Field from './Field.jsx';
-import type { FormEvent } from 'react';
 import { api, formatDate } from './api.js';
 import DataTable from './DataTable.jsx';
 import { paidItemLabel } from './billPayments.js';
 import { useToast } from './toast.jsx';
 import BusyButton from './BusyButton.jsx';
 import RequiredMark from './RequiredMark.jsx';
-import FormError from './FormError.jsx';
-import { useLoad } from './useLoad.js';
+import Form from './Form.jsx';
+import { useAppForm } from './form.js';
+import { listOf, refresh } from './loaded.js';
+import { useApi } from './useApi.js';
 import LoadError from './LoadError.jsx';
+import type { OkOut, UnappliedPaymentOut } from './apiTypes/index.js';
 
-interface UnappliedPayment {
-  id: number;
-  created_at: string;
-  amount: string;
-  amount_cents: number;
-  currency: string;
-  reason: string;
-  session_id: string;
-  item_type: string;
-  item_id: number;
-  bill_type: string;
-  reference_number: string;
-}
+type UnappliedPayment = UnappliedPaymentOut;
 
 /** Online payments that were received but could not be credited, with a way to settle each. */
-export default function UnappliedPaymentsCard({ onResolved }: { onResolved?: () => void }) {
-  const showToast = useToast();
-  const [payments, setPayments] = useState<UnappliedPayment[]>([]);
+export default function UnappliedPaymentsCard() {
+  const { data, error: loadError, reload } = useApi<UnappliedPaymentOut[]>('/api/payments/unapplied', { fallback: 'Could not check for payments that need attention.' });
+  const payments = listOf(data);
   const [resolving, setResolving] = useState<UnappliedPayment | null>(null);
-  const [form, setForm] = useState({ action: 'apply_to_bill', reference_number: '', note: '' });
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<unknown>('');
-
-  const fetchPayments = useCallback(async () => {
-    const data = await api('/api/payments/unapplied');
-    setPayments(Array.isArray(data) ? data : []);
-  }, []);
-  const { loadError, reload: load } = useLoad(fetchPayments, 'Could not check for payments that need attention.');
-
-  const submit = async (e: FormEvent) => {
-    e.preventDefault();
-    setSaving(true);
-    setError('');
-    try {
-      await api(`/api/payments/unapplied/${resolving?.id}/resolve`, {
-        method: 'POST',
-        body: {
-          action: form.action,
-          note: form.note.trim(),
-          ...(form.action === 'apply_to_bill' ? { reference_number: form.reference_number.trim() } : {}),
-        },
-      });
-      showToast('Payment resolved', 'ok');
-      setResolving(null);
-      await load();
-      onResolved?.();
-    } catch (err) {
-      setError(err);
-    } finally {
-      setSaving(false);
-    }
-  };
 
   if (loadError) {
     return (
-      <LoadError message={loadError} onRetry={load} />
+      <LoadError message={loadError} onRetry={reload} />
     );
   }
   if (!payments.length) return null;
@@ -119,11 +77,7 @@ export default function UnappliedPaymentsCard({ onResolved }: { onResolved?: () 
                     type="button"
                     className="btn sm"
                     aria-label={`Resolve payment of ${p.amount} for ${paidItemLabel(p)}`}
-                    onClick={() => {
-                      setResolving(p);
-                      setForm({ action: 'apply_to_bill', reference_number: '', note: '' });
-                      setError('');
-                    }}
+                    onClick={() => setResolving(p)}
                   >
                     Resolve
                   </button>
@@ -133,33 +87,51 @@ export default function UnappliedPaymentsCard({ onResolved }: { onResolved?: () 
           </tbody>
         </DataTable>
       </div>
-      {resolving && (
-        <form onSubmit={submit} className="stack gap-above column-narrow">
-          <h3 className="flush">Resolve {resolving.amount} payment</h3>
-          <FormError error={error} fields={{ reference_number: 'unapplied-ref', note: 'unapplied-note', action: 'unapplied-action' }} />
-          <div className="field">
-            <label htmlFor="unapplied-action">What was done?</label>
-            <select id="unapplied-action" value={form.action} onChange={(e) => setForm({ ...form, action: e.target.value })}>
-              <option value="apply_to_bill">Apply it to a bill</option>
-              <option value="refunded">Refunded in Stripe</option>
-              <option value="other">Handled another way</option>
-            </select>
-          </div>
-          {form.action === 'apply_to_bill' && (
-            <Field label="Bill reference #" required>
-              <input id="unapplied-ref" value={form.reference_number} onChange={(e) => setForm({ ...form, reference_number: e.target.value })} />
-            </Field>
-          )}
-          <div className="field">
-            <label htmlFor="unapplied-note">Note {form.action === 'other' ? <RequiredMark /> : '(optional)'}</label>
-            <input id="unapplied-note" required={form.action === 'other'} maxLength={500} value={form.note} onChange={(e) => setForm({ ...form, note: e.target.value })} />
-          </div>
-          <div className="actions">
-            <BusyButton type="submit" className="btn primary" busy={saving}>{saving ? 'Saving…' : 'Save'}</BusyButton>
-            <BusyButton type="button" className="btn" busy={saving} onClick={() => setResolving(null)}>Cancel</BusyButton>
-          </div>
-        </form>
-      )}
+      {resolving && <ResolveForm key={resolving.id} payment={resolving} onClose={() => setResolving(null)} />}
     </div>
+  );
+}
+
+/** What was done about one payment. */
+function ResolveForm({ payment, onClose }: { payment: UnappliedPayment; onClose: () => void }) {
+  const showToast = useToast();
+  const form = useAppForm({
+    values: { action: 'apply_to_bill', reference_number: '', note: '' },
+    send: ({ action, reference_number, note }) => api<OkOut>(`/api/payments/unapplied/${payment.id}/resolve`, {
+      method: 'POST',
+      body: { action, note: note.trim(), ...(action === 'apply_to_bill' ? { reference_number: reference_number.trim() } : {}) },
+    }),
+    done: async () => {
+      showToast('Payment resolved', 'ok');
+      onClose();
+      await refresh('/api/payments');
+    },
+  });
+  const action = useWatch({ control: form.control, name: 'action' });
+  return (
+    <Form of={form} className="stack gap-above column-narrow">
+      <h3 className="flush">Resolve {payment.amount} payment</h3>
+      <div className="field">
+        <label htmlFor="unapplied-action">What was done?</label>
+        <select id="unapplied-action" {...form.register('action')}>
+          <option value="apply_to_bill">Apply it to a bill</option>
+          <option value="refunded">Refunded in Stripe</option>
+          <option value="other">Handled another way</option>
+        </select>
+      </div>
+      {action === 'apply_to_bill' && (
+        <Field label="Bill reference #" required>
+          <input id="unapplied-ref" {...form.register('reference_number')} />
+        </Field>
+      )}
+      <div className="field">
+        <label htmlFor="unapplied-note">Note {action === 'other' ? <RequiredMark /> : '(optional)'}</label>
+        <input id="unapplied-note" required={action === 'other'} maxLength={500} {...form.register('note')} />
+      </div>
+      <div className="actions">
+        <BusyButton type="submit" className="btn primary" busy={form.busy}>{form.busy ? 'Saving…' : 'Save'}</BusyButton>
+        <BusyButton type="button" className="btn" busy={form.busy} onClick={onClose}>Cancel</BusyButton>
+      </div>
+    </Form>
   );
 }

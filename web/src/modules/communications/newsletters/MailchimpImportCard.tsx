@@ -21,64 +21,57 @@ import FileInput from '../../../core/FileInput.jsx';
 import FormError from '../../../core/FormError.jsx';
 import LiveStatus from '../../../core/LiveStatus.jsx';
 import { api } from '../../../core/api.js';
+import { useWatch } from 'react-hook-form';
+import { useAppForm } from '../../../core/form.js';
+import { refresh } from '../../../core/loaded.js';
 import type { ShowToast } from '../../../core/toast.jsx';
 import { counted } from '../../../core/words.js';
 import type { AudienceOption, MailchimpImportResult } from './types.js';
+import type { MailchimpImportResultOut } from '../../../core/apiTypes/index.js';
 
 interface MailchimpImportCardProps {
   topics: AudienceOption[];
   showToast: ShowToast;
-  onImported: () => void | Promise<void>;
 }
 
-export function MailchimpImportCard({ topics, showToast, onImported }: MailchimpImportCardProps) {
+export function MailchimpImportCard({ topics, showToast }: MailchimpImportCardProps) {
   const fileRef = useRef<HTMLInputElement>(null);
-  const [topic, setTopic] = useState(topics[0]?.id || 'announcements');
-  const [hasFile, setHasFile] = useState(false);
-  const [consent, setConsent] = useState(false);
-  const [busyMode, setBusyMode] = useState<'preview' | 'import' | null>(null);
   const [preview, setPreview] = useState<MailchimpImportResult | null>(null);
   const [msg, setMsg] = useState('');
-  const [error, setError] = useState<unknown>(null);
-
-  const selectedTopic = topics.some((t) => t.id === topic) ? topic : (topics[0]?.id || topic || 'announcements');
-
-  async function submitCsv(dryRun: boolean) {
-    const file = fileRef.current?.files?.[0];
-    if (!file) {
-      setError(new Error('Choose a Mailchimp CSV file first.'));
-      return;
-    }
-    setBusyMode(dryRun ? 'preview' : 'import');
-    setError(null);
-    setMsg('');
-    try {
-      const fd = new FormData();
-      fd.append('file', file);
-      fd.append('topic', selectedTopic);
-      fd.append('dry_run', String(dryRun));
-      fd.append('consent_confirmed', String(consent));
-      const res = await api<MailchimpImportResult>('/api/communications/newsletters/import-csv', {
-        method: 'POST',
-        body: fd,
-      });
+  const form = useAppForm({
+    values: { file: null as File | null, topic: '', dry_run: true, consent_confirmed: false },
+    guarded: false,
+    send: (values) => {
+      setMsg('');
+      const body = new FormData();
+      body.append('file', values.file!); // the buttons wait for one
+      body.append('topic', selectedTopic);
+      body.append('dry_run', String(values.dry_run));
+      body.append('consent_confirmed', String(values.consent_confirmed));
+      return api<MailchimpImportResultOut>('/api/communications/newsletters/import-csv', { method: 'POST', body });
+    },
+    done: async (res, { dry_run: dryRun }) => {
       setPreview(res);
       if (dryRun) {
         setMsg(`Preview ready: ${counted(res.new, 'new subscriber')} would be added.`);
-      } else {
-        const ok = `Imported ${counted(res.new, 'new subscriber')} (${res.already_subscribed} already subscribed).`;
-        setMsg(ok);
-        showToast(ok, 'ok');
-        if (fileRef.current) fileRef.current.value = '';
-        setHasFile(false);
-        setConsent(false);
-        await onImported();
+        return;
       }
-    } catch (err) {
-      setError(err);
-    } finally {
-      setBusyMode(null);
-    }
+      const ok = `Imported ${counted(res.new, 'new subscriber')} (${res.already_subscribed} already subscribed).`;
+      setMsg(ok);
+      showToast(ok, 'ok');
+      if (fileRef.current) fileRef.current.value = '';
+      form.set('file', null);
+      form.set('consent_confirmed', false);
+      await refresh('/api/communications/newsletters');
+    },
+  });
+  const [file, topic, dryRun, consent] = useWatch({ control: form.control, name: ['file', 'topic', 'dry_run', 'consent_confirmed'] });
+  const selectedTopic = topics.some((t) => t.id === topic) ? topic : (topics[0]?.id || 'announcements');
+  const busyMode = form.busy ? (dryRun ? 'preview' : 'import') : null;
+
+  function submitCsv(asPreview: boolean) {
+    form.set('dry_run', asPreview);
+    void form.submit();
   }
 
   return (
@@ -93,11 +86,11 @@ export function MailchimpImportCard({ topics, showToast, onImported }: Mailchimp
           Imported addresses are added as active subscribers right away. They are not sent the confirmation email that people who
           sign up on the website must answer, and someone who unsubscribed from this topic here is not added back.
         </p>
-        <FormError error={error} />
+        <FormError error={form.error} />
         <div className="row">
           <div className="field field-md">
             <label htmlFor="mc-topic">Import into Topic</label>
-            <select id="mc-topic" value={selectedTopic} onChange={(e) => { setTopic(e.target.value); setPreview(null); }}>
+            <select id="mc-topic" value={selectedTopic} onChange={(e) => { form.set('topic', e.target.value); setPreview(null); }}>
               {topics.length > 0 ? (
                 topics.map((t) => (
                   <option key={t.id} value={t.id}>{t.label}</option>
@@ -114,16 +107,16 @@ export function MailchimpImportCard({ topics, showToast, onImported }: Mailchimp
               id="mc-file"
               kind="spreadsheet"
               onChange={(e) => {
-                setHasFile(Boolean(e.target.files?.length));
+                form.set('file', e.target.files?.[0] ?? null);
                 setPreview(null);
                 setMsg('');
-                setError(null);
+                form.setError(null);
               }}
             />
           </div>
         </div>
         <label className="check-row">
-          <input type="checkbox" checked={consent} onChange={(e) => setConsent(e.target.checked)} />
+          <input type="checkbox" {...form.register('consent_confirmed')} />
           <span>Everyone in this file agreed to get these emails, and I understand they will not be sent a confirmation email.</span>
         </label>
         <div className="cluster">
@@ -131,7 +124,7 @@ export function MailchimpImportCard({ topics, showToast, onImported }: Mailchimp
             type="button"
             className="btn sm"
             busy={busyMode === 'preview'}
-            disabled={!hasFile || busyMode !== null}
+            disabled={!file || busyMode !== null}
             onClick={() => submitCsv(true)}
           >
             {busyMode === 'preview' ? 'Checking…' : 'Preview CSV Import'}
@@ -140,7 +133,7 @@ export function MailchimpImportCard({ topics, showToast, onImported }: Mailchimp
             type="button"
             className="btn sm primary"
             busy={busyMode === 'import'}
-            disabled={!hasFile || !consent || busyMode !== null}
+            disabled={!file || !consent || busyMode !== null}
             onClick={() => submitCsv(false)}
           >
             {busyMode === 'import' ? 'Importing…' : 'Import Subscribers'}

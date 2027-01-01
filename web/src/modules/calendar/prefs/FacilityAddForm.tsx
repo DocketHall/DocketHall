@@ -17,28 +17,82 @@
 
 import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
-import FormError from '../../../core/FormError.jsx';
-import FacilityFields from './FacilityFields.jsx';
-import type { Dispatch, FormEvent, SetStateAction } from 'react';
-import type { FacilityDraft } from './FacilityFields.jsx';
+import Field from '../../../core/Field.jsx';
+import Form from '../../../core/Form.jsx';
+import { api } from '../../../core/api.js';
+import { useAppForm } from '../../../core/form.js';
+import { refresh } from '../../../core/loaded.js';
+import { useToast } from '../../../core/toast.jsx';
+import type { ReservationFacilityOut } from '../../../core/apiTypes/index.js';
 
-export default function FacilityAddForm({ form, setForm, adding, addErr, onSubmit }: {
-  form: FacilityDraft;
-  setForm: Dispatch<SetStateAction<FacilityDraft>>;
-  adding: boolean;
-  addErr: unknown;
-  onSubmit: (e: FormEvent) => void;
-}) {
+const EMPTY_FACILITY = { name: '', daily_fee: '$75.00', hourly_fee: '', hour_rounding: 'exact', deposit_amount: '', capacity: '', description: '', rules: '' };
+
+/** What part of an hour costs. */
+export function HourRoundingOptions() {
   return (
-    <form
-      onSubmit={onSubmit}
-      className="stack gap-below"
-    >
-      <FacilityFields form={form} setForm={setForm} />
-      <FormError error={addErr} fields={{ name: 'calendarprefspage-facility-name', daily_fee: 'calendarprefspage-daily-fee', hourly_fee: 'calendarprefspage-hourly-fee-opt', hour_rounding: 'calendarprefspage-hour-rounding', deposit_amount: 'calendarprefspage-deposit-opt', capacity: 'calendarprefspage-capacity-optional', description: 'calendarprefspage-description', rules: 'calendarprefspage-rental-rules-notes' }} />
-      <div>
-        <BusyButton type="submit" className="btn sm primary" busy={adding}>Add Reservable Facility</BusyButton>
+    <>
+      <option value="exact">Charge for that part</option>
+      <option value="up">Charge a whole hour</option>
+    </>
+  );
+}
+
+/** `count` is how many facilities there are: the new one goes after them. */
+export default function FacilityAddForm({ count }: { count: number }) {
+  const showToast = useToast();
+  const form = useAppForm({
+    values: EMPTY_FACILITY,
+    blankAfter: true,
+    send: (values) => api<ReservationFacilityOut>('/api/calendar/facilities', {
+      method: 'POST',
+      body: JSON.stringify({ ...values, sort_order: count + 1 }),
+    }),
+    done: async () => {
+      showToast('Facility added', 'ok');
+      await refresh('/api/calendar');
+    },
+  });
+  return (
+    <Form of={form} className="stack gap-below">
+      <div className="row">
+        <Field label="Facility Name" className="field-main" required>
+          <input id="calendarprefspage-facility-name" placeholder="e.g. Park Pavilion, Fire Hall" {...form.register('name')} />
+        </Field>
+        <div className="field min-xs">
+          <label htmlFor="calendarprefspage-daily-fee">Daily Fee</label>
+          <input id="calendarprefspage-daily-fee" placeholder="$75.00" {...form.register('daily_fee')} />
+        </div>
+        <div className="field min-xs">
+          <label htmlFor="calendarprefspage-hourly-fee-opt">Hourly Fee (opt.)</label>
+          <input id="calendarprefspage-hourly-fee-opt" placeholder="$150 + $100 per hour" aria-describedby="calendarprefspage-hourly-fee-hint" {...form.register('hourly_fee')} />
+          <p id="calendarprefspage-hourly-fee-hint" className="field-hint">An amount for each hour, or a formula such as $150 + $100 per hour.</p>
+        </div>
+        <div className="field min-xs">
+          <label htmlFor="calendarprefspage-hour-rounding">Part of an Hour</label>
+          <select id="calendarprefspage-hour-rounding" {...form.register('hour_rounding')}><HourRoundingOptions /></select>
+        </div>
+        <div className="field min-xs">
+          <label htmlFor="calendarprefspage-deposit-opt">Deposit (opt.)</label>
+          <input id="calendarprefspage-deposit-opt" placeholder="$100.00" {...form.register('deposit_amount')} />
+        </div>
+        <div className="field min-xs">
+          <label htmlFor="calendarprefspage-capacity-optional">Capacity (optional)</label>
+          <input id="calendarprefspage-capacity-optional" inputMode="numeric" placeholder="e.g. 60" {...form.register('capacity')} />
+        </div>
       </div>
-    </form>
+      <div className="row">
+        <div className="field field-lg">
+          <label htmlFor="calendarprefspage-description">Description</label>
+          <input id="calendarprefspage-description" placeholder="Brief description shown on Public Portal" {...form.register('description')} />
+        </div>
+        <div className="field field-lg">
+          <label htmlFor="calendarprefspage-rental-rules-notes">Rental Rules / Notes</label>
+          <input id="calendarprefspage-rental-rules-notes" placeholder="e.g. Key pickup at City Hall" {...form.register('rules')} />
+        </div>
+      </div>
+      <div>
+        <BusyButton type="submit" className="btn sm primary" busy={form.busy}>Add Reservable Facility</BusyButton>
+      </div>
+    </Form>
   );
 }

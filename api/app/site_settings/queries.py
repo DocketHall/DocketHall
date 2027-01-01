@@ -16,10 +16,12 @@
 """Reads and writes the site settings."""
 from __future__ import annotations
 
+import hashlib
 from datetime import datetime
 
-from ..rows import Conn, Row
-from ..writes import NOW, update_row
+from ..db.request_memory import forget
+from ..db.rows import Conn, Row
+from ..saving.writes import NOW, update_row
 
 DEFAULT_THEME_COLORS = {
     "theme_primary": "#2563eb",
@@ -30,6 +32,11 @@ DEFAULT_THEME_COLORS = {
     "theme_header_bg": "#ffffff",
     "theme_footer_bg": "",
 }
+
+
+def _picture_version(key: str) -> str:
+    """Changes with each upload, so that a browser asks again for a picture whose address stays the same."""
+    return hashlib.sha256(key.encode()).hexdigest()[:12] if key else ""
 
 
 def load_site_settings(conn: Conn) -> dict:
@@ -72,8 +79,10 @@ def load_site_settings(conn: Conn) -> dict:
             **DEFAULT_THEME_COLORS,
             "city_logo_key": "",
             "has_city_logo": False,
+            "logo_version": "",
             "hero_image_key": "",
             "has_hero_image": False,
+            "hero_version": "",
         }
     logo_key = row["city_logo_key"] or ""
     hero_key = row["hero_image_key"] or ""
@@ -114,8 +123,10 @@ def load_site_settings(conn: Conn) -> dict:
         "home_hidden_cards": list(row["home_hidden_cards"]) if row["home_hidden_cards"] else [],
         "city_logo_key": logo_key,
         "has_city_logo": bool(logo_key),
+        "logo_version": _picture_version(logo_key),
         "hero_image_key": hero_key,
         "has_hero_image": bool(hero_key),
+        "hero_version": _picture_version(hero_key),
     }
 
 
@@ -167,6 +178,8 @@ def save_preference_columns(conn: Conn, updates: dict) -> None:
     """Write only the named columns. Keys come from the request models, never from raw input."""
     conn.execute("INSERT INTO site_settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING")
     if updates:
+        forget("timezone")
+        forget("hidden_home_cards")
         update_row(conn, "site_settings", {**updates, "updated_at": NOW}, {"id": 1}, logged=("preferences", 1), shown=lambda _: load_site_settings(conn))
 
 

@@ -18,17 +18,24 @@
 import React, { useState } from 'react';
 import { useConfirmDialog } from '../../../core/ConfirmDialog.jsx';
 import { api, formatDateOnly, todayIso } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import { useToast } from '../../../core/toast.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import { withTold } from '../../../core/mailStatus.js';
 import { holdFocus } from '../../../core/holdFocus.js';
 import { useRowDraft } from '../../../core/useRowDraft.js';
+import { useUnsavedChanges } from '../../../core/unsavedChanges.js';
 import RowActions from '../../../core/RowActions.jsx';
 import { isAgendaFinalized } from '../backlog/agendaRules.js';
 import { meetingChoice } from '../council/proposalFields.js';
 import SubmissionFileLink from './SubmissionFileLink.jsx';
 import type { AgendaCategory, AgendaSummary, Submission, SubmissionDoc } from '../types.js';
+import type {
+  SubmissionAcceptedOut,
+  SubmissionDeclinedOut,
+  SubmissionDocumentApprovedOut,
+} from '../../../core/apiTypes/index.js';
 
 /** The agenda a proposal is offered first: the requested one, else one on the requested date, else the next meeting. */
 function defaultAssignment(sub: Submission, targetOptions: AgendaSummary[]) {
@@ -59,16 +66,35 @@ function acceptedText(sub: Submission) {
   return `On ${sub.accepted_agenda_title}${sub.accepted_agenda_date ? ` (${formatDateOnly(sub.accepted_agenda_date)})` : ''}`;
 }
 
+const NEW_TITLE = 'Regular Meeting';
+
+/** The meeting that is made for this proposal. */
+function NewAgendaFields({ sub, title, setTitle, date }: {
+  sub: Submission; title: string; setTitle: (title: string) => void; date: ReturnType<typeof useRowDraft<string>>;
+}) {
+  useUnsavedChanges(title !== NEW_TITLE || date.changed);
+  return (
+    <div className="gap-above-sm stack-sm">
+      <label className="labelled-field">
+        <span>New agenda title</span>
+        <input name="new_agenda_title" aria-label={`New agenda title for ${sub.title}`} placeholder="New agenda title" value={title} onChange={(e) => setTitle(e.target.value)} />
+      </label>
+      <label className="labelled-field">
+        <span>Meeting date</span>
+        <input id={`new-agenda-date-${sub.id}`} name="new_agenda_date" aria-label={`Meeting date of the new agenda for ${sub.title}`} type="date" value={date.value} onChange={(e) => date.set(e.target.value)} />
+      </label>
+    </div>
+  );
+}
+
 interface SubmissionRowProps {
   sub: Submission;
   agendas: AgendaSummary[];
   proposalBodies: string[];
   categories?: AgendaCategory[];
-  onReloadAll: () => Promise<void>;
-  onReloadSubs: () => Promise<void>;
 }
 
-export default function SubmissionRow({ sub, agendas, proposalBodies, categories = [], onReloadAll, onReloadSubs }: SubmissionRowProps) {
+export default function SubmissionRow({ sub, agendas, proposalBodies, categories = [] }: SubmissionRowProps) {
   const showToast = useToast();
   const { askConfirm, confirmDialog } = useConfirmDialog();
   const editableAgendas = agendas.filter(a => !isAgendaFinalized(a, categories));
@@ -79,7 +105,7 @@ export default function SubmissionRow({ sub, agendas, proposalBodies, categories
 
   const [chosenAgenda, setSelAgenda] = useState(defaultSel);
   const selAgenda = chosenAgenda === '__new__' || targetOptions.some(a => String(a.id) === chosenAgenda) ? chosenAgenda : defaultSel;
-  const [newTitle, setNewTitle] = useState('Regular Meeting');
+  const [newTitle, setNewTitle] = useState(NEW_TITLE);
   const newDate = useRowDraft(sub.target_date || '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<Error | null>(null);
@@ -145,18 +171,7 @@ export default function SubmissionRow({ sub, agendas, proposalBodies, categories
             {dayIsMissing && selAgenda !== '__new__' && (
               <div className="muted small-text">There is no open agenda for {formatDateOnly(sub.target_date)}.</div>
             )}
-            {selAgenda === '__new__' && (
-              <div className="gap-above-sm stack-sm">
-                <label className="labelled-field">
-                  <span>New agenda title</span>
-                  <input name="new_agenda_title" aria-label={`New agenda title for ${sub.title}`} placeholder="New agenda title" value={newTitle} onChange={(e) => setNewTitle(e.target.value)} />
-                </label>
-                <label className="labelled-field">
-                  <span>Meeting date</span>
-                  <input id={`new-agenda-date-${sub.id}`} name="new_agenda_date" aria-label={`Meeting date of the new agenda for ${sub.title}`} type="date" value={newDate.value} onChange={(e) => newDate.set(e.target.value)} />
-                </label>
-              </div>
-            )}
+            {selAgenda === '__new__' && <NewAgendaFields sub={sub} title={newTitle} setTitle={setNewTitle} date={newDate} />}
           </>
         )}
         <FormError error={error} fields={{ new_agenda_date: `new-agenda-date-${sub.id}` }} />
@@ -173,9 +188,9 @@ export default function SubmissionRow({ sub, agendas, proposalBodies, categories
                     busy={busy}
                     data-focus-group="submission-action"
                     onClick={() => runSubmission(async () => {
-                      const answer = await api(`/api/agendas/council/submissions/${sub.id}/documents/${d.id}/approve`, { method: 'POST' });
+                      const answer = await api<SubmissionDocumentApprovedOut>(`/api/agendas/council/submissions/${sub.id}/documents/${d.id}/approve`, { method: 'POST' });
                       showToast(withTold(`Approved "${d.filename}"`, answer), 'ok');
-                      await onReloadAll();
+                      await refresh('/api/agendas');
                     })}
                   >
                     Approve {d.filename}
@@ -195,12 +210,12 @@ export default function SubmissionRow({ sub, agendas, proposalBodies, categories
                       danger: true,
                     });
                     if (reason === null) return;
-                    const answer = await api(`/api/agendas/council/submissions/${sub.id}/documents/${d.id}/decline`, {
+                    const answer = await api<SubmissionDeclinedOut>(`/api/agendas/council/submissions/${sub.id}/documents/${d.id}/decline`, {
                       method: 'POST',
                       body: JSON.stringify({ review_note: reason.trim() }),
                     });
                     showToast(withTold(`Declined "${d.filename}"`, answer), 'ok');
-                    await onReloadSubs();
+                    await refresh('/api/agendas');
                   })}
                 >
                   Decline {d.filename}
@@ -219,12 +234,12 @@ export default function SubmissionRow({ sub, agendas, proposalBodies, categories
                   const payload = selAgenda === '__new__'
                     ? { new_agenda_title: newTitle.trim(), new_agenda_date: newDate.value || null }
                     : { agenda_id: Number(selAgenda) };
-                  const answer = await api(`/api/agendas/council/submissions/${sub.id}/accept`, {
+                  const answer = await api<SubmissionAcceptedOut>(`/api/agendas/council/submissions/${sub.id}/accept`, {
                     method: 'POST',
                     body: JSON.stringify(payload),
                   });
                   showToast(withTold(`Added "${sub.title}" to agenda`, answer), 'ok');
-                  await onReloadAll();
+                  await refresh('/api/agendas');
                 })}
               >
                 Accept &amp; Add
@@ -245,12 +260,12 @@ export default function SubmissionRow({ sub, agendas, proposalBodies, categories
                     danger: true,
                   });
                   if (reason === null) return;
-                  const answer = await api(`/api/agendas/council/submissions/${sub.id}/decline`, {
+                  const answer = await api<SubmissionDeclinedOut>(`/api/agendas/council/submissions/${sub.id}/decline`, {
                     method: 'POST',
                     body: JSON.stringify({ review_note: reason.trim() }),
                   });
                   showToast(withTold(`Declined "${sub.title}"`, answer), 'ok');
-                  await onReloadSubs();
+                  await refresh('/api/agendas');
                 })}
               >
                 Decline

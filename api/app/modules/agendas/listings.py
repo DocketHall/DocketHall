@@ -18,11 +18,11 @@ from __future__ import annotations
 
 from collections.abc import Iterator
 
-from ...civic_time import city_today
+from ...values.civic_time import city_today
 from ...db import pool
-from ...offers import BodySeats
+from ...registry.offers import BodySeats
 from ...registry import find_offer
-from ...rows import Row
+from ...db.rows import Row
 from . import member_names, queries
 from .helpers import load_preferences
 from .publishing import posting_deadline

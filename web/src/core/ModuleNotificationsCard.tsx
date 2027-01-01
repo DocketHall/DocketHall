@@ -15,16 +15,20 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
-import type { FormEvent } from 'react';
+import React, { useState } from 'react';
+import { useWatch } from 'react-hook-form';
 import type { NotificationEvent, NotificationRule, NotificationUser } from './componentTypes.js';
 import { api } from './api.js';
+import { together } from './loaded.js';
+import { useApi } from './useApi.js';
 import LoadingSkeleton from './LoadingSkeleton.jsx';
 import { useToast } from './toast.jsx';
 import BusyButton from './BusyButton.jsx';
-import FormError from './FormError.jsx';
+import Form from './Form.jsx';
+import { useAppForm } from './form.js';
 import LoadError from './LoadError.jsx';
 import NotificationEventRule, { EMPTY_RULE } from './NotificationEventRule.jsx';
+import type { ModuleNotificationOut, NotificationUserOut } from './apiTypes/index.js';
 
 interface ModuleNotificationsCardProps {
   moduleId: string;
@@ -32,102 +36,63 @@ interface ModuleNotificationsCardProps {
   events?: NotificationEvent[];
 }
 
-export default function ModuleNotificationsCard({ moduleId, title = 'Notifications & Routing', events = [] }: ModuleNotificationsCardProps) {
+/** The saved rules. Someone chosen earlier may since have been disabled or lost their access. They are not listed, so drop them. */
+function savedRules(events: NotificationEvent[], users: NotificationUser[], routing: ModuleNotificationOut) {
+  const active = new Set(users.map((u) => u.id));
+  return Object.fromEntries(events.map(({ key }): [string, NotificationRule] => {
+    const existing: Partial<NotificationRule> = routing.rules?.[key] || {};
+    return [key, {
+      user_ids: (existing.user_ids || []).filter((id) => active.has(id)),
+      extra_emails: existing.extra_emails || '',
+      email_enabled: existing.email_enabled !== false,
+      gavel_enabled: existing.gavel_enabled !== false,
+    }];
+  }));
+}
+
+function RoutingForm({ moduleId, events, users, routing }: {
+  moduleId: string; events: NotificationEvent[]; users: NotificationUser[]; routing: ModuleNotificationOut;
+}) {
   const showToast = useToast();
-  const [users, setUsers] = useState<NotificationUser[]>([]);
-  const [rules, setRules] = useState<Record<string, NotificationRule>>({});
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-
-  const [loadError, setLoadError] = useState('');
-
-  const load = useCallback(async () => {
-    setLoading(true);
-    setLoadError('');
-    try {
-      const [userList, routing] = await Promise.all([
-        api(`/api/integrations/notification-users?module_id=${moduleId}`),
-        api(`/api/integrations/notifications/${moduleId}`),
-      ]);
-      setUsers(Array.isArray(userList) ? userList : []);
-      // Someone chosen earlier may since have been disabled or lost their access. They are not listed, so drop them.
-      const activeIds = new Set((Array.isArray(userList) ? userList : []).map((u: NotificationUser) => u.id));
-      const initial: Record<string, NotificationRule> = {};
-      const loadedRules = routing?.rules || {};
-      for (const ev of events) {
-        const existing = loadedRules[ev.key] || {};
-        initial[ev.key] = {
-          user_ids: (Array.isArray(existing.user_ids) ? existing.user_ids : []).filter((id: number) => activeIds.has(id)),
-          extra_emails: existing.extra_emails || '',
-          email_enabled: existing.email_enabled !== false,
-          gavel_enabled: existing.gavel_enabled !== false,
-        };
-      }
-      setRules(initial);
-    } catch (err) {
-      setLoadError((err as Error).message || 'Could not load notification settings.'); // api() throws errors
-    } finally {
-      setLoading(false);
-    }
-  }, [moduleId, events]);
-
-  useEffect(() => { load(); }, [load]);
-
-  function toggleUser(eventKey: string, userId: number) {
-    setRules((prev) => {
-      const cur = prev[eventKey] || EMPTY_RULE;
-      const exists = cur.user_ids.includes(userId);
-      const nextIds = exists
-        ? cur.user_ids.filter((id) => id !== userId)
-        : [...cur.user_ids, userId];
-      return {
-        ...prev,
-        [eventKey]: { ...cur, user_ids: nextIds },
-      };
-    });
-  }
-
-  function toggleChannel(eventKey: string, field: 'gavel_enabled' | 'email_enabled') {
-    setRules((prev) => {
-      const cur = prev[eventKey] || EMPTY_RULE;
-      return {
-        ...prev,
-        [eventKey]: { ...cur, [field]: cur[field] === false },
-      };
-    });
-  }
-
-  function setExtraEmails(eventKey: string, value: string) {
-    setRules((prev) => {
-      const cur = prev[eventKey] || EMPTY_RULE;
-      return {
-        ...prev,
-        [eventKey]: { ...cur, extra_emails: value },
-      };
-    });
-  }
-
-  const [saveError, setSaveError] = useState<unknown>(null);
-  async function handleSave(e: FormEvent) {
-    e.preventDefault();
-    setSaveError(null);
-    setSaving(true);
-    try {
-      const res = await api(`/api/integrations/notifications/${moduleId}`, {
-        method: 'PUT',
-        body: JSON.stringify({ rules }),
-      });
-      if (res?.rules) {
-        setRules((prev) => ({ ...prev, ...res.rules }));
-      }
+  const [saved, setSaved] = useState(() => savedRules(events, users, routing));
+  const form = useAppForm({
+    values: { rules: saved },
+    send: (values) => api<ModuleNotificationOut>(`/api/integrations/notifications/${moduleId}`, { method: 'PUT', body: JSON.stringify(values) }),
+    done: (res, values) => {
+      setSaved({ ...values.rules, ...res?.rules });
       showToast('Notification routing saved', 'ok');
-    } catch (err) {
-      setSaveError(err);
-    } finally {
-      setSaving(false);
-    }
-  }
+    },
+  });
+  const rules = useWatch({ control: form.control, name: 'rules' });
 
+  return (
+    <Form of={form} className="stack-lg">
+      {events.map((ev) => (
+        <NotificationEventRule
+          key={ev.key}
+          moduleId={moduleId}
+          event={ev}
+          rule={rules[ev.key] || EMPTY_RULE}
+          users={users}
+          onChange={(rule) => form.set('rules', { ...form.getValues('rules'), [ev.key]: rule })}
+        />
+      ))}
+
+      <div className="actions">
+        <BusyButton type="submit" className="btn primary" busy={form.busy}>
+          {form.busy ? 'Saving…' : 'Save Notification Routing'}
+        </BusyButton>
+      </div>
+    </Form>
+  );
+}
+
+const FALLBACK = 'Could not load notification settings.';
+
+export default function ModuleNotificationsCard({ moduleId, title = 'Notifications & Routing', events = [] }: ModuleNotificationsCardProps) {
+  const users = useApi<NotificationUserOut[]>(`/api/integrations/notification-users?module_id=${moduleId}`, { once: true, fallback: FALLBACK });
+  const routing = useApi<ModuleNotificationOut>(`/api/integrations/notifications/${moduleId}`, { once: true, fallback: FALLBACK });
+  const { error, reload } = together(users, routing);
   return (
     <div className="card gap-above">
       <div className="between gap-below-sm">
@@ -141,32 +106,12 @@ export default function ModuleNotificationsCard({ moduleId, title = 'Notificatio
         </div>
       </div>
 
-      {loading ? (
-        <LoadingSkeleton variant="table" label="Loading notification settings…" />
-      ) : loadError ? (
-        <LoadError message={loadError} onRetry={load} />
+      {error ? (
+        <LoadError message={error} onRetry={reload} />
+      ) : users.data && routing.data ? (
+        <RoutingForm key={moduleId} moduleId={moduleId} events={events} users={users.data} routing={routing.data} />
       ) : (
-        <form onSubmit={handleSave} className="stack-lg">
-          <FormError error={saveError} />
-          {events.map((ev) => (
-            <NotificationEventRule
-              key={ev.key}
-              moduleId={moduleId}
-              event={ev}
-              rule={rules[ev.key] || EMPTY_RULE}
-              users={users}
-              onToggleChannel={toggleChannel}
-              onToggleUser={toggleUser}
-              onExtraEmails={setExtraEmails}
-            />
-          ))}
-
-          <div className="actions">
-            <BusyButton type="submit" className="btn primary" busy={saving}>
-              {saving ? 'Saving…' : 'Save Notification Routing'}
-            </BusyButton>
-          </div>
-        </form>
+        <LoadingSkeleton variant="table" label="Loading notification settings…" />
       )}
     </div>
   );

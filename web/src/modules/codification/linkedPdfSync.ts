@@ -18,6 +18,7 @@
 import { api } from '../../core/api.js';
 import type { Answers } from '../../core/http.js';
 import type { SyncPage, SyncResult } from './types.js';
+import type { LinkedPdfSyncOut } from '../../core/apiTypes/index.js';
 
 const COUNTS = ['imported', 'children_created', 'children_updated', 'ocr_used_count', 'reformatted', 'skipped'] as const;
 
@@ -40,7 +41,7 @@ export async function syncLinkedPdfs(
   let offset: number | null = 0;
   while (offset !== null) {
     // Annotated because `offset` comes from it and goes into the request.
-    const res: SyncPage = await api('/api/codification/import-linked-pdfs', {
+    const res: SyncPage = await api<LinkedPdfSyncOut>('/api/codification/import-linked-pdfs', {
       method: 'POST',
       body: JSON.stringify({ ...options, offset }),
       answers,

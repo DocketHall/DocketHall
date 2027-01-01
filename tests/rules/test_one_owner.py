@@ -27,7 +27,7 @@ def test_modules_ask_whether_a_file_is_used_before_they_delete_it():
             continue
         after_failure = {id(node) for handler in ast.walk(tree) if isinstance(handler, ast.ExceptHandler) for node in ast.walk(handler)}
         found += [f"\n  {name}:{call.lineno}" for call in _calls(tree, "remove_storage_objects") if id(call) not in after_failure]
-    assert _calls(_trees()["file_use.py"], "remove_storage_objects"), "The check no longer finds the calls"
+    assert _calls(_trees()["registry/file_use.py"], "remove_storage_objects"), "The check no longer finds the calls"
     assert not found, f"Another record may name the same file. Use file_use.remove_unused_files:{''.join(found)}"
 
 
@@ -42,7 +42,7 @@ def test_spreadsheets_are_offered_and_logged_in_one_place():
     by_hand, unlogged = [], set()
     for name, tree in _trees().items():
         for node in ast.walk(tree):
-            if isinstance(node, ast.keyword) and node.arg == "media_type" and "text/csv" in ast.unparse(node.value) and name != "csv_utils.py":
+            if isinstance(node, ast.keyword) and node.arg == "media_type" and "text/csv" in ast.unparse(node.value) and name != "answers/csv_utils.py":
                 by_hand.append(f"\n  {name}:{node.value.lineno}")
             elif isinstance(node, ast.FunctionDef | ast.AsyncFunctionDef):
                 logs = [word.value for call in _calls(node, "csv_download") for word in call.keywords if word.arg == "log"]
@@ -55,7 +55,7 @@ def test_uploaded_spreadsheets_are_read_in_one_place():
     """The other reader draws a table from an attachment of an agenda, which saves nothing."""
     readers = {name for name, tree in _trees().items() if _calls(tree, "DictReader")
                or "csv.reader(" in ast.unparse(tree)}
-    assert readers == {"csv_utils.py", "modules/agendas/agenda_pdf/doc_renderers.py"}, "Use csv_utils.read_csv_upload"
+    assert readers == {"answers/csv_utils.py", "modules/agendas/agenda_pdf/doc_renderers.py"}, "Use csv_utils.read_csv_upload"
 
 
 # What the public can send without being asked. Anyone can send many, so each email to staff about one passes the shared limit.
@@ -68,7 +68,7 @@ SENT_IN_BY_THE_PUBLIC = {
 def test_one_limit_decides_whether_staff_are_emailed_about_a_submission():
     limited, timers, unlimited = set(), [], []
     for name, tree in _trees().items():
-        limited |= {ast.literal_eval(call.args[1]) for call in _calls(tree, "may_email_staff")}
+        limited |= {ast.literal_eval(call.args[2]) for call in _calls(tree, "may_email_staff")}
         # The city code import has a time limit for one job, which is no wait between two emails.
         if name.startswith("modules/") and not name.startswith("modules/codification/"):
             timers += [f"\n  {name}:{call.lineno}" for call in _calls(tree, "monotonic")]
@@ -89,7 +89,7 @@ def test_what_the_public_may_see_now_is_decided_in_one_place_for_each_kind():
     """``on_show`` is for photos, notices and posts. A contractor's insurance date is about work, not about what is on show."""
     owners = {name for name, tree in _trees().items() for text in ast.walk(tree)
               if isinstance(text, ast.Constant) and isinstance(text.value, str) and "expires_at IS NULL OR" in text.value}
-    assert owners == {"civic_time.py", "modules/permits/contractors.py"}, "Use civic_time.on_show"
+    assert owners == {"values/civic_time.py", "modules/permits/contractors/licenses.py"}, "Use civic_time.on_show"
     records = {name for name, tree in _trees().items() for text in ast.walk(tree) if isinstance(text, ast.Constant)
                and isinstance(text.value, str) and "NOT auto_unpublish_on_expire" in text.value}
     assert records == {"modules/records/queries.py"}, "Use PUBLIC_RECORDS in modules/records/queries.py"
@@ -118,13 +118,13 @@ def _audit_names():
 
 
 def test_the_audit_log_has_one_name_for_each_thing_and_action():
-    from app.audit_names import OLD_ACTIONS, OLD_TARGETS
+    from app.audit.names import OLD_ACTIONS, OLD_TARGETS
 
     names = _audit_names()
 
     used, unlisted = set(), []
     for name, tree in _trees().items():
-        for call in [*_calls(tree, "record_audit"), *_calls(tree, "Downloaded")]:
+        for call in [*_calls(tree, "record_audit"), *_calls(tree, "record_event"), *_calls(tree, "Downloaded")]:
             given = {word.arg: word.value for word in call.keywords}
             action, target = (given.get(word) or (call.args[at] if len(call.args) > at else None)
                               for word, at in (("action", 1), ("target_type", 2)))
@@ -163,15 +163,15 @@ def test_a_lookup_by_number_slows_down_guessing():
 def test_one_function_decides_who_may_open_a_permit():
     """A comparison in SQL, such as the condition for My Permits, is not found by this."""
     found = [f"\n  {name}:{node.lineno}" for name, tree in _trees().items() for node in ast.walk(tree)
-             if isinstance(node, ast.Compare) and name != "modules/permits/loading.py"
+             if isinstance(node, ast.Compare) and name != "modules/permits/access.py"
              and "applicant_user_id" in ast.unparse(node) and "user['id']" in ast.unparse(node)]
-    assert not found, f"Use loading.check_permit_access:{''.join(found)}"
+    assert not found, f"Use access.check_permit_access:{''.join(found)}"
 
 
 def test_a_contractors_registration_is_changed_in_one_place():
     found = {name for name, tree in _trees().items() if "UPDATE contractor_licenses" in ast.unparse(tree)
              or any("contractor_licenses" in ast.unparse(call) for call in _calls(tree, "update_row"))}
-    assert found == {"modules/permits/contractor_changes.py"}, "Use contractor_changes.save_contractor"
+    assert found == {"modules/permits/contractors/changes.py"}, "Use contractor_changes.save_contractor"
 
 
 def test_each_history_is_written_in_one_place():
@@ -185,14 +185,14 @@ def test_each_history_is_written_in_one_place():
 def test_a_permits_number_is_made_in_one_place():
     found = {name for name, tree in _trees().items() for node in ast.walk(tree)
              if isinstance(node, ast.JoinedStr) and ast.unparse(node)[2:].startswith("PRM-{")}
-    assert found == {"modules/permits/application_queries.py"}, "Use application_queries.give_number"
+    assert found == {"modules/permits/applications/queries.py"}, "Use application_queries.give_number"
 
 
 def test_a_public_form_answers_by_email_in_one_place():
     """The others do more than say that something arrived: they hold a place, or ask that a link be opened."""
     limited = {name for name, tree in _trees().items() if _calls(tree, "check_public_confirm_email_rate_limit")}
     assert limited == {
-        "receipts.py", "subscriptions.py", "modules/reservations/program_mail.py", "modules/reservations/reservation_requests.py",
+        "messages/receipts.py", "subscriptions/__init__.py", "modules/reservations/program_mail.py", "modules/reservations/reservation_requests.py",
         "modules/spots/buying.py",
     }, "Use receipts.send_receipt"
 
@@ -200,9 +200,9 @@ def test_a_public_form_answers_by_email_in_one_place():
 # Files allowed to inspect raw role == "admin" on stored/target rows (not caller privilege checks).
 _ROLE_ADMIN_ALLOWLIST = {
     "auth/sessions.py",
-    "users.py",
+    "accounts/users.py",
     "backup/restore_checks.py",
-    "modules/permits/reviewers.py",
+    "modules/permits/review/reviewers.py",
 }
 
 
@@ -233,7 +233,7 @@ def test_admin_privilege_is_checked_in_one_place():
 
 def test_ending_sessions_revokes_personal_access_tokens():
     """Every path that ends all sessions (or all other sessions) for a user must also revoke their PATs."""
-    uq_tree = _trees()["user_queries.py"]
+    uq_tree = _trees()["auth/user_queries.py"]
     end_fn = next(n for n in uq_tree.body if isinstance(n, ast.FunctionDef) and n.name == "end_sessions")
     end_src = ast.unparse(end_fn)
     assert "DELETE FROM sessions" in end_src and "UPDATE personal_access_tokens" in end_src, (
@@ -241,7 +241,7 @@ def test_ending_sessions_revokes_personal_access_tokens():
     )
     direct_deletes = [
         name for name, tree in _trees().items()
-        if name not in {"user_queries.py", "auth/session_queries.py"}
+        if name not in {"auth/user_queries.py", "auth/session_queries.py"}
         and "DELETE FROM sessions WHERE user_id" in ast.unparse(tree)
     ]
     assert not direct_deletes, f"Use user_queries.end_sessions instead of deleting sessions directly: {direct_deletes}"
@@ -267,6 +267,6 @@ def test_client_ip_is_read_in_one_place():
             val = node.value
             if (isinstance(val, ast.Name) and val.id == "client") or (isinstance(val, ast.Attribute) and val.attr == "client"):
                 readers.add(name)
-    assert readers == {"rate_limit.py", "auth/tokens.py", "main.py"}, (
+    assert readers == {"limits/rate_limit.py", "auth/tokens.py", "main.py"}, (
         f"Use rate_limit.get_client_ip instead of reading client.host directly: {sorted(readers)}"
     )

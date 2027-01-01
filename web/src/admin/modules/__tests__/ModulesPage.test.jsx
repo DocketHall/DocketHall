@@ -23,7 +23,7 @@ import ModulesPage from '../ModulesPage.jsx';
 
 const mockApi = vi.fn();
 const mockConfirm = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../../../core/ConfirmDialog.jsx', async (original) => ({ ...(await original()), confirmAction: (...args) => mockConfirm(...args) }));
 
 const serve = (routes) => serveApi(mockApi, routes);
@@ -37,14 +37,15 @@ beforeEach(() => {
 
 describe('ModulesPage', () => {
   const mods = (a, b) => [{
-    id: 'permits', name: 'Permits', description: '', category: 'Core', enabled: true,
+    id: 'permits', name: 'Permits', description: '', enabled: true,
     features: [{ key: 'a', label: 'Online payments', enabled: a }, { key: 'b', label: 'Inspections', enabled: b }],
   }];
 
   it('keeps both of two feature toggles whose answers arrive out of order', async () => {
     const pending = [];
+    let stored = mods(true, true);
     serve({
-      '/api/modules/admin': mods(true, true),
+      '/api/modules/admin': () => stored,
       'PATCH /api/modules/admin/permits': () => new Promise((resolve) => { pending.push(resolve); }),
     });
     render(<ModulesPage />);
@@ -52,6 +53,7 @@ describe('ModulesPage', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: /Online payments/ }));
     fireEvent.click(screen.getByRole('checkbox', { name: /Inspections/ }));
     await waitFor(() => expect(pending).toHaveLength(2));
+    stored = mods(false, false);
     pending[1](mods(false, false));
     pending[0](mods(false, true));
     await waitFor(() => expect(screen.getByRole('checkbox', { name: /Online payments/ })).toBeEnabled());

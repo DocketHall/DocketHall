@@ -21,7 +21,7 @@ import string
 import uuid
 
 import pytest
-from app import stripe_api
+from app.payments import stripe_api
 from app.db import pool
 
 from tests.support.accounts import choose_own_password
@@ -203,7 +203,8 @@ def test_forged_origins_addresses_files_and_payments_are_refused(admin_client, a
     """Verify Origin:null CSRF, nested tenant prefix stripping, AI tool RBAC, complaint upload token, and IP spoofing."""
     from types import SimpleNamespace
 
-    from app import ai_assistant, rate_limit, tenancy
+    from app import ai_assistant, tenancy
+    from app.limits import rate_limit
 
     # 1. Origin: null must be rejected on state-changing requests
     null_origin = admin_client.post("/api/agendas", json={"title": "Blocked"}, headers={"Origin": "null"})

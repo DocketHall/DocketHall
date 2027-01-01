@@ -56,7 +56,7 @@ def test_instructions_match_how_payment_is_taken(admin_client, applicant_client,
 
 @pytest.mark.parametrize(("card", "says_note"), [(True, False), (False, True)])
 def test_renewal_notices_follow_the_same_rule(admin_client, monkeypatch, card, says_note):
-    from app.modules.permits import renewals
+    from app.modules.permits.renewals import renewing as renewals
 
     sent = []
     monkeypatch.setattr(renewals, "send_direct_email", lambda to, subject, body, **_: sent.append(body))

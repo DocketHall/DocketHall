@@ -39,11 +39,10 @@ export default function QueueList({ queue, pg, selected, openCase }: {
   selected: Complaint | null;
   openCase: (complaint: Complaint) => void;
 }) {
-  const loadAll = queue.reload;
   const items: Complaint[] = queue.items;
   return (
     <div className="card scroll-x" role="region" aria-label="Complaints queue" tabIndex={0}>
-      {queue.error && <LoadError message={queue.error} onRetry={loadAll} />}
+      {queue.error && <LoadError message={queue.error} onRetry={queue.reload} />}
       {queue.loading && !items.length ? (
         <LoadingSkeleton variant="table" label="Loading complaints…" />
       ) : items.length === 0 ? !queue.error && (

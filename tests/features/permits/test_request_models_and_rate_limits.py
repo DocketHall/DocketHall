@@ -44,22 +44,22 @@ class PermitRequestTests(unittest.TestCase):
             ComplianceProgramPatch(local_agent_email="invalid")
 
     def test_permit_rate_limit_rules(self):
-        from app import rate_limit
+        from app.limits import rate_limit
 
-        self.assertEqual(rate_limit.match_rate_limit_rule("POST", "/api/permits"), ("/api/permits", 10, 60))
-        self.assertEqual(rate_limit.match_rate_limit_rule("POST", "/api/permits/42/submit"), ("/api/permits/submit", 10, 60))
-        self.assertEqual(rate_limit.match_rate_limit_rule("POST", "/api/permits/42/documents"), ("/api/permits/documents", 20, 60))
+        self.assertEqual(rate_limit.match_rate_limit_rule("POST", "/api/permits"), ("/api/permits$", 10, 60))
+        self.assertEqual(rate_limit.match_rate_limit_rule("POST", "/api/permits/42/submit"), ("/api/permits/*/submit$", 10, 60))
+        self.assertEqual(rate_limit.match_rate_limit_rule("POST", "/api/permits/42/documents"), ("/api/permits/*/documents$", 20, 60))
         self.assertEqual(rate_limit.match_rate_limit_rule("GET", "/api/permits/public/catalog"), ("/api/permits/public/catalog", 60, 60))
 
     def test_permit_self_service_rate_limits_and_message_body_cap(self):
-        from app import rate_limit
+        from app.limits import rate_limit
         from app.modules.permits.models import PermitMessageIn
 
-        self.assertEqual(rate_limit.match_rate_limit_rule("POST", "/api/permits/12/inspections"), ("/api/permits/inspections", 15, 60))
-        self.assertEqual(rate_limit.match_rate_limit_rule("POST", "/api/permits/12/messages"), ("/api/permits/messages", 20, 60))
-        self.assertEqual(rate_limit.match_rate_limit_rule("POST", "/api/permits/12/renew"), ("/api/permits/renew", 10, 60))
-        self.assertEqual(rate_limit.match_rate_limit_rule("POST", "/api/permits/contractors/mine"), ("/api/permits/contractors/mine", 10, 300))
-        self.assertEqual(rate_limit.match_rate_limit_rule("PATCH", "/api/permits/contractors/mine"), ("/api/permits/contractors/mine", 10, 300))
+        self.assertEqual(rate_limit.match_rate_limit_rule("POST", "/api/permits/12/inspections"), ("/api/permits/*/inspections$", 15, 60))
+        self.assertEqual(rate_limit.match_rate_limit_rule("POST", "/api/permits/12/messages"), ("/api/permits/*/messages$", 20, 60))
+        self.assertEqual(rate_limit.match_rate_limit_rule("POST", "/api/permits/12/renew"), ("/api/permits/*/renew$", 10, 60))
+        self.assertEqual(rate_limit.match_rate_limit_rule("POST", "/api/permits/contractors/mine"), ("/api/permits/contractors/mine$", 10, 300))
+        self.assertEqual(rate_limit.match_rate_limit_rule("PATCH", "/api/permits/contractors/mine"), ("/api/permits/contractors/mine$", 10, 300))
 
         with self.assertRaises(ValidationError):
             PermitMessageIn(body="x" * 20001)

@@ -24,14 +24,14 @@ import PermitWorkflowTab from '../tabs/PermitWorkflowTab.jsx';
 import type { ReactNode } from 'react';
 import type { Me, PermitDetail, StaffUser } from '../detailTypes.js';
 
-/** The open tab. The overview is passed in, as it is built from the workspace's own state. */
+/** The open tab. The overview only hides, so that its forms keep what was typed in them. */
 export default function PermitTabPanel({ tab, permit, me, isManager, inspectionsEnabled, staffUsers, paymentAsked, onUpdated, children }: {
   tab: string; permit: PermitDetail; me?: Me | null; isManager?: boolean; inspectionsEnabled?: boolean;
   staffUsers?: StaffUser[]; paymentAsked?: number; onUpdated: (permit: PermitDetail) => void; children?: ReactNode;
 }) {
   return (
     <>
-      {tab === 'overview' && children}
+      <div hidden={tab !== 'overview'}>{children}</div>
 
       {tab === 'planning' && <PermitPlanningTab permit={permit} isManager={isManager} onUpdated={onUpdated} />}
 

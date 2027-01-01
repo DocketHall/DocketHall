@@ -18,6 +18,7 @@
 import React from 'react';
 import type { InputHTMLAttributes } from 'react';
 import { useRowDraft } from './useRowDraft.js';
+import { useUnsavedChanges } from './unsavedChanges.js';
 
 type RowTextBoxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'defaultValue' | 'onChange' | 'onBlur'> & {
   'aria-label': string;
@@ -32,6 +33,7 @@ type RowTextBoxProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'de
 /** A text box in a row that saves by itself when it is left. */
 export default function RowTextBox({ 'aria-label': label, saved, onSave, ...input }: RowTextBoxProps) {
   const draft = useRowDraft(saved || '');
+  useUnsavedChanges(draft.changed);
   return (
     <input
       {...input}
@@ -40,7 +42,7 @@ export default function RowTextBox({ 'aria-label': label, saved, onSave, ...inpu
       onChange={(e) => draft.set(e.target.value)}
       onBlur={() => {
         const next = draft.value.trim();
-        if (draft.changed) draft.commit(() => (next === (saved || '') ? null : onSave(next, draft.was)));
+        if (draft.changed) void draft.commit(() => (next === (saved || '') ? null : onSave(next, draft.was)));
       }}
     />
   );

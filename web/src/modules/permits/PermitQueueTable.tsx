@@ -24,6 +24,7 @@ import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import StatusBadge from '../../core/StatusBadge.jsx';
 import { api, formatDate, formatDateOnly } from '../../core/api.js';
+import { refresh } from '../../core/loaded.js';
 import Pagination from '../../core/Pagination.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import RowActions from '../../core/RowActions.jsx';
@@ -31,17 +32,17 @@ import { permitExpiryInfo } from './MyPermitsPage.jsx';
 import { DEADLINE_TONES, openDeadline, timeLeft } from './decisionDeadline.js';
 import { UNDECIDED_STATUSES } from './statuses.js';
 import { outstandingReviewTags } from './tabs/PermitWorkflowTab.jsx';
-import type { PermitRecord, ReviewTag } from './types.js';
+import type { PermitSummary, ReviewTag } from './types.js';
+import type { PermitDetailOut } from '../../core/apiTypes/index.js';
 
 interface RowProps {
   busy?: boolean;
   setBusy: (busy: boolean) => void;
-  loadAll: () => unknown;
   setSelectedId: (id: number) => void;
   showToast: ShowToast;
 }
 
-function DecideByCell({ p }: { p: PermitRecord }) {
+function DecideByCell({ p }: { p: PermitSummary }) {
   const deadline = openDeadline(p);
   if (!deadline) return <span className="muted">—</span>;
   const tone = DEADLINE_TONES[deadline.urgency || ''];
@@ -53,7 +54,7 @@ function DecideByCell({ p }: { p: PermitRecord }) {
   );
 }
 
-function PermitQueueRow({ p, busy, setBusy, loadAll, setSelectedId, showToast }: RowProps & { p: PermitRecord }) {
+function PermitQueueRow({ p, busy, setBusy, setSelectedId, showToast }: RowProps & { p: PermitSummary }) {
   return (
     <tr>
       <td>
@@ -108,9 +109,9 @@ function PermitQueueRow({ p, busy, setBusy, loadAll, setSelectedId, showToast }:
               onClick={async () => {
                 setBusy(true);
                 try {
-                  const renewed = await api<PermitRecord>(`/api/permits/${p.id}/renew`, { method: 'POST' });
+                  const renewed = await api<PermitDetailOut>(`/api/permits/${p.id}/renew`, { method: 'POST' });
                   showToast(`Renewal ${renewed.permit_number} created`, 'ok');
-                  await loadAll();
+                  await refresh('/api/permits');
                   setSelectedId(renewed.id);
                 } finally {
                   setBusy(false);
@@ -129,14 +130,15 @@ function PermitQueueRow({ p, busy, setBusy, loadAll, setSelectedId, showToast }:
 /** The permit applications, a page at a time. */
 interface PermitQueueTableProps extends RowProps {
   loadError?: string | null;
+  onRetry: () => unknown;
   loaded?: boolean;
-  filtered: PermitRecord[];
-  permits: PermitRecord[];
+  filtered: PermitSummary[];
+  permits: PermitSummary[];
   statusFilter: string;
   setStatusFilter: (status: string) => void;
   search: string;
   pg: {
-    pageItems: PermitRecord[];
+    pageItems: PermitSummary[];
     page: number;
     totalPages: number;
     totalItems: number;
@@ -147,12 +149,12 @@ interface PermitQueueTableProps extends RowProps {
 }
 
 export default function PermitQueueTable({
-  loadError, loadAll, loaded, filtered, permits, statusFilter, setStatusFilter, search, pg, busy, setBusy, setSelectedId, showToast,
+  loadError, onRetry, loaded, filtered, permits, statusFilter, setStatusFilter, search, pg, busy, setBusy, setSelectedId, showToast,
 }: PermitQueueTableProps) {
   return (
     <div className="card">
       {loadError ? (
-        <LoadError message={loadError} onRetry={loadAll} />
+        <LoadError message={loadError} onRetry={onRetry} />
       ) : !loaded ? (
         <LoadingSkeleton variant="table" label="Loading permits…" />
       ) : !filtered.length ? (
@@ -180,7 +182,7 @@ export default function PermitQueueTable({
           </thead>
           <tbody>
             {pg.pageItems.map(p => (
-              <PermitQueueRow key={p.id} p={p} busy={busy} setBusy={setBusy} loadAll={loadAll} setSelectedId={setSelectedId} showToast={showToast} />
+              <PermitQueueRow key={p.id} p={p} busy={busy} setBusy={setBusy} setSelectedId={setSelectedId} showToast={showToast} />
             ))}
           </tbody>
         </DataTable>

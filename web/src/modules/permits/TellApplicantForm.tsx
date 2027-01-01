@@ -17,9 +17,10 @@
 
 import { withTold } from '../../core/mailStatus.js';
 import RequiredMark from '../../core/RequiredMark.jsx';
-import React, { useId, useState } from 'react';
+import { useId } from 'react';
 import BusyButton from '../../core/BusyButton.jsx';
-import FormError from '../../core/FormError.jsx';
+import Form from '../../core/Form.jsx';
+import { NOT_SENT, useAppForm } from '../../core/form.js';
 import { useToast } from '../../core/toast.jsx';
 
 interface TellApplicantFormProps<P> {
@@ -31,55 +32,44 @@ interface TellApplicantFormProps<P> {
   save: (text: string) => Promise<P & { told?: string }>;
   onUpdated: (permit: P) => void;
   onClose: () => void;
+  /** The address the page keeps this form under. */
+  within?: string;
 }
 
 /** A decision that goes to the applicant with words of the city's own. `P` is the permit as the caller reads it. */
-export default function TellApplicantForm<P>({ question, button, done, save, onUpdated, onClose }: TellApplicantFormProps<P>) {
+export default function TellApplicantForm<P>({ question, button, done, save, onUpdated, onClose, within }: TellApplicantFormProps<P>) {
   const id = useId();
-  const [message, setMessage] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>(null);
   const showToast = useToast();
+  const form = useAppForm({
+    values: { message: '' },
+    within,
+    send: async ({ message }) => (message.trim() ? save(message.trim()) : NOT_SENT),
+    done: (updated) => {
+      showToast(withTold(done, updated), 'ok');
+      onClose();
+      onUpdated(updated);
+    },
+  });
 
   return (
-    <form
-      className="gap-above-sm"
-      onSubmit={async (e) => {
-        e.preventDefault();
-        const text = message.trim();
-        if (!text || busy) return;
-        setBusy(true);
-        setError(null);
-        try {
-          const updated = await save(text);
-          showToast(withTold(done, updated), 'ok');
-          onClose();
-          onUpdated(updated);
-        } catch (err) {
-          setError(err);
-          setBusy(false);
-        }
-      }}
-    >
-      <FormError error={error} />
+    <Form of={form} className="gap-above-sm">
       <div className="field">
         <label htmlFor={id}>{question}<RequiredMark /></label>
         <textarea
           id={id}
           rows={3}
           required
-          value={message}
-          onChange={(e) => setMessage(e.target.value)}
           aria-describedby={`${id}-hint`}
+          {...form.register('message')}
         />
         <span id={`${id}-hint`} className="muted small-text">
           Emailed to the applicant and shown on their permit. It replaces the current review notes.
         </span>
       </div>
       <div className="actions gap-above-sm">
-        <BusyButton type="submit" className="btn sm primary" busy={busy}>{button}</BusyButton>
+        <BusyButton type="submit" className="btn sm primary" busy={form.busy}>{button}</BusyButton>
         <button type="button" className="btn sm" onClick={onClose}>Cancel</button>
       </div>
-    </form>
+    </Form>
   );
 }

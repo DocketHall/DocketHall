@@ -29,7 +29,7 @@ SEND = f"{BASE}/send"
 
 @pytest.fixture(autouse=True)
 def newsletters_on(monkeypatch):
-    monkeypatch.setattr("app.feature_gate.is_feature_enabled", lambda *_args, **_kwargs: True)
+    monkeypatch.setattr("app.registry.feature_gate.is_feature_enabled", lambda *_args, **_kwargs: True)
 
 
 @pytest.fixture()
@@ -147,7 +147,7 @@ def test_send_filters_each_audience_and_preserves_unsubscribe_token(admin_client
 
 
 def test_send_rejects_empty_audiences_empty_recipients_and_missing_smtp(admin_client, newsletters_on, sent, monkeypatch):
-    from app import mail_server
+    from app.messages import mail_server
 
     assert admin_client.post(f"{BASE}/send", json={"audiences": ["  "], "subject": "S", "body": "B"}).status_code == 400
     assert admin_client.post(f"{BASE}/send", json={"audiences": ["board:Missing"], "subject": "S", "body": "B"}).status_code == 400
@@ -158,7 +158,7 @@ def test_send_rejects_empty_audiences_empty_recipients_and_missing_smtp(admin_cl
 
 
 def test_digest_lifecycle_validation_isolation_and_freeze(admin_client, newsletters_on, sent, monkeypatch):
-    from app import mail_server
+    from app.messages import mail_server
 
     _seed_groups()
     bad_dates = admin_client.post(
@@ -305,7 +305,7 @@ def test_digest_archive_rerenders_safely_with_security_headers(admin_client, ano
 
 
 def test_bulletin_archive_enforces_visitor_rate_limit(admin_client, anon_client, sent, monkeypatch):
-    from app import rate_limit
+    from app.limits import rate_limit
 
     sql("UPDATE users SET email = 'admin@example.com' WHERE username = 'admin'")
     subscribe("notices")
@@ -313,7 +313,7 @@ def test_bulletin_archive_enforces_visitor_rate_limit(admin_client, anon_client,
     ok(agree(admin_client, "POST", f"{BASE}/digests/{pub['id']}/send"))
 
     monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")
-    monkeypatch.setattr("app.public_limits.is_rate_limiting_enabled", lambda: True)
+    monkeypatch.setattr("app.limits.public_limits.is_rate_limiting_enabled", lambda: True)
     rate_limit.rate_limiter._hits.clear() if hasattr(rate_limit.rate_limiter, "_hits") else None
     headers = {"X-Forwarded-For": "198.51.100.77"}
     statuses = [anon_client.get(f"/api/subscriptions/bulletins/{pub['slug']}", headers=headers).status_code for _ in range(61)]
@@ -322,7 +322,7 @@ def test_bulletin_archive_enforces_visitor_rate_limit(admin_client, anon_client,
 
 
 def test_subscription_digest_and_import_routes_obey_newsletters_switch(admin_client, monkeypatch):
-    monkeypatch.setattr("app.feature_gate.is_feature_enabled", lambda *_args, **_kwargs: False)
+    monkeypatch.setattr("app.registry.feature_gate.is_feature_enabled", lambda *_args, **_kwargs: False)
     assert admin_client.get(f"{BASE}/digests").status_code == 404
     assert admin_client.post(
         f"{BASE}/import-csv",
@@ -382,7 +382,7 @@ def test_digest_sections_are_saved_with_every_field(admin_client):
 
 
 def test_each_person_may_send_five_emails_in_ten_minutes(admin_client, sent, monkeypatch):
-    from app import rate_limit
+    from app.limits import rate_limit
 
     sql("UPDATE users SET email = 'admin@example.com' WHERE username = 'admin'")
     subscribe("notices")
@@ -401,7 +401,7 @@ def test_each_person_may_send_five_emails_in_ten_minutes(admin_client, sent, mon
 
 
 def test_importing_subscribers_needs_their_agreement_confirmed(admin_client):
-    from app.newsletter_digests import IMPORT_CONSENT_NEEDED
+    from app.subscriptions.newsletter_digests import IMPORT_CONSENT_NEEDED
 
     sql("INSERT INTO public_subscriptions (email, topic, token, is_active) VALUES ('gone@example.com', 'notices', 'tok-gone', FALSE)")
     csv = b"Email Address,Status\nnew@example.com,subscribed\ngone@example.com,subscribed\n"
@@ -457,7 +457,7 @@ def test_mailchimp_csv_handles_empty_files_alternate_headers_and_missing_email_c
 
 @pytest.mark.parametrize("topic", [",", " , "])
 def test_a_digest_to_nobody_is_refused(admin_client, anon_client, sent, topic):
-    from app.newsletter_digests import archive_is_public
+    from app.subscriptions.newsletter_digests import archive_is_public
 
     window = {"window_start": "2026-12-20", "window_end": "2026-12-26"}
     clerk = staff_client(admin_client, "newsletters.manage", "notices.manage")

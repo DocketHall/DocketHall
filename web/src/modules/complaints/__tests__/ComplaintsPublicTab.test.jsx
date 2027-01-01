@@ -20,6 +20,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { reply, serveFetch, stubFetch } from '../../../test/fetch.js';
 import { accountContact, loadKnownContact, saveKnownContact } from '../../../core/contactPrefill.js';
+import { hasUnsavedChanges } from '../../../core/unsavedChanges.js';
 import ComplaintsPublicTab from '../ComplaintsPublicTab.jsx';
 
 let routes;
@@ -130,6 +131,50 @@ describe('filing', () => {
   });
 });
 
+describe('typing', () => {
+  it('stays while the other views are looked at, and after a refusal', async () => {
+    routes['POST /api/complaints/public'] = () => reply({ detail: 'Try later' }, 500);
+    routes['GET /api/complaints/settings'] = () => reply({ ordinance_presets: [] });
+    render(<ComplaintsPublicTab onRequireAuth={() => {}} />);
+    fireEvent.change(screen.getByLabelText(/Maintenance Issue/), { target: { value: 'Pothole' } });
+    fireEvent.click(screen.getByRole('button', { name: 'File a Code Complaint' }));
+    fireEvent.change(screen.getByLabelText(/Specific Conduct/), { target: { value: 'Noise' } });
+    fireEvent.change(screen.getByLabelText(/^Your Name/), { target: { value: 'Pat Doe' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Request a City Service (311)' }));
+    expect(screen.getByLabelText(/Maintenance Issue/)).toHaveValue('Pothole');
+    fireEvent.click(screen.getByRole('button', { name: 'File a Code Complaint' }));
+    expect(screen.getByLabelText(/Specific Conduct/)).toHaveValue('Noise');
+    fireEvent.click(screen.getByRole('button', { name: /^Submit Complaint/ }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Try later');
+    expect(screen.getByLabelText(/Specific Conduct/)).toHaveValue('Noise');
+    routes['POST /api/complaints/public'] = () => reply({ id: 5, complaint_number: 'COM-2026-0005' });
+    fireEvent.click(screen.getByRole('button', { name: /^Submit Complaint/ }));
+    expect(await screen.findByText(/COM-2026-0005 filed at no cost/)).toBeInTheDocument();
+    // Who complains stays for the next complaint.
+    expect(screen.getByLabelText(/Specific Conduct/)).toHaveValue('');
+    expect(screen.getByLabelText(/^Your Name/)).toHaveValue('Pat Doe');
+  });
+
+  it('is not what the account fills in, also when that comes late', async () => {
+    const me = { email: 'pat@example.org', first_name: 'Pat', addresses: [
+      { id: 1, label: 'Home', line1: '12 Elm St', line2: '', city: 'Fairview', state: 'OH', zip_code: '43000', is_mailing: false },
+    ] };
+    const { rerender } = render(<ComplaintsPublicTab onRequireAuth={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'File a Code Complaint' }));
+    rerender(<ComplaintsPublicTab me={me} onRequireAuth={() => {}} />);
+    await waitFor(() => expect(screen.getByLabelText('Your address (private)')).toHaveValue('1'));
+    expect(screen.getByLabelText(/^Your Name/)).toHaveValue('Pat');
+    expect(hasUnsavedChanges('/permits')).toBe(false);
+  });
+
+  it('is asked about on the way to another page, not to another view', () => {
+    render(<ComplaintsPublicTab onRequireAuth={() => {}} />);
+    fireEvent.change(screen.getByLabelText(/Maintenance Issue/), { target: { value: 'Pothole' } });
+    expect(hasUnsavedChanges('/complaints/report')).toBe(false);
+    expect(hasUnsavedChanges('/permits')).toBe(true);
+  });
+});
+
 describe('where the page starts', () => {
   it('opens on the request form, the first button', () => {
     render(<ComplaintsPublicTab onRequireAuth={() => {}} />);
@@ -177,7 +222,7 @@ describe('complaint panel focus', () => {
 
   it('focuses the complaint panel and returns to the complaint on close', async () => {
     stubFetch({
-      '/api/complaints/public-log': { items: [{ id: 5, complaint_number: 'COM-1', status: 'received', conduct_description: 'Noise' }] },
+      '/api/complaints/public-log': { items: [{ id: 5, complaint_number: 'COM-1', status: 'submitted', conduct_description: 'Noise' }] },
     });
     render(<ComplaintsPublicTab me={null} onRequireAuth={() => {}} initialItemId="log" />);
     const trigger = await screen.findByRole('button', { name: 'COM-1' });

@@ -17,9 +17,9 @@
 import json
 from typing import Any
 
-from ....stand_ins import SYSTEM
+from ....text.stand_ins import SYSTEM
 from . import queries
-from ....rows import Conn
+from ....db.rows import Conn
 
 
 TABLES = """

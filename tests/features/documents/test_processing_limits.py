@@ -25,12 +25,12 @@ import threading
 import time
 
 import pytest
-from app import render_limits
+from app.processes import render_limits
 from app.pdf import check as pdf_check
 from app.pdf_accessibility import web_page
 from app.modules.agendas.agenda_pdf import doc_renderers
 from app.modules.codification.parser import book_builder, clean_pdf_pages, ocr_and_clean, split_section_body_into_children
-from fastapi import HTTPException
+from app.refusals import Refusal
 
 from tests.support.waiting import wait_until
 
@@ -154,7 +154,7 @@ def test_pdf_check_stops_at_its_time_limit(monkeypatch, tmp_path):
     monkeypatch.setattr(pdf_check, "_WORKER_PATH", str(slow))
     monkeypatch.setattr(pdf_check, "_CHECK_TIMEOUT_SECONDS", 1)
     start = time.perf_counter()
-    with pytest.raises(HTTPException) as stopped:
+    with pytest.raises(Refusal) as stopped:
         pdf_check.check_pdf_compliance(_one_page_pdf())
     assert stopped.value.status_code == 422
     assert time.perf_counter() - start < 15
@@ -162,7 +162,7 @@ def test_pdf_check_stops_at_its_time_limit(monkeypatch, tmp_path):
 
 def test_pdf_check_stops_at_a_report_that_is_too_long(monkeypatch):
     monkeypatch.setattr(pdf_check, "_MAX_REPORT_BYTES", 100)
-    with pytest.raises(HTTPException) as stopped:
+    with pytest.raises(Refusal) as stopped:
         pdf_check.check_pdf_compliance(_one_page_pdf())
     assert stopped.value.status_code == 422
 
@@ -181,7 +181,7 @@ def test_pdf_check_runs_apart_from_the_server_and_reports_as_before(monkeypatch)
     assert report["filename"] == "naïve .pdf"
     assert report["page_count"] == 1 and report["compliant"] is False
     assert "SESSION_SECRET" not in seen
-    with pytest.raises(HTTPException) as bad:
+    with pytest.raises(Refusal) as bad:
         pdf_check.check_pdf_compliance(b"%PDF-1.4 not really a pdf")
     assert bad.value.status_code == 400
 
@@ -251,7 +251,7 @@ def test_public_renders_are_limited_and_leave_room_for_staff(monkeypatch):
     running = threading.Thread(target=lambda: gate.run("a", slow, public=True))
     running.start()
     assert started.wait(10)
-    with pytest.raises(HTTPException) as busy:
+    with pytest.raises(Refusal) as busy:
         gate.run("b", lambda: b"b", public=True)
     assert busy.value.status_code == 503 and int(busy.value.headers["Retry-After"]) > 0
     assert gate.run("c", lambda: b"staff") == b"staff"
@@ -273,7 +273,7 @@ def test_failed_render_is_not_repeated_for_the_public(monkeypatch):
     with pytest.raises(ValueError):
         gate.run("k", broken, public=True)
     for _ in range(5):
-        with pytest.raises(HTTPException) as paused:
+        with pytest.raises(Refusal) as paused:
             gate.run("k", broken, public=True)
         assert paused.value.status_code == 503
     assert len(calls) == 1
@@ -281,7 +281,7 @@ def test_failed_render_is_not_repeated_for_the_public(monkeypatch):
     with pytest.raises(ValueError):
         gate.run("k", broken, public=True)
     now[0] += 61  # the second pause is longer
-    with pytest.raises(HTTPException):
+    with pytest.raises(Refusal):
         gate.run("k", broken, public=True)
     assert gate.run("k", lambda: b"fixed") == b"fixed"
     assert gate.run("k", lambda: b"fixed", public=True) == b"fixed"

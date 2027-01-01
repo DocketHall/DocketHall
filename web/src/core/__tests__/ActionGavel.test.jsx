@@ -8,7 +8,7 @@ const mockApi = vi.fn();
 
 vi.mock('../api.js', async (importOriginal) => ({
   ...(await importOriginal()),
-  api: (...args) => mockApi(...args),
+  api: (await import('../../test/checkAnswer.js')).checked((...args) => mockApi(...args)),
 }));
 
 describe('ActionGavel', () => {
@@ -27,7 +27,7 @@ describe('ActionGavel', () => {
       key: 'agenda-proposal-7',
       category: 'agendas',
       badge: 'Agenda Proposal',
-      severity: 'action',
+      severity: 'standard',
       title: 'Park Trail Grant Resolution',
       detail: 'Proposed by @council1 — awaiting assignment.',
       route: '#agendas/queue',
@@ -178,7 +178,7 @@ describe('ActionGavel', () => {
     const yes = within(question).getByRole('button', { name: 'Resolve' });
     fireEvent.mouseDown(yes);
     fireEvent.blur(resolve, { relatedTarget: yes });
-    expect(screen.getByRole('dialog', { name: 'Pending action items' })).toBeInTheDocument();
+    expect(screen.getByRole('dialog', { name: 'Pending action items', hidden: true })).toBeInTheDocument();
     fireEvent.click(yes);
     await waitFor(() => expect(screen.queryByText('Card refund to finish')).not.toBeInTheDocument());
     expect(screen.getByText('Park Trail Grant Resolution')).toBeInTheDocument();

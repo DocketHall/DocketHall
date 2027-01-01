@@ -158,7 +158,7 @@ def test_a_payment_request_counts_as_sent_only_when_somebody_was_emailed(api_app
 
 
 def test_the_same_batch_is_refused_twice_only_where_limits_are_on(api_app, monkeypatch):
-    from fastapi import HTTPException
+    from app.refusals import Refusal
 
     from app.modules.permits.notices import refuse_repeat
 
@@ -166,7 +166,7 @@ def test_the_same_batch_is_refused_twice_only_where_limits_are_on(api_app, monke
     refuse_repeat("reminders", "These reminders were")
     limit_rates(monkeypatch)
     refuse_repeat("reminders", "These reminders were")
-    with pytest.raises(HTTPException, match="recently sent"):
+    with pytest.raises(Refusal, match="recently sent"):
         refuse_repeat("reminders", "These reminders were")
 
 

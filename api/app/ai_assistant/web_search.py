@@ -17,8 +17,8 @@
 """Search the outside websites the city has listed."""
 
 from ..auth.config import is_demo_mode
-from ..external_search import search_external_websites
-from ..tool_call import ToolResult
+from ..other_sites.external_search import search_external_websites
+from ..registry.tool_call import ToolResult
 from .providers import load_external_search_urls
 
 

@@ -17,8 +17,9 @@
 import re
 from typing import Any
 
-from .. import mail, registry
-from ..rows import Conn
+from .. import registry
+from ..messages import mail
+from ..db.rows import Conn
 from .exemptions import is_public_document
 from .status import contact_line
 

@@ -17,12 +17,12 @@
 from datetime import date
 from typing import Any
 
-from fastapi import HTTPException
 from psycopg.errors import UndefinedTable
 from ..auth import roles as auth_roles
 from ..pdf.ua import esc
+from ..refusals import NotAllowed, Refusal
 from ..registry import find_stored_pdf_kind, get_all_registered_modules, needs_permission, stored_pdf_kinds
-from ..rows import Conn, returned_row
+from ..db.rows import Conn, returned_row
 from ..site_settings.queries import load_site_settings
 
 
@@ -41,11 +41,11 @@ def require_source_permission(user: dict, source_type: str) -> None:
     st = (source_type or "").strip().lower()
     found = find_stored_pdf_kind(st)
     if not found:
-        raise HTTPException(status_code=400, detail="Unsupported PDF source type")
+        raise Refusal("Unsupported PDF source type")
     if not auth_roles.has_permission(user, found[1].permission):
-        raise HTTPException(status_code=403, detail=needs_permission(found[1].permission))
+        raise NotAllowed(needs_permission(found[1].permission))
     if found[1].check_only:
-        raise HTTPException(status_code=400, detail="This private file is only checked. It cannot be changed or published here.")
+        raise Refusal("This private file is only checked. It cannot be changed or published here.")
 
 
 def mark_companion_stale_if_changed(conn: Conn, source_type: str, source_id: int, new_sha256: str) -> bool:

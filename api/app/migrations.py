@@ -25,14 +25,14 @@ docs/RELEASE_PROCESS.md.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from dataclasses import dataclass, replace
 import logging
 
 from psycopg.errors import UndefinedColumn, UndefinedTable
 
-from .migration import Migration
-from .rows import Conn, returned_row
-from .text_to_dates import TextToDates
+from .schema_changes.migration import TABLES_VERSION, Folded, Migration, folded_of_module as folded_of_module, of_module as of_module, version_of as version_of
+from .payments.migrations import BillParts
+from .db.rows import Conn, returned_row
+from .schema_changes.text_to_dates import TextToDates
 
 logger = logging.getLogger(__name__)
 
@@ -51,9 +51,6 @@ CREATE TABLE storage_removals (
     last_error      TEXT NOT NULL DEFAULT ''
 );
 """
-
-# Recorded when the tables themselves are made: ``0000`` for the shared ones, ``garden_plots:0000`` for a module's.
-TABLES_VERSION = "0000"
 
 FROM_EARLIER_VERSION = (
     "This database was made by an earlier version of DocketHall that this version cannot update. Nothing was changed. "
@@ -95,35 +92,29 @@ MIGRATIONS: tuple[Migration, ...] = (
         name="bill_due_dates",
         columns=(("municipal_bills", "due_date"),),
     ),
+    BillParts(version="0003", name="bills_by_type"),
+    Migration(
+        version="0004",
+        name="proofs_of_residency",
+        up="""
+        ALTER TABLE address_verifications
+            ADD CONSTRAINT address_verifications_proof_kind_allowed CHECK (proof_kind IN ('utility_bill', 'lease', 'tax_statement', 'photo_id', 'other'));
+        """,
+    ),
+    Migration(
+        version="0005",
+        name="daily_jobs_by_date",
+        # A job that ran today, before the upgrade, does not run again today.
+        up="""
+        ALTER TABLE core_job_runs ADD COLUMN run_on DATE, ADD COLUMN tries INTEGER NOT NULL DEFAULT 0;
+        UPDATE core_job_runs SET run_on = last_run_at::date, tries = 1;
+        """,
+    ),
 )
-
-
-@dataclass(frozen=True)
-class Folded:
-    """Migrations that are now part of ``TABLES``."""
-
-    versions: tuple[str, ...]
-    # The last release that still had them as migrations: what an older city installs first, such as "v2.9.0".
-    last_release: str
 
 
 # Folded migrations of the shared tables, oldest first. Never take one out.
 FOLDED: tuple[Folded, ...] = ()
-
-
-def version_of(module_id: str, version: str) -> str:
-    """How a module's version is recorded: ``garden_plots:0001``, so that each module counts from 0001."""
-    return f"{module_id}:{version}"
-
-
-def of_module(module_id: str, migrations: Iterable[Migration]) -> list[Migration]:
-    """A module's migrations as they are recorded."""
-    return [replace(m, version=version_of(module_id, m.version)) for m in migrations]
-
-
-def folded_of_module(module_id: str, folded: Iterable[Folded]) -> list[Folded]:
-    """A module's folded migrations as they are recorded."""
-    return [replace(f, versions=tuple(version_of(module_id, v) for v in f.versions)) for f in folded]
 
 
 def _tables_version(version: str) -> str:

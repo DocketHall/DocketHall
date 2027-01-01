@@ -24,6 +24,7 @@ import { meetingDocuments } from './meetingDocuments.js';
 import type { ReactNode } from 'react';
 import type { UserPayload } from '../../../core/types.js';
 import type { AgendaSummary } from '../types.js';
+import type { Companions } from './useAgendaList.js';
 
 interface DocumentLinkProps {
   href: string;
@@ -33,18 +34,13 @@ interface DocumentLinkProps {
   children: ReactNode;
 }
 
-/** What the rows of the list share: the accessible versions, the open recording and the open meeting. */
-export interface AgendaView {
-  companionKeys: Set<string>;
-  updatingKeys: Set<string>;
-  archivedEntries?: Map<string, string>;
-  activeMedia: { id: number } | null;
-  setActiveMedia: (media: AgendaSummary | null) => void;
-  setMediaStartSec: (seconds: number) => void;
-  selectedAgendaId: number | null;
-  setSelectedAgendaId: (id: number | null) => void;
-  openAgendaDetail: (id: number) => void;
-  onItemChange?: (slug: string) => void;
+/** What every row of the list needs besides its meeting. */
+export interface RowShared {
+  companions: Companions;
+  /** The meeting whose recording is open. */
+  playingId?: number;
+  onPlay: (meeting: AgendaSummary | null) => void;
+  onOpen: (id: number) => void;
   me?: UserPayload | null;
 }
 
@@ -58,19 +54,12 @@ function DocumentLink({ href, meeting, note = '', className = 'btn sm', children
   );
 }
 
-interface AgendaDocumentLinksProps {
-  a: AgendaSummary;
-  companionKeys: Set<string>;
-  updatingKeys: Set<string>;
-  archivedEntries?: Map<string, string>;
-}
-
-function AgendaDocumentLinks({ a, companionKeys, updatingKeys, archivedEntries }: AgendaDocumentLinksProps) {
+function AgendaDocumentLinks({ a, companions: { ready, updating, archived } }: { a: AgendaSummary; companions: Companions }) {
   const sizes = a.pdf_sizes || {};
   const packet = `/api/agendas/public/${a.id}/packet.pdf`;
   // An archived file is found only in the document archive, so the link leads to its entry there.
-  const oldPacket = archivedEntries?.get(`agenda_packet:${a.id}`);
-  const oldMinutes = archivedEntries?.get(`agenda_minutes:${a.id}`);
+  const oldPacket = archived.get(`agenda_packet:${a.id}`);
+  const oldMinutes = archived.get(`agenda_minutes:${a.id}`);
   return (
     <>
       {!a.has_uploaded_packet && (
@@ -79,7 +68,7 @@ function AgendaDocumentLinks({ a, companionKeys, updatingKeys, archivedEntries }
       {oldPacket
         ? <DocumentLink href={oldPacket} meeting={a.title}>Full Packet in the document archive</DocumentLink>
         : <DocumentLink className="btn sm primary" href={packet} meeting={a.title} note={fileNote('.pdf', sizes.packet)}>Full Packet</DocumentLink>}
-      {companionKeys.has(`agenda_packet:${a.id}`) && (
+      {ready.has(`agenda_packet:${a.id}`) && (
         <DocumentLink href={`/api/pdf/public/companions/agenda_packet/${a.id}`} meeting={a.title}>Packet as Web Page</DocumentLink>
       )}
       {/* The server sends this as a file to save, so no tab is needed. */}
@@ -88,36 +77,28 @@ function AgendaDocumentLinks({ a, companionKeys, updatingKeys, archivedEntries }
         ? <DocumentLink href={oldMinutes} meeting={a.title}>Minutes in the document archive</DocumentLink>
         : <DocumentLink href={`/api/agendas/public/${a.id}/minutes.pdf`} meeting={a.title} note={fileNote('.pdf', sizes.minutes)}>Minutes</DocumentLink>
       )}
-      {companionKeys.has(`agenda_minutes:${a.id}`) && (
+      {ready.has(`agenda_minutes:${a.id}`) && (
         <DocumentLink href={`/api/pdf/public/companions/agenda_minutes/${a.id}`} meeting={a.title}>Minutes as Web Page</DocumentLink>
       )}
-      {(updatingKeys.has(`agenda_packet:${a.id}`) || updatingKeys.has(`agenda_minutes:${a.id}`)) && (
+      {(updating.has(`agenda_packet:${a.id}`) || updating.has(`agenda_minutes:${a.id}`)) && (
         <span className="muted small-text">Accessible version being updated</span>
       )}
     </>
   );
 }
 
-interface AgendaRowActionsProps {
-  a: AgendaSummary;
-  view: AgendaView;
-}
+type AgendaRowProps = RowShared & { a: AgendaSummary };
 
-function AgendaRowActions({ a, view }: AgendaRowActionsProps) {
-  const { activeMedia, setActiveMedia, setMediaStartSec, selectedAgendaId, setSelectedAgendaId, openAgendaDetail, onItemChange, me } = view;
-
+function AgendaRowActions({ a, playingId, onPlay, onOpen, me }: Omit<AgendaRowProps, 'companions'>) {
   return (
     <>
       {a.media_url && (
         <button
           type="button"
           className="btn sm"
-          aria-expanded={activeMedia?.id === a.id}
+          aria-expanded={playingId === a.id}
           aria-label={`${a.media_type === 'audio' ? 'Listen Audio' : 'Watch Video'} for ${a.title}`}
-          onClick={() => {
-            setMediaStartSec(0);
-            setActiveMedia(activeMedia?.id === a.id ? null : a);
-          }}
+          onClick={() => onPlay(playingId === a.id ? null : a)}
         >
           {a.media_type === 'audio' ? 'Listen Audio' : 'Watch Video'}
         </button>
@@ -127,34 +108,14 @@ function AgendaRowActions({ a, view }: AgendaRowActionsProps) {
         documents={meetingDocuments(a)}
         me={me}
       />
-      <button
-        type="button"
-        className="btn sm"
-        aria-label={`${selectedAgendaId === a.id ? 'Hide Items' : 'Items & Comments'} for ${a.title}`}
-        onClick={() => {
-          if (selectedAgendaId === a.id) {
-            setSelectedAgendaId(null);
-            onItemChange?.('');
-          } else {
-            openAgendaDetail(a.id);
-            onItemChange?.(String(a.id));
-          }
-        }}
-      >
-        {selectedAgendaId === a.id ? 'Hide Items' : 'Items & Comments'}
+      <button type="button" className="btn sm" aria-label={`Items & Comments for ${a.title}`} onClick={() => onOpen(a.id)}>
+        Items &amp; Comments
       </button>
     </>
   );
 }
 
-interface AgendaRowProps {
-  a: AgendaSummary;
-  view: AgendaView;
-}
-
-export default function AgendaRow({ a, view }: AgendaRowProps) {
-  const { companionKeys, updatingKeys, archivedEntries } = view;
-
+export default function AgendaRow({ a, companions, ...actions }: AgendaRowProps) {
   return (
     <tr>
       <td>
@@ -170,8 +131,8 @@ export default function AgendaRow({ a, view }: AgendaRowProps) {
       <td>{a.item_count}</td>
       <td>
         <div className="actions">
-          <AgendaDocumentLinks a={a} companionKeys={companionKeys} updatingKeys={updatingKeys} archivedEntries={archivedEntries} />
-          <AgendaRowActions a={a} view={view} />
+          <AgendaDocumentLinks a={a} companions={companions} />
+          <AgendaRowActions a={a} {...actions} />
         </div>
       </td>
     </tr>

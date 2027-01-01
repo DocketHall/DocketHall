@@ -21,20 +21,21 @@ Only the fields listed here are sent; see ``app.answers``.
 from __future__ import annotations
 
 from ...answers import PublicAnswer
+from .values import ExpiryFlag, FoiaStatus, RecordStatus
 
 
 class RecordFileOut(PublicAnswer):
     id: int
     document_id: int
-    title: str | None
-    filename: str | None
-    content_type: str | None
-    size_bytes: int | None
-    created_at: str | None
-    web_page_url: str | None = None
-    web_only: bool | None = None
-    archived: bool | None = None
-    archive_url: str | None = None
+    title: str
+    filename: str
+    content_type: str
+    size_bytes: int
+    created_at: str
+    web_page_url: str
+    web_only: bool
+    archived: bool
+    archive_url: str
 
 
 class RecordFiltersOut(PublicAnswer):
@@ -44,40 +45,40 @@ class RecordFiltersOut(PublicAnswer):
 
 class RecordOut(PublicAnswer):
     id: int
-    doc_number: str | None
-    category: str | None
-    title: str | None
-    counterparty: str | None
+    doc_number: str
+    category: str
+    title: str
+    counterparty: str
     effective_date: str | None
     expiration_date: str
     renewal_notice_days: int
-    status: str | None
-    tags: str | None
+    status: RecordStatus
+    tags: str
     is_public: bool
     auto_unpublish_on_expire: bool
-    created_at: str | None
-    updated_at: str | None
-    expiry_flag: str
+    created_at: str
+    updated_at: str
+    expiry_flag: ExpiryFlag
     files: list[RecordFileOut]
 
 
 class RecordsRequestReceiptOut(PublicAnswer):
-    request_number: str | None
-    subject: str | None
-    status: str | None
+    request_number: str
+    subject: str
+    status: FoiaStatus
     due_date: str | None
-    created_at: str | None
+    created_at: str
     receipt_held_back: bool = False
 
 
 class RecordsRequestStatusOut(PublicAnswer):
-    request_number: str | None
-    subject: str | None
-    department: str | None
-    status: str | None
+    request_number: str
+    subject: str
+    department: str
+    status: FoiaStatus
     due_date: str | None
     fee_estimate: str | None
-    response_notes: str | None
+    response_notes: str
     fulfillment_filename: str
     fulfilled_at: str | None
-    created_at: str | None
+    created_at: str

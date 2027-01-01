@@ -20,10 +20,9 @@ import LedgerHead from './LedgerHead.jsx';
 import LedgerRow from './LedgerRow.jsx';
 import LedgerFoot from './LedgerFoot.jsx';
 import type { LedgerConfig } from './constants.js';
-import type { LedgerReport } from './usePermitReports.js';
+import type { LedgerReportOut } from '../../../core/apiTypes/index.js';
 
-export default function LedgerTable({ doliData, ledgerCfg }: { doliData: LedgerReport; ledgerCfg: LedgerConfig }) {
-  const cfg = doliData.config || ledgerCfg;
+export default function LedgerTable({ doliData, cfg }: { doliData: LedgerReportOut; cfg: LedgerConfig }) {
   const leadCols = cfg.include_contractor_license ? 6 : 5;
   const totalCols = leadCols
     + (cfg.include_valuation ? 1 : 0)

@@ -21,11 +21,11 @@ from datetime import date
 
 from psycopg.types.json import Jsonb
 
-from ...search_words import each_word
-from ...offers import CityGathering, CityGatherings, PublicMeeting, PublicMeetings
-from ...two_editors import NOT_NAMED
-from ...writes import NOW, insert_row, update_row, upsert_row
-from ...rows import Conn, Row, returned_row
+from ...text.search_words import each_word
+from ...registry.offers import CityGathering, CityGatherings, PublicMeeting, PublicMeetings
+from ...saving.two_editors import NOT_NAMED
+from ...saving.writes import NOW, insert_row, update_row, upsert_row
+from ...db.rows import Conn, Row, returned_row
 from .finality import AGENDA_IS_FINALIZED
 
 _ANY_AGENDA = object()

@@ -19,19 +19,20 @@ Each checks the request and the permission. The rules are in ``listings``, ``edi
 and ``responses``, and the SQL in ``queries``.
 """
 from fastapi import APIRouter, Depends, File, Form, Query, Request, UploadFile
-from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import RedirectResponse, Response
 
 from . import attachments, listings, responses
 from .editing import add_notice, edit_notice, remove_notice
 from .models import NoticeIn, NoticePatch, NoticeResponseIn
-from ....paging import Search
-from ....audit import record_audit
+from ....answers.paging import Search
 from ....auth.config import require_not_demo_mode
 from ....auth.sessions import require_permission
 from .answers import NoticeResponseReceiptOut, PublicNoticeOut
 from ....registry import require_public_card_enabled
 from ....storage import NOTICE_FILE, read_upload, StoredFileResponse
+from ....answers import DeletedOut
+from .staff_answers import StaffNoticeOut, NoticeResponsePageOut
+from ....pdf.answers import FileProblemsOut
 
 router = APIRouter(prefix="/api/notices", tags=["notices"])
 
@@ -51,7 +52,7 @@ def list_public_notices(
     return listings.page_of(response, category, q.strip(), limit, offset, public_only=True)
 
 
-@router.get("")
+@router.get("", response_model=list[StaffNoticeOut], response_model_exclude_unset=True)
 def list_all_notices(
     response: Response,
     category: str | None = Query(None, max_length=64),
@@ -63,7 +64,7 @@ def list_all_notices(
     return listings.page_of(response, category, q.strip(), limit, offset, public_only=False)
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, response_model=StaffNoticeOut, response_model_exclude_unset=True)
 def create_notice(
     body: NoticeIn,
     user: dict = Depends(require_permission("notices.manage")),
@@ -72,7 +73,7 @@ def create_notice(
     return add_notice(body, user)
 
 
-@router.patch("/{notice_id}")
+@router.patch("/{notice_id}", response_model=StaffNoticeOut, response_model_exclude_unset=True)
 def update_notice(
     notice_id: int,
     body: NoticePatch,
@@ -82,43 +83,40 @@ def update_notice(
     return edit_notice(notice_id, body, user)
 
 
-@router.delete("/{notice_id}")
+@router.delete("/{notice_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_notice(
     notice_id: int,
     user: dict = Depends(require_permission("notices.manage")),
 ):
     require_not_demo_mode("Deleting notices")
-    title = remove_notice(notice_id)
-    record_audit(user["username"], "notice.delete", "city_notices", str(notice_id), f"Deleted notice #{notice_id}: {title}")
+    # audit-exempt: remove_notice calls record_audit()
+    remove_notice(notice_id, user["username"])
     return {"deleted": True, "id": notice_id}
 
 
-@router.post("/{notice_id}/attachment")
-async def upload_notice_attachment(
+@router.post("/{notice_id}/attachment", response_model=StaffNoticeOut, response_model_exclude_unset=True)
+def upload_notice_attachment(
     notice_id: int,
     file: UploadFile = File(...),
     alt_text: str = Form("", max_length=2000),
     user: dict = Depends(require_permission("notices.manage")),
 ):
     require_not_demo_mode("Uploading notice attachments")
-    raw = await read_upload(file, NOTICE_FILE)
+    raw = read_upload(file, NOTICE_FILE)
 
-    def store() -> dict:
-        notice = attachments.store_attachment(
-            notice_id, file.filename, raw, alt_text=alt_text, user=user,
-        )
-        record_audit(user["username"], "notice.attachment", "city_notices", str(notice_id), f"Uploaded {notice['attachment_filename']} to notice #{notice_id}")
-        return notice
-
-    return await run_in_threadpool(store)
+    # audit-exempt: store_attachment calls record_audit()
+    return attachments.store_attachment(notice_id, file.filename, raw, alt_text=alt_text, user=user)
 
 
-@router.get("/{notice_id}/attachment/accessibility")
+@router.get(
+    "/{notice_id}/attachment/accessibility",
+    response_model=FileProblemsOut, response_model_exclude_unset=True,
+)
 def notice_attachment_problems(notice_id: int, _: dict = Depends(require_permission("notices.manage"))):
     return attachments.attachment_problems(notice_id)
 
 
-@router.get("/public/{notice_id}/attachment", dependencies=[Depends(require_public_card_enabled("notices"))])
+@router.get("/public/{notice_id}/attachment", dependencies=[Depends(require_public_card_enabled("notices"))], response_class=Response)
 def download_notice_attachment(notice_id: int):
     found = attachments.public_file(notice_id)
     if isinstance(found, str):
@@ -143,12 +141,12 @@ def submit_notice_response(notice_id: int, body: NoticeResponseIn, request: Requ
     return responses.submit(notice_id, body, request=request)
 
 
-@router.get("/{notice_id}/responses.csv")
+@router.get("/{notice_id}/responses.csv", response_class=Response)
 def export_notice_responses(notice_id: int, user: dict = Depends(require_permission("notices.manage"))):
     return responses.as_csv(notice_id, user["username"])
 
 
-@router.get("/{notice_id}/responses")
+@router.get("/{notice_id}/responses", response_model=NoticeResponsePageOut, response_model_exclude_unset=True)
 def list_notice_responses(
     response: Response,
     notice_id: int,
@@ -159,7 +157,7 @@ def list_notice_responses(
     return responses.page_of(notice_id, response, limit, offset)
 
 
-@router.get("/{notice_id}")
+@router.get("/{notice_id}", response_model=StaffNoticeOut, response_model_exclude_unset=True)
 def get_notice(notice_id: int, _: dict = Depends(require_permission("notices.manage"))):
     """One notice, for links to posts the list is not currently showing."""
     return listings.one_notice(notice_id)

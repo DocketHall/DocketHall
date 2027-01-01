@@ -16,29 +16,28 @@
  */
 
 import React from 'react';
-import type { GeminiSettings } from './useGeminiSettings.js';
+import type { GeminiForm } from './GeminiTab.jsx';
+import type { AiStatus } from './types.js';
 
-export default function GeminiKeyFields({ gemini }: { gemini: GeminiSettings }) {
-  const { geminiCfg, geminiKey, setGeminiKey, metaKey, setMetaKey } = gemini;
+export default function GeminiKeyFields({ form, cfg }: { form: GeminiForm; cfg?: AiStatus }) {
   return (
     <>
       <div className="field">
         <label htmlFor="gemini-api-key">
-          {geminiCfg?.gemini_configured ? 'Replace Gemini API Key (leave blank to keep current key)' : 'Gemini API Key'}
+          {cfg?.gemini_configured ? 'Replace Gemini API Key (leave blank to keep current key)' : 'Gemini API Key'}
         </label>
         <input
           id="gemini-api-key"
           type="password"
           autoComplete="new-password"
-          placeholder={geminiCfg?.gemini_configured ? '•••••••• (saved)' : 'Paste Gemini API key (AQ... or AIza...)'}
-          value={geminiKey}
-          onChange={(e) => setGeminiKey(e.target.value)}
+          placeholder={cfg?.gemini_configured ? '•••••••• (saved)' : 'Paste Gemini API key (AQ... or AIza...)'}
+          {...form.register('api_key')}
         />
       </div>
 
       <div className="field">
         <label htmlFor="meta-api-key">
-          {geminiCfg?.meta_configured
+          {cfg?.meta_configured
             ? 'Replace Meta AI API Key (for Muse Spark models — leave blank to keep current key)'
             : 'Meta AI API Key (for Muse Spark models)'}
         </label>
@@ -46,9 +45,8 @@ export default function GeminiKeyFields({ gemini }: { gemini: GeminiSettings }) 
           id="meta-api-key"
           type="password"
           autoComplete="new-password"
-          placeholder={geminiCfg?.meta_configured ? '•••••••• (saved)' : 'Paste Meta AI API key'}
-          value={metaKey}
-          onChange={(e) => setMetaKey(e.target.value)}
+          placeholder={cfg?.meta_configured ? '•••••••• (saved)' : 'Paste Meta AI API key'}
+          {...form.register('meta_api_key')}
         />
       </div>
     </>

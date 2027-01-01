@@ -15,45 +15,30 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-
-import React, { useState } from 'react';
+import { useWatch } from 'react-hook-form';
 import BusyButton from '../../../core/BusyButton.jsx';
-import FormError from '../../../core/FormError.jsx';
+import Form from '../../../core/Form.jsx';
 import { api } from '../../../core/api.js';
-import type { PermitDetail, RecordForm, ShowToast, StaffUser } from '../detailTypes.js';
+import { useAppForm } from '../../../core/form.js';
+import { useToast } from '../../../core/toast.jsx';
+import type { PermitDetail, StaffUser } from '../detailTypes.js';
+import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
-type Watchers = RecordForm<{ ids: number[] }>;
-
-function WatcherChoices({ staff, watchers }: { staff: StaffUser[]; watchers: Watchers }) {
-  const watcherIds = watchers.form.ids;
-  return (
-    <div className="check-list form-block">
-      {staff.map((u) => {
-        const checked = watcherIds.includes(u.id);
-        return (
-          <label key={u.id} className="check-label">
-            <input
-              type="checkbox"
-              checked={checked}
-              onChange={() => watchers.setForm((prev) => ({
-                ids: checked ? prev.ids.filter((id) => id !== u.id) : [...prev.ids, u.id],
-              }))}
-            />
-            <span>{u.username}</span>
-            {(u.title || u.role) && <span className="muted fine-print">({u.title || u.role})</span>}
-          </label>
-        );
-      })}
-    </div>
-  );
-}
-
-export default function WatchersPanel({ permit, staffUsers, watchers, watchersBusy, setWatchersBusy, onUpdated, showToast }: {
-  permit: PermitDetail; staffUsers: StaffUser[]; watchers: Watchers; watchersBusy: boolean;
-  setWatchersBusy: (busy: boolean) => void; onUpdated: (permit: PermitDetail) => void; showToast: ShowToast;
+export default function WatchersPanel({ permit, within, staffUsers, onUpdated }: {
+  permit: PermitDetail; within: string; staffUsers: StaffUser[]; onUpdated: (permit: PermitDetail) => void;
 }) {
-  const watcherIds = watchers.form.ids;
-  const [saveError, setSaveError] = useState<unknown>(null);
+  const showToast = useToast();
+  const form = useAppForm({
+    values: { user_ids: (permit.watchers || []).map((w) => w.user_id) },
+    record: permit.id,
+    within,
+    send: (values) => api<PermitDetailOut>(`/api/permits/${permit.id}/watchers`, { method: 'PUT', body: JSON.stringify(values) }),
+    done: (updated) => {
+      showToast('Permit watchers updated', 'ok');
+      onUpdated(updated);
+    },
+  });
+  const watcherIds = useWatch({ control: form.control, name: 'user_ids' });
   const withEmail = staffUsers.filter((u) => u.email);
   return (
     <details open={watcherIds.length > 0} className="divided">
@@ -66,34 +51,27 @@ export default function WatchersPanel({ permit, staffUsers, watchers, watchersBu
       {withEmail.length === 0 ? (
         <div className="muted fine-print">No active staff users with email addresses configured.</div>
       ) : (
-        <>
-          <WatcherChoices staff={withEmail} watchers={watchers} />
-          <FormError error={saveError} />
-          <BusyButton
-            type="button"
-            className="btn sm"
-            busy={watchersBusy}
-            onClick={async () => {
-              setSaveError(null);
-              setWatchersBusy(true);
-              try {
-                const updated = await api<PermitDetail>(`/api/permits/${permit.id}/watchers`, {
-                  method: 'PUT',
-                  body: JSON.stringify({ user_ids: watcherIds }),
-                });
-                watchers.markSaved();
-                showToast('Permit watchers updated', 'ok');
-                onUpdated(updated);
-              } catch (err) {
-                setSaveError(err);
-              } finally {
-                setWatchersBusy(false);
-              }
-            }}
-          >
-            {watchersBusy ? 'Saving…' : 'Save Watchers'}
+        <Form of={form}>
+          <div className="check-list form-block">
+            {withEmail.map((u) => {
+              const checked = watcherIds.includes(u.id);
+              return (
+                <label key={u.id} className="check-label">
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    onChange={() => form.set('user_ids', checked ? watcherIds.filter((id) => id !== u.id) : [...watcherIds, u.id])}
+                  />
+                  <span>{u.username}</span>
+                  {(u.title || u.role) && <span className="muted fine-print">({u.title || u.role})</span>}
+                </label>
+              );
+            })}
+          </div>
+          <BusyButton type="submit" className="btn sm" busy={form.busy}>
+            {form.busy ? 'Saving…' : 'Save Watchers'}
           </BusyButton>
-        </>
+        </Form>
       )}
     </details>
   );

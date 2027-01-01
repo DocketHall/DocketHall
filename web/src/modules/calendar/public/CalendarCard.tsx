@@ -22,11 +22,10 @@ import { formatDateOnly, formatTime } from '../../../core/api.js';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import MonthGrid from './MonthGrid.jsx';
 import { kindLabel } from './labels.js';
-import type { useCalendarData } from './useCalendarData.js';
+import { monthLabel, shiftMonth } from './months.js';
+import { useResultAnnouncement } from '../../../public/useResultAnnouncement.js';
 import type { CalendarItem } from '../types.js';
 import { weekday } from '../../../core/cityTime.js';
-
-type Calendar = ReturnType<typeof useCalendarData>;
 
 function CalendarLegend({ showReservations }: { showReservations: boolean }) {
   return (
@@ -40,21 +39,21 @@ function CalendarLegend({ showReservations }: { showReservations: boolean }) {
   );
 }
 
-function DayDetails({ calendar }: { calendar: Calendar }) {
-  const { month, evDate, itemsByDay } = calendar;
+function DayDetails({ month, date, items }: { month: string; date: string; items: CalendarItem[] }) {
+  const onDay = items.filter((it) => it.event_date === date);
 
   return (
     <>
-      {evDate && evDate.startsWith(month) && (
+      {date && date.startsWith(month) && (
         <section aria-labelledby="cal-day-heading" className="gap-above-sm">
           <h2 id="cal-day-heading" className="panel-title">
-            {weekday(evDate)}, {formatDateOnly(evDate)}
+            {weekday(date)}, {formatDateOnly(date)}
           </h2>
-          {(itemsByDay[evDate] || []).length === 0 ? (
+          {onDay.length === 0 ? (
             <p className="muted flush">Nothing is scheduled on this day.</p>
           ) : (
             <ul className="note-list">
-              {itemsByDay[evDate].map((it) => (
+              {onDay.map((it) => (
                 <li key={it.uid}>
                   <strong>{kindLabel(it)}:</strong> {it.title}
                   {it.category ? ` — ${it.category}` : ''}
@@ -113,8 +112,20 @@ function MonthEvents({ items }: { items?: CalendarItem[] }) {
   );
 }
 
-export default function CalendarCard({ calendar, features }: { calendar: Calendar; features: Record<string, boolean> }) {
-  const { data, loading, loadError, loadMonth, shiftMonth, monthLabel, noSuchDay } = calendar;
+export default function CalendarCard({ month, onMonth, date, onDate, items, loading, error, onRetry, noSuchDay, showReservations }: {
+  month: string;
+  onMonth: (month: string) => void;
+  /** The day picked, or ''. */
+  date: string;
+  onDate: (iso: string) => void;
+  items: CalendarItem[];
+  loading: boolean;
+  error: string;
+  onRetry: () => unknown;
+  noSuchDay: boolean;
+  showReservations: boolean;
+}) {
+  useResultAnnouncement(month, loading || error ? null : `Showing ${monthLabel(month)}`);
 
   return (
     <div className="card">
@@ -123,28 +134,28 @@ export default function CalendarCard({ calendar, features }: { calendar: Calenda
           Public meetings, community events, and facility availability.
         </p>
         <div className="actions">
-          <button type="button" className="btn sm" aria-label="Previous month" onClick={() => shiftMonth(-1)}>&larr; Previous</button>
-          <strong className="min-xs">{monthLabel}</strong>
-          <button type="button" className="btn sm" aria-label="Next month" onClick={() => shiftMonth(1)}>Next &rarr;</button>
+          <button type="button" className="btn sm" aria-label="Previous month" onClick={() => onMonth(shiftMonth(month, -1))}>&larr; Previous</button>
+          <strong className="min-xs">{monthLabel(month)}</strong>
+          <button type="button" className="btn sm" aria-label="Next month" onClick={() => onMonth(shiftMonth(month, 1))}>Next &rarr;</button>
         </div>
       </div>
 
       {noSuchDay && <NotFoundNote what="day" hint="Choose a day in the calendar." />}
       {/* Stays put while a month loads: redrawn, its coloured chips would look like new messages. */}
-      <CalendarLegend showReservations={features.reservations !== false} />
+      <CalendarLegend showReservations={showReservations} />
 
       {loading ? (
         <LoadingSkeleton variant="table" label="Loading calendar…" />
-      ) : loadError ? (
-        <LoadError what="The calendar" message={loadError} onRetry={loadMonth} />
+      ) : error ? (
+        <LoadError what="The calendar" message={error} onRetry={onRetry} />
       ) : (
         <>
-          <MonthGrid calendar={calendar} />
-          <DayDetails calendar={calendar} />
+          <MonthGrid month={month} items={items} date={date} onDate={onDate} />
+          <DayDetails month={month} date={date} items={items} />
         </>
       )}
 
-      <MonthEvents items={data.items} />
+      <MonthEvents items={items} />
     </div>
   );
 }

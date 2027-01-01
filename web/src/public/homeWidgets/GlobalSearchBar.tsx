@@ -23,24 +23,17 @@ import BusyButton from '../../core/BusyButton.jsx';
 import ServiceIcon from '../../core/ServiceIcon.jsx';
 import { safeHttpUrl, isExternalHttpUrl } from '../../core/safeUrl.js';
 import { announce } from '../../core/announce.js';
-import { replaceUrl } from '../../core/router.js';
+import { useSetQuery } from '../../core/address.js';
 import type { SelectTab } from '../types.js';
 import type { SearchResult } from '../../core/componentTypes.js';
 import { counted } from '../../core/words.js';
 import { SEARCH_LENGTH } from '../../core/searchWords.js';
+import type { SearchOut } from '../../core/apiTypes/index.js';
 
 const PARAM = 'search';
 
 /** The search is kept in the address, so that Back and a refresh show it again. */
 const searchInAddress = () => (new URLSearchParams(location.search).get(PARAM) || '').trim().slice(0, SEARCH_LENGTH);
-
-function keepInAddress(term: string) {
-  const query = new URLSearchParams(location.search);
-  if (term) query.set(PARAM, term);
-  else query.delete(PARAM);
-  const text = query.toString();
-  replaceUrl(`${location.pathname}${text ? `?${text}` : ''}${location.hash}`);
-}
 
 /** One result of `/api/public/search`. */
 export default function GlobalSearchBar({ onSelectTab }: { onSelectTab: SelectTab }) {
@@ -50,12 +43,14 @@ export default function GlobalSearchBar({ onSelectTab }: { onSelectTab: SelectTa
   const [busy, setBusy] = useState(false);
   const [hint, setHint] = useState('');
   const inputRef = useRef<HTMLInputElement>(null);
+  const setQuery = useSetQuery();
+  const keepInAddress = (term: string) => setQuery({ [PARAM]: term });
 
   const find = useCallback(async (term: string) => {
     setHint('');
     setBusy(true);
     try {
-      const d = await publicFetch(`/api/public/search?q=${encodeURIComponent(term)}`, { fallback: 'Please try again in a moment.' });
+      const d = await publicFetch<SearchOut>(`/api/public/search?q=${encodeURIComponent(term)}`, { fallback: 'Please try again in a moment.' });
       const found = Array.isArray(d.results) ? d.results : [];
       setSearched(term);
       setResults(found);
@@ -70,7 +65,7 @@ export default function GlobalSearchBar({ onSelectTab }: { onSelectTab: SelectTa
 
   useEffect(() => {
     const term = searchInAddress();
-    if (term.length >= 2) find(term);
+    if (term.length >= 2) void find(term);
   }, [find]);
 
   const runSearch = (e: FormEvent) => {
@@ -83,7 +78,7 @@ export default function GlobalSearchBar({ onSelectTab }: { onSelectTab: SelectTa
       return;
     }
     keepInAddress(term);
-    find(term);
+    void find(term);
   };
 
   const forget = () => {
@@ -93,6 +88,7 @@ export default function GlobalSearchBar({ onSelectTab }: { onSelectTab: SelectTa
 
   return (
     <div>
+      {/* eslint-disable-next-line no-restricted-syntax -- a search opens another page */}
       <form onSubmit={runSearch} className="row inline-row">
         <input
             ref={inputRef}

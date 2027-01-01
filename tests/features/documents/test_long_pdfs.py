@@ -17,11 +17,11 @@
 
 import subprocess
 
-from fastapi import HTTPException
 import pytest
 
-from app import render_limits
+from app.processes import render_limits
 from app.pdf import typesetting
+from app.refusals import Refusal
 from tests.support.agendas import finalize, make_agenda
 
 LONG = "<html lang='en'><title>Long</title><body>" + "<p>The council will consider the contract.</p>" * 6000 + "</body></html>"
@@ -61,7 +61,7 @@ def test_running_out_of_memory_is_reported_as_busy_and_then_left_alone(monkeypat
     monkeypatch.setattr(typesetting.subprocess, "run", _dies)
     gate = render_limits.RenderGate()
     for _ in range(2):
-        with pytest.raises(HTTPException) as caught:
+        with pytest.raises(Refusal) as caught:
             gate.run("packet", lambda: typesetting.typeset(LONG), public=True)
         assert caught.value.status_code == 503
         assert int(caught.value.headers["Retry-After"]) > 0
@@ -70,7 +70,7 @@ def test_running_out_of_memory_is_reported_as_busy_and_then_left_alone(monkeypat
 def test_waiting_for_another_long_document_is_not_a_failure(monkeypatch):
     monkeypatch.setattr(typesetting, "_WAIT_SECONDS", 0)
     gate = render_limits.RenderGate()
-    with typesetting._one_at_a_time, pytest.raises(HTTPException) as caught:
+    with typesetting._one_at_a_time, pytest.raises(Refusal) as caught:
         gate.run("packet", lambda: typesetting.typeset(LONG), public=True)
     assert caught.value.status_code == 503
     assert gate.run("packet", lambda: b"made", public=True) == b"made"

@@ -18,15 +18,16 @@ import json
 from dataclasses import dataclass
 from typing import Any
 
-from fastapi import HTTPException, Request
+from fastapi import Request
 
 from . import forwarding, queries
 from ....db import pool
-from ....field_errors import REQUIRED, field_error, require_contact
-from ....mail import send_notification_email
-from ....public_limits import enforce_visitor_limit, may_add_when_full, may_email_staff
-from ....receipts import send_receipt
-from ....rows import Conn, Row
+from ....refusals import TooMany
+from ....values.field_errors import REQUIRED, field_error, require_contact
+from ....messages.mail import send_notification_email
+from ....limits.public_limits import enforce_visitor_limit, may_add_when_full, may_email_staff
+from ....messages.receipts import send_receipt
+from ....db.rows import Conn, Row
 from .definitions import lock_open_form, shown_results
 from .models import FormSubmitIn
 from .polls import check_voter
@@ -59,7 +60,7 @@ def _check_sender(conn: Conn, form: Row, name: str, email: str, phone: str, user
 
 
 def _tell_staff(conn: Conn, form: Row, answer: _Answer, request: Request) -> None:
-    if not may_email_staff(request, "forms_submitted"):
+    if not may_email_staff(conn, request, "forms_submitted"):
         return
     send_notification_email(
         "forms_submitted",
@@ -100,10 +101,10 @@ def submit(form_id: int, body: FormSubmitIn, user: dict | None, *, request: Requ
         responses = known_answers(questions, body.responses)
         require_answers(questions, responses)
         require_date_order(questions, responses)
-        enforce_visitor_limit(request, f"form_answers:{form_id}", _MAX_ANSWERS_PER_VISITOR_AN_HOUR, 3600)
+        enforce_visitor_limit(request, f"form_answers:{form_id}", _MAX_ANSWERS_PER_VISITOR_AN_HOUR, 3600, conn)
         is_full = queries.count_unarchived_submissions(conn, form_id) >= _MAX_SUBMISSIONS_PER_FORM
-        if is_full and not may_add_when_full(request, f"form_answers:{form_id}"):
-            raise HTTPException(status_code=429, detail="Submission limit reached for this form")
+        if is_full and not may_add_when_full(conn, request, f"form_answers:{form_id}"):
+            raise TooMany("Submission limit reached for this form")
         saved = queries.insert_submission(conn, {
             "form_id": form_id,
             "submitter_name": name,

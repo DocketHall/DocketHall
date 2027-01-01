@@ -18,21 +18,24 @@ import json
 import logging
 import urllib.request
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
-from .. import http_client
+from ..other_sites import http_client
 from ..audit import record_audit
 from ..auth import config as auth_config
 from ..auth.config import require_not_demo_mode
 from ..auth.sessions import require_admin, require_infra_admin, require_recent_reauth
-from ..crypto import decrypt_secret, encrypt_secret
+from ..credentials.crypto import decrypt_secret, encrypt_secret
 from ..db import pool
 from ..env import is_managed_hosting
-from ..rows import Conn
-from ..key_masks import mask_key
-from ..integration_queries import saved_key
-from ..saved_secrets import ask_to_replace_secrets
+from ..db.rows import Conn
+from ..credentials.key_masks import mask_key
+from . import settings_queries
+from .queries import delete_provider, saved_key
+from ..credentials.saved_secrets import ask_to_replace_secrets
+from ..refusals import Refusal
+from .answers import GoogleConfigOut, GoogleKeyCheckedOut
 
 
 router = APIRouter()
@@ -95,10 +98,7 @@ def _validate_google_api_key(api_key: str) -> tuple[bool, str]:
 
 
 def _load_google_cloud_state(conn: Conn) -> dict:
-    row = conn.execute(
-        "SELECT enabled, api_key, project_id, validated_at, last_status, updated_by, updated_at "
-        "FROM core_integrations WHERE provider = 'google_cloud'"
-    ).fetchone()
+    row = settings_queries.google_cloud_state(conn)
     if not row:
         return {
             "provider": "google_cloud",
@@ -136,7 +136,7 @@ class GoogleCloudValidateIn(BaseModel):
     api_key: str | None = Field(None, max_length=512)
 
 
-@router.get("/google-cloud")
+@router.get("/google-cloud", response_model=GoogleConfigOut, response_model_exclude_unset=True)
 def get_google_cloud_config(user: dict = Depends(require_admin)):
     with pool.connection() as conn:
         state = _load_google_cloud_state(conn)
@@ -150,7 +150,7 @@ def get_google_cloud_config(user: dict = Depends(require_admin)):
     return state
 
 
-@router.put("/google-cloud")
+@router.put("/google-cloud", response_model=GoogleConfigOut, response_model_exclude_unset=True)
 def update_google_cloud_config(
     body: GoogleCloudConfigIn,
     admin: dict = Depends(require_infra_admin),
@@ -158,10 +158,7 @@ def update_google_cloud_config(
 ):
     require_not_demo_mode("Modifying Google Cloud configuration")
     with pool.connection() as conn:
-        existing = conn.execute(
-            "SELECT enabled, api_key, project_id, validated_at, last_status "
-            "FROM core_integrations WHERE provider = 'google_cloud'"
-        ).fetchone()
+        existing = settings_queries.google_cloud_settings(conn)
 
     cur_enabled = bool(existing["enabled"]) if existing else False
     cur_key = decrypt_secret((existing["api_key"] or "") if existing else "")
@@ -174,117 +171,78 @@ def update_google_cloud_config(
     new_enabled = cur_enabled if body.enabled is None else bool(body.enabled)
 
     if new_enabled and not new_key:
-        raise HTTPException(status_code=400, detail="An API key is required to enable Google Cloud integration")
+        raise Refusal("An API key is required to enable Google Cloud integration")
 
-    validated_sql = "%s"
-    validated_param = cur_val_at
+    checked_now = False
+    validated_at = cur_val_at
     new_status = cur_status
 
     if body.api_key is not None:
         if new_key == "":
             new_enabled = False
-            validated_param = None
+            validated_at = None
             new_status = ""
         elif body.validate_key:
             ok, msg = _validate_google_api_key(new_key)
             if not ok:
-                raise HTTPException(status_code=400, detail=msg)
-            validated_sql = "now()"
-            validated_param = None
+                raise Refusal(msg)
+            checked_now = True
             new_status = msg
         else:
-            validated_param = None
+            validated_at = None
             new_status = "Saved without validation"
 
     ask_to_replace_secrets(("Google Cloud API key", cur_key, new_key))
     with pool.connection() as conn:
-        if validated_sql == "now()":
-            conn.execute(
-                """
-                INSERT INTO core_integrations
-                    (provider, enabled, api_key, project_id, validated_at, last_status, updated_by, updated_at)
-                VALUES ('google_cloud', %s, %s, %s, now(), %s, %s, now())
-                ON CONFLICT (provider) DO UPDATE SET
-                    enabled = EXCLUDED.enabled,
-                    api_key = EXCLUDED.api_key,
-                    project_id = EXCLUDED.project_id,
-                    validated_at = now(),
-                    last_status = EXCLUDED.last_status,
-                    updated_by = EXCLUDED.updated_by,
-                    updated_at = now()
-                """,
-                (new_enabled, encrypt_secret(new_key), new_project, new_status, admin["username"]),
+        if checked_now:
+            settings_queries.save_checked_google_cloud(
+                conn, enabled=new_enabled, api_key=encrypt_secret(new_key), project_id=new_project, status=new_status,
+                username=admin["username"],
             )
         else:
-            conn.execute(
-                """
-                INSERT INTO core_integrations
-                    (provider, enabled, api_key, project_id, validated_at, last_status, updated_by, updated_at)
-                VALUES ('google_cloud', %s, %s, %s, %s, %s, %s, now())
-                ON CONFLICT (provider) DO UPDATE SET
-                    enabled = EXCLUDED.enabled,
-                    api_key = EXCLUDED.api_key,
-                    project_id = EXCLUDED.project_id,
-                    validated_at = EXCLUDED.validated_at,
-                    last_status = EXCLUDED.last_status,
-                    updated_by = EXCLUDED.updated_by,
-                    updated_at = now()
-                """,
-                (new_enabled, encrypt_secret(new_key), new_project, validated_param, new_status, admin["username"]),
+            settings_queries.save_google_cloud(
+                conn, enabled=new_enabled, api_key=encrypt_secret(new_key), project_id=new_project, validated_at=validated_at,
+                status=new_status, username=admin["username"],
             )
         state = _load_google_cloud_state(conn)
-    record_audit(
-        admin["username"],
-        "integrations.google_cloud_updated",
-        "core_integrations",
-        "google_cloud",
-        f"Updated Google Cloud integration (enabled={new_enabled})",
-    )
+        record_audit(
+            admin["username"],
+            "integrations.google_cloud_updated",
+            "core_integrations",
+            "google_cloud",
+            f"Updated Google Cloud integration (enabled={new_enabled})",
+            conn=conn,
+        )
     return state
 
 
-@router.post("/google-cloud/validate")
+@router.post("/google-cloud/validate", response_model=GoogleKeyCheckedOut, response_model_exclude_unset=True)
 def validate_google_cloud_key(body: GoogleCloudValidateIn, admin: dict = Depends(require_infra_admin)):
     require_not_demo_mode("Validating Google Cloud API key")
     typed_key = (body.api_key or "").strip()
     testing_saved = not typed_key
     with pool.connection() as conn:
         if testing_saved:
-            row = conn.execute(
-                "SELECT api_key FROM core_integrations WHERE provider = 'google_cloud'"
-            ).fetchone()
+            row = settings_queries.google_cloud_key(conn)
             key_to_test = decrypt_secret((row[0] or "").strip()) if row else ""
             if not key_to_test:
-                raise HTTPException(status_code=400, detail="No Google Cloud API key is currently configured")
+                raise Refusal("No Google Cloud API key is currently configured")
         else:
             key_to_test = typed_key
 
     ok, msg = _validate_google_api_key(key_to_test)
-    if testing_saved:
-        with pool.connection() as conn:
-            conn.execute(
-                "UPDATE core_integrations SET "
-                "validated_at = CASE WHEN %s THEN now() ELSE validated_at END, "
-                "last_status = %s, updated_by = %s, updated_at = now() "
-                "WHERE provider = 'google_cloud'",
-                (ok, msg, admin["username"]),
-            )
-            state = _load_google_cloud_state(conn)
-    else:
-        with pool.connection() as conn:
-            state = _load_google_cloud_state(conn)
-
-    record_audit(
-        admin["username"],
-        "integrations.google_cloud_validated",
-        "core_integrations",
-        "google_cloud",
-        f"Validated Google Cloud API key (valid={ok}, saved={testing_saved})",
-    )
+    with pool.connection() as conn:
+        if testing_saved:
+            settings_queries.note_google_key_check(conn, valid=ok, status=msg, username=admin["username"])
+        state = _load_google_cloud_state(conn)
+        record_audit(
+            admin["username"], "integrations.google_cloud_validated", "core_integrations", "google_cloud",
+            f"Validated Google Cloud API key (valid={ok}, saved={testing_saved})", conn=conn,
+        )
     return {"valid": ok, "message": msg, "config": state}
 
 
-@router.delete("/google-cloud")
+@router.delete("/google-cloud", response_model=GoogleConfigOut, response_model_exclude_unset=True)
 def delete_google_cloud_config(
     admin: dict = Depends(require_infra_admin),
     _reauth: dict = Depends(require_recent_reauth),
@@ -295,13 +253,14 @@ def delete_google_cloud_config(
             ("Google Cloud API key", saved_key(conn, "google_cloud"), ""),
             also="The Google Cloud project is removed too.",
         )
-        conn.execute("DELETE FROM core_integrations WHERE provider = 'google_cloud'")
+        delete_provider(conn, "google_cloud")
         state = _load_google_cloud_state(conn)
-    record_audit(
-        admin["username"],
-        "integrations.google_cloud_deleted",
-        "core_integrations",
-        "google_cloud",
-        "Deleted Google Cloud integration",
-    )
+        record_audit(
+            admin["username"],
+            "integrations.google_cloud_deleted",
+            "core_integrations",
+            "google_cloud",
+            "Deleted Google Cloud integration",
+            conn=conn,
+        )
     return state

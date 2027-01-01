@@ -14,9 +14,9 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """City page tables, and example pages for a demo."""
-from ....stand_ins import SYSTEM
+from ....text.stand_ins import SYSTEM
 from . import queries
-from ....rows import Conn
+from ....db.rows import Conn
 
 
 TABLES = """

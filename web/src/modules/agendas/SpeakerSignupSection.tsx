@@ -15,24 +15,26 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useRef, useState } from 'react';
+import { useAppForm } from '../../core/form.js';
+import { listOf, refresh, useLoaded } from '../../core/loaded.js';
 import { publicFetch } from '../../core/publicFetch.js';
 import LoadError from '../../core/LoadError.jsx';
 import Tag from '../../core/Tag.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
-import FormError from '../../core/FormError.jsx';
+import Form from '../../core/Form.jsx';
 import StatusBadge from '../../core/StatusBadge.jsx';
 import { loadKnownContact, useLateContact, saveKnownContact } from '../../core/contactPrefill.js';
-import type { FormEvent } from 'react';
 import type { UserPayload } from '../../core/types.js';
-import type { AgendaItem, Speaker } from './types.js';
+import type { AgendaItem } from './types.js';
 import SentConfirmation from '../../core/SentConfirmation.jsx';
 import { receiptNote } from '../../core/receiptNote.js';
 import { inWords } from '../../core/words.js';
 import WordOptions from '../../core/WordOptions.jsx';
 import ContactHint from '../../core/ContactHint.jsx';
 import { EMAIL_LENGTH, PHONE_LENGTH } from '../../core/contactLimits.js';
+import type { PublicSpeakerOut } from '../../core/apiTypes/index.js';
 
 interface SpeakerSignupSectionProps {
   agendaId: number;
@@ -43,95 +45,72 @@ interface SpeakerSignupSectionProps {
 }
 
 export default function SpeakerSignupSection({ agendaId, items = [], me = null, open = true }: SpeakerSignupSectionProps) {
-  const initialContact = loadKnownContact(me);
-  const [speakers, setSpeakers] = useState<Speaker[]>([]);
-  const [speakerName, setSpeakerName] = useState(initialContact.name);
-  const [organization, setOrganization] = useState(initialContact.organization);
-  const [email, setEmail] = useState(initialContact.email);
-  const [phone, setPhone] = useState(initialContact.phone);
-  const [itemId, setItemId] = useState('');
-  const [stance, setStance] = useState('neutral');
-  const [topicNote, setTopicNote] = useState('');
-  const [submitting, setSubmitting] = useState(false);
+  // Whoever has signed up keeps everything but the topic for the next item.
+  const [blank, setBlank] = useState(() => {
+    const { name, organization, email, phone } = loadKnownContact(me);
+    return { speaker_name: name, organization, email, phone, agenda_item_id: '', stance: 'neutral', topic_note: '' };
+  });
   /** What was just done here, and what else to say about it. */
   const [done, setDone] = useState<{ heading: string; note: string } | null>(null);
   const [cancelToken, setCancelToken] = useState('');
-  const [err, setErr] = useState<string | Error>('');
-  const [loadErr, setLoadErr] = useState(false);
 
-  const loadSpeakers = useCallback(async (fresh = false) => {
-    if (!agendaId) return;
-    try {
-      const d = await publicFetch(`/api/agendas/public/${agendaId}/speakers`, fresh ? { cache: 'reload' } : {});
-      setSpeakers(Array.isArray(d) ? d : []);
-      setLoadErr(false);
-    } catch {
-      setLoadErr(true);
-    }
-  }, [agendaId]);
+  // After a change the browser may still have the list from before it.
+  const changed = useRef(false);
+  const list = useLoaded<PublicSpeakerOut[]>('one', `/api/agendas/public/${agendaId}/speakers`, (at) => publicFetch(at, changed.current ? { cache: 'reload' } : {}));
+  const speakers = listOf(list.data);
+  const showChange = () => {
+    changed.current = true;
+    return refresh('/api/agendas');
+  };
 
-  useEffect(() => {
-    loadSpeakers();
-  }, [loadSpeakers]);
-
-  useLateContact(me, (known) => {
-    setSpeakerName((typed) => typed || known.name);
-    setOrganization((typed) => typed || known.organization);
-    setEmail((typed) => typed || known.email);
-    setPhone((typed) => typed || known.phone);
-  });
-
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
-    if (submitting) return;
-    setSubmitting(true);
-    setErr('');
-    setDone(null);
-    try {
-      const d = await publicFetch(`/api/agendas/public/${agendaId}/speakers`, {
+  const form = useAppForm({
+    values: blank,
+    blankAfter: true,
+    send: ({ speaker_name, organization, email, phone, agenda_item_id, stance, topic_note }) => {
+      setDone(null);
+      return publicFetch<PublicSpeakerOut>(`/api/agendas/public/${agendaId}/speakers`, {
         body: {
-          agenda_item_id: itemId ? Number(itemId) : null,
-          speaker_name: speakerName.trim(),
+          agenda_item_id: agenda_item_id ? Number(agenda_item_id) : null,
+          speaker_name: speaker_name.trim(),
           organization: organization.trim(),
           email: email.trim(),
           phone: phone.trim(),
           stance,
-          topic_note: topicNote.trim(),
+          topic_note: topic_note.trim(),
         },
         fallback: 'Could not submit speaker sign-up',
       });
-      saveKnownContact({ name: speakerName, email, phone, organization });
-      setCancelToken(d.cancel_token || '');
-      setDone({ heading: `Signed up! You are #${d.queue_place} in the speaker queue.`, note: receiptNote(d.receipt_held_back, email) });
-      setTopicNote('');
-      await loadSpeakers(true); // the browser may have kept the list from before the change
-    } catch (ex) {
-      // What a failed request or upload throws is an Error.
-      setErr((ex as Error).message ? ex as Error : 'Sign-up failed');
-    } finally {
-      setSubmitting(false);
-    }
-  }
+    },
+    done: (signed, values) => {
+      const { speaker_name, organization, email, phone } = values;
+      saveKnownContact({ name: speaker_name, email, phone, organization });
+      setBlank({ ...values, topic_note: '' });
+      setCancelToken(signed.cancel_token || '');
+      setDone({ heading: `Signed up! You are #${signed.queue_place} in the speaker queue.`, note: receiptNote(signed.receipt_held_back, email) });
+      return showChange();
+    },
+  });
+  useLateContact(me, ({ name, organization, email, phone }) => form.prefill({ speaker_name: name, organization, email, phone }));
 
   async function cancelSignup() {
-    setErr('');
+    form.setError(null);
     try {
       await publicFetch(`/api/agendas/public/speaker-signups/cancel?token=${encodeURIComponent(cancelToken)}`, {
         method: 'POST', fallback: 'Your sign-up could not be cancelled. Contact the clerk.',
       });
       setCancelToken('');
       setDone({ heading: 'Your sign-up is cancelled.', note: '' });
-      await loadSpeakers(true); // the browser may have kept the list from before the change
+      await showChange();
     } catch (ex) {
-      setErr(ex as Error);
+      form.setError(ex);
     }
   }
 
   return (
     <div className="divided">
       <h3 className="panel-title">Public Speaker Sign-Up ({speakers.length})</h3>
-      {loadErr && (
-        <LoadError what="The speaker list" onRetry={() => loadSpeakers()} />
+      {list.error && (
+        <LoadError what="The speaker list" onRetry={list.reload} />
       )}
       {speakers.length > 0 && (
         <div className="stack-sm gap-below">
@@ -166,27 +145,27 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
 
       {!open && <p className="muted small-text">This meeting is over, so speaker sign-up is closed.</p>}
       {open && (
-        <form className="form-stack" onSubmit={handleSubmit}>
+        <Form of={form} className="form-stack">
           <div className="field-row">
             <Field label="Your Name" required>
-              <input name="speaker_name" autoComplete="name" maxLength={140} value={speakerName} onChange={(e) => setSpeakerName(e.target.value)} />
+              <input autoComplete="name" maxLength={140} {...form.register('speaker_name')} />
             </Field>
             <Field label="Organization / Neighborhood (optional)">
-              <input name="organization" autoComplete="organization" maxLength={160} value={organization} onChange={(e) => setOrganization(e.target.value)} />
+              <input autoComplete="organization" maxLength={160} {...form.register('organization')} />
             </Field>
           </div>
           <ContactHint />
           <div className="field-row">
             <Field label="Email">
-              <input name="email" type="email" autoComplete="email" maxLength={EMAIL_LENGTH} value={email} onChange={(e) => setEmail(e.target.value)} />
+              <input type="email" autoComplete="email" maxLength={EMAIL_LENGTH} {...form.register('email')} />
             </Field>
             <Field label="Phone">
-              <input name="phone" type="tel" autoComplete="tel" maxLength={PHONE_LENGTH} value={phone} onChange={(e) => setPhone(e.target.value)} />
+              <input type="tel" autoComplete="tel" maxLength={PHONE_LENGTH} {...form.register('phone')} />
             </Field>
           </div>
           <div className="field-row">
             <Field label="Agenda item">
-              <select name="agenda_item_id" value={itemId} onChange={(e) => setItemId(e.target.value)}>
+              <select {...form.register('agenda_item_id')}>
                 <option value="">General Public Comment</option>
                 {items.map((it) => (
                   <option key={it.id} value={it.id}>{it.position}. {it.title}</option>
@@ -194,19 +173,18 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
               </select>
             </Field>
             <Field label="Your stance">
-              <select name="stance" value={stance} onChange={(e) => setStance(e.target.value)}>
+              <select {...form.register('stance')}>
                 <WordOptions kind="speaker_stance" />
               </select>
             </Field>
           </div>
           <Field label="Topic / Comment summary (optional)">
-            <input name="topic_note" maxLength={500} value={topicNote} onChange={(e) => setTopicNote(e.target.value)} />
+            <input maxLength={500} {...form.register('topic_note')} />
           </Field>
           <p className="field-hint">
             Your name, agenda item and stance are shown on this page. Your organization is shown once you are called to speak.
             Only city staff see your email, phone and topic.
           </p>
-          <FormError error={err} />
           {done && (
             <SentConfirmation key={done.heading} heading={done.heading}>
               {done.note && <p>{done.note}</p>}
@@ -214,11 +192,11 @@ export default function SpeakerSignupSection({ agendaId, items = [], me = null, 
             </SentConfirmation>
           )}
           <div className="form-actions">
-            <BusyButton type="submit" className="btn primary" busy={submitting}>
-              {submitting ? 'Submitting…' : 'Sign Up to Speak'}
+            <BusyButton type="submit" className="btn primary" busy={form.busy}>
+              {form.busy ? 'Submitting…' : 'Sign Up to Speak'}
             </BusyButton>
           </div>
-        </form>
+        </Form>
       )}
     </div>
   );

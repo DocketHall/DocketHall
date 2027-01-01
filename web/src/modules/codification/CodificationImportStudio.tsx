@@ -16,11 +16,11 @@
  */
 
 
-import React from 'react';
+import React, { useState } from 'react';
 import { useToast } from '../../core/toast.jsx';
 import FormError from '../../core/FormError.jsx';
 import { useUnsavedChanges } from '../../core/unsavedChanges.js';
-import { useUrlTab } from '../../core/useUrlTab.js';
+import { useTab } from '../../core/address.js';
 import ImportOptions from './import/ImportOptions.jsx';
 import ImportPreviewPanel from './import/ImportPreviewPanel.jsx';
 import ImportProgress from './import/ImportProgress.jsx';
@@ -30,11 +30,12 @@ import StudioTabs from './import/StudioTabs.jsx';
 import UploadTab from './import/UploadTab.jsx';
 import UrlCrawlTab from './import/UrlCrawlTab.jsx';
 import { useCommitPreview } from './import/useCommitPreview.js';
-import { useImportOptions } from './import/useImportOptions.js';
+import { DEFAULT_SETTINGS } from './import/importSettings.js';
 import { useImportRun } from './import/useImportRun.js';
 import { useLinkedSync } from './import/useLinkedSync.js';
 import { usePdfImport } from './import/usePdfImport.js';
 import { usePreviewEditing } from './import/usePreviewEditing.js';
+import { useUrlDiscovery } from './import/useUrlDiscovery.js';
 import { useUrlImport } from './import/useUrlImport.js';
 import type { UserPayload } from '../../core/types.js';
 import type { CodeChapter } from './types.js';
@@ -43,48 +44,57 @@ const STUDIO_TABS = ['upload', 'urls', 'sync'];
 interface CodificationImportStudioProps {
   me?: UserPayload | null;
   chapters: CodeChapter[];
-  onRefresh: () => unknown;
 }
 
-export default function CodificationImportStudio({ me, chapters, onRefresh }: CodificationImportStudioProps) {
+export default function CodificationImportStudio({ me, chapters }: CodificationImportStudioProps) {
   const showToast = useToast();
-  const [studioTab, setStudioTab] = useUrlTab('codification-admin/import', STUDIO_TABS, 'upload');
+  const [studioTab, setStudioTab] = useTab('codification-admin/import', STUDIO_TABS);
   // The tabs unmount when switched, so what they hold is kept here
   const run = useImportRun();
-  const options = useImportOptions();
-  const upload = usePdfImport({ run, options, showToast, onRefresh });
-  const urls = useUrlImport({ run, options, showToast, onRefresh });
-  const sync = useLinkedSync({ chapters, run, options, showToast, onRefresh });
+  const [settings, setSettings] = useState(DEFAULT_SETTINGS);
+  const upload = usePdfImport({ run, settings, showToast });
+  const urls = useUrlDiscovery({ perform: run.perform, showToast });
+  const importUrls = useUrlImport({ run, settings, showToast });
+  const sync = useLinkedSync({ chapters, run, settings, showToast });
   useUnsavedChanges(Boolean(
-    upload.importFiles.length || run.importPreview || (urls.crawlUrlsText.trim() && !urls.discoveredUrls.length),
+    upload.files.length || run.preview || (urls.typed.urls_text.trim() && !urls.found.items.length),
   ), { within: '/app/codification-admin/import' });
-  const editing = usePreviewEditing(run.setImportPreview);
-  const commitEditedPreview = useCommitPreview({ run, options, setImportFiles: upload.setImportFiles, showToast, onRefresh });
+  const editing = usePreviewEditing(run.setPreview);
+  const commitEditedPreview = useCommitPreview({ run, settings, onUploadsSaved: () => upload.setFiles([]), showToast });
 
   return (
-      <div className="card" data-no-unsaved>
+      <div className="card">
         <h2 className="flush-top">Bulk Import &amp; Codify Studio</h2>
 
         <StudioTabs studioTab={studioTab} setStudioTab={setStudioTab} />
 
-        <ImportOptions me={me} chapters={chapters} studioTab={studioTab} options={options} />
+        <ImportOptions me={me} chapters={chapters} studioTab={studioTab} settings={settings} onChange={setSettings} />
 
-        <FormError error={run.importError} fields={{ page_url: 'crawl-page-url', urls_text: 'crawl-urls-text' }} />
+        <FormError error={run.error} fields={{ page_url: 'crawl-page-url', urls_text: 'crawl-urls-text' }} />
 
         {/* TAB 1: DRAG-AND-DROP FOLDER / ZIP / PDFs */}
-        {studioTab === 'upload' && <UploadTab upload={upload} run={run} />}
+        {studioTab === 'upload' && <UploadTab upload={upload} importBusy={run.busy} onClear={() => { upload.setFiles([]); run.setPreview(null); }} />}
 
         {/* TAB 2: WEBSITE CRAWLER & BULK URL IMPORT */}
-        {studioTab === 'urls' && <UrlCrawlTab urls={urls} importBusy={run.importBusy} />}
+        {studioTab === 'urls' && <UrlCrawlTab urls={urls} importBusy={run.busy} onImport={importUrls} />}
 
         {/* TAB 3: SYNC EXISTING LINKED PDFS */}
-        {studioTab === 'sync' && <LinkedSyncTab sync={sync} importBusy={run.importBusy} chapters={chapters} />}
+        {studioTab === 'sync' && <LinkedSyncTab sync={sync} importBusy={run.busy} chapters={chapters} />}
 
-        <ImportProgress progressInfo={run.progressInfo} />
+        <ImportProgress progress={run.progress} />
 
-        <ImportPreviewPanel run={run} editing={editing} oneChapter={Boolean(options.importTargetChapId)} onCommit={commitEditedPreview} />
+        {run.preview && (
+          <ImportPreviewPanel
+            tree={run.preview.tree}
+            busy={run.busy}
+            editing={editing}
+            oneChapter={Boolean(settings.target_chapter_id)}
+            onCommit={commitEditedPreview}
+            onDismiss={() => run.setPreview(null)}
+          />
+        )}
 
-        <ImportResults importSummary={run.importSummary} bulkResult={sync.bulkResult} />
+        <ImportResults importSummary={run.summary} bulkResult={sync.bulkResult} />
       </div>
   );
 }

@@ -20,15 +20,15 @@ import TocNode from './TocNode.jsx';
 import { redundantCodeHidden } from './format.js';
 import type { CodeChapter, SubsectionEntry } from '../types.js';
 import type { CodeNavigation } from './useCodeNavigation.js';
+import type { ContentsExpansion } from './useContentsExpansion.js';
 
 type TocNavigation = Pick<
-  CodeNavigation,
-  'viewMode' | 'activeChapterId' | 'activeSectionId' | 'activeAnchorId' | 'expandedChapters' | 'setExpandedChapters'
-  | 'expandedSections' | 'setExpandedSections' | 'openChapter' | 'openSection' | 'toggleSectionExpand'
+  CodeNavigation, 'viewMode' | 'activeChapterId' | 'activeSectionId' | 'activeAnchorId' | 'openChapter' | 'openSection'
 >;
 
 interface TocChapterProps extends TocNavigation {
   chapter: CodeChapter;
+  expansion: ContentsExpansion;
   q: string;
   subsectionTocCache: Map<number, SubsectionEntry[]>;
 }
@@ -40,16 +40,12 @@ function TocChapter({
   activeChapterId,
   activeSectionId,
   activeAnchorId,
-  expandedChapters,
-  setExpandedChapters,
-  expandedSections,
-  setExpandedSections,
+  expansion,
   subsectionTocCache,
   openChapter,
   openSection,
-  toggleSectionExpand,
 }: TocChapterProps) {
-  const isOpen = Boolean(q.trim()) || !!expandedChapters[ch.id];
+  const isOpen = Boolean(q.trim()) || !!expansion.chapters[ch.id];
   const isChActive = viewMode === 'chapter' && activeChapterId === ch.id;
   return (
     <div className="pad-below">
@@ -59,7 +55,7 @@ function TocChapter({
           className="code-toc-caret"
           aria-label={isOpen ? `Collapse ${ch.code_prefix}` : `Expand ${ch.code_prefix}`}
           aria-expanded={isOpen}
-          onClick={() => setExpandedChapters((prev) => ({ ...prev, [ch.id]: !isOpen }))}
+          onClick={() => expansion.setChapters((prev) => ({ ...prev, [ch.id]: !isOpen }))}
         >
           <span aria-hidden="true">{isOpen ? '▾' : '▸'}</span>
         </button>
@@ -90,11 +86,10 @@ function TocChapter({
               activeAnchorId={activeAnchorId}
               viewMode={viewMode}
               searchQuery={q}
-              expandedSections={expandedSections}
-              setExpandedSections={setExpandedSections}
+              expandedSections={expansion.sections}
               subsectionTocCache={subsectionTocCache}
               onSelectSection={openSection}
-              onToggleExpand={toggleSectionExpand}
+              onExpand={expansion.expandSection}
             />
           ))}
         </div>
@@ -119,14 +114,14 @@ export default function TableOfContents({
   openOverview,
   ...chapterProps
 }: TableOfContentsProps) {
-  const { viewMode, expandedChapters, setExpandedChapters } = chapterProps;
-  const allExpanded = fullChapters.length > 0 && fullChapters.every((c) => !!expandedChapters[c.id]);
+  const { viewMode, expansion } = chapterProps;
+  const allExpanded = fullChapters.length > 0 && fullChapters.every((c) => !!expansion.chapters[c.id]);
   const toggleAllChapters = () => {
     const next: Record<number, boolean> = {};
     if (!allExpanded) {
       for (const c of fullChapters) next[c.id] = true;
     }
-    setExpandedChapters(next);
+    expansion.setChapters(next);
   };
 
   return (

@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Photo Gallery module definition."""
-from ...module_parts import BackupTable, Files, PublicCard, PublicSite, StoredFiles
+from ...registry.module_parts import BackupTable, Files, PublicCard, PublicSite, StoredFiles
 from ...registry import CivicModule
 from . import public_routes, routes, schema, search
 

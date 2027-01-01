@@ -16,10 +16,10 @@
  */
 
 import React from 'react';
-import LoadError from '../../core/LoadError.jsx';
+import Kept from '../../core/Kept.jsx';
 import { tabPanelAttrs } from '../../core/a11y.js';
 import { useToast } from '../../core/toast.jsx';
-import { useUrlTab } from '../../core/useUrlTab.js';
+import { useTab } from '../../core/address.js';
 import { PrintMailCard, StripePaymentsCard } from './IntegrationsCards.jsx';
 import WebhooksTab from './WebhooksTab.jsx';
 import UnsentMessagesCard from './UnsentMessagesCard.jsx';
@@ -30,13 +30,8 @@ import GoogleTab from './GoogleTab.jsx';
 import IntegrationsHeader from './IntegrationsHeader.jsx';
 import IntegrationsTabs from './IntegrationsTabs.jsx';
 import O365Tab from './O365Tab.jsx';
+import SectionLoadError from './SectionLoadError.jsx';
 import SubscribersTab from './SubscribersTab.jsx';
-import { useEmailSettings } from './useEmailSettings.js';
-import { useGeminiSettings } from './useGeminiSettings.js';
-import { useGoogleSettings } from './useGoogleSettings.js';
-import { useO365Settings } from './useO365Settings.js';
-import { useSettingsLoader } from './useSettingsLoader.js';
-import type { SettingsSection } from './useSettingsLoader.js';
 import { useSubscribers } from './useSubscribers.js';
 
 const INTEGRATIONS_TABS = ['email', 'subscribers', 'payments', 'print_mail', 'webhooks', 'google', 'gemini', 'o365'];
@@ -44,28 +39,15 @@ const TAB_TITLES: Record<string, string> = { email: 'Outgoing Email', subscriber
 
 interface IntegrationsPageProps {
   user?: { can_manage_infra?: boolean; is_platform_support?: boolean } | null;
-  initialTab?: string;
 }
 
-export default function IntegrationsPage({ user = null, initialTab = '' }: IntegrationsPageProps) {
+export default function IntegrationsPage({ user = null }: IntegrationsPageProps) {
   // Email, Google, AI, Print & Mail and webhook settings need infrastructure access.
   const isManagedLocked = user?.can_manage_infra === false;
   const showToast = useToast();
-  const [tab, setTab] = useUrlTab('integrations', INTEGRATIONS_TABS, 'email', initialTab);
+  const [tab, setTab] = useTab('integrations', INTEGRATIONS_TABS);
   usePageTitle(TAB_TITLES[tab]);
-  // Every section's state lives here, so what is typed survives switching tabs.
-  const google = useGoogleSettings(showToast);
-  const email = useEmailSettings(showToast);
   const subscribers = useSubscribers(showToast);
-  const gemini = useGeminiSettings(showToast);
-  const o365 = useO365Settings();
-  const { loadErrors, loadConfig } = useSettingsLoader({
-    applyO365: o365.applyO365,
-    applyGoogle: google.applyGoogle,
-    applyEmail: email.applyEmail,
-    applySubscribers: subscribers.applySubscribers,
-    applyGemini: gemini.applyGemini,
-  });
 
   return (
     <section id="section-integrations">
@@ -73,23 +55,16 @@ export default function IntegrationsPage({ user = null, initialTab = '' }: Integ
       <IntegrationsTabs tab={tab} setTab={setTab} isManagedLocked={isManagedLocked} subTotal={subscribers.subTotal} />
       <div {...tabPanelAttrs('integrations', tab)}>
 
-      {loadErrors[tab] && (
-        <LoadError what="The saved settings" message={loadErrors[tab]} onRetry={() => loadConfig([tab as SettingsSection]) /* only a section has a load error */}>
-          They cannot be changed yet.
-        </LoadError>
-      )}
-
-      {tab === 'o365' && <O365Tab o365={o365} reload={loadConfig} />}
-
-      {!isManagedLocked && tab === 'gemini' && <GeminiTab gemini={gemini} />}
-
-      {!isManagedLocked && tab === 'google' && <GoogleTab google={google} />}
-
-      {tab === 'email' && <EmailTab email={email} isManagedLocked={isManagedLocked} />}
+      {/* What is typed in these survives switching tabs. */}
+      <Kept shown={tab === 'o365'}><O365Tab /></Kept>
+      {!isManagedLocked && <Kept shown={tab === 'gemini'}><GeminiTab /></Kept>}
+      {!isManagedLocked && <Kept shown={tab === 'google'}><GoogleTab /></Kept>}
+      <Kept shown={tab === 'email'}><EmailTab isManagedLocked={isManagedLocked} /></Kept>
 
       {tab === 'email' && <UnsentMessagesCard />}
 
-      {tab === 'subscribers' && <SubscribersTab subscribers={subscribers} loadError={loadErrors.subscribers} showToast={showToast} />}
+      {tab === 'subscribers' && <SectionLoadError message={subscribers.loadError} onRetry={subscribers.reload} />}
+      {tab === 'subscribers' && <SubscribersTab subscribers={subscribers} showToast={showToast} />}
 
       {tab === 'payments' && <StripePaymentsCard showToast={showToast} />}
       {tab === 'print_mail' && !isManagedLocked && <PrintMailCard showToast={showToast} />}

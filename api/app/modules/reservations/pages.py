@@ -15,13 +15,13 @@
 
 
 """What reservations add to the shared pages: the bell and My Account."""
-from ...civic_time import city_today
-from ...dates import in_words
-from ...module_parts import AccountItem, AccountPage
-from ...money import format_cents
-from ...notification_items import ActionItem, Bell, table_exists
+from ...values.civic_time import city_today
+from ...values.dates import in_words
+from ...registry.module_parts import AccountItem, AccountPage
+from ...values.money import format_cents
+from ...registry.notification_items import ActionItem, Bell, table_exists
 from ...registry import is_feature_enabled
-from ...rows import Conn
+from ...db.rows import Conn
 from . import queries
 from .booking_fees import booked_fee
 from .city_use import unplaced_meetings

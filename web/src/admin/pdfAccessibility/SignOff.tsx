@@ -16,11 +16,13 @@
  */
 
 import React from 'react';
+import { useWatch } from 'react-hook-form';
 import Field from '../../core/Field.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
-import FormError from '../../core/FormError.jsx';
+import Form from '../../core/Form.jsx';
 import { WEB_ONLY_TYPES } from './constants.js';
-import type { AuditItem, Companion, Gap, PreviewProps } from './types.js';
+import type { AuditItem, Gap } from './types.js';
+import type { SignOffForm } from './useSignOffForm.js';
 
 const CHECKS: ['numbers_dates_checked' | 'headings_tables_order_checked' | 'alt_text_checked' | 'visual_keyboard_checked', string][] = [
   ['numbers_dates_checked', 'Numbers, dates, and dollar amounts verified against the source PDF'],
@@ -29,77 +31,64 @@ const CHECKS: ['numbers_dates_checked' | 'headings_tables_order_checked' | 'alt_
   ['visual_keyboard_checked', 'Spot-checked visually / with keyboard (optional screen-reader check)'],
 ];
 
-function Checklist({ checklist, setChecklist }: Pick<PreviewProps, 'checklist' | 'setChecklist'>) {
-  return (
-    <fieldset className="stack-md small-text gap-below">
-      <legend>What you checked (the first three are required)</legend>
-      {CHECKS.map(([key, label]) => (
-        <label key={key} className="icon-row">
-          <input type="checkbox" checked={checklist[key]} onChange={(e) => { const { checked } = e.target; setChecklist((c) => ({ ...c, [key]: checked })); }} />
-          {label}
-        </label>
-      ))}
-    </fieldset>
-  );
+interface SignOffProps {
+  form: SignOffForm;
+  item: AuditItem;
+  gaps: Gap[];
+  busy: boolean;
 }
 
-function Gaps({ gaps, resolvedGaps, setResolvedGaps }: PreviewProps & { gaps: Gap[] }) {
+export default function SignOff({ form, item, gaps, busy }: SignOffProps) {
+  const [numbers, headings, altText, publication, reason, resolved] = useWatch({
+    control: form.control,
+    name: ['numbers_dates_checked', 'headings_tables_order_checked', 'alt_text_checked', 'publication', 'keep_pdf_reason', 'resolved_gaps'],
+  });
+  const blocked = !(numbers && headings && altText)
+    || gaps.some((g) => !resolved.includes(g.id))
+    || (publication === 'alongside' && reason.trim().length < 8);
   return (
-    <fieldset className="gap-below small-text">
-      <legend>Not converted: confirm you handled each item</legend>
-      {gaps.map((g) => (
-        <label key={g.id} className="check-option align-top">
-          <input
-            type="checkbox"
-            checked={resolvedGaps.includes(g.id)}
-            onChange={(e) => { const { checked } = e.target; setResolvedGaps((list) => (checked ? [...list, g.id] : list.filter((x) => x !== g.id))); }}
-          />
-          {g.message}
-        </label>
-      ))}
-    </fieldset>
-  );
-}
-
-function Publication({ previewTarget, publication, setPublication, keepReason, setKeepReason }: PreviewProps) {
-  return (
-    <fieldset className="gap-below small-text">
-      <legend>What residents get</legend>
-      {WEB_ONLY_TYPES.includes((previewTarget as AuditItem /* this is shown only for a stored file */).source_type) && (
-        <label className="check-option align-top">
-          <input type="radio" name="publication" checked={publication === 'web_only'} onChange={() => setPublication('web_only')} />
-          Publish as a web page and retire the PDF (recommended). Staff keep the PDF and give it on request.
-        </label>
-      )}
-      <label className="check-option align-top">
-        <input type="radio" name="publication" checked={publication === 'alongside'} onChange={() => setPublication('alongside')} />
-        Keep both public
-      </label>
-      {publication === 'alongside' && (
-        <Field label="Technical or legal reason the PDF cannot be fixed or retired" required>
-          <textarea id="pdf-keep-reason" name="keep_pdf_reason" rows={2} value={keepReason} onChange={(e) => setKeepReason(e.target.value)} />
-        </Field>
-      )}
-    </fieldset>
-  );
-}
-
-/** The person's checks and publishing choice, needed before a version is approved. */
-export default function SignOff(props: PreviewProps) {
-  const { companion, checklist, setChecklist, checklistReady, resolvedGaps, publication, keepReason, approveError, companionBusy, approveCompanion } = props;
-  // The dialog shows this only for a saved version.
-  const blocked = !checklistReady
-    || ((companion as Companion).gaps || []).some((g) => !resolvedGaps.includes(g.id))
-    || (publication === 'alongside' && keepReason.trim().length < 8);
-  return (
-    <div className="surface box-pad gap-above">
+    <Form of={form} className="surface box-pad gap-above" fields={{ keep_pdf_reason: 'pdf-keep-reason' }}>
       <strong className="subheading flush-top">
         Check it yourself before publishing
       </strong>
-      <Checklist checklist={checklist} setChecklist={setChecklist} />
-      {companion?.gaps && companion.gaps.length > 0 && <Gaps {...props} gaps={companion.gaps} />}
-      <Publication {...props} />
-      <FormError error={approveError} fields={{ keep_pdf_reason: 'pdf-keep-reason' }} />
+      <fieldset className="stack-md small-text gap-below">
+        <legend>What you checked (the first three are required)</legend>
+        {CHECKS.map(([key, label]) => (
+          <label key={key} className="icon-row">
+            <input type="checkbox" {...form.register(key)} />
+            {label}
+          </label>
+        ))}
+      </fieldset>
+      {gaps.length > 0 && (
+        <fieldset className="gap-below small-text">
+          <legend>Not converted: confirm you handled each item</legend>
+          {gaps.map((g) => (
+            <label key={g.id} className="check-option align-top">
+              <input type="checkbox" value={g.id} {...form.register('resolved_gaps')} />
+              {g.message}
+            </label>
+          ))}
+        </fieldset>
+      )}
+      <fieldset className="gap-below small-text">
+        <legend>What residents get</legend>
+        {WEB_ONLY_TYPES.includes(item.source_type) && (
+          <label className="check-option align-top">
+            <input type="radio" value="web_only" {...form.register('publication')} />
+            Publish as a web page and retire the PDF (recommended). Staff keep the PDF and give it on request.
+          </label>
+        )}
+        <label className="check-option align-top">
+          <input type="radio" value="alongside" {...form.register('publication')} />
+          Keep both public
+        </label>
+        {publication === 'alongside' && (
+          <Field label="Technical or legal reason the PDF cannot be fixed or retired" required>
+            <textarea id="pdf-keep-reason" rows={2} {...form.register('keep_pdf_reason')} />
+          </Field>
+        )}
+      </fieldset>
       <div className="cluster-center">
         <label className="labelled-field">
           <span>Optional reviewer note</span>
@@ -107,20 +96,15 @@ export default function SignOff(props: PreviewProps) {
             type="text"
             aria-label="Optional reviewer note"
             placeholder="Optional reviewer note"
-            value={checklist.review_note}
-            onChange={(e) => { const { value } = e.target; setChecklist((c) => ({ ...c, review_note: value })); }}
             className="w-full small-text"
+            {...form.register('review_note')}
+            onKeyDown={(e) => { if (e.key === 'Enter') e.preventDefault(); /* only the button publishes */ }}
           />
         </label>
-        <BusyButton
-          className="btn sm primary"
-          busy={companionBusy}
-          unavailable={blocked}
-          onClick={approveCompanion}
-        >
+        <BusyButton type="submit" className="btn sm primary" busy={busy} unavailable={blocked}>
           Approve &amp; Publish
         </BusyButton>
       </div>
-    </div>
+    </Form>
   );
 }

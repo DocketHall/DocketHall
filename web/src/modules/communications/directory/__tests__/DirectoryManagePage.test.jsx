@@ -16,14 +16,14 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, goTo, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ToastProvider } from '../../../../core/toast.jsx';
 import DirectoryManagePage from '../DirectoryManagePage.jsx';
 import { findRowAction } from '../../../../test/rowMenu.js';
 
 const mockApi = vi.fn();
-vi.mock('../../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 describe('editing', () => {
   const rows = {
@@ -35,7 +35,10 @@ describe('editing', () => {
   };
   let failing;
   const calls = (method) => mockApi.mock.calls.filter(([, o]) => o?.method === method);
-  const show = (tab) => render(<ToastProvider><DirectoryManagePage initialTab={tab} /></ToastProvider>);
+  const show = (tab = '') => {
+    history.replaceState(null, '', `/app/directory-manage/${tab}`);
+    render(<ToastProvider><DirectoryManagePage /></ToastProvider>);
+  };
 
   beforeEach(() => {
     failing = '';
@@ -59,6 +62,34 @@ describe('editing', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save Location' }));
     await waitFor(() => expect(calls('PATCH')).toHaveLength(1));
     expect(JSON.parse(calls('PATCH')[0][1].body)).toEqual({ email: 'mill@example.com', website_url: 'https://example.com', latitude: null });
+  });
+
+  it('keeps what was typed when the save is refused, and not for the next record', async () => {
+    show('locations');
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit location Old Mill' }));
+    fireEvent.change(screen.getByLabelText('Hours'), { target: { value: 'Always' } });
+    mockApi.mockRejectedValueOnce(new Error('Not allowed'));
+    fireEvent.click(screen.getByRole('button', { name: 'Save Location' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not allowed');
+    expect(screen.getByLabelText('Hours')).toHaveValue('Always');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(await screen.findByRole('button', { name: '+ Add Location' }));
+    expect(screen.queryByText('Not allowed')).toBeNull();
+    expect(screen.getByLabelText('Hours')).toHaveValue('');
+  });
+
+  it('is blank again after adding a contact', async () => {
+    show('contacts');
+    fireEvent.click(await screen.findByRole('button', { name: '+ Add Person' }));
+    fireEvent.change(screen.getByLabelText('Name (required)'), { target: { value: ' Pat Lee ' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: /^Elected Official/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add Contact' }));
+    await waitFor(() => expect(calls('POST')).toHaveLength(1));
+    expect(JSON.parse(calls('POST')[0][1].body)).toEqual({
+      name: 'Pat Lee', title_role: '', department: '', email: '', phone: '', office_hours: '', notes: '', is_elected: true, sort_order: 0, is_public: true,
+    });
+    await waitFor(() => expect(screen.getByLabelText('Name (required)')).toHaveValue(''));
   });
 
   it('lets staff order board seats and remove one', async () => {
@@ -115,10 +146,11 @@ describe('adding an FAQ', () => {
       return {};
     });
 
-    const { rerender } = render(<DirectoryManagePage initialTab="boards" />);
+    history.replaceState(null, '', '/app/directory-manage/boards');
+    render(<DirectoryManagePage />);
     expect(await screen.findByText('Planning Commission')).toBeInTheDocument();
 
-    rerender(<DirectoryManagePage initialTab="faqs" />);
+    goTo('/app/directory-manage/faqs');
     expect(await screen.findByText('When are meetings?')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: '+ Add FAQ' }));

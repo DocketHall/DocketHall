@@ -26,6 +26,7 @@ import PermitMessages from './PermitMessages.jsx';
 import { FINISHED_STATUSES } from '../statuses.js';
 import type { PermitDetail, StaffUser } from '../detailTypes.js';
 import { inSentence } from '../../../core/words.js';
+import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
 export function outstandingReviewTags(permit: Partial<Pick<PermitDetail, 'status' | 'workflow_steps'>> | null | undefined) {
   // Nothing is waited for on a finished permit, whatever its steps were left at.
@@ -66,7 +67,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
     }
     setBusy(true);
     try {
-      const updated = await api<PermitDetail>(`/api/permits/${permit.id}/workflow/${stepId}`, {
+      const updated = await api<PermitDetailOut>(`/api/permits/${permit.id}/workflow/${stepId}`, {
         method: 'PATCH',
         body: JSON.stringify({ status: nextStatus }),
       });
@@ -93,7 +94,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
           </div>
         )}
 
-        {isManager && <WorkflowStepForm permit={permit} staffUsers={staffUsers} busy={busy} setBusy={setBusy} onUpdated={onUpdated} />}
+        {isManager && <WorkflowStepForm permit={permit} staffUsers={staffUsers} onUpdated={onUpdated} />}
 
         <WorkflowStepsTable
           permit={permit} workflow={workflow} isManager={isManager} staffUsers={staffUsers} busy={busy} setBusy={setBusy}
@@ -101,7 +102,7 @@ export default function PermitWorkflowTab({ permit, isManager, staffUsers = [], 
         />
       </div>
 
-      <PermitMessages permit={permit} isManager={isManager} busy={busy} setBusy={setBusy} onUpdated={onUpdated} />
+      <PermitMessages permit={permit} isManager={isManager} onUpdated={onUpdated} />
     </div>
   );
 }

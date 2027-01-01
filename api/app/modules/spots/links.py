@@ -18,9 +18,9 @@ from __future__ import annotations
 
 import re
 
-from ...reserve_links import LINK_NAME_MAX, is_link_name
-from ...rows import Conn
-from ...slugs import slugify
+from ...registry.reserve_links import LINK_NAME_MAX, is_link_name
+from ...db.rows import Conn
+from ...values.slugs import slugify
 
 
 

@@ -19,27 +19,21 @@ import React from 'react';
 import Tag from '../../../core/Tag.jsx';
 import DataTable from '../../../core/DataTable.jsx';
 import { api } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import RowActions from '../../../core/RowActions.jsx';
+import { POLICY_LABELS } from './blogFields.js';
 import type { BlogCategory } from './types.js';
 
 interface BlogCategoryListProps {
   categories: BlogCategory[];
-  POLICY_LABELS: Record<string, string>;
   startEditCategory: (category: BlogCategory) => void;
   closeDeletedCategory: (id: number) => void;
-  loadCategories: () => unknown;
-  loadPosts: () => unknown;
-  loadComments: () => unknown;
 }
 
 export default function BlogCategoryList({
   categories,
-  POLICY_LABELS,
   startEditCategory,
   closeDeletedCategory,
-  loadCategories,
-  loadPosts,
-  loadComments,
 }: BlogCategoryListProps) {
   return (
     <div className="card">
@@ -90,7 +84,7 @@ export default function BlogCategoryList({
                     onClick={async () => {
                       await api(`/api/blog/categories/${c.id}`, { method: 'DELETE' });
                       closeDeletedCategory(c.id);
-                      await Promise.all([loadCategories(), loadPosts(), loadComments()]);
+                      await refresh('/api/blog');
                     }}
                   >
                     Delete

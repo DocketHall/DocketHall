@@ -24,11 +24,11 @@ from typing import Any
 from psycopg import sql
 from psycopg.types.json import Jsonb
 
-from ...stand_ins import person
-from ...search_words import each_word
-from ...offers import CaseTotals, CodeCase, CodeCases
-from ...rows import Conn, Row, require_row, returned_row
-from ...writes import NOW, insert_row, update_row, upsert_row
+from ...text.stand_ins import person
+from ...text.search_words import each_word
+from ...registry.offers import CaseTotals, CodeCase, CodeCases
+from ...db.rows import Conn, Row, require_row, returned_row
+from ...saving.writes import NOW, insert_row, update_row, upsert_row
 
 _CASE_COLS = (
     "id, complaint_number, intake_channel, is_anonymous, is_real_property_complaint, "

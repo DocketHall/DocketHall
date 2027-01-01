@@ -15,46 +15,36 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
+import React, { useState } from 'react';
+import { useWatch } from 'react-hook-form';
 import Tag from '../../../core/Tag.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
-import FormError from '../../../core/FormError.jsx';
-import type { FormEvent } from 'react';
-import type { FieldValues } from '../../../core/formFields.js';
-import type { Agenda, FormMessage } from '../types.js';
+import Form from '../../../core/Form.jsx';
+import type { Agenda } from '../types.js';
 import MinutesTools from './MinutesTools.jsx';
 import { everyonePresent } from '../rollCall.js';
-import type useAutosave from './useAutosave.js';
-import type useMinutesPdf from './useMinutesPdf.js';
+import SendForApprovalDialog from './SendForApprovalDialog.jsx';
+import type useMinutesForm from './useMinutesForm.js';
+import useMinutesPdf from './useMinutesPdf.js';
 import type useOrdinanceHistory from './useOrdinanceHistory.js';
-import type useSendForApproval from './useSendForApproval.js';
 
-interface AttendanceCardProps {
+interface AttendanceCardProps extends ReturnType<typeof useMinutesForm> {
   agenda: Agenda;
-  values: Pick<Agenda, 'minutes_attendance' | 'minutes_notes'>;
-  setValues: (patch: FieldValues) => void;
-  msg: FormMessage;
-  savingMeta: boolean;
-  generating: boolean;
-  handleMetaSave: (e: FormEvent) => void;
-  handleGenerateDraft: () => void;
-  onBlur: ReturnType<typeof useAutosave>['onBlur'];
-  setStatus: (status: string) => void;
   /** The names on the roster of the board. */
   members: string[];
-  approval: ReturnType<typeof useSendForApproval>;
   history: ReturnType<typeof useOrdinanceHistory>;
-  pdf: ReturnType<typeof useMinutesPdf>;
   onNavigate?: (hash: string) => void;
 }
 
 /** Attendance, general notes and approval, with the actions on the whole minutes. */
 export default function AttendanceCard({
-  agenda, values, setValues, msg, savingMeta, generating, handleMetaSave, handleGenerateDraft, onBlur, setStatus, members,
-  approval, history, pdf, onNavigate,
+  agenda, form, autosave, message, say, setStatus, generating, generateDraft, members, history, onNavigate,
 }: AttendanceCardProps) {
   const approved = agenda.minutes_status === 'approved';
-  const { openSendForApprovalModal, sentTargetInfo } = approval;
+  const attendance = useWatch({ control: form.control, name: 'minutes_attendance' });
+  const [sending, setSending] = useState(false);
+  const pdf = useMinutesPdf({ agenda, say, fail: autosave.fail });
+  const { target } = message;
   return (
     <div className="card">
       <div className="between gap-below">
@@ -70,45 +60,45 @@ export default function AttendanceCard({
           </Tag>
         </div>
       </div>
-      <form onSubmit={handleMetaSave} onBlur={onBlur}>
+      <Form of={form} takeFocus={!autosave.byItself} onSubmitCapture={autosave.onSubmitCapture} onBlur={autosave.onBlur}>
         {!approved && <p className="muted small-text flush-top">Draft minutes save as you go. Only staff and council members can see them.</p>}
         <div className="field gap-below">
           <label htmlFor="minutes-attendance">Attendance / Roll Call</label>
-          {members.length > 0 && !values.minutes_attendance.trim() && (
+          {members.length > 0 && !attendance.trim() && (
             <div className="gap-below-sm">
-              <button type="button" className="btn sm" onClick={() => setValues({ minutes_attendance: everyonePresent(members) })}>Everyone Present</button>
+              <button type="button" className="btn sm" onClick={() => form.set('minutes_attendance', everyonePresent(members))}>Everyone Present</button>
               <span className="muted small-text gap-left">Then move anyone who was away to &ldquo;Absent&rdquo;.</span>
             </div>
           )}
-          <textarea id="minutes-attendance" rows={2} placeholder="Present: Mayor, Councilmembers... Absent: ..." value={values.minutes_attendance} onChange={(e) => setValues({ minutes_attendance: e.target.value })} />
+          <textarea id="minutes-attendance" rows={2} placeholder="Present: Mayor, Councilmembers... Absent: ..." {...form.register('minutes_attendance')} />
         </div>
         <div className="field gap-below">
           <label htmlFor="minutes-notes">General Meeting Notes / Call to Order &amp; Adjournment</label>
-          <textarea id="minutes-notes" rows={2} placeholder="Called to order at 6:30 PM; adjourned at 8:15 PM." value={values.minutes_notes} onChange={(e) => setValues({ minutes_notes: e.target.value })} />
+          <textarea id="minutes-notes" rows={2} placeholder="Called to order at 6:30 PM; adjourned at 8:15 PM." {...form.register('minutes_notes')} />
         </div>
         <div className="actions">
-          <BusyButton type="submit" className="btn sm primary" busy={savingMeta}>Save Attendance &amp; Notes</BusyButton>
-          <BusyButton type="button" className="btn sm" onClick={handleGenerateDraft} busy={generating}>
+          <BusyButton type="submit" className="btn sm primary" busy={form.busy}>Save Attendance &amp; Notes</BusyButton>
+          <BusyButton type="button" className="btn sm" onClick={generateDraft} busy={generating}>
             {generating ? 'Generating…' : 'Auto-Generate Draft Minutes'}
           </BusyButton>
-          <button type="button" className="btn sm" onClick={openSendForApprovalModal}>
+          <button type="button" className="btn sm" onClick={() => { say(''); setSending(true); }}>
             Send to Agenda for Approval
           </button>
           {approved
-            ? <BusyButton type="button" className="btn sm" busy={savingMeta} onClick={() => setStatus('draft')}>Back to Draft</BusyButton>
-            : <BusyButton type="button" className="btn sm" busy={savingMeta} onClick={() => setStatus('approved')}>Approve Minutes</BusyButton>}
-          {msg.text && !msg.isError && (
+            ? <BusyButton type="button" className="btn sm" busy={form.busy} onClick={() => setStatus('draft')}>Back to Draft</BusyButton>
+            : <BusyButton type="button" className="btn sm" busy={form.busy} onClick={() => setStatus('approved')}>Approve Minutes</BusyButton>}
+          {message.text && !form.error && (
             <span className="ok-msg flush">
-              {msg.text}
-              {sentTargetInfo?.target_agenda_id && (
+              {message.text}
+              {target && (
                 <>
                   {' '}
                   <button
                     type="button"
                     className="link-btn small-text strong"
                     onClick={() => {
-                      if (onNavigate) onNavigate(`#agendas/${sentTargetInfo.target_agenda_id}`);
-                      else window.location.href = `/app#agendas/${sentTargetInfo.target_agenda_id}`;
+                      if (onNavigate) onNavigate(`#agendas/${target}`);
+                      else window.location.href = `/app#agendas/${target}`;
                     }}
                   >
                     Open Target Agenda &rarr;
@@ -119,12 +109,14 @@ export default function AttendanceCard({
           )}
         </div>
         <MinutesTools agenda={agenda} history={history} pdf={pdf} />
-        <FormError
-          error={msg.isError ? (msg.error || msg.text) : null}
-          takeFocus={!msg.byItself}
-          fields={{ minutes_attendance: 'minutes-attendance', minutes_notes: 'minutes-notes' }}
+      </Form>
+      {sending && (
+        <SendForApprovalDialog
+          agenda={agenda}
+          onClose={() => setSending(false)}
+          onSent={(sent) => say(`Added "${sent.item_title}" to "${sent.target_agenda_title}".`, sent.target_agenda_id)}
         />
-      </form>
+      )}
     </div>
   );
 }

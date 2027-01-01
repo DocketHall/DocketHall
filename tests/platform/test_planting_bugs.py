@@ -325,14 +325,14 @@ def test_the_summary_of_a_change_says_what_got_past_what_was_not_tried_and_what_
     said = plant_bugs.changes_report(changes, plant_bugs.Tests({}, ["tests/x.py::t"]), [plant_bugs.Result(tried, "not run")])
     assert "Failed. 1 of 2" in said and "No test runs the line" in said and "Not tried: 1" in said
     assert "api/app/z.py, line 1" in said and "tests fail without any bug" in said and "tests/x.py::t" in said
-    elsewhere = plant_bugs.changes_report(changes, plant_bugs.Tests({}, []), [plant_bugs.Result(untried, "missed")])
+    elsewhere = plant_bugs.changes_report(changes, plant_bugs.Tests({}, []), [plant_bugs.Result(tried, "noticed"), plant_bugs.Result(untried, "missed")])
     assert "Passed. 1 of 2" in elsewhere and "No test noticed" in elsewhere and "fails the check: 0." in elsewhere
     passed = plant_bugs.changes_report(changes, plant_bugs.Tests({}, []), [plant_bugs.Result(tried, "broke")])
     assert "Passed. No bug got past" in passed and "Broke the app: 1" in passed
 
 
 @pytest.mark.parametrize(("path", "stops"), [
-    ("api/app/payments/late_fees.py", True), ("api/app/money.py", True), ("api/app/sso.py", True), ("api/app/storage/routes.py", True),
+    ("api/app/payments/late_fees.py", True), ("api/app/values/money.py", True), ("api/app/sign_in/sso.py", True), ("api/app/storage/routes.py", True),
     ("api/app/modules/agendas/queries.py", False), ("api/app/payments_report.py", False),
 ])
 def test_only_money_sign_in_and_who_sees_what_stop_a_merge(monkeypatch, capsys, path, stops):
@@ -340,6 +340,29 @@ def test_only_money_sign_in_and_who_sees_what_stop_a_merge(monkeypatch, capsys, 
     monkeypatch.setattr(plant_bugs, "run", lambda bugs, *_: (plant_bugs.Tests({}, []), [plant_bugs.Result(bug, "missed")]))
     assert plant_bugs._try_changes(plant_bugs.Changes([bug]), "HEAD", None, 1, 1) == (1 if stops else 0)
     assert f"::{'error' if stops else 'warning'} file={path}" in capsys.readouterr().out
+
+
+def test_running_out_of_time_stops_a_merge_only_where_a_bug_would(monkeypatch, capsys):
+    money, elsewhere = (plant_bugs.bugs_in(f"api/app/{p}.py", b"x = a < b\n")[0] for p in ("payments/late_fees", "modules/agendas/queries"))
+    monkeypatch.setattr(plant_bugs, "run", lambda *_: (plant_bugs.Tests({}, []), []))
+    assert plant_bugs._try_changes(plant_bugs.Changes([elsewhere]), "HEAD", None, 1, 1) == 0
+    assert "which does not fail the check" in capsys.readouterr().out
+    assert plant_bugs._try_changes(plant_bugs.Changes([money, elsewhere]), "HEAD", None, 1, 1) == 1
+    said = capsys.readouterr().out
+    assert "Failed. No bug got past" in said and "::error title=Planted bugs not tried::Time ran out before 1 in code" in said
+
+
+def test_bugs_that_can_stop_the_merge_come_first_and_each_is_in_one_share(tmp_path, monkeypatch):
+    paths = [f"api/app/{p}.py" for p in ("modules/agendas/a", "modules/agendas/b", "payments/late_fees")]
+    for path in paths:
+        (tmp_path / path).parent.mkdir(parents=True, exist_ok=True)
+        (tmp_path / path).write_text("x = a < b\n")
+    monkeypatch.setattr(plant_bugs, "changed_lines", lambda *_: {path: {1} for path in paths})
+    changes = plant_bugs.changed_bugs("main", tmp_path)
+    assert changes.bugs[0].path == paths[2]
+    shares = [plant_bugs.share_of(changes, f"{n}/2").bugs for n in (1, 2)]
+    assert sorted(b.key for share in shares for b in share) == sorted(b.key for b in changes.bugs)
+    assert all(shares)
 
 
 CHANGES = yaml.safe_load((plant_bugs.ROOT / ".github/workflows/planted-bugs-on-changes.yml").read_text(encoding="utf-8"))
@@ -391,3 +414,39 @@ def test_no_required_check_waits_for_the_report():
     report = CI["jobs"]["planted-bugs-report"]
     assert report["needs"] == "planted-bugs" and report["with"] == {"only-report": True}
     assert not [name for name, job in CI["jobs"].items() if "planted-bugs-report" in str(job.get("needs", ""))]
+
+
+def test_of_the_changed_tests_those_named_for_the_same_part_come_first():
+    rank = plant_bugs.closeness({"tests/features/payments/test_a.py", "tests/platform/test_b.py"})
+    files = ["features/payments/test_a.py", "platform/test_b.py", "features/payments/test_c.py", "platform/test_d.py"]
+    assert [rank(a_bug(), f"tests/{file}::test_x") for file in files] == [0, 1, 2, 3]
+
+
+def with_constants(root):
+    """An app in which one function uses a constant directly and another through a constant made from it. Gives a bug in the first."""
+    files = {
+        "parts.py": "IS_OPEN = 1 < 2\n_OWN = 1 < 3\n\ndef own():\n    return _OWN\n",
+        "lists.py": "from .parts import IS_OPEN\nOVERDUE = (IS_OPEN,\n           2)\n\ndef direct():\n    if True:\n        return IS_OPEN\n",
+        "fees.py": "from . import lists\n\ndef indirect():\n    return lists.OVERDUE\n\ndef other():\n    _OWN = 3\n    return _OWN\n",
+    }
+    (root / "api/app").mkdir(parents=True)
+    for name, source in files.items():
+        (root / "api/app" / name).write_text(source, encoding="utf-8")
+    return plant_bugs.bugs_in("api/app/parts.py", files["parts.py"].encode())
+
+
+def test_a_constant_is_followed_to_the_lines_that_use_it(tmp_path):
+    is_open, own = with_constants(tmp_path)
+    assert plant_bugs.uses_of(is_open, tmp_path) == {"api/app/lists.py": {7}, "api/app/fees.py": {4}}
+    assert plant_bugs.uses_of(own, tmp_path) == {"api/app/parts.py": {5}}  # a private name means something only in its own file
+
+
+def test_a_bug_in_a_constant_is_tried_with_the_tests_that_use_it(tmp_path, monkeypatch):
+    bug, _ = with_constants(tmp_path)
+    uses = plant_bugs.uses_of(bug, tmp_path)
+    monkeypatch.setattr(plant_bugs, "uses_of", lambda _: uses)
+    ran = {"api/app/parts.py": {1: {"", "first_to_import|run"}}, "api/app/lists.py": {7: {"a|run"}}, "api/app/fees.py": {4: {"b|run", "c|setup"}}}
+    tests = plant_bugs.Tests({"first_to_import": 0.1, "a": 1.0, "b": 2.0, "c": 0.5, "unrelated": 0.1}, [], ran)
+    assert tests.for_bug(bug) == ["a", "b", "c"]
+    nobody = plant_bugs.Tests({"unrelated": 0.1}, [], {"api/app/parts.py": {1: {""}}})
+    assert nobody.for_bug(bug) == ["unrelated"]  # no test runs a use: any may notice

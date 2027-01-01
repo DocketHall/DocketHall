@@ -18,19 +18,19 @@ from datetime import date
 import json
 import secrets
 
-from ...stand_ins import SYSTEM
+from ...text.stand_ins import SYSTEM
 from ...audit import record_audit
-from ...field_errors import field_error
-from ...money import format_cents, parse_fee_cents
-from ...offers import FineBilling
+from ...values.field_errors import field_error
+from ...values.money import format_cents, read_cents
+from ...registry.offers import FineBilling
 from ...payments.bill_emails import email_waived, told_when_waived
 from ...payments.bill_queries import change_charge, insert_bill, waive_fine
 from ...payments.bill_status import unpaid_cents
-from ...payment_receipts import bill_name
-from ...told import who_is_told
-from ...rows import Conn
+from ...payments.bill_kinds import bill_name
+from ...messages.told import who_is_told
+from ...db.rows import Conn
 from .queries import locked_citation_of_complaint
-from ...words import in_sentence
+from ...text.words import in_sentence
 
 
 def bill_fine(
@@ -57,11 +57,10 @@ def bill_fine(
     existing = locked_citation_of_complaint(conn, complaint_number)
     if existing:
         items = existing["line_items"] if isinstance(existing["line_items"], list) else []
-        meta = existing["statement_meta"] if isinstance(existing["statement_meta"], dict) else {}
-        billed_fine = meta.get("citation_fine_cents")
+        billed_fine = existing["citation_fine_cents"]
         if billed_fine is None:
-            billed_fine = parse_fee_cents(items[0].get("amount")) if items else existing["amount_due_cents"] or 0
-        billed_fine, status = int(billed_fine), existing["payment_status"]
+            billed_fine = read_cents(items[0].get("amount")) if items else existing["amount_due_cents"]
+        billed_fine, status = int(billed_fine or 0), existing["payment_status"]
         # Nothing is owed on a waived or refunded bill, so the case may drop its fine.
         if billed_fine == fine_cents or (not fine_cents and status in ("waived", "refunded")):
             return []
@@ -93,12 +92,12 @@ def bill_fine(
         change_charge(
             conn,
             existing["id"],
-            amount_cents=sum(parse_fee_cents(it.get("amount")) for it in line_items),
+            amount_cents=sum(read_cents(it.get("amount")) or 0 for it in line_items),
             line_items=line_items,
             description=desc,
             service_address=property_address or "",
             due_date=due_date,
-            details={"citation_fine_cents": fine_cents},
+            fine_cents=fine_cents,
         )
         return []
     if not fine_cents:
@@ -114,7 +113,7 @@ def bill_fine(
         "due_date": due_date,
         "created_by": actor_username,
         "line_items": json.dumps(line_items),
-        "statement_meta": json.dumps({"citation_fine_cents": fine_cents}),
+        "citation_fine_cents": fine_cents,
     })
     return []
 

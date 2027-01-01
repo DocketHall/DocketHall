@@ -15,23 +15,21 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
 import RequiredMark from '../../../core/RequiredMark.jsx';
-import type { ApplicationForm } from './useApplicationFields.js';
+import type { Application, ApplicationForm } from './application.js';
 import type { Labels } from './applicationLabels.js';
 
-export default function OwnerFields({ form, isReq, labels, defaultName }: {
-  form: ApplicationForm; isReq: (field: string) => boolean; labels: Labels; defaultName: string;
+export default function OwnerFields({ form, answers, isReq, labels, defaultName }: {
+  form: ApplicationForm; answers: Application; isReq: (field: string) => boolean; labels: Labels; defaultName: string;
 }) {
-  const { ownerName, applicantName, setOwnerName } = form;
-  const myName = applicantName.trim() || defaultName;
+  const myName = answers.applicant_name.trim() || defaultName;
   return (
     <div className="field">
       <label htmlFor="perm-owner">{labels.owner_name}{isReq('owner_name') && <RequiredMark />}</label>
-      <input id="perm-owner" name="owner_name" maxLength={500} required={isReq('owner_name')} value={ownerName} onChange={(e) => setOwnerName(e.target.value)} />
-      {myName && ownerName.trim() !== myName && (
+      <input id="perm-owner" maxLength={500} required={isReq('owner_name')} {...form.register('owner_name')} />
+      {myName && answers.owner_name.trim() !== myName && (
         <div>
-          <button type="button" className="link-btn" onClick={() => setOwnerName(myName)}>Use my name</button>
+          <button type="button" className="link-btn" onClick={() => form.set('owner_name', myName)}>Use my name</button>
         </div>
       )}
     </div>

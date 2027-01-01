@@ -69,7 +69,7 @@ def test_a_message_sent_while_staff_close_the_complaint_is_refused(applicant_cli
 def test_a_reply_goes_to_the_address_on_the_complaint_or_else_the_accounts(admin_client, applicant_client, monkeypatch, given):
     complaint = file_complaint(applicant_client, complainant_email=given)
     sent = []
-    monkeypatch.setattr("app.mail.send_direct_email", lambda to, *_, **__: sent.append(to))
+    monkeypatch.setattr("app.messages.mail.send_direct_email", lambda to, *_, **__: sent.append(to))
     ok(say(admin_client, complaint, "We will look"), 201)
     assert sent == [[given or ok(applicant_client.get("/api/me"))["email"]]]
 
@@ -79,7 +79,7 @@ def test_a_message_and_its_mail_are_saved_together(admin_client, applicant_clien
     def cannot_save(*_, **__):
         raise RuntimeError("cannot save the message")
 
-    for name in ("app.modules.complaints.messages.send_notification_email", "app.mail.send_direct_email"):
+    for name in ("app.modules.complaints.messages.send_notification_email", "app.messages.mail.send_direct_email"):
         monkeypatch.setattr(name, cannot_save)
     with pytest.raises(RuntimeError):
         say(applicant_client if sender == "resident" else admin_client, complaint)
@@ -93,7 +93,7 @@ def test_an_empty_message_is_refused(applicant_client, complaint):
 
 def test_the_resident_is_not_mailed_an_internal_note(admin_client, complaint, monkeypatch):
     sent = []
-    monkeypatch.setattr("app.mail.send_direct_email", lambda to, *_, **__: sent.append(to))
+    monkeypatch.setattr("app.messages.mail.send_direct_email", lambda to, *_, **__: sent.append(to))
     ok(say(admin_client, complaint, "Between us", is_internal=True), 201)
     assert sent == []
 
@@ -102,7 +102,7 @@ def test_the_resident_is_not_mailed_an_internal_note(admin_client, complaint, mo
     ("pat@example.com", True, True), ("pat@example.com", False, False), ("front desk", True, False),
 ])
 def test_a_receipt_goes_only_to_an_email_address_within_its_limit(monkeypatch, address, allowed, mailed):
-    from app import receipts as module
+    from app.messages import receipts as module
 
     sent = []
     monkeypatch.setattr(module, "check_public_confirm_email_rate_limit", lambda _email, _purpose: allowed)

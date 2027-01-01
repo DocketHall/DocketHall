@@ -19,7 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
-from app import stripe_api
+from app.payments import stripe_api
 from tests.features.licensing.test_renewal_bills import generate, now_costs
 from tests.support.outbox import mail_settings, waiting_mail
 from tests.support.payments import WEBHOOK_SECRET, deliver, event, make_bill, make_permit, ok, sql, upload_confirmed
@@ -32,7 +32,7 @@ from tests.support.waiting import blocked_sessions, wait_until
 def renewal(admin_client, applicant_client):
     """A renewal of a type that is issued on payment, and its unpaid bill of $80."""
     license_id, year = make_expiring_license(admin_client, applicant_client)
-    now_costs(license_id, fee_amount="$80.00")
+    now_costs(license_id, fee_amount_cents=8000)
     sql("UPDATE permit_types SET pricing_mode = 'fixed_instant', base_fee_cents = 8000, auto_issue_on_payment = TRUE, "
         "workflow_template = '[]'::jsonb")
     generate(admin_client)
@@ -150,7 +150,7 @@ def test_what_is_paid_on_the_renewal_itself_does_not_pay_the_bill(admin_client, 
 
 def test_only_the_renewal_of_that_license_goes_on(admin_client, applicant_client, renewal):
     from app.db import pool
-    from app.modules.permits.renewal_bills import renewals_charged_on
+    from app.modules.permits.renewals.bills import renewals_charged_on
 
     pid, reference, _ = renewal
     make_permit(admin_client, applicant_client)

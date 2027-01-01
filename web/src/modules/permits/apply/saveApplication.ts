@@ -18,101 +18,70 @@
 import { api } from '../../../core/api.js';
 import { openedParts } from '../../../core/openedText.js';
 import { changedRecordFields } from '../../../core/recordForm.js';
-import type { PermitDetail } from '../detailTypes.js';
-import type { ApplicationForm } from './useApplicationFields.js';
+import { prerequisiteOf } from './application.js';
+import type { Application, Draft, QueuedDoc } from './application.js';
+import type { CustomData, PermitDetail } from '../detailTypes.js';
+import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
-export function buildPayload(form: ApplicationForm) {
-  const {
-    typeId, useId, applicantName, applicantEmail, applicantPhone, propertyAddress, buildingName, suiteName,
-    parcelId, ownerName, performedBy, contractorId, contractorName, contractorLicense, projectDesc, estValue,
-    projectName, customData, acceptedTerms,
-  } = form;
+function buildPayload(answers: Application) {
+  const byContractor = answers.performed_by === 'contractor';
   return {
-    permit_type_id: Number(typeId),
-    permit_use_id: Number(useId),
-    applicant_name: applicantName.trim(),
-    applicant_email: applicantEmail.trim(),
-    applicant_phone: applicantPhone.trim(),
-    property_address: propertyAddress.trim(),
-    building_name: buildingName.trim(),
-    suite_name: suiteName.trim(),
-    parcel_id: parcelId.trim(),
-    owner_name: ownerName.trim(),
-    contractor_id: performedBy === 'contractor' && contractorId ? Number(contractorId) : null,
-    contractor_name: performedBy === 'contractor' ? contractorName.trim() : '',
-    contractor_license: performedBy === 'contractor' ? contractorLicense.trim() : '',
-    project_description: projectDesc.trim(),
-    estimated_value: estValue.trim(),
-    project_name: projectName.trim(),
-    custom_data: customData,
-    accepted_terms: acceptedTerms,
+    permit_type_id: Number(answers.permit_type_id),
+    permit_use_id: Number(answers.permit_use_id),
+    applicant_name: answers.applicant_name.trim(),
+    applicant_email: answers.applicant_email.trim(),
+    applicant_phone: answers.applicant_phone.trim(),
+    property_address: answers.property_address.trim(),
+    building_name: answers.building_name.trim(),
+    suite_name: answers.suite_name.trim(),
+    parcel_id: answers.parcel_id.trim(),
+    owner_name: answers.owner_name.trim(),
+    contractor_id: byContractor && answers.contractor_id ? Number(answers.contractor_id) : null,
+    contractor_name: byContractor ? answers.contractor_name.trim() : '',
+    contractor_license: byContractor ? answers.contractor_license.trim() : '',
+    project_description: answers.project_description.trim(),
+    estimated_value: answers.estimated_value.trim(),
+    project_name: answers.project_name.trim(),
+    custom_data: answers.custom_data,
+    accepted_terms: answers.accepted_terms,
   };
 }
 
-type Payload = ReturnType<typeof buildPayload>;
-
-const prerequisiteOf = (permit: PermitDetail) => (permit.linked_permits || []).find((l) => l.direction === 'prerequisite') || null;
-
-async function updateDraft(form: ApplicationForm, payload: Payload) {
-  const { draftId, prerequisitePermitId, savedPrerequisite, setSavedPrerequisite, openedPermit, setOpenedPermit, setCustomData } = form;
-  const { custom_data: answers, ...details } = payload;
-  const custom_data = changedRecordFields(answers, openedPermit?.custom_data);
+async function updateDraft(answers: Application, { permit }: Draft) {
+  const { custom_data: typed, ...details } = buildPayload(answers);
+  const custom_data = changedRecordFields(typed, permit.custom_data);
   const body = { ...details, custom_data };
-  const saved = await api<PermitDetail>(`/api/permits/${draftId}/draft`, {
+  const chosen = answers.prerequisite_permit_id;
+  return api<PermitDetailOut>(`/api/permits/${permit.id}/draft`, {
     method: 'PATCH',
-    body: JSON.stringify(prerequisitePermitId === String(savedPrerequisite?.permit_id ?? '')
+    body: JSON.stringify(chosen === String(prerequisiteOf(permit)?.permit_id ?? '')
       ? body
-      : { ...body, prerequisite_permit_id: prerequisitePermitId ? Number(prerequisitePermitId) : null }),
-    opened: openedPermit && {
-      ...Object.fromEntries(Object.keys(details).map((name) => [name, openedPermit[name as keyof typeof details]])),
-      ...openedParts('custom_data', custom_data, openedPermit.custom_data),
+      : { ...body, prerequisite_permit_id: chosen ? Number(chosen) : null }),
+    opened: {
+      ...Object.fromEntries(Object.keys(details).map((name) => [name, permit[name as keyof typeof details]])),
+      ...openedParts('custom_data', custom_data, permit.custom_data),
     },
   });
-  // The answers of somebody else come into the form, and what was typed while this ran stays.
-  setCustomData((now) => ({ ...saved.custom_data, ...changedRecordFields(now, answers) }));
-  setOpenedPermit(saved);
-  setSavedPrerequisite(prerequisiteOf(saved));
-  return saved;
 }
 
-async function createPermit(form: ApplicationForm, payload: Payload, asDraft: boolean) {
-  const { queuedDocs, prerequisitePermitId, setDraftId, setDraftNumber, setSavedPrerequisite, setSubmittedPermit, setOpenedPermit } = form;
-  // With documents to attach, start as a draft: if an upload fails the application
-  // is not submitted without it, and trying again continues the same record.
-  const startAsDraft = asDraft || queuedDocs.length > 0;
-  const saved = await api<PermitDetail>('/api/permits', {
-    method: 'POST',
-    body: JSON.stringify({
-      ...payload,
-      prerequisite_permit_id: prerequisitePermitId ? Number(prerequisitePermitId) : null,
-      save_as_draft: startAsDraft,
-    }),
-  });
-  if (startAsDraft) {
-    setDraftId(saved.id);
-    setOpenedPermit(saved);
-    setDraftNumber(saved.permit_number || '');
-    setSavedPrerequisite(prerequisiteOf(saved));
-  } else {
-    setSubmittedPermit(saved);
-  }
-  return saved;
-}
+const createPermit = (answers: Application, asDraft: boolean) => api<PermitDetailOut>('/api/permits', {
+  method: 'POST',
+  body: JSON.stringify({
+    ...buildPayload(answers),
+    prerequisite_permit_id: answers.prerequisite_permit_id ? Number(answers.prerequisite_permit_id) : null,
+    save_as_draft: asDraft,
+  }),
+});
 
-async function uploadDocuments(form: ApplicationForm, saved: PermitDetail) {
-  const { queuedDocs, correcting, setQueuedDocs, setDraftDocs } = form;
-  for (const item of queuedDocs) {
-    const fd = new FormData();
-    fd.append('file', item.file);
-    fd.append('doc_category', item.category);
-    if (item.item) fd.append('checklist_item', item.item);
-    try {
-      await api(`/api/permits/${saved.id}/documents`, { method: 'POST', body: fd });
-    } catch (error) {
-      throw new Error(`"${item.file.name}" could not be uploaded: ${(error as Error).message} Your ${correcting ? 'changes to' : 'application is saved as draft'} ${saved.permit_number}${correcting ? ' are saved' : ''}. Remove the file or try again.`, { cause: error });
-    }
-    setQueuedDocs((prev) => prev.filter((q) => q !== item));
-    setDraftDocs((prev) => [...prev, { category: item.category, name: item.file.name, ...(item.item ? { item: item.item } : {}) }]);
+async function uploadDocument({ file, category, item }: QueuedDoc, saved: PermitDetail, correcting: boolean) {
+  const fd = new FormData();
+  fd.append('file', file);
+  fd.append('doc_category', category);
+  if (item) fd.append('checklist_item', item);
+  try {
+    await api(`/api/permits/${saved.id}/documents`, { method: 'POST', body: fd });
+  } catch (error) {
+    throw new Error(`"${file.name}" could not be uploaded: ${(error as Error).message} Your ${correcting ? 'changes to' : 'application is saved as draft'} ${saved.permit_number}${correcting ? ' are saved' : ''}. Remove the file or try again.`, { cause: error });
   }
 }
 
@@ -121,22 +90,40 @@ function savedMessage(permit: PermitDetail, asDraft: boolean, correcting: boolea
   return correcting ? `Changes to ${permit.permit_number} saved; send it back when you are done` : `Draft ${permit.permit_number} saved`;
 }
 
-/** Saves the record, uploads what is queued, then submits unless it is only being saved. */
-export async function saveApplication(form: ApplicationForm, asDraft: boolean) {
-  const { submittedPermit, draftId, queuedDocs, correcting, setSubmittedPermit } = form;
-  const payload = buildPayload(form);
-  let saved;
-  if (submittedPermit) {
-    saved = submittedPermit;
-  } else if (draftId) {
-    saved = await updateDraft(form, payload);
-  } else {
-    saved = await createPermit(form, payload, asDraft);
+/** How far a save came. When a later step fails, the next try goes on from here. */
+export interface Progress {
+  draft: Draft | null;
+  submitted: PermitDetail | null;
+  uploaded: File[];
+  /** The answers as saved, those of somebody else included. */
+  answers: CustomData | null;
+}
+
+/** Saves the record, uploads what was chosen, then submits unless it is only being saved. Notes each step in `progress`. */
+export async function saveApplication(answers: Application, asDraft: boolean, progress: Progress) {
+  const correcting = Boolean(progress.draft?.correcting);
+  let saved = progress.submitted;
+  if (!saved && progress.draft) {
+    saved = await updateDraft(answers, progress.draft);
+    progress.answers = saved.custom_data || {};
+    progress.draft = { ...progress.draft, permit: saved };
+  } else if (!saved) {
+    // With documents to attach, start as a draft: if an upload fails the application
+    // is not submitted without it, and trying again continues the same record.
+    const startAsDraft = asDraft || answers.files.length > 0;
+    saved = await createPermit(answers, startAsDraft);
+    if (startAsDraft) progress.draft = { permit: saved, correcting: false, documents: [] };
+    else progress.submitted = saved;
   }
-  await uploadDocuments(form, saved);
-  if (!asDraft && (draftId || queuedDocs.length > 0)) {
-    saved = await api<PermitDetail>(`/api/permits/${saved.id}/${correcting ? 'resubmit' : 'submit'}`, { method: 'POST' });
-    setSubmittedPermit(saved);
+  for (const doc of answers.files) {
+    await uploadDocument(doc, saved, correcting);
+    progress.uploaded.push(doc.file);
+    const { file, ...kind } = doc;
+    if (progress.draft) progress.draft = { ...progress.draft, documents: [...progress.draft.documents, { ...kind, name: file.name }] };
+  }
+  if (!asDraft && !progress.submitted) {
+    saved = await api<PermitDetailOut>(`/api/permits/${saved.id}/${correcting ? 'resubmit' : 'submit'}`, { method: 'POST' });
+    progress.submitted = saved;
   }
   return { saved, message: savedMessage(saved, asDraft, correcting) };
 }

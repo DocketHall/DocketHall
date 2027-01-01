@@ -20,19 +20,21 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, UTC
 import urllib.parse
 
-from fastapi import HTTPException
 
-from ...money import format_cents
-from ... import registry, stripe_api, tenancy
-from ...ask_first import ask_first
-from ...file_use import remove_unused_files
-from ...civic_time import city_timezone
+from ...refusals import Conflict, NotFound, Refusal
+from ...values.money import format_cents
+from ... import registry, tenancy
+from ...payments import stripe_api
+from ...saving.ask_first import ask_first
+from ...audit import record_audit
+from ...registry.file_use import remove_unused_files
+from ...values.civic_time import city_timezone
 from ...db import pool
-from ...field_errors import field_error
-from ...mail import send_direct_email
-from ...offers import PermitSales
-from ...rows import Conn, Row, require_row
-from ...told import who_is_told
+from ...values.field_errors import field_error
+from ...messages.mail import send_direct_email
+from ...registry.offers import PermitSales
+from ...db.rows import Conn, Row, require_row
+from ...messages.told import who_is_told
 from ...storage import SPOT_APPLICATION, get_object_or_404, read_object_limited
 from . import queries
 from .buying import attachment_bucket, bookings_for_order, clean_answers, create_held_order
@@ -40,7 +42,7 @@ from .links import spot_order_page
 from .models import CancelIn, PaymentIn, StaffOrderIn
 from .orders import KEEP_CONFIRMATION, PERMIT_SOURCE, confirm_order, expire_holds, paid_text
 from .periods import get_period
-from ...words import counted
+from ...text.words import counted
 
 
 
@@ -104,8 +106,10 @@ def create_order(body: StaffOrderIn, username: str) -> dict:
             queries.save_answers(conn, booking["id"], clean_answers(period["fields"] or [], given, asked_for=booking["spot_id"], spot_label=booking["spot_label"]))
         queries.save_details(conn, order_id, address=body.address.strip(), waiver_text=period["waiver_text"], accepted=True)
         if not confirm_order(conn, order_id, method=body.payment_method, reference=reference, actor=username):
-            raise HTTPException(status_code=409, detail="Those spots are no longer available")
-        return _load_and_confirm(conn, order_id)
+            raise Conflict("Those spots are no longer available")
+        order = _load_and_confirm(conn, order_id)
+        record_audit(username, "spot_order.counter_sale", "spot_orders", order_id, order["order_number"], conn=conn)
+        return order
 
 
 def record_payment(order_id: int, body: PaymentIn, username: str) -> dict:
@@ -114,13 +118,15 @@ def record_payment(order_id: int, body: PaymentIn, username: str) -> dict:
     with pool.connection() as conn, conn.transaction():
         row = queries.order_row(conn, order_id, lock=True)
         if not row:
-            raise HTTPException(status_code=404, detail="Order not found")
+            raise NotFound("Order not found")
         # A late payment is accepted while nobody else has taken the spot.
         if row["status"] not in ("awaiting_payment", "expired") or not confirm_order(
             conn, order_id, method=body.payment_method, reference=reference, actor=username
         ):
-            raise HTTPException(status_code=409, detail="This reservation can no longer be paid")
-        return _load_and_confirm(conn, order_id)
+            raise Conflict("This reservation can no longer be paid")
+        order = _load_and_confirm(conn, order_id)
+        record_audit(username, "spot_order.payment_recorded", "spot_orders", order_id, order["order_number"], conn=conn)
+        return order
 
 
 def _ask_before_release(title: str, told: str) -> None:
@@ -142,22 +148,22 @@ def _tell_released(conn: Conn, order: Row) -> None:
         )
 
 
-def release(order_id: int) -> str:
-    """Put the spots of an unpaid reservation back on sale. Returns the order number."""
+def release(order_id: int, username: str) -> None:
+    """Put the spots of an unpaid reservation back on sale."""
     with pool.connection() as conn, conn.transaction():
         row = queries.order_row(conn, order_id, lock=True)
         if not row or row["status"] != "awaiting_payment":
-            raise HTTPException(status_code=409, detail="Only a reservation awaiting payment can be released")
+            raise Conflict("Only a reservation awaiting payment can be released")
         _ask_before_release(f"Put the spots of {row['buyer_name']} back on sale?", who_is_told(conn, [row["buyer_email"]]))
         _tell_released(conn, row)
         queries.cancel_orders(conn, [order_id])
         files = queries.forget_attachments(conn, order_ids=[order_id])
+        record_audit(username, "spot_order.released", "spot_orders", order_id, row["order_number"], conn=conn)
     remove_unused_files(files)
-    return row["order_number"]
 
 
-def release_all_unpaid(period_id: int) -> list[tuple[int, str]]:
-    """Put every spot of a period that awaits payment back on sale. Returns the id and number of each order.
+def release_all_unpaid(period_id: int, username: str) -> int:
+    """Put every spot of a period that awaits payment back on sale. Returns how many orders those were.
 
     Checkouts still in progress are left alone: they end by themselves within minutes, and one may be paying by card.
     """
@@ -171,11 +177,12 @@ def release_all_unpaid(period_id: int) -> list[tuple[int, str]]:
             )
         for order in orders:
             _tell_released(conn, order)
+            record_audit(username, "spot_order.released", "spot_orders", order["id"], order["order_number"], conn=conn)
         order_ids = [r["id"] for r in orders]
         queries.cancel_orders(conn, order_ids)
         files = queries.forget_attachments(conn, order_ids=order_ids)
     remove_unused_files(files)
-    return [(r["id"], r["order_number"]) for r in orders]
+    return len(orders)
 
 
 def read_attachment(order_id: int) -> tuple[str, bytes]:
@@ -183,7 +190,7 @@ def read_attachment(order_id: int) -> tuple[str, bytes]:
     with pool.connection() as conn:
         row = queries.order_row(conn, order_id)
     if not row or not row["attachment_key"]:
-        raise HTTPException(status_code=404, detail="No attachment")
+        raise NotFound("No attachment")
     obj = get_object_or_404(attachment_bucket(), row["attachment_key"])
     try:
         return row["attachment_name"] or "attachment", read_object_limited(obj, SPOT_APPLICATION.max_bytes)
@@ -191,10 +198,11 @@ def read_attachment(order_id: int) -> tuple[str, bytes]:
         obj.close()
 
 
-def tag_booking(booking_id: int, tag_number: str) -> None:
+def tag_booking(booking_id: int, tag_number: str, username: str) -> None:
     with pool.connection() as conn:
         if not queries.tag_booking(conn, booking_id, tag_number):
-            raise HTTPException(status_code=404, detail="Booking not found")
+            raise NotFound("Booking not found")
+        record_audit(username, "spot_booking.tagged", "spot_bookings", booking_id, tag_number, conn=conn)
 
 
 # ------------------------------------------------------------------ cancelling
@@ -209,11 +217,11 @@ class Refund:
 def _stripe_refund(session_id: str, booking_id: int, amount_cents: int) -> str:
     stripe = stripe_api.get_active_stripe_secrets()
     if not stripe:
-        raise HTTPException(status_code=400, detail="Stripe is not enabled, so the card cannot be refunded")
+        raise Refusal("Stripe is not enabled, so the card cannot be refunded")
     session = stripe_api.stripe_request("GET", f"/v1/checkout/sessions/{urllib.parse.quote(session_id, safe='')}", stripe[0])
     intent = session.get("payment_intent")
     if not intent:
-        raise HTTPException(status_code=409, detail="No card payment was found to refund")
+        raise Conflict("No card payment was found to refund")
     refund = stripe_api.stripe_request(
         "POST", "/v1/refunds", stripe[0],
         form_data={
@@ -221,16 +229,13 @@ def _stripe_refund(session_id: str, booking_id: int, amount_cents: int) -> str:
             f"metadata[{stripe_api.APP_REFUND_METADATA[0]}]": stripe_api.APP_REFUND_METADATA[1],
         },
         # A retry after a lost response must not refund twice.
-        idempotency_key=f"spot-refund-{tenancy.get_current_tenant_slug() or 'default'}-{booking_id}",
+        idempotency_key=f"spot-refund-{tenancy.get_current_tenant_slug()}-{booking_id}",
     )
     # Stripe can accept the request and still not send the money. A later failure arrives by webhook (payments/reversals.py).
     if refund.get("status") in ("failed", "canceled"):
-        raise HTTPException(
-            status_code=409,
-            detail=(
-                "Stripe could not refund the card, so nothing was changed. "
-                "To free the spot, choose Cancel only, and repay the buyer another way."
-            ),
+        raise Conflict(
+            "Stripe could not refund the card, so nothing was changed. "
+                "To free the spot, choose Cancel only, and repay the buyer another way.",
         )
     return str(refund.get("id") or "")
 
@@ -239,7 +244,7 @@ def _require_refundable(booking: Row, body: CancelIn) -> None:
     if not body.refund:
         return
     if booking["payment_status"] not in ("paid", "partial_refund"):
-        raise HTTPException(status_code=409, detail="There is no payment to refund")
+        raise Conflict("There is no payment to refund")
     if booking["payment_method"] != "stripe" and not body.refund_ref.strip():
         raise field_error("Enter the refund check number or receipt", "refund_ref")
 
@@ -272,14 +277,14 @@ def _refund(booking: Row, booking_id: int, body: CancelIn) -> Refund:
     return Refund(booking["price_cents"], body.refund_ref.strip())
 
 
-def cancel_booking(booking_id: int, body: CancelIn, username: str) -> tuple[dict, int]:
-    """Free the spot, revoke its permit and, if asked, refund that spot's price. Returns the order and the cents refunded."""
+def cancel_booking(booking_id: int, body: CancelIn, username: str) -> dict:
+    """Free the spot, revoke its permit and, if asked, refund that spot's price. Returns the order."""
     with pool.connection() as conn, conn.transaction():
         booking = queries.booking_with_payment(conn, booking_id)
         if not booking:
-            raise HTTPException(status_code=404, detail="Booking not found")
+            raise NotFound("Booking not found")
         if booking["status"] != "confirmed":
-            raise HTTPException(status_code=409, detail="Only a confirmed reservation can be cancelled")
+            raise Conflict("Only a confirmed reservation can be cancelled")
         _require_refundable(booking, body)
         _ask_before_cancelling(conn, booking, booking_id, body)
         refund = _refund(booking, booking_id, body)
@@ -300,7 +305,9 @@ def cancel_booking(booking_id: int, body: CancelIn, username: str) -> tuple[dict
         )
         order = _load(conn, order_id)
         _tell_cancelled(conn, order, booking_id, refund, booking["payment_method"])
-        return order, refund.cents
+        refunded = f": refunded {format_cents(refund.cents)}" if refund.cents else ""
+        record_audit(username, "spot_booking.cancelled", "spot_bookings", booking_id, f"{order['order_number']}{refunded}", conn=conn)
+        return order
 
 
 def _tell_cancelled(conn: Conn, order: dict, booking_id: int, refund: Refund, method: str) -> None:

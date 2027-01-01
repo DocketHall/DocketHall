@@ -16,12 +16,10 @@
 """Endpoints for importing bills from CSV. The rules are in ``bill_imports``."""
 
 
-from fastapi import APIRouter, Depends, File, Form, UploadFile
-from fastapi.concurrency import run_in_threadpool
+from fastapi import APIRouter, Depends, File, Form, Response, UploadFile
 
-from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
-from ..csv_utils import csv_download
+from ..answers.csv_utils import csv_download
 from ..storage import SPREADSHEET, read_upload
 from . import bill_imports
 from .bill_access import bill_types_allowed_for
@@ -32,7 +30,7 @@ from .models import BillImportOut
 router = APIRouter()
 
 
-@router.get("/bills/import-template.csv")
+@router.get("/bills/import-template.csv", response_class=Response)
 def download_bills_csv_template(user: dict = Depends(require_billing_staff)):
     """The headings, with an example of each kind of bill this person may import: a file with another kind is refused."""
     allowed = bill_types_allowed_for(user)
@@ -47,7 +45,7 @@ def download_bills_csv_template(user: dict = Depends(require_billing_staff)):
 
 
 @router.post("/bills/import-csv", response_model=BillImportOut, response_model_exclude_unset=True)
-async def import_bills_csv(
+def import_bills_csv(
     file: UploadFile = File(...),
     send_emails: bool = Form(False),
     user: dict = Depends(require_billing_staff),
@@ -55,12 +53,7 @@ async def import_bills_csv(
     """Import a file. One that changes existing bills asks first, and nothing is saved until staff agree."""
     require_not_demo_mode("Importing bills CSV")
 
-    raw = await read_upload(file, SPREADSHEET)
+    raw = read_upload(file, SPREADSHEET)
 
-    def _import_and_audit() -> dict:
-        done = bill_imports.import_bills(raw, user, send_emails=send_emails)
-        counts = ", ".join(f"{key}={done[key]}" for key in ("created", "updated", "skipped", "emailed"))
-        record_audit(user["username"], "bill.import_csv", "municipal_bills", "csv_import", counts)
-        return done
-
-    return await run_in_threadpool(_import_and_audit)
+    # audit-exempt: import_bills calls record_audit()
+    return bill_imports.import_bills(raw, user, send_emails=send_emails)

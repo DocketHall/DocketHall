@@ -15,37 +15,47 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
-import type { FieldValues } from '../../../core/formFields.js';
+import { useWatch } from 'react-hook-form';
+import type { FieldValues } from 'react-hook-form';
+import type { AppForm } from '../../../core/form.js';
 
 const PAUSE = 1500;
-const midWord = (fields: FieldValues) => Object.values(fields).some((v) => typeof v === 'string' && v !== v.trim());
+const midWord = (fields: object) => Object.values(fields).some((v) => typeof v === 'string' && v !== v.trim());
 
 /**
  * Saves what was changed after a pause, or when the person leaves the form. Text that ends in a space waits until they
  * leave: the server trims it, and the next word would run into the last one. What was refused is not sent again unchanged.
  */
-export default function useAutosave(changed: FieldValues, enabled: boolean, save: () => Promise<boolean>) {
-  const key = Object.keys(changed).length ? JSON.stringify(changed) : '';
+export default function useAutosave<T extends FieldValues>(form: AppForm<T>, enabled: boolean) {
+  const typed = JSON.stringify(useWatch({ control: form.control }));
   const refused = useRef('');
-  const running = useRef(false);
+  /** The last error came without a press, so it leaves the focus alone. */
+  const [byItself, setByItself] = useState(false);
+
+  /** Whether what was changed is saved now. */
+  const save = async (alone = false) => {
+    const sent = JSON.stringify(form.changes());
+    setByItself(alone);
+    await form.submit();
+    return JSON.stringify(form.changes()) !== sent;
+  };
 
   const run = useEffectEvent(async () => {
-    if (!enabled || !key || running.current || refused.current === key) return;
-    running.current = true;
-    const sent = key;
-    const saved = await save();
-    refused.current = saved ? '' : sent;
-    running.current = false;
+    const changed = form.changes();
+    const key = JSON.stringify(changed);
+    if (!enabled || form.busy || !Object.keys(changed).length || refused.current === key) return;
+    refused.current = await save(true) ? '' : key;
   });
 
-  const runAfterPause = useEffectEvent(() => { if (!midWord(changed)) run(); });
+  const runAfterPause = useEffectEvent(() => { if (!midWord(form.changes())) void run(); });
 
   useEffect(() => {
-    if (!enabled || !key) return undefined;
+    if (!enabled) return undefined;
     const timer = setTimeout(() => runAfterPause(), PAUSE);
     return () => clearTimeout(timer);
-  }, [key, enabled]);
+  }, [typed, enabled, form.busy]);
 
   const [left, setLeft] = useState(0);
   useEffect(() => {
@@ -56,10 +66,19 @@ export default function useAutosave(changed: FieldValues, enabled: boolean, save
   }, [left]);
 
   return {
+    byItself,
+    save,
     /** For the form: moving between its own fields is not leaving it. */
     onBlur: (e: { currentTarget: Element; relatedTarget: EventTarget | null }) => {
       // A focus event's target is a node.
       if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setLeft((n) => n + 1);
+    },
+    /** For the form: a press on Save. */
+    onSubmitCapture: () => setByItself(false),
+    /** Say what went wrong with something else that a button of the form does. */
+    fail: (error: unknown) => {
+      setByItself(false);
+      form.setError(error);
     },
   };
 }

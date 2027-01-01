@@ -16,8 +16,7 @@
 """Who is told about what, by email and under the staff bell."""
 import re
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request
-from psycopg.types.json import Jsonb
+from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field
 
 from ..audit import record_audit
@@ -26,9 +25,12 @@ from ..auth.roles import has_permission
 from ..auth.sessions import require_permission
 from ..auth.staff import staff_who_may
 from ..db import pool
-from ..mail import load_notification_routing
+from ..messages.mail import load_notification_routing
+from ..refusals import NotAllowed, NotFound, Refusal
 from ..registry import SHARED_ALERT_GROUPS, modules_shown, permissions_for_alerts
+from . import settings_queries
 from .email_lists import parse_and_validate_email_list
+from .answers import ModuleNotificationOut, NotificationUserOut
 
 
 router = APIRouter()
@@ -61,7 +63,7 @@ class ModuleNotificationsIn(BaseModel):
     rules: dict[str, NotificationRuleIn] = Field(default_factory=dict, max_length=100)
 
 
-@router.get("/notification-users")
+@router.get("/notification-users", response_model=list[NotificationUserOut], response_model_exclude_unset=True)
 def list_notification_users(module_id: str = Query(max_length=64), user: dict = Depends(_require_alert_manager)):
     """The active staff who can be chosen for a group of events, without their addresses."""
     _require_module_pref_access(module_id, user)
@@ -73,12 +75,12 @@ def list_notification_users(module_id: str = Query(max_length=64), user: dict = 
 def _require_module_pref_access(module_id: str, user: dict) -> None:
     needed = _alert_groups().get(module_id)
     if needed is None:
-        raise HTTPException(status_code=404, detail="Unknown notification module")
+        raise NotFound("Unknown notification module")
     if not (has_permission(user, "settings.manage") or has_permission(user, needed)):
-        raise HTTPException(status_code=403, detail="Insufficient permissions")
+        raise NotAllowed("Insufficient permissions")
 
 
-@router.get("/notifications/{module_id}")
+@router.get("/notifications/{module_id}", response_model=ModuleNotificationOut, response_model_exclude_unset=True)
 def get_module_notifications(
     module_id: str,
     user: dict = Depends(_require_alert_manager),
@@ -86,10 +88,7 @@ def get_module_notifications(
     _require_module_pref_access(module_id, user)
     prefix = f"{module_id}_"
     with pool.connection() as conn:
-        row = conn.execute(
-            "SELECT config FROM core_integrations WHERE provider = 'email_routing'"
-        ).fetchone()
-    all_rules = row[0] if (row and isinstance(row[0], dict)) else {}
+        all_rules = load_notification_routing(conn)
     mod_rules = {
         k: {
             "user_ids": list(v.get("user_ids") or []),
@@ -103,7 +102,7 @@ def get_module_notifications(
     return {"module_id": module_id, "rules": mod_rules}
 
 
-@router.put("/notifications/{module_id}")
+@router.put("/notifications/{module_id}", response_model=ModuleNotificationOut, response_model_exclude_unset=True)
 def update_module_notifications(
     module_id: str,
     body: ModuleNotificationsIn,
@@ -118,7 +117,7 @@ def update_module_notifications(
         if not ev_key.startswith(prefix):
             continue
         if not _EV_KEY_RE.match(ev_key):
-            raise HTTPException(status_code=400, detail="Invalid notification event key")
+            raise Refusal("Invalid notification event key")
         clean_extra = parse_and_validate_email_list(rule.extra_emails, field_label="Additional Email Addresses")
         validated_rules[ev_key] = {
             "user_ids": sorted({int(uid) for uid in rule.user_ids})[:_MAX_NOTIFICATION_USER_IDS],
@@ -137,39 +136,23 @@ def update_module_notifications(
             valid_uids = {r["id"] for r in staff_who_may(conn, *permissions_for_alerts(module_id))}
             # Someone selected earlier may since have been disabled or lost their access: drop them quietly.
             if set(all_uids) - valid_uids - already_saved:
-                raise HTTPException(
-                    status_code=400,
-                    detail="Notification recipients must be active staff with access to this part of the site",
-                )
+                raise Refusal("Notification recipients must be active staff with access to this part of the site")
             for r in validated_rules.values():
                 r["user_ids"] = [uid for uid in r["user_ids"] if uid in valid_uids]
-        conn.execute(
-            "INSERT INTO core_integrations (provider, enabled, config, updated_by, updated_at) "
-            "VALUES ('email_routing', TRUE, '{}'::jsonb, %s, now()) "
-            "ON CONFLICT (provider) DO NOTHING",
-            (user["username"],),
-        )
-        row = conn.execute(
-            "SELECT config FROM core_integrations WHERE provider = 'email_routing' FOR UPDATE"
-        ).fetchone()
+        settings_queries.add_alert_choices(conn, user["username"])
+        row = settings_queries.lock_alert_choices(conn)
         all_rules = dict(row[0]) if (row and isinstance(row[0], dict)) else {}
         for k in list(all_rules.keys()):
             if k.startswith(prefix):
                 del all_rules[k]
         all_rules.update(validated_rules)
-        conn.execute(
-            """
-            UPDATE core_integrations
-            SET config = %s, updated_by = %s, updated_at = now()
-            WHERE provider = 'email_routing'
-            """,
-            (Jsonb(all_rules), user["username"]),
+        settings_queries.save_alert_choices(conn, all_rules, user["username"])
+        record_audit(
+            user["username"],
+            "integrations.notifications_updated",
+            "core_integrations",
+            module_id,
+            f"Updated notification routing for {module_id}",
+            conn=conn,
         )
-    record_audit(
-        user["username"],
-        "integrations.notifications_updated",
-        "core_integrations",
-        module_id,
-        f"Updated notification routing for {module_id}",
-    )
     return get_module_notifications(module_id, user)

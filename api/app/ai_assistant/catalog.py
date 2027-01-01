@@ -16,11 +16,11 @@
 
 """Every tool the assistant has: the modules' own (``CivicModule.assistant_tools``) and the shared ones."""
 
-from ..stand_ins import PUBLIC
+from ..text.stand_ins import PUBLIC
 from ..auth.config import is_demo_mode
 from ..auth.roles import has_permission
 from ..auth.sessions import is_full_admin
-from ..module_parts import AssistantTool
+from ..registry.module_parts import AssistantTool
 from ..registry import (
     find_assistant_tool,
     get_all_registered_modules,
@@ -28,7 +28,7 @@ from ..registry import (
     is_module_enabled,
     permission_label,
 )
-from ..tool_helpers import section_is_open
+from ..registry.tool_helpers import section_is_open
 from .providers import load_external_search_urls
 from .shared_tools import SHARED_TOOLS
 

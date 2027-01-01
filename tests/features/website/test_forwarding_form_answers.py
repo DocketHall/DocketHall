@@ -34,7 +34,7 @@ def mail(monkeypatch):
         sent.append((to, subject, body))
         return len(to)
 
-    monkeypatch.setattr("app.mail.send_direct_email", send)
+    monkeypatch.setattr("app.messages.mail.send_direct_email", send)
     limit_visitors(monkeypatch)
     return sent
 

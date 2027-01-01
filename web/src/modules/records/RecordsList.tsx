@@ -31,11 +31,10 @@ export default function RecordsList({ list, pg, selected, openDetail }: {
   selected: RepositoryRecord | null;
   openDetail: (rec: RepositoryRecord) => void;
 }) {
-  const loadRecords = list.reload;
   const items: RepositoryRecord[] = list.items;
   return (
     <div className="card scroll-x" role="region" aria-label="Public records repository" tabIndex={0}>
-      {list.error && <LoadError message={list.error} onRetry={loadRecords} />}
+      {list.error && <LoadError message={list.error} onRetry={list.reload} />}
       {list.loading && !items.length ? (
         <LoadingSkeleton variant="table" label="Loading repository records…" />
       ) : items.length === 0 ? !list.error && (

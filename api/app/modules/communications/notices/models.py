@@ -14,16 +14,16 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """What the notice endpoints accept."""
-from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from ....bounded_types import Email, Phone, RequiredText
+from ....values.bounded_types import Email, Phone, RequiredText
+from .values import NoticeCategory
 
 
 class NoticeIn(BaseModel):
     title: RequiredText = Field(..., max_length=300)
-    category: Literal["news", "public_notice", "bid", "job"] = "news"
+    category: NoticeCategory = "news"
     summary: str = Field(default="", max_length=2000)
     body: str = Field(default="", max_length=50000)
     department: str = Field(default="", max_length=120)
@@ -40,7 +40,7 @@ class NoticeIn(BaseModel):
 
 class NoticePatch(BaseModel):
     title: RequiredText | None = Field(default=None, max_length=300)
-    category: Literal["news", "public_notice", "bid", "job"] | None = None
+    category: NoticeCategory | None = None
     summary: str | None = Field(default=None, max_length=2000)
     body: str | None = Field(default=None, max_length=50000)
     department: str | None = Field(default=None, max_length=120)

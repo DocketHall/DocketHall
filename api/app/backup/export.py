@@ -27,10 +27,10 @@ from decimal import Decimal
 from psycopg import sql
 
 from ..db import pool
-from ..integration_queries import merge_provider_config
-from ..module_parts import ReadableCopy
+from ..integrations.queries import merge_provider_config
+from ..registry.module_parts import ReadableCopy
 from ..registry import get_all_registered_modules
-from ..rows import Conn
+from ..db.rows import Conn
 from ..storage import BACKUP_ARCHIVE, document_bucket, document_storage
 from ..tenancy import get_current_tenant_slug, tenant_object_key
 from .. import storage
@@ -38,7 +38,7 @@ from . import zip_reading
 from .kept_secrets import SECRET_KEY_RE, note_left_out
 from .spool import SPOOL_PREFIX, spool_dir
 from .tables import _ACCOUNT_TABLES, BACKUP_FORMAT, get_export_tables
-from ..words import counted
+from ..text.words import counted
 
 
 logger = logging.getLogger(__name__)

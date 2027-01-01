@@ -82,7 +82,7 @@ def test_tables_past_the_room_in_one_pdf_are_left_out(monkeypatch):
 
 def test_one_document_may_hold_only_so_much_text(monkeypatch):
     from app.modules.codification import body_html
-    from app.render_limits import RenderFailed
+    from app.processes.render_limits import RenderFailed
 
     monkeypatch.setattr(body_html, "MAX_DOCUMENT_CHARS", 1000)
     size = body_html.PrintedSize()
@@ -93,7 +93,7 @@ def test_one_document_may_hold_only_so_much_text(monkeypatch):
 
 def test_one_document_may_hold_only_so_many_pictures(monkeypatch):
     from app.modules.codification import body_html
-    from app.render_limits import RenderFailed
+    from app.processes.render_limits import RenderFailed
 
     read = []
     monkeypatch.setattr(body_html, "picture_html", lambda url, alt: read.append(url) or "<figure></figure>")

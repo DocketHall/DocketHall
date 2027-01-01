@@ -16,9 +16,9 @@
 
 """A resident's own bills, for their My Account page."""
 
-from ..dates import day_text
-from ..module_parts import AccountPage
-from ..money import format_cents
+from ..values.dates import day_text
+from ..registry.module_parts import AccountPage
+from ..values.money import format_cents
 from .bill_kinds import bill_kinds
 from .bill_status import IS_OPEN, owed_cents
 

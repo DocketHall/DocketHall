@@ -102,7 +102,7 @@ def file_a_complaint(client, admin, resident):
 def issue_a_notice_of_violation(client, admin, resident):
     from datetime import timedelta
 
-    from app.civic_time import city_today
+    from app.values.civic_time import city_today
 
     case = ok(admin.post("/api/complaints", json={
         "subject_property_address": "12 Elm St", "ordinance_section": "Sec. 4-2", "conduct_description": "Debris"}))["id"]
@@ -152,7 +152,7 @@ def ask_for_records(client, admin, resident):
 
 
 def ask_for_a_hall(client, admin, resident):
-    from app.civic_time import city_today
+    from app.values.civic_time import city_today
 
     hall = sql("INSERT INTO reservable_facilities (name) VALUES (%s) RETURNING id", f"Hall {uid()}")[0]
     ok(client.post("/api/calendar/reservations/public", json={
@@ -162,7 +162,7 @@ def ask_for_a_hall(client, admin, resident):
 
 
 def enter_a_reservation_through_the_assistant(client, admin, resident):
-    from app.civic_time import city_today
+    from app.values.civic_time import city_today
 
     hall = f"Hall {uid()}"
     sql("INSERT INTO reservable_facilities (name) VALUES (%s)", hall)

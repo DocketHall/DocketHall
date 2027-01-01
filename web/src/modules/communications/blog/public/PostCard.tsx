@@ -19,13 +19,13 @@ import React from 'react';
 import StatusBadge from '../../../../core/StatusBadge.jsx';
 import Tag from '../../../../core/Tag.jsx';
 import { formatDate } from '../../../../core/api.js';
-import type { BlogPost } from '../types.js';
+import type { ReadPost } from '../types.js';
 import { counted } from '../../../../core/words.js';
 
 interface PostCardProps {
-  p: BlogPost;
+  p: ReadPost;
   canEdit: boolean;
-  onEdit: (post: BlogPost) => void;
+  onEdit: (post: ReadPost) => void;
   onRead: (slug: string) => void;
 }
 

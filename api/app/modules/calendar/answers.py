@@ -21,14 +21,15 @@ Only the fields listed here are sent; see ``app.answers``.
 from __future__ import annotations
 
 from ...answers import PublicAnswer
-from ...facility_answers import BookedSlotOut, FacilityOut
+from ...answers.facility_answers import BookedSlotOut, FacilityOut
+from .values import ItemKind
 
 
 class CalendarItemOut(PublicAnswer):
     """A meeting, event or reservation. Only events have ``end_time``."""
 
     uid: str
-    kind: str
+    kind: ItemKind
     title: str
     event_date: str
     start_time: str

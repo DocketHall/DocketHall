@@ -21,22 +21,12 @@ import unittest
 
 import pytest
 import yaml
-from security_guard import NGINX_CONFIGS, read_nginx_config
+from tests.support.nginx import NGINX_CONFIGS, read_nginx_config
 
 from tests.support.paths import REPO as ROOT
 
 
 class NginxTests(unittest.TestCase):
-    def test_nginx_configs_rate_limit_change_password_and_public_record_downloads(self) -> None:
-        for rel in NGINX_CONFIGS:
-            cfg = read_nginx_config(rel)
-            self.assertIn("change-password", cfg, f"{rel} missing /api/change-password rate limit")
-            self.assertIn(
-                "records/public/files/[0-9]+/download",
-                cfg,
-                f"{rel} missing public record file download rate limit",
-            )
-
     def test_demo_nginx_scopes_sub_filter_and_hardens_headers(self) -> None:
         conf = read_nginx_config("web/nginx.demo.conf")
         self.assertIn("server_tokens off;", conf)

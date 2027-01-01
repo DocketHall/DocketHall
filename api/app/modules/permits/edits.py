@@ -17,22 +17,24 @@
 
 from datetime import date
 import json
-from fastapi import HTTPException, Request
+from fastapi import Request
 from psycopg import sql
 
-from ...ask_first import ask_first
+from ...refusals import NotFound, Refusal
+from ...saving.ask_first import ask_first
 from ...audit import record_audit
 from ...auth.roles import has_permission
-from ...dates import in_words, parse_optional_date
+from ...values.dates import in_words, parse_optional_date
 from ...db import pool
-from ...field_errors import field_error
-from ...money import format_cents, money_text, require_plain_amount
-from ...phone_numbers import validate_optional_phone
-from ...told import was_told
+from ...values.field_errors import field_error
+from ...values.money import format_cents, read_cents, require_plain_amount
+from ...values.phone_numbers import validate_optional_phone
+from ...messages.told import was_told
 from .activity import log_activity
-from .application_queries import forget_parcel_check
-from .decision_deadline import check_dates
-from .loading import clean_planning_data, get_permit_or_404
+from .applications.queries import forget_parcel_check
+from .catalog.decision_deadline import check_dates
+from .loading import get_permit_or_404
+from .review.planning_data import clean_planning_data
 from .notices import (
     build_payment_context,
     notify_permit_staff,
@@ -40,24 +42,25 @@ from .notices import (
     escrow_notice,
     payment_request_text,
 )
-from .fee_questions import ask_before_waiving_all
-from .fee_ledger import save_fee_entry
-from .fees import override_assessed_fee, set_status_without_ledger
-from .credit_notices import tell_applicant_of_credit
-from .value_fees import recharge_after_value_change
-from .contractors import next_contractor_link
-from .reviewers import require_reviewers
-from .review_steps import change_step, sync_assigned_to_from_workflow
+from .fees.questions import ask_before_waiving_all
+from .fees.ledger import save_fee_entry
+from .fees.totals import override_assessed_fee, set_status_without_ledger
+from .fees.credit_notices import tell_applicant_of_credit
+from .parcels.property_links import link_moved_permit
+from .fees.value_fees import recharge_after_value_change
+from .contractors.licenses import next_contractor_link
+from .review.reviewers import require_reviewers
+from .review.review_steps import change_step, sync_assigned_to_from_workflow
 from .schema import PAYMENT_STATUSES, PERMIT_STATUSES
-from .status_changes import apply_permit_status_change, notify_permit_status_change
-from .custom_fields import clean_custom_data
+from .status.changes import apply_permit_status_change, notify_permit_status_change
+from .catalog.custom_fields import clean_custom_data
 from .models import FeeEntryIn, PermitDraftPatchIn, PermitPatchIn, WorkflowStepPatch, validate_estimate
-from .whose_permit import link_counter_applications, resolve_applicant_email
-from .workflow import clear_answered_request, maybe_trigger_as_built_pending
-from .surveys import file_permit_surveys, surveys_of_property
-from ...rows import Conn
-from ...two_editors import ask_about
-from ...words import in_sentence
+from .applications.whose_permit import link_counter_applications, resolve_applicant_email
+from .review.workflow import clear_answered_request, maybe_trigger_as_built_pending
+from .parcels.surveys import file_permit_surveys, surveys_of_property
+from ...db.rows import Conn
+from ...saving.two_editors import ask_about
+from ...text.words import in_sentence
 
 
 def check_changed_details(body: PermitDraftPatchIn | PermitPatchIn, cur: dict) -> None:
@@ -168,18 +171,19 @@ def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dic
         conn.execute("UPDATE permits SET assessment_final_date = %s WHERE id = %s", (final_date, permit_id))
     if body.assigned_to is not None and body.assigned_to.strip() != cur["assigned_to"]:
         require_reviewers(conn, *(name.strip() for name in body.assigned_to.split(",")))
-    next_fee = body.fee_amount.strip() if body.fee_amount is not None else None
-    if next_fee is not None and next_fee != cur["fee_amount"]:
-        require_plain_amount(next_fee, "fee_amount")
-        if override_assessed_fee(conn, permit_id, cur["status"], next_fee, user["username"]):
-            next_fee = None  # the ledger has set the formatted total
+    typed_fee = (body.fee_amount or "").strip()
+    next_fee = require_plain_amount(typed_fee, "fee_amount") if typed_fee else None
+    set_fee = body.fee_amount is not None and next_fee != cur["fee_amount_cents"]
+    if set_fee:
+        if override_assessed_fee(conn, permit_id, cur["status"], next_fee or 0, user["username"]):
+            set_fee = False  # the ledger has set the total
         elif cur["payment_status"] == "paid":
             # No payment is recorded, so a new fee is owed.
             set_status_without_ledger(conn, permit_id, "unpaid")
     conn.execute(
         sql.SQL(
             "UPDATE permits SET "
-            "fee_amount = COALESCE(%s, fee_amount), "
+            "fee_amount_cents = CASE WHEN %s THEN %s ELSE fee_amount_cents END, "
             "review_notes = COALESCE(%s, review_notes), "
             "assigned_to = COALESCE(%s, assigned_to), "
             "applicant_name = COALESCE(%s, applicant_name), "
@@ -195,7 +199,7 @@ def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dic
             "contractor_name = %s, "
             "contractor_license = %s, "
             "project_description = COALESCE(%s, project_description), "
-            "estimated_value = COALESCE(%s, estimated_value), "
+            "estimated_value_cents = CASE WHEN %s THEN %s ELSE estimated_value_cents END, "
             "project_name = COALESCE(%s, project_name), "
             "custom_data = COALESCE(%s::jsonb, custom_data), "
             "planning_data = COALESCE(%s::jsonb, planning_data), "
@@ -204,7 +208,7 @@ def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dic
             "WHERE id = %s"
         ).format(exp_clause),
         (
-            next_fee,
+            set_fee, next_fee,
             body.review_notes.strip() if body.review_notes is not None else None,
             body.assigned_to.strip() if body.assigned_to is not None else None,
             body.applicant_name.strip() if body.applicant_name is not None else None,
@@ -221,7 +225,7 @@ def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dic
             next_cname,
             next_clicense,
             body.project_description.strip() if body.project_description is not None else None,
-            body.estimated_value.strip() if body.estimated_value is not None else None,
+            body.estimated_value is not None, read_cents(body.estimated_value),
             body.project_name.strip() if body.project_name is not None else None,
             json.dumps(clean_custom_data(custom)) if custom is not None else None,
             json.dumps(clean_planning_data(planning)) if planning is not None else None,
@@ -232,7 +236,7 @@ def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dic
     )
     if email_changed:
         link_counter_applications(conn, permit_id=permit_id)
-    if body.estimated_value is not None and body.estimated_value.strip() != cur["estimated_value"]:
+    if body.estimated_value is not None and read_cents(body.estimated_value) != cur["estimated_value_cents"]:
         recharge_after_value_change(conn, permit_id, user["username"], by_staff=True)
     _choose_payment_status(conn, permit_id, body, cur, user["username"])
 
@@ -257,11 +261,13 @@ def confirm_parcel(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dict, u
     changes: list[str] = []
     now = get_permit_or_404(conn, permit_id)
     confirmed = cur["parcel_verified"]
-    if confirmed and moved_property(cur, now):
-        # It was confirmed for another property.
-        forget_parcel_check(conn, permit_id)
-        confirmed = False
-        changes.append("Parcel Not Confirmed")
+    if moved_property(cur, now):
+        link_moved_permit(conn, permit_id)
+        if confirmed:
+            # It was confirmed for another property.
+            forget_parcel_check(conn, permit_id)
+            confirmed = False
+            changes.append("Parcel Not Confirmed")
     if body.parcel_verified is not None and body.parcel_verified != confirmed:
         if body.parcel_verified:
             _ask_before_confirming(conn, now)
@@ -341,8 +347,8 @@ def describe_decision_changes(
         changes.append(f"Payment -> {in_sentence('payment_status', saved['payment_status'])}")
         email_changes.append(f"Payment Status: {in_sentence('payment_status', saved['payment_status'])} (was {in_sentence('payment_status', cur['payment_status'])})")
     if body.fee_amount is not None and saved["fee_amount"] != cur["fee_amount"]:
-        changes.append(f"Fee -> {money_text(body.fee_amount)}")
-        email_changes.append(f"Fee Amount: {money_text(body.fee_amount)}")
+        changes.append(f"Fee -> {saved['fee_amount'] or '(none)'}")
+        email_changes.append(f"Fee Amount: {saved['fee_amount'] or '(none)'}")
     if body.assigned_to is not None and body.assigned_to.strip() != cur["assigned_to"]:
         changes.append(f"Assigned -> {body.assigned_to.strip()}")
         email_changes.append(f"Assigned To: {body.assigned_to.strip() or '(unassigned)'}")
@@ -394,7 +400,7 @@ def send_permit_update_notices(
 ) -> None:
     """Tell the applicant and the staff what changed."""
     status_changed = body.status is not None and body.status != cur["status"]
-    fee_changed = body.fee_amount is not None and body.fee_amount.strip() != cur["fee_amount"]
+    fee_changed = body.fee_amount is not None and result["fee_amount_cents"] != cur["fee_amount_cents"]
     approved = bool(status_change) and next_status == "approved"
     pay_ctx = build_payment_context(conn, result) if fee_changed or approved else {"payable": False}
     told = ""  # stays empty when nothing here is news to the applicant
@@ -425,14 +431,14 @@ def send_permit_update_notices(
 def edit_permit(permit_id: int, body: PermitPatchIn, user: dict, *, request: Request | None = None) -> dict:
     """Save what staff changed, and tell the applicant and the staff who follow permits."""
     if body.status is not None and body.status not in PERMIT_STATUSES:
-        raise HTTPException(status_code=400, detail="Invalid permit status")
+        raise Refusal("Invalid permit status")
     if body.payment_status is not None and body.payment_status not in PAYMENT_STATUSES:
-        raise HTTPException(status_code=400, detail="Invalid payment status")
+        raise Refusal("Invalid payment status")
 
     with pool.connection() as conn, conn.transaction():
         locked = conn.execute("SELECT id FROM permits WHERE id = %s FOR UPDATE", (permit_id,)).fetchone()
         if not locked:
-            raise HTTPException(status_code=404, detail="Permit not found")
+            raise NotFound("Permit not found")
         cur = get_permit_or_404(conn, permit_id)
         applicant_email = resolve_applicant_email(conn, cur)
         next_status = body.status if body.status is not None else cur["status"]

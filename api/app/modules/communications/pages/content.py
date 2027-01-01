@@ -14,23 +14,24 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """City pages: what the public sees, and adding, changing and removing them."""
-from fastapi import HTTPException, Response
+from fastapi import Response
 from psycopg.errors import UniqueViolation
 
-from ....announcements import STILL_PUBLIC, ask_to_make_public
-from ....ask_first import ask_to_delete
+from ....refusals import Conflict, NotFound, Refusal
+from ....subscriptions.announcements import STILL_PUBLIC, ask_to_make_public
+from ....saving.ask_first import ask_to_delete
 from .links import shown_link
 from .models import PageIn, PagePatch
 from .statement import fill_statement_tokens
 from . import queries
 from ....audit import record_audit
 from ....auth.config import require_not_demo_mode
-from ....civic_time import city_today
+from ....values.civic_time import city_today
 from ....db import pool
-from ....field_errors import field_error
-from ....paging import cut_pages
-from ....rows import Conn, Row
-from ....slugs import slugify
+from ....values.field_errors import field_error
+from ....answers.paging import cut_pages
+from ....db.rows import Conn, Row
+from ....values.slugs import slugify
 
 
 def shown_page(r: Row, public_only: bool = False) -> dict:
@@ -81,7 +82,7 @@ def _free_slug(conn: Conn, base: str) -> str:
     return slug
 
 
-def _empty_page() -> HTTPException:
+def _empty_page() -> Refusal:
     return field_error("Write the page's content before you publish it, or save it unpublished.", "body")
 
 
@@ -111,7 +112,7 @@ def add_page(body: PageIn, user: dict) -> dict:
                 return shown_page(row)
             except UniqueViolation:  # someone took it meanwhile
                 continue
-        raise HTTPException(status_code=409, detail="Page slug already exists")
+        raise Conflict("Page slug already exists")
 
 
 def change_page(page_id: int, body: PagePatch, user: dict) -> dict:
@@ -121,20 +122,21 @@ def change_page(page_id: int, body: PagePatch, user: dict) -> dict:
         stored = queries.lock_page(conn, page_id)
         row = queries.update_page(conn, page_id, changes, user["username"], queries.PAGE_COLS)
         if not row:
-            raise HTTPException(status_code=404, detail="Page not found")
+            raise NotFound("Page not found")
         if row["is_public"] and not row["body"] and {"is_public", "body"} & changes.keys():
             raise _empty_page()  # rolls the change back
         if row["is_public"] and stored and not stored["is_public"]:
             ask_to_make_public(f"the page “{row['title']}”")
-    record_audit(user["username"], "pages.update", "city_pages", str(page_id), f"Updated page #{page_id}")
+        record_audit(user["username"], "pages.update", "city_pages", str(page_id), f"Updated page #{page_id}", conn=conn)
     return shown_page(row)
 
 
-def remove_page(page_id: int) -> str:
+def remove_page(page_id: int, actor: str) -> str:
     """Returns the title."""
     with pool.connection() as conn:
         row = queries.delete_page(conn, page_id)
         if not row:
-            raise HTTPException(status_code=404, detail="Page not found")
+            raise NotFound("Page not found")
         ask_to_delete(f"the page “{row['title']}”", because=[STILL_PUBLIC if row["is_public"] else ""])
+        record_audit(actor, "pages.delete", "city_pages", page_id, f"Deleted page #{page_id}: {row['title']}", conn=conn)
     return row["title"]

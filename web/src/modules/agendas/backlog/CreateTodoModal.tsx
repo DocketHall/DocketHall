@@ -18,8 +18,10 @@
 import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import CloseDialogButton from '../../../core/CloseDialogButton.jsx';
+import Form from '../../../core/Form.jsx';
 import ModalDialog from '../../../core/ModalDialog.jsx';
 import ModalHeader from '../../../core/ModalHeader.jsx';
+import { refresh } from '../../../core/loaded.js';
 import { useToast } from '../../../core/toast.jsx';
 import TodoFields from './TodoFields.jsx';
 import { EMPTY_TODO, useTodoForm } from './useTodoForm.js';
@@ -29,33 +31,32 @@ interface CreateTodoModalProps {
   context: TodoContext;
   bodies?: string[];
   onClose: () => void;
-  onCreated?: () => void;
 }
 
-export default function CreateTodoModal({ context, bodies = [], onClose, onCreated }: CreateTodoModalProps) {
+export default function CreateTodoModal({ context, bodies = [], onClose }: CreateTodoModalProps) {
   const showToast = useToast();
-  const todo = useTodoForm({ ...EMPTY_TODO, title: context.title || '', target_body: context.body || '' }, {
+  const form = useTodoForm({ ...EMPTY_TODO, title: context.title || '', target_body: context.body || '' }, {
     source: { source_agenda_id: context.agendaId, source_item_id: context.itemId },
     onSaved: () => {
       showToast('Todo created from agenda item', 'ok');
-      onCreated?.();
+      void refresh('/api/agendas');
       onClose();
     },
   });
   return (
-    <ModalDialog className="modal-backdrop" ariaLabelledBy="create-todo-dialog-title" onClose={onClose} busy={todo.busy}>
+    <ModalDialog className="modal-backdrop" ariaLabelledBy="create-todo-dialog-title" onClose={onClose} busy={form.busy}>
       <div className="modal-card sm">
         <ModalHeader id="create-todo-dialog-title">Create Todo from Item</ModalHeader>
         <p className="muted flush-top">
           Create a tracked follow-up todo linked to this agenda item.
         </p>
-        <form onSubmit={todo.onSubmit}>
-          <TodoFields todo={todo} bodies={bodies} />
+        <Form of={form}>
+          <TodoFields form={form} bodies={bodies} />
           <div className="modal-footer">
             <CloseDialogButton />
-            <BusyButton type="submit" className="btn primary" busy={todo.busy}>Create Todo</BusyButton>
+            <BusyButton type="submit" className="btn primary" busy={form.busy}>Create Todo</BusyButton>
           </div>
-        </form>
+        </Form>
       </div>
     </ModalDialog>
   );

@@ -28,8 +28,8 @@ from defusedxml import ElementTree as ET
 from openpyxl import load_workbook
 from PIL import Image as PILImage
 
-from ....civic_time import clock_in_words
-from ....dates import in_words, shown_date
+from ....values.civic_time import clock_in_words
+from ....values.dates import in_words, shown_date
 from ....pdf.check_office import slide_parts
 from ....pdf.lists import typed_html
 from ....pdf.typesetting import typeset

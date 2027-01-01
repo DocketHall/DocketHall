@@ -16,15 +16,17 @@
  */
 
 import React from 'react';
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, renderHook, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
 import { stubFetch } from '../../../test/fetch.js';
 import { hasUnsavedChanges } from '../../../core/unsavedChanges.js';
 import GeneralPrefsPage from '../GeneralPrefsPage.jsx';
+import { refresh } from '../../../core/loaded.js';
+import { useApi } from '../../../core/useApi.js';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const serve = (routes) => serveApi(mockApi, routes);
 const calls = (method, path) => apiCalls(mockApi, method, path);
@@ -76,7 +78,8 @@ const branding = {
   home_heading: '', home_intro_body: '', home_hidden_cards: ['blog'],
   theme_primary: '#1d4ed8', theme_secondary: '#1d4ed8', theme_tint: '#e6f0ff', theme_bg: '#f3f5f8', theme_surface: '#ffffff', theme_header_bg: '#ffffff',
 };
-const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0); }); });
+// An answer is drawn a tick after it arrives.
+const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 10); }); });
 const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const press = (name) => fireEvent.click(screen.getByRole('button', { name }));
 const openTab = (name) => fireEvent.click(screen.getByRole('tab', { name }));
@@ -84,19 +87,19 @@ const save = () => press('Save General Preferences');
 const writes = () => mockApi.mock.calls.filter(([, opts]) => opts?.method && opts.method !== 'GET');
 
 /** Open the page with these settings, saving into them as the server does. The answers may be changed later. */
-async function openPage(settings = {}, routes = {}, props = {}) {
+async function openPage(settings = {}, routes = {}, { at = '/app/preferences-general', ...props } = {}) {
   const table = { '/api/branding': { ...branding, ...settings }, ...routes };
   table['PUT /api/branding'] ??= (opts) => { table['/api/branding'] = { ...table['/api/branding'], ...JSON.parse(opts.body) }; return table['/api/branding']; };
   serve(table);
-  render(<GeneralPrefsPage {...props} />);
+  render(<GeneralPrefsPage {...props} />, { at });
   await settle();
   return table;
 }
 
 describe('saving general settings', () => {
   it('saves edits made on several tabs together and tells the rest of the app', async () => {
-    const onBrandingChange = vi.fn();
-    await openPage({}, {}, { onBrandingChange });
+    await openPage();
+    const { result: header } = renderHook(() => useApi('/api/branding'));
     type(/^City Title/, ' Oakridge Village ');
     type('City Time Zone', 'America/Denver');
     type('Office Address', '1 Town Sq');
@@ -117,7 +120,7 @@ describe('saving general settings', () => {
       city_title: 'Oakridge Village', city_timezone: 'America/Denver', office_address: '1 Town Sq', office_phone: '651-555-0100', records_law_name: 'Open Records Act', home_heading: 'Hello', alert_enabled: true, alert_level: 'warning',
       alert_title: 'Snow', alert_message: 'No parking on Elm St.', alert_link_url: 'https://oakridge.example/snow', alert_link_label: 'Details',
     });
-    expect(onBrandingChange).toHaveBeenCalledWith(expect.objectContaining({ cityTitle: 'Oakridge Village' }));
+    expect(header.current.data.city_title).toBe('Oakridge Village');
     save();
     expect(await screen.findByText('No changes to save.', onPage)).toBeInTheDocument();
     await waitFor(() => expect(spoken()).toHaveTextContent('No changes to save.'));
@@ -174,7 +177,7 @@ describe('saving general settings', () => {
     const routes = await openPage();
     type(/^City Title/, 'Half typed');
     routes['/api/branding'] = { ...branding, footer_text: 'Changed by the assistant' };
-    act(() => { window.dispatchEvent(new Event('dockethall:ai-action')); });
+    act(() => { void refresh(); });
     expect(await screen.findByDisplayValue('Changed by the assistant')).toBeInTheDocument();
     expect(screen.getByLabelText(/^City Title/)).toHaveValue('Half typed');
     save();
@@ -278,11 +281,11 @@ describe('the logo and banner', () => {
     fireEvent.change(screen.getByLabelText(label), { target: { files: [file] } });
     expect(await screen.findByRole('alert')).toHaveTextContent('Uploaded file is not a valid image');
     expect(screen.queryByAltText(alt)).not.toBeInTheDocument();
-    routes[`POST ${path}`] = { city_title: 'Oakridge', [flag]: true };
+    routes[`POST ${path}`] = { city_title: 'Oakridge', [flag]: true, logo_version: 'b2', hero_version: 'b2' };
     fireEvent.change(screen.getByLabelText(label), { target: { files: [file] } });
     expect(await screen.findByText(uploaded, onPage)).toBeInTheDocument();
     await waitFor(() => expect(spoken()).toHaveTextContent(uploaded));
-    expect(screen.getByAltText(alt).getAttribute('src')).toMatch(new RegExp(`^${path}\\?t=`));
+    expect(screen.getByAltText(alt).getAttribute('src')).toMatch(new RegExp(`^${path}\\?v=b2$`));
     const sent = calls('POST', path).at(-1)[1].body.get('file');
     expect(sent.name).toBe('picture.png');
   });
@@ -314,11 +317,10 @@ describe('the logo and banner', () => {
   });
 
   it('takes a logo dropped on the page', async () => {
-    const onBrandingChange = vi.fn();
-    await openPage({}, { 'POST /api/branding/logo': { city_title: 'Oakridge', has_city_logo: true } }, { onBrandingChange });
+    await openPage({}, { 'POST /api/branding/logo': { city_title: 'Oakridge', has_city_logo: true, logo_version: 'b2' } });
     fireEvent.drop(screen.getByText(/^Drag & drop a city logo/), { dataTransfer: { files: [picture()] } });
     expect(await screen.findByText('City logo uploaded.', onPage)).toBeInTheDocument();
-    expect(onBrandingChange).toHaveBeenCalledWith(expect.objectContaining({ cityTitle: 'Oakridge', hasLogo: true }));
+    expect(screen.getByAltText('City Logo')).toBeInTheDocument();
   });
 });
 
@@ -328,7 +330,7 @@ describe('system updates', () => {
     upgrade_status: { state: 'idle' }, recent_commits: [{ sha: 'bbb2222', full_sha: 'bbb2222ffff', message: 'Fix the fee table', date: '', url: '' }],
   };
   const UPDATES = '/api/system/updates';
-  const openUpdates = (answer, props = {}) => openPage({}, { [UPDATES]: answer }, { initialTab: 'updates', ...props });
+  const openUpdates = (answer, props = {}) => openPage({}, { [UPDATES]: answer }, { at: '/app/preferences-general/updates', ...props });
   afterEach(() => vi.useRealTimers());
 
   it('is not offered to someone the server would refuse', async () => {

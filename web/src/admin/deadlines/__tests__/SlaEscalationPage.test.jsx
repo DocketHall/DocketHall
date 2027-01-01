@@ -25,7 +25,7 @@ import SlaEscalationPage from '../SlaEscalationPage.jsx';
 
 const mockApi = vi.fn();
 const mockToast = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../../../core/toast.jsx', () => ({ useToast: () => mockToast }));
 
 const serve = (routes) => serveApi(mockApi, routes);
@@ -55,12 +55,12 @@ describe('SlaEscalationPage', () => {
 });
 
 describe('SLA rules', () => {
-  const rule = (key, label) => ({ rule_key: key, label, description: '', target_days: 10, warning_days: 2, escalation_email: '', auto_escalate: true, enabled: true });
+  const rule = (key, label) => ({ rule_key: key, label, target_days: 10, warning_days: 2, escalation_email: '', auto_escalate: true, enabled: true });
   const foia = rule('foia', 'Records requests');
   const permits = rule('permits', 'Permit reviews');
   const open = async (routes = {}) => {
     serve({ '/api/sla/rules': { rules: [foia, permits] }, '/api/sla/alerts': { summary: {}, alerts: [] }, ...routes });
-    render(<SlaEscalationPage initialTab="rules" />);
+    render(<SlaEscalationPage />, { at: '/app/sla-rules/rules' });
     return within(await screen.findByRole('form', { name: 'Records requests' }));
   };
   const change = (form, label, value) => fireEvent.change(form.getByLabelText(label), { target: { value } });
@@ -92,6 +92,15 @@ describe('SLA rules', () => {
     expect(hasUnsavedChanges('/app/sla-rules')).toBe(false);
     change(other, /^Target/, '10');
     expect(hasUnsavedChanges()).toBe(false);
+  });
+
+  it('keeps what was typed in a rule while the alerts are shown', async () => {
+    const form = await open();
+    change(form, /^Target/, '5');
+    fireEvent.click(screen.getByRole('tab', { name: /Active Alerts/ }));
+    expect(screen.queryByRole('form', { name: 'Records requests' })).toBeNull();
+    fireEvent.click(screen.getByRole('tab', { name: /SLA Rules/ }));
+    expect(within(screen.getByRole('form', { name: 'Records requests' })).getByLabelText(/^Target/)).toHaveValue(5);
   });
 
   it('shows a refusal by the server inside the rule it is about', async () => {

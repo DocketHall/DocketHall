@@ -18,28 +18,31 @@
 import React from 'react';
 import { api } from '../../core/api.js';
 import TellApplicantForm from './TellApplicantForm.jsx';
-import type { PermitRecord, WorkflowStep } from './types.js';
+import type { PermitSummary, WorkflowStep } from './types.js';
+import type { PermitDetailOut } from '../../core/apiTypes/index.js';
 
-interface RequestChangesFormProps<P> {
-  permit: Pick<PermitRecord, 'id'>;
+interface RequestChangesFormProps {
+  permit: Pick<PermitSummary, 'id'>;
   step?: Pick<WorkflowStep, 'id'> | null;
-  onUpdated: (permit: P) => void;
+  onUpdated: (permit: PermitDetailOut) => void;
   onClose: () => void;
+  within?: string;
 }
 
 /** Tells the applicant what to change and moves the permit to Needs Info. */
-export default function RequestChangesForm<P = PermitRecord>({ permit, step = null, onUpdated, onClose }: RequestChangesFormProps<P>) {
+export default function RequestChangesForm({ permit, step = null, onUpdated, onClose, within }: RequestChangesFormProps) {
   const [path, body] = step
     ? [`/workflow/${step.id}`, (text: string) => ({ status: 'revisions_required', applicant_message: text })] as const
     : ['', (text: string) => ({ status: 'needs_info', review_notes: text })] as const;
   return (
-    <TellApplicantForm<P>
+    <TellApplicantForm
       question="What must the applicant change?"
       button="Send Request"
       done="Changes requested"
-      save={(text) => api(`/api/permits/${permit.id}${path}`, { method: 'PATCH', body: JSON.stringify(body(text)) })}
+      save={(text) => api<PermitDetailOut>(`/api/permits/${permit.id}${path}`, { method: 'PATCH', body: JSON.stringify(body(text)) })}
       onUpdated={onUpdated}
       onClose={onClose}
+      within={within}
     />
   );
 }

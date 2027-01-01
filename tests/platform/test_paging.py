@@ -17,7 +17,7 @@
 
 from fastapi import Response
 
-from app.paging import cut_page
+from app.answers.paging import cut_page
 
 
 def test_a_cut_list_says_where_the_next_page_starts():

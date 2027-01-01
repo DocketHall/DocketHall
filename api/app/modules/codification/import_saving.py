@@ -22,12 +22,12 @@ import hashlib
 import io
 import uuid
 
-from fastapi import HTTPException
 
-from ...file_use import remove_unused_files
+from ...refusals import Refusal
+from ...registry.file_use import remove_unused_files
 from ...pdf_accessibility import companions as pdf_companions
 from ...pdf_accessibility.companions import mark_companion_stale_if_changed
-from ...rows import Conn, Row, returned_row
+from ...db.rows import Conn, Row, returned_row
 from ...storage import document_bucket, document_storage, staged_object
 from ...tenancy import tenant_object_key
 from .queries import insert_revision
@@ -44,7 +44,7 @@ from .import_matching import (
 )
 from .published import section_publicly_visible
 from .services import validate_parent_ref
-from ...words import counted
+from ...text.words import counted
 
 _MAX_TREE_DEPTH = 10
 _MAX_TREE_NODES = 2000
@@ -113,7 +113,7 @@ def _attach_source_pdf(
         check = pdf_companions.enforce_pdf_upload_policy(
             conn, user, "codification", sec_id, raw, filename=fname, reason=stats.get("_failing_pdfs_reason", "")
         )
-    except HTTPException as exc:
+    except Refusal as exc:
         return f"Section {sec_num}: text imported, but {fname} was not attached. {exc.detail}"
     new_key = stats["_stage_pdf"](fname, raw)
     conn.execute("UPDATE code_sections SET object_key = %s WHERE id = %s", (new_key, sec_id))
@@ -241,7 +241,7 @@ def upsert_section_tree(
 ) -> bool:
     """Save sections with everything under them. Answers whether any of their text is new or different."""
     if depth > _MAX_TREE_DEPTH:
-        raise HTTPException(status_code=400, detail=f"Section tree exceeds maximum nesting depth of {_MAX_TREE_DEPTH}")
+        raise Refusal(f"Section tree exceeds maximum nesting depth of {_MAX_TREE_DEPTH}")
     if node_counter is None:
         node_counter = [0]
     next_sort = (
@@ -259,7 +259,7 @@ def upsert_section_tree(
             continue
         node_counter[0] += 1
         if node_counter[0] > _MAX_TREE_NODES:
-            raise HTTPException(status_code=400, detail=f"Section tree exceeds maximum of {_MAX_TREE_NODES} sections")
+            raise Refusal(f"Section tree exceeds maximum of {_MAX_TREE_NODES} sections")
         section = incoming_section(sec, number, stats["warnings"])
         number, existing = find_section(conn, chap_id, number, parent_id)
         if existing is None:

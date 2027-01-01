@@ -17,7 +17,7 @@
 
 import { cleanup } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { periodPayload } from '../SpotPeriodsPanel.jsx';
+import { periodPayload } from '../periodForm.js';
 
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); sessionStorage.clear(); });
 

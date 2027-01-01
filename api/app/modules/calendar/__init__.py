@@ -14,9 +14,9 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """City Calendar module definition."""
-from ...module_parts import Alerts, BackupTable, PublicCard, PublicSite
+from ...registry.module_parts import Alerts, BackupTable, PublicCard, PublicSite
 from ...registry import CivicModule
-from ...search_words import RECORD
+from ...text.search_words import RECORD
 from . import routes, schema, search, tools
 from .gatherings import CITY_GATHERINGS
 
@@ -54,6 +54,14 @@ MODULE = CivicModule(
                 {"section": "preferences-calendar", "label": "Calendar & Rental Settings", "permission": "calendar.manage"},
             ],
         },
+    ],
+    rate_limits=[
+        # Before the rule it falls under, or it would never count.
+        ("GET", "/api/calendar/public/ics", 30, 60),
+        ("GET", "/api/calendar/public", 60, 60),
+        ("GET", "/api/calendar/programs/public", 60, 60),
+        ("GET", "/api/calendar/programs/registrations/public-lookup", 60, 60),
+        ("POST", "/api/calendar/programs/*/register$", 20, 60),
     ],
     public=PublicSite(cards=(PublicCard("calendar", "/calendar"),), search=search.search, search_tier=RECORD),
     alerts=Alerts(groups=("calendar",)),

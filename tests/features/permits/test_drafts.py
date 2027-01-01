@@ -102,5 +102,5 @@ def test_moving_one_draft_leaves_the_checked_parcels_of_others(admin_client, app
 
 
 def test_one_persons_drafts_do_not_count_for_another(admin_client, applicant_client, api_app, draft, monkeypatch):
-    monkeypatch.setattr("app.modules.permits.applications._MAX_DRAFTS_PER_USER", 1)
+    monkeypatch.setattr("app.modules.permits.applications.applying._MAX_DRAFTS_PER_USER", 1)
     make_permit(admin_client, sign_up(api_app), save_as_draft=True)

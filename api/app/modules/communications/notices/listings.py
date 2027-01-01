@@ -14,17 +14,20 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Reading notices: what the public can see, and what staff see."""
+from typing import get_args
 from datetime import date
 
-from fastapi import HTTPException, Response
+from fastapi import Response
 
 from . import queries
-from ....civic_time import city_today
+from ....refusals import NotFound
+from ....values.civic_time import city_today
 from ....db import pool
-from ....paging import cut_page
-from ....rows import Conn, Row
+from ....answers.paging import cut_page
+from ....db.rows import Conn, Row
+from .values import NoticeCategory
 
-NOTICE_CATEGORIES = ("news", "public_notice", "bid", "job")
+NOTICE_CATEGORIES = get_args(NoticeCategory)
 
 
 def shown_notice(r: Row, public_only: bool = False, today: date | None = None) -> dict:
@@ -76,7 +79,7 @@ def one_notice(notice_id: int) -> dict:
     with pool.connection() as conn:
         row = queries.notice(conn, notice_id)
     if not row:
-        raise HTTPException(status_code=404, detail="Notice not found")
+        raise NotFound("Notice not found")
     return shown_notice(row)
 
 

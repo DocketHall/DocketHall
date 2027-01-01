@@ -136,7 +136,7 @@ def test_a_records_request_keeps_its_fee_estimate():
     assert "Invalid" in refused("update_foia_request", request_number="PRR-1", status="lost")
     done("update_foia_request", request_number="PRR-1", status="In_Review", fee_estimate="$12.00")
     done("update_foia_request", request_number="PRR-1", assigned_to="clerk")
-    assert sql("SELECT status, fee_estimate, assigned_to FROM public_records_requests") == [("in_review", "$12.00", "clerk")]
+    assert sql("SELECT status, fee_estimate_cents, assigned_to FROM public_records_requests") == [("in_review", 1200, "clerk")]
     assert "not found" in refused("update_foia_request", request_number="PRR-2", status="ready")
 
 

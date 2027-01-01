@@ -16,22 +16,24 @@
  */
 
 import React from 'react';
+import { useWatch } from 'react-hook-form';
 import TimezoneSelect from '../../core/TimezoneSelect.jsx';
 import FooterFields from './FooterFields.jsx';
 import HeroField from './HeroField.jsx';
 import LogoField from './LogoField.jsx';
-import type { BrandingForm, SetField } from './types.js';
-import type { BrandingImages } from './useBrandingImages.js';
+import type { Loaded } from '../../core/loaded.js';
+import type { BrandingOut } from '../../core/apiTypes/index.js';
+import type { PrefsForm, StatusLine } from './types.js';
 import { PHONE_LENGTH } from '../../core/contactLimits.js';
 
 interface IdentityTabProps {
-  form: BrandingForm;
-  setField: SetField;
-  timezoneInUse: string;
-  images: BrandingImages;
+  form: PrefsForm;
+  branding: Loaded<BrandingOut>;
+  setMsg: (msg: StatusLine) => void;
 }
 
-export default function IdentityTab({ form, setField, timezoneInUse, images }: IdentityTabProps) {
+export default function IdentityTab({ form, branding, setMsg }: IdentityTabProps) {
+  const timezone = useWatch({ control: form.control, name: 'city_timezone' });
   return (
     <>
       <h2 className="sr-only">City Identity</h2>
@@ -48,8 +50,7 @@ export default function IdentityTab({ form, setField, timezoneInUse, images }: I
           <input
             id="pref-city-title"
             placeholder="e.g. City of Northfield"
-            value={form.city_title}
-            onChange={(e) => setField('city_title', e.target.value)}
+            {...form.register('city_title')}
           />
         </div>
       </div>
@@ -62,9 +63,9 @@ export default function IdentityTab({ form, setField, timezoneInUse, images }: I
           <label htmlFor="pref-city-timezone">City Time Zone</label>
           <TimezoneSelect
             id="pref-city-timezone"
-            value={form.city_timezone}
-            effective={timezoneInUse}
-            onChange={(v: string) => setField('city_timezone', v)}
+            value={timezone}
+            effective={branding.data?.city_timezone_effective || ''}
+            onChange={(v: string) => form.set('city_timezone', v)}
           />
         </div>
       </div>
@@ -81,8 +82,7 @@ export default function IdentityTab({ form, setField, timezoneInUse, images }: I
               rows={2}
               maxLength={500}
               placeholder={'101 Main St\nNorthfield, ST 00000'}
-              value={form.office_address}
-              onChange={(e) => setField('office_address', e.target.value)}
+              {...form.register('office_address')}
             />
           </div>
           <div className="field">
@@ -93,8 +93,7 @@ export default function IdentityTab({ form, setField, timezoneInUse, images }: I
               autoComplete="off"
               maxLength={PHONE_LENGTH}
               placeholder="555-123-4567"
-              value={form.office_phone}
-              onChange={(e) => setField('office_phone', e.target.value)}
+              {...form.register('office_phone')}
             />
           </div>
           <div className="field">
@@ -104,8 +103,7 @@ export default function IdentityTab({ form, setField, timezoneInUse, images }: I
               autoComplete="off"
               maxLength={100}
               aria-describedby="pref-records-law-hint"
-              value={form.records_law_name}
-              onChange={(e) => setField('records_law_name', e.target.value)}
+              {...form.register('records_law_name')}
             />
             <p id="pref-records-law-hint" className="field-hint">
               Shown on the form for requesting public records. Ask your city attorney what the law is called in your state.
@@ -113,10 +111,10 @@ export default function IdentityTab({ form, setField, timezoneInUse, images }: I
           </div>
         </div>
       </div>
-      <LogoField images={images} />
-      <HeroField images={images} />
+      <LogoField branding={branding} setMsg={setMsg} />
+      <HeroField branding={branding} setMsg={setMsg} />
 
-      <FooterFields form={form} setField={setField} />
+      <FooterFields form={form} />
     </>
   );
 }

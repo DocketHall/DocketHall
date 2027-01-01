@@ -15,36 +15,51 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useState } from 'react';
 import { api } from '../../../core/api.js';
+import type { BacklogItemOut } from '../../../core/apiTypes/index.js';
+import { useAppForm } from '../../../core/form.js';
+import type { AppForm } from '../../../core/form.js';
 import { holdFocus } from '../../../core/holdFocus.js';
-import { useSubmit } from '../../../core/useSubmit.js';
 
-/** What every new to-do can say. A screen that asks for more adds the names to `start`. */
+/** What every new to-do can say. */
 export const EMPTY_TODO = {
   title: '', assigned_to: '', target_body: '', target_date: '', recurrence: 'none', recurrence_month: '1', description: '',
 };
 
-export type TodoForm = ReturnType<typeof useTodoForm>;
+/** What the backlog page asks for besides. */
+interface ItemValues {
+  section?: string;
+  presenter?: string;
+  folder?: string;
+  recommended_motion?: string;
+  fiscal_impact?: string;
+}
+
+export type TodoValues = typeof EMPTY_TODO & ItemValues;
+
+export type TodoForm = AppForm<TodoValues>;
 
 /**
  * A new to-do, from what is typed to the item on the server.
  * @param start What the form starts with, by the names the server uses
- * @param options `source` is sent along, and `onSaved` runs before the form is emptied
+ * @param options `source` is sent along, and `onSaved` runs once the form is empty again
  */
 export function useTodoForm(
-  start: typeof EMPTY_TODO & Record<string, string>,
-  { source, onSaved }: { source?: object; onSaved: () => unknown },
+  start: TodoValues,
+  { source, within, onSaved }: {
+    source?: object; onSaved: () => unknown;
+    /** The address under which the page keeps what was typed, when that is more than the form's own tab. */
+    within?: string;
+  },
 ) {
-  const [values, setValues] = useState<typeof start>(start);
-  const [error, setError] = useState<Error | null>(null);
-
-  const [busy, onSubmit] = useSubmit(async () => {
-    setError(null);
-    const restore = holdFocus();
-    try {
+  return useAppForm({
+    values: start,
+    blankAfter: true,
+    within,
+    send: async (values) => {
+      const restore = holdFocus();
       const typed = Object.fromEntries(Object.entries(values).map(([name, value]) => [name, value.trim()]));
-      await api('/api/agendas/backlog', {
+      await api<BacklogItemOut[]>('/api/agendas/backlog', {
         method: 'POST',
         body: JSON.stringify({
           ...typed,
@@ -53,20 +68,14 @@ export function useTodoForm(
           ...source,
         }),
       });
-      setValues(start);
+      return restore;
+    },
+    done: async (restore) => {
       await onSaved();
       restore();
-    } catch (err) {
-      setError(err as Error); // what a failed request throws is an Error
-    }
+    },
   });
-
-  /** What the field called `name` needs. */
-  const field = (name: string) => ({
-    id: `todo-${name}`,
-    value: values[name],
-    onChange: (e: { target: { value: string } }) => { const { value } = e.target; setValues((all) => ({ ...all, [name]: value })); },
-  });
-
-  return { field, repeats: values.recurrence, names: Object.keys(start), error, busy, onSubmit };
 }
+
+/** What the field called `name` needs. */
+export const todoField = (form: TodoForm, name: keyof TodoValues) => ({ id: `todo-${name}`, ...form.register(name) });

@@ -23,9 +23,10 @@ import unittest
 from contextlib import contextmanager
 from unittest.mock import MagicMock, patch
 
-from app import notifications, rate_limit
+from app.accounts import notifications
+from app.limits import rate_limit
 from app.db import pool
-from fastapi import HTTPException
+from app.refusals import Refusal
 from pydantic import ValidationError
 
 from tests.support.paths import REPO
@@ -41,35 +42,10 @@ class _FakeResult:
     def fetchall(self):
         return list(self._rows)
 
-class _FakeCursor:
-    def __init__(self, responses=None):
-        self._responses = list(responses or [])
-        self.executed = []
-
-    def execute(self, query, params=None):
-        self.executed.append((str(query), params))
-        self._cur = self._responses.pop(0) if self._responses else []
-
-    def fetchone(self):
-        return self._cur[0] if getattr(self, "_cur", None) else None
-
-    def fetchall(self):
-        return list(getattr(self, "_cur", []))
-
-    def __enter__(self):
-        return self
-
-    def __exit__(self, *args):
-        return False
-
 class _FakeConn:
     def __init__(self, responses=None):
         self._responses = list(responses or [])
         self.executed = []
-        self.cur = _FakeCursor(responses)
-
-    def cursor(self):
-        return self.cur
 
     def execute(self, query, params=None):
         self.executed.append((str(query), params))
@@ -113,8 +89,8 @@ def test_notifications_role_based_pending_and_resolve(admin_client, anon_client)
             )
             cur.execute(
                 """
-                INSERT INTO permits (permit_number, applicant_user_id, applicant_username, applicant_name, property_address, status, payment_status, fee_amount)
-                VALUES ('P-NOTIF-1', %s, 'res_notif', 'Resident One', '100 Main St', 'approved', 'unpaid', '$50')
+                INSERT INTO permits (permit_number, applicant_user_id, applicant_username, applicant_name, property_address, status, payment_status, fee_amount_cents)
+                VALUES ('P-NOTIF-1', %s, 'res_notif', 'Resident One', '100 Main St', 'approved', 'unpaid', 5000)
                 RETURNING id
                 """,
                 (res_id,),
@@ -173,7 +149,7 @@ def test_notifications_role_based_pending_and_resolve(admin_client, anon_client)
 
 def test_all_public_submissions_gavel_and_channel_routing(admin_client, anon_client):
     """All public submissions appear in Gavel and respect per-event user/email/gavel routing."""
-    from app import mail
+    from app.messages import mail
 
     # Enable full module set so all tables exist
     assert admin_client.post("/api/modules/admin/preset", json={"preset": "full"}).status_code == 200
@@ -214,8 +190,11 @@ def test_all_public_submissions_gavel_and_channel_routing(admin_client, anon_cli
             )
             cur.execute(
                 """
-                INSERT INTO municipal_bills (reference_number, bill_type, description, amount_due_cents, payment_status, dispute_status, dispute_notes)
-                VALUES ('CIT-NOTIF-1', 'citation', 'Overtime parking', 2500, 'unpaid', 'contested', 'Meter was broken')
+                WITH bill AS (
+                    INSERT INTO municipal_bills (reference_number, bill_type, description, amount_due_cents, payment_status)
+                    VALUES ('CIT-NOTIF-1', 'citation', 'Overtime parking', 2500, 'unpaid') RETURNING id
+                )
+                INSERT INTO citation_bills (bill_id, dispute_status, dispute_notes) SELECT id, 'contested', 'Meter was broken' FROM bill
                 """
             )
         conn.commit()
@@ -273,7 +252,7 @@ def test_all_public_submissions_gavel_and_channel_routing(admin_client, anon_cli
 
 class ActionItemsTests(unittest.TestCase):
     def test_notifications_models_enforce_bounds(self) -> None:
-        from app.notifications import ResolveManyIn, ResolveOneIn
+        from app.accounts.notifications import ResolveManyIn, ResolveOneIn
 
         with self.assertRaises(ValidationError):
             ResolveOneIn(item_key="x" * 121)
@@ -286,7 +265,7 @@ class ActionItemsTests(unittest.TestCase):
         self.assertEqual(len(ok.item_keys), 2)
 
     def test_should_show_gavel_event_cannot_bypass_module_permission(self):
-        from app.mail import should_show_gavel_event
+        from app.messages.mail import should_show_gavel_event
 
         routing = {"complaints_submitted": {"gavel_enabled": True, "user_ids": [42]}}
         self.assertFalse(should_show_gavel_event(routing, "complaints_submitted", 42, False))
@@ -299,7 +278,7 @@ class ActionItemsTests(unittest.TestCase):
 
         user = {"id": 5, "username": "resident", "role": "applicant"}
 
-        with self.assertRaises(HTTPException) as ctx1:
+        with self.assertRaises(Refusal) as ctx1:
             notifications.resolve_notification(notifications.ResolveOneIn(item_key="not a key"), user)
         self.assertEqual(ctx1.exception.status_code, 400)
 
@@ -312,12 +291,12 @@ class ActionItemsTests(unittest.TestCase):
         with patch.object(notifications, "pool", type("_P", (), {"connection": staticmethod(_ctx)})()):
             res = notifications.resolve_notification(notifications.ResolveOneIn(item_key="complaint-42"), user)
         self.assertTrue(res["ok"])
-        self.assertTrue(any("DELETE FROM user_notification_resolutions" in q for q, _ in conn.cur.executed))
+        self.assertTrue(any("DELETE FROM user_notification_resolutions" in q for q, _ in conn.executed))
 
     def test_last_alert_at_respects_max_keys_cap(self):
         if str(API_ROOT) not in sys.path:
             pass
-        from app import observability
+        from app.monitoring import observability
 
         original_cache = dict(observability._LAST_ALERT_AT)
         try:
@@ -340,7 +319,7 @@ class ActionItemsTests(unittest.TestCase):
 
         bad_body = ModuleNotificationsIn(rules={"permits_BAD-KEY!": NotificationRuleIn()})
         with patch("app.integrations.notification_routing.require_not_demo_mode"):
-            with self.assertRaises(HTTPException) as ctx:
+            with self.assertRaises(Refusal) as ctx:
                 update_module_notifications(
                     "permits",
                     bad_body,

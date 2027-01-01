@@ -148,12 +148,12 @@ def test_making_a_stored_file_public_asks_the_same_question(admin_client, applic
 
 
 def test_the_question_says_who_could_not_read_the_file(admin_client, complaint, monkeypatch):
-    from fastapi import HTTPException
+    from app.refusals import Busy
 
     from app.modules.complaints import documents
 
     def busy(*_args):
-        raise HTTPException(status_code=503, detail="Busy")
+        raise Busy("Busy")
 
     url = f"/api/complaints/{complaint['id']}/documents"
     doc = ok(attach(admin_client, complaint))["documents"][0]["id"]

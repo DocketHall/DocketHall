@@ -61,7 +61,7 @@ interface PaginationProps {
 /**
  * Standard accessible Prev / Next pagination bar with range summary and page-size selector.
  *
- * `more` is for a list the server cuts off, such as one from usePagedList: Next on the last
+ * `more` is for a list the server cuts off, such as one from usePages: Next on the last
  * page then loads more and goes on to it, so the list needs no "Load more" button as well.
  * `more.total` is how many the server has, when it says.
  */
@@ -78,12 +78,13 @@ export default function Pagination({
   const hasMore = Boolean(more?.hasMore);
   // Next was pressed on the last page: go on once the answer is here.
   const [waiting, setWaiting] = useState(false);
+  const [arrived, setArrived] = useState(false);
   // The bar stays once Next has loaded the rest, so that the button does not vanish under the focus.
   const [askedForMore, setAskedForMore] = useState(false);
   const loadingMore = Boolean(more?.loading);
   const failed = Boolean(more?.error);
   useEffect(() => {
-    if (!waiting || loadingMore) return;
+    if (!waiting || !arrived || loadingMore) return;
     setWaiting(false);
     if (failed) return;
     if (page < totalPages) {
@@ -92,7 +93,7 @@ export default function Pagination({
     } else {
       announce(hasMore ? 'Nothing more was found. Press Next to keep looking.' : `End of the list. ${totalItems} in all.`, { topic: 'page' });
     }
-  }, [waiting, loadingMore, failed, hasMore, page, totalPages, totalItems, onPageChange]);
+  }, [waiting, arrived, loadingMore, failed, hasMore, page, totalPages, totalItems, onPageChange]);
 
   if (!hasMore && !askedForMore && (!totalItems || totalItems <= Math.min(...pageSizeOptions))) {
     return null;
@@ -148,7 +149,12 @@ export default function Pagination({
               unavailable={safePage >= totalPages && !hasMore}
               onClick={() => {
                 if (safePage < totalPages) goTo(safePage + 1);
-                else { setWaiting(true); setAskedForMore(true); more?.loadMore(); }
+                else {
+                  setWaiting(true);
+                  setArrived(false);
+                  setAskedForMore(true);
+                  void Promise.resolve(more?.loadMore()).finally(() => setArrived(true));
+                }
               }}
             >
               {waiting ? 'Loading…' : <>Next &raquo;</>}

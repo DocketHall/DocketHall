@@ -17,6 +17,8 @@
 
 import React, { useState } from 'react';
 import { api } from '../../core/api.js';
+import LoadError from '../../core/LoadError.jsx';
+import { refresh } from '../../core/loaded.js';
 import { useConfirmDialog } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { isAgendaFinalized, isFinalCategory } from './backlog/agendaRules.js';
@@ -33,6 +35,7 @@ import BacklogSuggestions from './detail/BacklogSuggestions.jsx';
 import MeetingDetailsCard from './detail/MeetingDetailsCard.jsx';
 import MeetingStage from './detail/MeetingStage.jsx';
 import NextStep from './detail/NextStep.jsx';
+import { useTab } from '../../core/address.js';
 import useGoTo from './detail/useGoTo.js';
 import useReadiness from './detail/useReadiness.js';
 import PacketStage from './detail/PacketStage.jsx';
@@ -44,11 +47,13 @@ import useMeetingDetails from './detail/useMeetingDetails.js';
 import { meetingChoices } from './detail/meetingChoices.js';
 import type { UserPayload } from '../../core/types.js';
 import type { BacklogItem, Readiness } from './types.js';
+import type { AgendaDetailOut, MinutesUploadedOut, PacketUploadedOut } from '../../core/apiTypes/index.js';
+
+const STAGES = ['edit', 'contents', 'live', 'minutes'];
 
 interface PageProps {
   me?: UserPayload | null;
   agendaId: number;
-  tab?: string;
   onNavigate: (hash: string) => void;
 }
 
@@ -57,32 +62,32 @@ export default function AgendaDetailPage(props: PageProps) {
   return <AgendaDetail key={props.agendaId} {...props} />;
 }
 
-function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate }: PageProps) {
+function AgendaDetail({ me = null, agendaId, onNavigate }: PageProps) {
+  const [activeTab, setTab] = useTab(`agendas/${agendaId}`, STAGES);
   const {
-    agenda, setAgenda, loading, loadError, reload, agendasList, configuredBodies, configuredSections,
+    agenda, setAgenda, loadError, reload, agendasList, configuredBodies, configuredSections,
     configuredCategories, defaultMeetingTime, postingNoticeHours, backlogMatches,
-    popupDismissed, setPopupDismissed, loadAll,
+    dismissBacklog,
   } = useAgendaDetail(agendaId);
   const [busy, setBusy] = useState(false);
 
-  const {
-    details, setDetails, saveDetails, saveMsg, setSaveMsg, changeCaptions,
-  } = useMeetingDetails(agendaId, agenda, setAgenda);
+  const { details, recording, say, fail } = useMeetingDetails(agendaId, agenda, setAgenda);
+  const saving = busy || details.form.busy;
   const final = isAgendaFinalized(agenda, configuredCategories);
   const { readiness, error: readinessErr, retry } = useReadiness(agenda, !final);
   const goTo = useGoTo();
-  const headingRef = useAgendaPageFocus(agendaId, agenda, tab);
+  const headingRef = useAgendaPageFocus(agendaId, agenda, activeTab);
   const [importOpen, setImportOpen] = useState(false);
   const showToast = useToast();
   const { askConfirm, confirmDialog } = useConfirmDialog();
 
   if (!agenda) {
-    return <AgendaLoading loadError={loadError} busy={loading} onRetry={reload} onNavigate={onNavigate} />;
+    return <AgendaLoading loadError={loadError} onRetry={reload} onNavigate={onNavigate} />;
   }
 
   /** Run one action at a time, so a double click never creates things twice. */
   const runOnce = async (action: () => Promise<void>) => {
-    if (busy) return;
+    if (saving) return;
     setBusy(true);
     try {
       await action();
@@ -100,7 +105,7 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate }: PagePro
       method: 'POST', body: JSON.stringify({ target_agenda_id: agenda.id, copy }),
     });
     showToast(`${copy ? 'Copied' : 'Added'} "${it.title}" to agenda`, 'ok');
-    await loadAll();
+    await refresh('/api/agendas');
     restore();
   });
 
@@ -110,13 +115,13 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate }: PagePro
     const endpoint = isMinutes ? `/api/agendas/${agenda.id}/minutes-pdf` : `/api/agendas/${agenda.id}/packet-pdf`;
     const label = isMinutes ? 'minutes' : 'agenda';
     try {
-      const stored = await uploadFile(endpoint, file);
-      setSaveMsg({ text: `Uploaded standalone ${label} PDF (${file.name}).`, isError: false });
+      const stored = await uploadFile<MinutesUploadedOut | PacketUploadedOut>(endpoint, file);
+      say(`Uploaded standalone ${label} PDF (${file.name}).`);
       announce(`Uploaded standalone ${label} PDF`);
-      await loadAll();
-      warnUploadCheck(stored?.upload_check, file, showToast);
+      await refresh('/api/agendas');
+      warnUploadCheck(stored.upload_check, file, showToast);
     } catch (err) {
-      setSaveMsg({ text: (err as Error).message || 'Upload failed', isError: true, error: err });
+      fail(err);
     }
   };
 
@@ -124,18 +129,13 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate }: PagePro
     const nextStatus = configuredCategories.find((c) => isFinalCategory(c.name, configuredCategories))?.name
       || 'Finalized Agendas';
     await runOnce(async () => {
-      setAgenda(await api(`/api/agendas/${agenda.id}`, { method: 'PATCH', body: JSON.stringify({ status: nextStatus }) }));
+      setAgenda(await api<AgendaDetailOut>(`/api/agendas/${agenda.id}`, { method: 'PATCH', body: JSON.stringify({ status: nextStatus }) }));
       announce('Agenda published');
       goTo('agenda-published');  // the button is gone
     });
   };
 
-  const activeTab = (tab === 'contents' || tab === 'live' || tab === 'minutes') ? tab : 'edit';
   const isMeetingStage = activeTab === 'live' || activeTab === 'minutes';
-  const setTab = (nextTab: string) => {
-    const suffix = nextTab === 'edit' ? '' : `/${nextTab}`;
-    onNavigate(`#agendas/${agenda.id}${suffix}`);
-  };
 
   const fix = ({ fix: where, item_id: itemId }: Readiness['problems'][number]) => {
     if (where === 'item') setTab('edit');
@@ -154,13 +154,15 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate }: PagePro
         headingRef={headingRef}
         catNames={catNames}
         configuredCategories={configuredCategories}
-        loadAll={loadAll}
-        setSaveMsg={setSaveMsg}
+        say={say}
+        fail={fail}
         runOnce={runOnce}
         askConfirm={askConfirm}
         onNavigate={onNavigate}
         handleStandalonePdfUpload={handleStandalonePdfUpload}
       />
+
+      {loadError && <LoadError message={loadError} onRetry={reload} />}
 
       {(showFinalized || agenda.amended_at || logs.length > 0) && (
         <AgendaStatusSummary
@@ -174,22 +176,19 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate }: PagePro
 
       <MeetingDetailsCard
         agenda={agenda}
-        saveMsg={saveMsg}
-        details={details}
-        setDetails={setDetails}
-        busy={busy}
-        onSubmit={(e) => { if (busy) e.preventDefault(); else saveDetails(e, false, setBusy); }}
+        {...details}
+        busy={saving}
         bodyOpts={bodyOpts}
         unreadableTime={unreadableTime}
       />
 
       <NextStep agenda={agenda} final={final} readiness={readiness} activeTab={activeTab} setTab={setTab} />
 
-      {backlogMatches.length > 0 && !popupDismissed && !final && (
+      {backlogMatches.length > 0 && !final && (
         <BacklogSuggestions
           backlogMatches={backlogMatches}
-          busy={busy}
-          setPopupDismissed={setPopupDismissed}
+          busy={saving}
+          onDismiss={dismissBacklog}
           assignBacklogItem={assignBacklogItem}
         />
       )}
@@ -206,7 +205,6 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate }: PagePro
           onAgendaUpdated={setAgenda}
           onNavigate={onNavigate}
           onOpenImportDialog={() => setImportOpen(true)}
-          onRefreshAgenda={loadAll}
         />
       )}
       {activeTab === 'contents' && (
@@ -218,7 +216,7 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate }: PagePro
           readiness={readiness}
           error={readinessErr}
           retry={retry}
-          busy={busy}
+          busy={saving}
           onFix={fix}
           onPublish={publish}
         />
@@ -227,20 +225,16 @@ function AgendaDetail({ me = null, agendaId, tab = 'edit', onNavigate }: PagePro
         <MeetingStage
           agenda={agenda}
           setAgenda={setAgenda}
-          loadAll={loadAll}
           onNavigate={onNavigate}
           activeTab={activeTab}
           setTab={setTab}
-          recording={{
-            details, setDetails, saveMsg, changeCaptions, busy,
-            onSubmit: (e) => { if (busy) e.preventDefault(); else saveDetails(e, true, setBusy); },
-          }}
+          recording={{ ...recording, busy: saving }}
         />
       )}
 
       <AgendaCommentsPanel agendaId={agenda.id} draft={!final} />
 
-      {importOpen && <ImportAgendaDialog currentAgendaId={agenda.id} onClose={() => setImportOpen(false)} onImported={loadAll} />}
+      {importOpen && <ImportAgendaDialog currentAgendaId={agenda.id} onClose={() => setImportOpen(false)} />}
       {confirmDialog}
     </section>
   );

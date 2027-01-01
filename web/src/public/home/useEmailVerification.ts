@@ -17,6 +17,7 @@
 
 import { useState } from 'react';
 import { publicFetch } from '../../core/publicFetch.js';
+import type { EmailVerifiedOut } from '../../core/apiTypes/index.js';
 
 export type EmailVerification = ReturnType<typeof useEmailVerification>;
 
@@ -28,7 +29,7 @@ export default function useEmailVerification(emailedToken = '') {
   async function confirmEmail() {
     setVerifyBusy(true);
     try {
-      const payload = await publicFetch('/api/email-verification/confirm', {
+      const payload = await publicFetch<EmailVerifiedOut>('/api/email-verification/confirm', {
         body: { token: verifyToken }, fallback: 'Your email address could not be confirmed. Please try again.',
       });
       setVerifyBanner({

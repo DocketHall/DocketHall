@@ -152,7 +152,7 @@ def test_a_month_that_is_none_is_refused(anon_client, bad):
 
 
 def test_without_a_month_it_is_this_one(anon_client):
-    from app.civic_time import city_today
+    from app.values.civic_time import city_today
 
     assert month(anon_client, "")["month"] == city_today().strftime("%Y-%m")
 

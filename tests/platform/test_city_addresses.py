@@ -34,10 +34,10 @@ def test_a_file_name_with_unsafe_characters_is_refused(key):
 
 @pytest.mark.parametrize("domain", ["city.example.gov\x7f", "\ncity.example.gov", "city.example.gov\x1f"])
 def test_a_web_address_with_hidden_characters_is_refused(domain):
-    from app.tenancy import _validate_custom_domain
-    from fastapi import HTTPException
+    from app.tenancy.hosted_cities import _validate_custom_domain
+    from app.refusals import Refusal
 
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(Refusal) as refused:
         _validate_custom_domain(domain)
     assert refused.value.status_code == 400
 
@@ -84,7 +84,7 @@ def test_reserved_and_malformed_names_are_no_city(api_client, monkeypatch, name)
 
 @pytest.mark.parametrize("name", ["", "information_schema", "tenant_Oak", "tenant_oak; DROP SCHEMA public", "public, tenant_oak"])
 def test_only_a_citys_own_tables_can_be_chosen(name):
-    from app.tenant_state import get_current_tenant_schema, tenant_context
+    from app.db.tenant_state import get_current_tenant_schema, tenant_context
 
     with pytest.raises(ValueError), tenant_context("oak", name):
         pass
@@ -113,7 +113,7 @@ def test_the_default_city_is_found_by_name_and_a_suspended_city_is_not(api_clien
 
 
 def test_a_web_address_may_be_as_long_as_the_internet_allows():
-    from app.tenancy import _validate_custom_domain
+    from app.tenancy.hosted_cities import _validate_custom_domain
 
     longest = ".".join(["a" * 63] * 3 + ["b" * 61])
     assert len(longest) == 253 and _validate_custom_domain(longest) == longest
@@ -153,3 +153,40 @@ def test_only_the_default_city_cannot_be_suspended(api_client, monkeypatch):
         assert platform("PATCH", "/default", status="suspended").status_code == 400
         ok(platform("PATCH", "/default", display_name="Town Hall"))
         ok(platform("PATCH", "/oakridge", status="suspended"))
+
+
+def test_the_first_city_can_be_asked_for_by_name_whatever_the_list_of_cities_says(api_client, monkeypatch):
+    from app.tenancy import resolve_tenant_for_request
+
+    with another_city(monkeypatch):
+        sql("UPDATE public.platform_tenants SET status = 'suspended' WHERE slug = 'default'")
+        assert resolve_tenant_for_request("other.example.com", "default") == ("default", "public")
+
+
+def test_clearing_away_an_unfinished_city_leaves_a_working_one(api_client, monkeypatch):
+    from app.db import raw_connection
+    from app.tenancy import queries
+
+    with another_city(monkeypatch) as (slug, schema), raw_connection() as conn:
+        queries.add_unfinished_city(conn, slug="elmwood", schema="tenant_elmwood", display_name="Elmwood", domain="")
+        for name in (slug, "elmwood"):
+            queries.delete_unfinished_city(conn, name)
+        assert queries.active_city(conn, slug)["schema_name"] == schema
+        assert not queries.is_slug_taken(conn, "elmwood")
+
+
+def test_a_city_is_found_by_its_own_name_or_web_address(api_client, monkeypatch):
+    from app.db import pool
+    from app.tenancy import queries, tenant_context
+
+    with another_city(monkeypatch), tenant_context("default", "public"), pool.connection() as conn:
+        cities = {"default": "first.example.gov", "oakridge": "second.example.gov"}
+        for slug, domain in cities.items():
+            conn.execute("UPDATE public.platform_tenants SET custom_domain = %s WHERE slug = %s", (domain, slug))
+        for slug, domain in cities.items():
+            assert queries.custom_domain(conn, slug)["custom_domain"] == domain
+            assert queries.city_details(conn, slug)["custom_domain"] == domain
+            assert queries.active_city(conn, slug)["slug"] == slug
+            assert queries.active_city_with_domain(conn, domain)["slug"] == slug
+            assert queries.is_slug_taken(conn, slug) and queries.is_domain_taken(conn, domain)
+        assert not queries.is_slug_taken(conn, "elmwood") and not queries.is_domain_taken(conn, "elm.example.gov")

@@ -19,15 +19,20 @@
 import { flattenedText } from './importHelpers.js';
 import type { Dispatch, SetStateAction } from 'react';
 import type { ImportPreview } from '../types.js';
+import type { Preview } from './useImportRun.js';
 
 /** Edits to the preview tree before it is committed. */
 export type PreviewEditing = ReturnType<typeof usePreviewEditing>;
 
-export function usePreviewEditing(setImportPreview: Dispatch<SetStateAction<ImportPreview | null>>) {
+export function usePreviewEditing(setPreview: Dispatch<SetStateAction<Preview | null>>) {
+  /** Change a copy of the tree. Without anything left in it, the preview closes. */
+  const changeTree = (change: (tree: ImportPreview) => ImportPreview | null) => setPreview((prev) => {
+    const tree = prev && change(structuredClone(prev.tree));
+    return tree && { ...prev, tree };
+  });
+
   const updatePreviewNodeField = (path: number[], field: 'section_number' | 'title', val: string) => {
-    setImportPreview((prev) => {
-      if (!prev) return prev;
-      const next = structuredClone(prev);
+    changeTree((next) => {
       let ref = next.chapters[path[0]].sections[path[1]];
       for (let i = 2; i < path.length; i += 1) ref = ref.children[path[i]];
       ref[field] = val;
@@ -36,9 +41,7 @@ export function usePreviewEditing(setImportPreview: Dispatch<SetStateAction<Impo
   };
 
   const flattenPreviewNode = (path: number[]) => {
-    setImportPreview((prev) => {
-      if (!prev) return prev;
-      const next = structuredClone(prev);
+    changeTree((next) => {
       let ref = next.chapters[path[0]].sections[path[1]];
       for (let i = 2; i < path.length; i += 1) ref = ref.children[path[i]];
       ref.body = flattenedText(ref);
@@ -50,9 +53,7 @@ export function usePreviewEditing(setImportPreview: Dispatch<SetStateAction<Impo
   };
 
   const removePreviewNode = (path: number[]) => {
-    setImportPreview((prev) => {
-      if (!prev) return prev;
-      const next = structuredClone(prev);
+    changeTree((next) => {
       if (path.length === 2) {
         next.chapters[path[0]].sections.splice(path[1], 1);
         next.chapters = next.chapters.filter((ch) => ch.sections.length > 0);

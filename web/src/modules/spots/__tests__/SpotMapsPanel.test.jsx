@@ -23,12 +23,12 @@ import { ApiError } from '../../../core/http.js';
 import SpotMapsPanel from '../SpotMapsPanel.jsx';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../../../core/toast.jsx', () => ({ useToast: () => vi.fn() }));
 
 const maps = [{ id: 1, name: 'Marina', permit_type_id: 5, is_active: true, scene_above: '', scene_below: '', group_style: '', groups: [] }];
 const permitTypes = [{ id: 5, name: 'Slip permit' }, { id: 6, name: 'Rack permit' }];
-const show = (props) => render(<SpotMapsPanel maps={maps} permitTypes={permitTypes} onChange={() => Promise.resolve()} {...props} />);
+const show = (props) => render(<SpotMapsPanel maps={maps} permitTypes={permitTypes} {...props} />);
 const choice = () => screen.getByLabelText('Issue this permit with each spot');
 
 beforeEach(() => mockApi.mockReset());
@@ -96,6 +96,25 @@ describe('laying out a map', () => {
     show({ maps: laidOut });
     fireEvent.click(screen.getByRole('button', { name: 'Spot 7 open, Group 1' }));
     await waitFor(() => expect(spoken()).toBe('Spot 7 is blocked'));
+  });
+
+  it('adds a group, and numbers the next one on from it', async () => {
+    const GROUPS = '/api/calendar/spots/maps/1/groups';
+    const routes = { [`POST ${GROUPS}`]: () => { throw new Error('Try later'); } };
+    serveApi(mockApi, routes);
+    show({ maps: laidOut });
+    const box = (label) => screen.getByLabelText(label);
+    fireEvent.change(box('Name (rack, section, area)'), { target: { value: 'East' } });
+    fireEvent.change(box(/^Rows/), { target: { value: '3' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add spots' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Try later');
+    expect(box('Name (rack, section, area)')).toHaveValue('East');
+    routes[`POST ${GROUPS}`] = laidOut[0];
+    fireEvent.click(screen.getByRole('button', { name: 'Add spots' }));
+    await waitFor(() => expect(box('Name (rack, section, area)')).toHaveValue(''));
+    expect(apiCalls(mockApi, 'POST', GROUPS)[1][1].body).toEqual({ label: 'East', rows: 3, cols: 2, first_number: 1, prefix: '', pos_row: 1, pos_col: 1 });
+    expect(box(/^First number/)).toHaveValue(7);
+    expect(box(/^Rows/)).toHaveValue(3);
   });
 
   it('shows on the form why a map or group was refused', async () => {

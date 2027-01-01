@@ -416,6 +416,52 @@ describe('reserving spots, step by step', () => {
     ask.mockRestore();
   });
 
+  it('sends the document once, and keeps it when the details are changed', async () => {
+    const asks = { ...season, fields: [], attachment_required: true, attachment_label: 'License', address_required: true, waiver_text: 'Be kind' };
+    const order = heldOrder({ period: asks });
+    const { table, sent } = await resume({ 'POST /details': { status: 500, detail: 'Try later' } }, order);
+    const file = new File(['x'], 'license.pdf');
+    fireEvent.change(screen.getByLabelText(/^License/), { target: { files: [file] } });
+    fireEvent.change(screen.getByLabelText(/^Address/), { target: { value: '1 Elm St' } });
+    fireEvent.click(screen.getByRole('checkbox', { name: /I accept this agreement/ }));
+    press('Continue');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Try later');
+    expect(screen.getByLabelText(/^Address/)).toHaveValue('1 Elm St');
+    table['POST /details'] = { ...order, details_complete: true };
+    press('Continue');
+    await focused('Check your reservation and pay');
+    press('Change my details');
+    expect(await screen.findByText('We will use license.pdf unless you choose another file.')).toBeInTheDocument();
+    expect(screen.getByRole('checkbox', { name: /I accept this agreement/ })).toBeChecked();
+    press('Continue');
+    await focused('Check your reservation and pay');
+    const details = sent.filter(([, url]) => url.endsWith('/details')).map(([, , body]) => body);
+    expect(JSON.parse(details[1].get('payload'))).toEqual({ address: '1 Elm St', waiver_accepted: true, answers: { 1: {}, 2: {} } });
+    expect(details.map((body) => body.get('file')?.name)).toEqual(['license.pdf', 'license.pdf', undefined]);
+  });
+
+  it('says that the time ran out when that is why the details were refused', async () => {
+    const { table } = await resume({ 'POST /details': { status: 409, detail: 'This hold has ended' } });
+    fireEvent.change(within(screen.getByRole('group', { name: /spot 1/ })).getByLabelText(/^Boat name/), { target: { value: 'Heron' } });
+    table['GET /orders/SPT-9'] = heldOrder({ status: 'expired', hold_seconds_left: 0 });
+    fireEvent.submit(screen.getByRole('form', { name: 'Finish your reservation' }));
+    await focused('Choose your spots');
+    expect(screen.getByRole('alert')).toHaveTextContent('Your time ran out');
+    expect(document.body).not.toHaveTextContent('This hold has ended');
+  });
+
+  it('starts the next reservation without the answers about the last spots', async () => {
+    const { table } = await resume({ 'DELETE /orders/SPT-9': { released: true } });
+    fireEvent.change(within(screen.getByRole('group', { name: /spot 1/ })).getByLabelText(/^Boat name/), { target: { value: 'Heron' } });
+    press('Release these spots');
+    await focused('Choose your spots');
+    fireEvent.click(await screen.findByRole('button', { name: 'Spot 1 open, North' }));
+    table['POST /orders'] = heldOrder({ order_number: 'SPT-10' });
+    press('Continue and hold for 10 minutes');
+    await focused('Your details');
+    expect(within(screen.getByRole('group', { name: /spot 1/ })).getByLabelText(/^Boat name/)).toHaveValue('');
+  });
+
   it('keeps a reservation that could not be released', async () => {
     await resume({ 'DELETE /orders/SPT-9': { status: 500, detail: 'Try later' } });
     press('Release these spots');

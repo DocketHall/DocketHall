@@ -16,9 +16,10 @@
  */
 
 import React, { Suspense } from 'react';
+import ErrorBoundary from '../ErrorBoundary.jsx';
 import LoadError from '../LoadError.jsx';
 import type { Navigate } from '../componentTypes.js';
-import type { UserPayload } from '../types.js';
+import type { ModuleStatusPayload, UserPayload } from '../types.js';
 import type { ResolvedPage } from '../componentTypes.js';
 import LoadingSkeleton from '../LoadingSkeleton.jsx';
 import FeatureOff from '../FeatureOff.jsx';
@@ -28,6 +29,7 @@ const HOME_NAMES: Record<string, string> = { 'my-account': 'My Account', 'action
 /** The page itself, or why there is none. */
 interface PageBodyProps {
   switchedOff: boolean;
+  path: string;
   resolved?: ResolvedPage | null;
   routeMissing: boolean;
   startup: string;
@@ -36,16 +38,19 @@ interface PageBodyProps {
   isAdmin: boolean;
   navigate: Navigate;
   homeSection: string;
+  modulesMeta: ModuleStatusPayload[];
 }
 
-export default function PageBody({ switchedOff, resolved, routeMissing, startup, startWorkspace, me, isAdmin, navigate, homeSection }: PageBodyProps) {
+export default function PageBody({ switchedOff, path, resolved, routeMissing, startup, startWorkspace, me, isAdmin, navigate, homeSection, modulesMeta }: PageBodyProps) {
   const ActiveComponent = resolved?.component;
   if (switchedOff) return <FeatureOff isAdmin={isAdmin} onNavigate={navigate} />;
   if (ActiveComponent) {
     return (
-      <Suspense fallback={<LoadingSkeleton variant="detail" label="Loading workspace section…" />}>
-        <ActiveComponent {...resolved?.props} />
-      </Suspense>
+      <ErrorBoundary address={path}>
+        <Suspense fallback={<LoadingSkeleton variant="detail" label="Loading workspace section…" />}>
+          <ActiveComponent me={me} modulesMeta={modulesMeta} onNavigate={navigate} {...resolved?.props} />
+        </Suspense>
+      </ErrorBoundary>
     );
   }
   if (routeMissing) {

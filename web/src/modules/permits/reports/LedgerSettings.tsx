@@ -16,61 +16,57 @@
  */
 
 import BusyButton from '../../../core/BusyButton.jsx';
-import FormError from '../../../core/FormError.jsx';
+import Form from '../../../core/Form.jsx';
 import { DEFAULT_LEDGER_CFG } from './constants.js';
-import type { PermitReports } from './usePermitReports.js';
+import type { LedgerConfig } from './constants.js';
+import type { AppForm } from '../../../core/form.js';
 
-export default function LedgerSettings({ ledgerCfg, editLedgerCfg, savingLedgerCfg, saveLedgerCfg, ledgerCfgError }: Pick<PermitReports, 'ledgerCfg' | 'editLedgerCfg' | 'savingLedgerCfg' | 'saveLedgerCfg' | 'ledgerCfgError'>) {
+export default function LedgerSettings({ form }: { form: AppForm<LedgerConfig> }) {
+  const putStandardBack = () => {
+    Object.entries(DEFAULT_LEDGER_CFG).forEach(([name, value]) => form.set(name as keyof LedgerConfig, value));
+    void form.submit();
+  };
   return (
-    <div className="subpanel">
-      <FormError error={ledgerCfgError} />
+    <Form of={form} noValidate className="subpanel">
       <div className="report-settings-fields">
         <label>
           <span>City Fee Split (0–1)</span>
           <input
             type="number"
-            name="city_fee_split"
             step="0.01"
             min="0"
             max="1"
-            value={ledgerCfg.city_fee_split}
-            onChange={(e) => editLedgerCfg((c) => ({ ...c, city_fee_split: Number(e.target.value) }))}
+            {...form.register('city_fee_split', { setValueAs: Number })}
           />
         </label>
         <label>
           <span>Plan Check Split (0–1)</span>
           <input
             type="number"
-            name="plan_check_split"
             step="0.01"
             min="0"
             max="1"
-            value={ledgerCfg.plan_check_split}
-            onChange={(e) => editLedgerCfg((c) => ({ ...c, plan_check_split: Number(e.target.value) }))}
+            {...form.register('plan_check_split', { setValueAs: Number })}
           />
         </label>
         <label>
           <span>Default Surcharge Rate</span>
           <input
             type="number"
-            name="surcharge_rate"
             step="0.0001"
             min="0"
             max="0.1"
-            value={ledgerCfg.surcharge_rate}
-            onChange={(e) => editLedgerCfg((c) => ({ ...c, surcharge_rate: Number(e.target.value) }))}
+            {...form.register('surcharge_rate', { setValueAs: Number })}
           />
         </label>
         <label>
           <span>Minimum Surcharge ($)</span>
           <input
             type="number"
-            name="min_surcharge"
             step="0.25"
             min="0"
             max="500"
-            value={ledgerCfg.min_surcharge ?? 1}
-            onChange={(e) => editLedgerCfg((c) => ({ ...c, min_surcharge: Number(e.target.value) }))}
+            {...form.register('min_surcharge', { setValueAs: Number })}
           />
         </label>
       </div>
@@ -86,33 +82,28 @@ export default function LedgerSettings({ ledgerCfg, editLedgerCfg, savingLedgerC
           ['include_date_finaled', 'Date Finaled'],
         ] as const).map(([key, label]) => (
           <label key={key}>
-            <input
-              type="checkbox"
-              checked={Boolean(ledgerCfg[key])}
-              onChange={(e) => editLedgerCfg((c) => ({ ...c, [key]: e.target.checked }))}
-            />
+            <input type="checkbox" {...form.register(key)} />
             <span>{label}</span>
           </label>
         ))}
       </div>
       <div className="actions">
         <BusyButton
-          type="button"
+          type="submit"
           className="btn sm primary"
-          busy={savingLedgerCfg}
-          onClick={() => saveLedgerCfg(ledgerCfg)}
+          busy={form.busy}
         >
-          {savingLedgerCfg ? 'Saving…' : 'Save Configuration'}
+          {form.busy ? 'Saving…' : 'Save Configuration'}
         </BusyButton>
         <BusyButton
           type="button"
           className="btn sm"
-          busy={savingLedgerCfg}
-          onClick={() => saveLedgerCfg(DEFAULT_LEDGER_CFG)}
+          busy={form.busy}
+          onClick={putStandardBack}
         >
           Reset Defaults
         </BusyButton>
       </div>
-    </div>
+    </Form>
   );
 }

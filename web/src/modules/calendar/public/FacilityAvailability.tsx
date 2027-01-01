@@ -18,7 +18,7 @@
 import React from 'react';
 import { formatTime, todayIso } from '../../../core/api.js';
 import { WEEKDAYS } from './labels.js';
-import type { useCalendarData } from './useCalendarData.js';
+import { isoOf, monthLabel, shiftMonth, weeksOf } from './months.js';
 import type { BookedSlot, Facility } from '../types.js';
 
 /** What is already taken on one day: '' when it is open, or the words to show and read out. */
@@ -49,38 +49,44 @@ function Day({ iso, dayNum, taken, past, selected, onPick }: {
 }
 
 /** One facility's month, with the days that can still be asked for. Choosing one fills in the date. */
-export default function FacilityAvailability({ calendar, facility }: { calendar: ReturnType<typeof useCalendarData>; facility: Facility | null }) {
-  const { month, monthLabel, weeks, shiftMonth, data, evDate, setEvDate, loading, loadError } = calendar;
-  if (!facility || loadError || (loading && !data.facilities.length)) return null;
+export default function FacilityAvailability({ facility, month, onMonth, slots, date, onDate }: {
+  facility: Facility;
+  month: string;
+  onMonth: (month: string) => void;
+  slots: BookedSlot[];
+  date: string;
+  onDate: (iso: string) => void;
+}) {
   const today = todayIso();
   const byDay: Record<string, BookedSlot[]> = {};
-  for (const b of data.booked_slots || []) {
-    if (String(b.facility_id) === String(facility.id)) (byDay[b.event_date] ||= []).push(b);
+  for (const b of slots) {
+    if (b.facility_id === facility.id) (byDay[b.event_date] ||= []).push(b);
   }
   const atStart = month <= today.slice(0, 7);
+  const label = monthLabel(month);
 
   return (
     <div className="availability">
       <div className="cluster-between">
-        <button type="button" className="btn sm" aria-label="Previous month" aria-disabled={atStart || undefined} onClick={() => { if (!atStart) shiftMonth(-1); }}>&larr; Previous</button>
-        <strong role="status">{monthLabel}</strong>
-        <button type="button" className="btn sm" aria-label="Next month" onClick={() => shiftMonth(1)}>Next &rarr;</button>
+        <button type="button" className="btn sm" aria-label="Previous month" aria-disabled={atStart || undefined} onClick={() => { if (!atStart) onMonth(shiftMonth(month, -1)); }}>&larr; Previous</button>
+        <strong role="status">{label}</strong>
+        <button type="button" className="btn sm" aria-label="Next month" onClick={() => onMonth(shiftMonth(month, 1))}>Next &rarr;</button>
       </div>
-      <div role="region" aria-label={`Open and booked days, ${monthLabel}`} tabIndex={0} className="scroll-x">
+      <div role="region" aria-label={`Open and booked days, ${label}`} tabIndex={0} className="scroll-x">
         <table>
           <caption>Choose an open day. A pending day is held for a request that staff have not answered yet.</caption>
           <thead>
             <tr>{WEEKDAYS.map((d) => <th key={d} scope="col"><span aria-hidden="true">{d.slice(0, 3)}</span><span className="sr-only">{d}</span></th>)}</tr>
           </thead>
           <tbody>
-            {weeks.map((week, w) => (
+            {weeksOf(month).map((week, w) => (
               <tr key={`${month}-w${w}`}>
                 {week.map((dayNum, i) => {
                   if (!dayNum) return <td key={`pad-${i}`} />;
-                  const iso = `${month}-${String(dayNum).padStart(2, '0')}`;
+                  const iso = isoOf(month, dayNum);
                   return (
                     <Day
-                      key={iso} iso={iso} dayNum={dayNum} past={iso < today} selected={evDate === iso} onPick={setEvDate}
+                      key={iso} iso={iso} dayNum={dayNum} past={iso < today} selected={date === iso} onPick={onDate}
                       taken={takenText(byDay[iso] || [], Boolean((facility.hourly_fee || '').trim()))}
                     />
                   );

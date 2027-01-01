@@ -4,7 +4,7 @@ One command tests the web pages and the PDFs that DocketHall makes against each 
 writes the results:
 
 ```bash
-scripts/wcag-run.sh all              # or web, or pdf
+e2e/a11y/tools/wcag-run.sh all              # or web, or pdf
 ```
 
 Run the same command again to go on where it stopped. It uses a throwaway copy of DocketHall with made-up data, on port
@@ -14,8 +14,8 @@ results name the commit they came from.
 ## When
 
 - **Before each release.** It is a step of [Making a release](../../docs/RELEASE_PROCESS.md#making-a-release).
-- After a change to pages, controls, messages or colors: `scripts/wcag-run.sh web`.
-- After a change to how a PDF looks or reads, or a new kind of PDF: `scripts/wcag-run.sh pdf`.
+- After a change to pages, controls, messages or colors: `e2e/a11y/tools/wcag-run.sh web`.
+- After a change to how a PDF looks or reads, or a new kind of PDF: `e2e/a11y/tools/wcag-run.sh pdf`.
 - With `--fresh`, when the judge's model, macOS, Safari or Chrome changes, or after a change that only moves or recolors
   things in a PDF. Without it, a PDF whose words, tags and colors are the same keeps its answers.
 
@@ -26,7 +26,7 @@ AI judge. CI has no AI judge and no VoiceOver. New words do not fail it, and it 
 ## May this commit be released?
 
 ```bash
-scripts/wcag-run.sh all --check
+e2e/a11y/tools/wcag-run.sh all --check
 ```
 
 This reads the saved results only. It takes seconds, and needs git and Python 3.11 or newer. It ends with 0 only when:
@@ -37,13 +37,13 @@ This reads the saved results only. It takes seconds, and needs git and Python 3.
 - there are no uncommitted changes.
 
 Otherwise it lists what fails or is out of date. A run saves a hash of the files it tested, of its answers and of its
-recordings in `release_record.json`. The patterns are at the top of `scripts/wcag_gate.py`. The check is strict: any
+recordings in `release_record.json`. The patterns are at the top of `e2e/a11y/tools/wcag_gate.py`. The check is strict: any
 change under `api/` or `web/` makes the results out of date, even one that no page shows. The next run then finds out
 what really changed, and judges and records only that.
 
 ## The steps
 
-`scripts/wcag-run.sh all --list` prints them. Each is one file, `scripts/wcag-step-<web or pdf>-<number>-<name>.sh`.
+`e2e/a11y/tools/wcag-run.sh all --list` prints them. Each is one file, `e2e/a11y/tools/wcag-step-<web or pdf>-<number>-<name>.sh`.
 
 These times were measured on 2026-12-25, unless they are called estimates.
 
@@ -101,7 +101,7 @@ What is missing is said before anything starts. These settings are optional:
 
 ## The AI judges
 
-A judge decides what no script can, such as whether a link says where it goes. `scripts/wcag_judges.py` starts each one
+A judge decides what no script can, such as whether a link says where it goes. `e2e/a11y/tools/wcag_judges.py` starts each one
 through Claude Code without a screen (`claude -p`), and says first how many. A judge:
 
 - **is new.** It has no memory, no settings and no part of another conversation;
@@ -122,7 +122,7 @@ the run says why: delete it, and have that folder judged again.
 
 ## Adding a step
 
-Add a file `scripts/wcag-step-<web or pdf>-<number>-<name>.sh`, and make it executable. The number gives its place: before
+Add a file `e2e/a11y/tools/wcag-step-<web or pdf>-<number>-<name>.sh`, and make it executable. The number gives its place: before
 `90`, which publishes. No other file lists the steps.
 
 ```bash
@@ -130,14 +130,14 @@ Add a file `scripts/wcag-step-<web or pdf>-<number>-<name>.sh`, and make it exec
 # does: Uses every PDF by keyboard alone
 # needs: docker node
 # time: 10 minutes (estimate)
-source scripts/wcag-lib.sh
+source e2e/a11y/tools/wcag-lib.sh
 run node e2e/pdf-keys/run.js "$WCAG_WORK/samples"
 ```
 
-- Add `# code: <part>` when the step's results are a part of their own in `scripts/wcag_gate.py`, as `matterhorn` is.
+- Add `# code: <part>` when the step's results are a part of their own in `e2e/a11y/tools/wcag_gate.py`, as `matterhorn` is.
 - `needs` may hold `docker`, `node`, `claude` and `vm`.
 - Start each command that does something with `run`, so that `--dry-run` only shows it.
 - End with an error when a criterion was not fully tested. The run then stops, and goes on from that step next time.
-- Files of results that the step saves in the repository go under `evidence` in `scripts/wcag_gate.py`. If the step reads files
+- Files of results that the step saves in the repository go under `evidence` in `e2e/a11y/tools/wcag_gate.py`. If the step reads files
   that no pattern under `code` covers, add those there.
-- `judge_round` in `scripts/wcag-lib.sh` does a round with AI judges.
+- `judge_round` in `e2e/a11y/tools/wcag-lib.sh` does a round with AI judges.

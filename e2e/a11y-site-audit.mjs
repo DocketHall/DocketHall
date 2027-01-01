@@ -10,7 +10,7 @@
  *   - CDP Accessibility-Tree Oracle (landmarks, headings, table headers, names)
  *   - Composited foreground/background contrast (+ optional synthetic palette fuzz)
  *   - Reflow at 320px (400% zoom) & WCAG 1.4.12 text-spacing injection
- *   - Discovered PDF links validated via scripts/validate_pdf_ua_tree.py (+ veraPDF if installed)
+ *   - Discovered PDF links validated via e2e/a11y/tools/validate_pdf_ua_tree.py (+ veraPDF if installed)
  */
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -141,7 +141,7 @@ async function main() {
     if (opts.checkPdfs && discoveredPdfUrls.size > 0) {
       const tmpDir = path.join(opts.outDir, '_pdfs');
       fs.mkdirSync(tmpDir, { recursive: true });
-      const validator = path.resolve(process.cwd(), 'scripts/validate_pdf_ua_tree.py');
+      const validator = path.resolve(process.cwd(), 'e2e/a11y/tools/validate_pdf_ua_tree.py');
       const urls = Array.from(discoveredPdfUrls).slice(0, opts.maxPdfs);
       const hasHostTools = (() => {
         try {

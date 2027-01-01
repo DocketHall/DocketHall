@@ -16,25 +16,59 @@
  */
 
 import { useRef, useState } from 'react';
-import type { FormEvent } from 'react';
 import { confirmAction } from '../ConfirmDialog.jsx';
 import { api } from '../api.js';
+import { useAppForm } from '../form.js';
+import type { AppForm } from '../form.js';
+import { refresh } from '../loaded.js';
 import { useToast } from '../toast.jsx';
 import { EMPTY_FORM } from './constants.js';
 import type { Ledger } from './constants.js';
 import { withTold } from '../mailStatus.js';
-import type { BillForm, BillRecord } from '../componentTypes.js';
+import type { BillRecord } from '../componentTypes.js';
+import type { BillOut } from '../apiTypes/index.js';
+
+/** The fields of a new bill. The line items are the text as it was typed, one to a line. */
+const NO_BILL = { ...EMPTY_FORM, line_items: '' };
+
+export type BillForm = AppForm<typeof NO_BILL>;
+
+function readLineItems(text: string) {
+  return text.split('\n').map((line) => line.trim()).filter(Boolean).map((line) => {
+    const colon = line.lastIndexOf(':');
+    return colon > 0
+      ? { label: line.slice(0, colon).trim(), amount: line.slice(colon + 1).trim() }
+      : { label: line, amount: '' };
+  });
+}
 
 /** The new-bill form. Held by the page so that a half-filled bill survives a change of tab. */
-export function useCreateBill({ ledger, setTab, loadBills }: {
-  ledger: Ledger; setTab: (tab: string) => void; loadBills: () => unknown;
+export function useCreateBill({ ledger, within, setTab }: {
+  ledger: Ledger; within: string; setTab: (tab: string) => void;
 }) {
   const showToast = useToast();
-  const [form, setForm] = useState<BillForm>({ ...EMPTY_FORM, bill_type: ledger.types[0] });
-  const [lineItemsText, setLineItemsText] = useState('');
-  const [saving, setSaving] = useState(false);
+  /** What the form starts with, and the bill whose payer that is. */
+  const [start, setStart] = useState<{ number: number; payerFrom: string; values: typeof NO_BILL }>({
+    number: 0, payerFrom: '', values: { ...NO_BILL, bill_type: ledger.types[0] },
+  });
+  const startWith = (values: Partial<typeof NO_BILL>, payerFrom = '') => (
+    setStart(({ number }) => ({ number: number + 1, payerFrom, values: { ...NO_BILL, bill_type: ledger.types[0], ...values } }))
+  );
+  const form = useAppForm({
+    values: start.values,
+    record: start.number,
+    within,
+    send: (values) => api<BillOut>('/api/payments/bills', {
+      method: 'POST', body: JSON.stringify({ ...values, line_items: readLineItems(values.line_items) }),
+    }),
+    done: async (created) => {
+      showToast(withTold(`Created ${created.reference_number}`, created), 'ok');
+      startWith({});
+      setTab('ledger');
+      await refresh('/api/payments');
+    },
+  });
 
-  const [payerFrom, setPayerFrom] = useState('');
   const openedFromBill = useRef(false);
   /** Whether the form was just opened from a bill's menu, which is gone, so the form must take focus. True once. */
   const takeFocus = () => {
@@ -45,16 +79,14 @@ export function useCreateBill({ ledger, setTab, loadBills }: {
 
   /** Start a bill with the payer of an earlier one, asking first if a bill is already half typed. */
   const billAgain = async (bill: BillRecord) => {
-    const fields = Object.keys(EMPTY_FORM) as (keyof typeof EMPTY_FORM)[];  // Object.keys says only string
-    const started = lineItemsText.trim() || fields.some((key) => key !== 'bill_type' && form[key].trim());
+    const started = Object.entries(form.getValues()).some(([name, text]) => name !== 'bill_type' && text.trim());
     if (started && !(await confirmAction({
       title: 'Replace the bill you started?',
       message: `The new bill you were filling in will be cleared and started again with the payer of ${bill.reference_number}.`,
       confirmLabel: 'Replace it',
       danger: true,
     }))) return;
-    setForm({
-      ...EMPTY_FORM,
+    startWith({
       bill_type: bill.bill_type,
       // On a citation this is its code case, which must stay tied to that citation alone.
       account_number: bill.bill_type === 'citation' ? '' : bill.account_number || '',
@@ -62,47 +94,10 @@ export function useCreateBill({ ledger, setTab, loadBills }: {
       payer_email: bill.payer_email || '',
       service_address: bill.service_address || '',
       gl_account_code: bill.gl_account_code || '',
-    });
-    setLineItemsText('');
-    setCreateError(null);
-    setPayerFrom(bill.reference_number);
+    }, bill.reference_number);
     openedFromBill.current = true;
     setTab('create');
   };
 
-  const [createError, setCreateError] = useState<unknown>(null);
-  const handleCreate = async (e: FormEvent) => {
-    e.preventDefault();
-    setCreateError(null);
-    setSaving(true);
-    try {
-      const line_items = lineItemsText
-        .split('\n')
-        .map(l => l.trim())
-        .filter(Boolean)
-        .map(line => {
-          const idx = line.lastIndexOf(':');
-          if (idx > 0) {
-            return { label: line.slice(0, idx).trim(), amount: line.slice(idx + 1).trim() };
-          }
-          return { label: line, amount: '' };
-        });
-      const created = await api('/api/payments/bills', {
-        method: 'POST',
-        body: JSON.stringify({ ...form, line_items }),
-      });
-      showToast(withTold(`Created ${created.reference_number}`, created), 'ok');
-      setForm({ ...EMPTY_FORM, bill_type: ledger.types[0] });
-      setLineItemsText('');
-      setPayerFrom('');
-      setTab('ledger');
-      await loadBills();
-    } catch (err) {
-      setCreateError(err);
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return { form, setForm, lineItemsText, setLineItemsText, saving, createError, handleCreate, payerFrom, billAgain, takeFocus };
+  return { form, payerFrom: start.payerFrom, billAgain, takeFocus };
 }

@@ -15,27 +15,27 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import type { Dispatch, SetStateAction } from 'react';
-import type { BlogCategory, PostForm } from './types.js';
+import { useWatch } from 'react-hook-form';
+import type { AppForm } from '../../../core/form.js';
+import type { BlogCategory, PostFormValues } from './types.js';
 
 /** Publishing, featuring, feed and notification switches of a post. */
 interface BlogPostOptionsProps {
-  postForm: PostForm;
-  setPostForm: Dispatch<SetStateAction<PostForm>>;
-  selectedCategory: BlogCategory | null;
+  form: AppForm<PostFormValues>;
+  category: BlogCategory | null;
   /** Published already, so whether to email was decided then. */
   decided: boolean;
 }
 
-export default function BlogPostOptions({ postForm, setPostForm, selectedCategory, decided }: BlogPostOptionsProps) {
+export default function BlogPostOptions({ form, category, decided }: BlogPostOptionsProps) {
+  const [published, inFeed, notify] = useWatch({ control: form.control, name: ['is_published', 'include_in_rss', 'notify_subscribers'] });
   return (
     <div className="cluster-section">
       <label className="check-option">
         <input
           type="checkbox"
           className="keep-size"
-          checked={postForm.is_published}
-          onChange={(e) => { const { checked } = e.target; setPostForm((f) => ({ ...f, is_published: checked })); }}
+          {...form.register('is_published')}
         />
         <span>Published on Public Portal</span>
       </label>
@@ -43,8 +43,7 @@ export default function BlogPostOptions({ postForm, setPostForm, selectedCategor
         <input
           type="checkbox"
           className="keep-size"
-          checked={postForm.is_featured}
-          onChange={(e) => { const { checked } = e.target; setPostForm((f) => ({ ...f, is_featured: checked })); }}
+          {...form.register('is_featured')}
         />
         <span>Pin / Feature Post</span>
       </label>
@@ -52,28 +51,28 @@ export default function BlogPostOptions({ postForm, setPostForm, selectedCategor
         <input
           type="checkbox"
           className="keep-size"
-          disabled={selectedCategory?.rss_policy === 'include' || selectedCategory?.rss_policy === 'exclude'}
+          disabled={category?.rss_policy === 'include' || category?.rss_policy === 'exclude'}
           checked={
-            selectedCategory?.rss_policy === 'include'
+            category?.rss_policy === 'include'
               ? true
-              : (selectedCategory?.rss_policy === 'exclude' ? false : postForm.include_in_rss)
+              : (category?.rss_policy === 'exclude' ? false : inFeed)
           }
-          onChange={(e) => { const { checked } = e.target; setPostForm((f) => ({ ...f, include_in_rss: checked })); }}
+          onChange={(e) => form.set('include_in_rss', e.target.checked)}
         />
         <span>
           Include in RSS Feed
-          {selectedCategory?.rss_policy === 'include' && ' (Forced by Category)'}
-          {selectedCategory?.rss_policy === 'exclude' && ' (Excluded by Category)'}
+          {category?.rss_policy === 'include' && ' (Forced by Category)'}
+          {category?.rss_policy === 'exclude' && ' (Excluded by Category)'}
         </span>
       </label>
-      {!decided && selectedCategory?.allow_subscriptions !== false && (
+      {!decided && category?.allow_subscriptions !== false && (
         <label className="check-option">
           <input
             type="checkbox"
             className="keep-size"
-            disabled={!postForm.is_published}
-            checked={postForm.notify_subscribers && postForm.is_published}
-            onChange={(e) => { const { checked } = e.target; setPostForm((f) => ({ ...f, notify_subscribers: checked })); }}
+            disabled={!published}
+            checked={notify && published}
+            onChange={(e) => form.set('notify_subscribers', e.target.checked)}
           />
           <span>Notify Blog Subscribers When Published</span>
         </label>

@@ -15,15 +15,17 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useRef, useState } from 'react';
+import React, { useRef, useState } from 'react';
 import Tag from '../../core/Tag.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import { api, formatDate } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
-import { useLoad } from '../../core/useLoad.js';
+import { listOf, refresh } from '../../core/loaded.js';
+import { useApi } from '../../core/useApi.js';
 import LoadError from '../../core/LoadError.jsx';
-import type { Outbox, OutboxMessage } from './types.js';
+import type { OutboxMessage } from './types.js';
+import type { OutboxOut } from '../../core/apiTypes/index.js';
 
 const KINDS = { email: 'Email', sms: 'Text message', webhook: 'Webhook' };
 
@@ -31,21 +33,16 @@ const KINDS = { email: 'Email', sms: 'Text message', webhook: 'Webhook' };
 export default function UnsentMessagesCard() {
   const showToast = useToast();
   const heading = useRef<HTMLHeadingElement>(null);
-  const [data, setData] = useState<Partial<Outbox>>({});
+  const { data, asking, error: loadError, reload: load } = useApi<OutboxOut>('/api/integrations/outbox', { fallback: 'Failed to load unsent messages' });
   const [retrying, setRetrying] = useState<number | null>(null);
-  const messages = data.messages || [];
-
-  const fetchMessages = useCallback(async () => {
-    setData((await api<Outbox | null>('/api/integrations/outbox')) || {});
-  }, []);
-  const { loading, loadError, reload: load } = useLoad(fetchMessages, 'Failed to load unsent messages');
+  const messages = listOf(data?.messages);
 
   async function retry(message: OutboxMessage) {
     setRetrying(message.id);
     try {
       await api(`/api/integrations/outbox/${message.id}/retry`, { method: 'POST' });
       showToast('The message will be sent again.', 'ok');
-      await load();
+      await refresh('/api/integrations/outbox');
       // The row and its button are gone, so focus moves to the list's heading.
       heading.current?.focus();
     } catch (err) {
@@ -60,11 +57,11 @@ export default function UnsentMessagesCard() {
       <div className="between gap-below">
         <h2 ref={heading} tabIndex={-1} className="flush">Unsent Messages ({messages.length})</h2>
         {messages.length > 0 && (
-          <BusyButton type="button" className="btn sm" aria-label="Refresh unsent messages" onClick={load} busy={loading}>Refresh</BusyButton>
+          <BusyButton type="button" className="btn sm" aria-label="Refresh unsent messages" onClick={load} busy={asking}>Refresh</BusyButton>
         )}
       </div>
       <p className="muted">
-        Failed email, text and webhook messages are retried automatically, then listed as failed. {data.waiting || 0} waiting to be sent.
+        Failed email, text and webhook messages are retried automatically, then listed as failed. {data?.waiting || 0} waiting to be sent.
       </p>
       {loadError ? (
         <LoadError message={loadError} onRetry={load} />

@@ -3,6 +3,7 @@ import globals from 'globals';
 import reactPlugin from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
+import apiAnswer from './eslint-rules/apiAnswer.js';
 import moduleFolders from './eslint-rules/moduleFolders.js';
 
 const unused = { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' };
@@ -92,11 +93,11 @@ const SPOKEN_CODE = {
 const SUBMIT_BUTTON = [
   {
     selector: "JSXOpeningElement[name.name='button']:has(> JSXAttribute[name.name='type'][value.value='submit'])",
-    message: 'A second press would send the form again. Use BusyButton with the `busy` of core/useSubmit.js.',
+    message: 'A second press would send the form again. Use BusyButton with the `busy` of useAppForm.',
   },
   {
     selector: "JSXOpeningElement[name.name='BusyButton']:has(> JSXAttribute[name.name='type'][value.value='submit']):not(:has(> JSXAttribute[name.name='busy']))",
-    message: 'Give it the `busy` of core/useSubmit.js, or busy={false} where nothing is sent to the server.',
+    message: 'Give it the `busy` of useAppForm, or busy={false} where nothing is sent to the server.',
   },
 ];
 
@@ -120,9 +121,19 @@ const REQUIRED_MARK = [
   },
 ];
 
+const FORM = {
+  selector: "JSXOpeningElement[name.name='form']",
+  message: 'Use Form and useAppForm from core/. They say what went wrong, send once, and ask before typing is lost. A search box can say why it needs neither.',
+};
+
 const TABS = {
   selector: "JSXAttribute[name.name='role'][value.value=/^(tab|tablist)$/]",
   message: 'Use TabList from core/. It has the keys, the names and the selected state that screen readers need.',
+};
+
+const WIDGET = {
+  selector: "JSXAttribute[name.name='role'][value.value=/^(dialog|alertdialog|menu|menuitem|listbox|option|combobox)$/]",
+  message: 'Use ModalDialog, Popover or ActionMenu from core/, or a component of React Aria. They have the keys, the focus and the names that screen readers need.',
 };
 
 const TRY_AGAIN = {
@@ -139,7 +150,11 @@ const LOST_LOADS = [
   { selector: ':matches(JSXText[value=/(reload|refresh) the page to try again/i], Literal[value=/(reload|refresh) the page to try again/i])', message: FAILED_LOAD },
 ];
 
-const ASSISTANT = { selector: "Literal[value='dockethall:ai-action']", message: 'Use useAssistantChanges from core/assistantChanges.js.' };
+const HAND_LOADED = {
+  // One argument is a request that only reads.
+  selector: "CallExpression[callee.name='useEffect'] CallExpression[callee.name=/^(api|publicFetch|fetchAllPages)$/][arguments.length=1]",
+  message: 'Load with useApi, useRows or usePages from core/useApi.js, or their public twins in core/usePublicApi.js.',
+};
 
 const FETCH = {
   // Only another website's address may be asked directly.
@@ -153,11 +168,16 @@ const LATE_CONTACT = {
 };
 
 /** The files that own what the others may not write for themselves. */
-const OWNERS = ['src/core/contactPrefill.ts', 'src/core/{http,publicFetch}.ts', 'src/core/assistantChanges.ts', 'src/core/safeUrl.{js,ts}', 'src/core/{FilterChips,SearchForm,Tag,RequiredMark,TabList,LoadError}.tsx', 'src/core/shell/ViewTabs.tsx', 'src/core/{ModalHeader,ModalDialog,ConfirmDialog,ReauthDialog}.tsx'];
-const ONE_OWNER = [...NEVER, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ...QUESTIONS, ...BY_ROLE, ROW_COPIES, ...DIALOG_CLOSE, ...DIALOG_STATE, SPOKEN_CODE, ...SUBMIT_BUTTON, BADGE, ...REQUIRED_MARK, TABS, TRY_AGAIN, ...LOST_LOADS, ASSISTANT, FETCH, LATE_CONTACT];
+const OWNERS = ['src/core/contactPrefill.ts', 'src/core/{http,publicFetch}.ts', 'src/core/safeUrl.{js,ts}', 'src/core/{FilterChips,SearchForm,Tag,RequiredMark,TabList,LoadError,Form,Popover}.tsx', 'src/core/shell/ViewTabs.tsx', 'src/core/{ModalHeader,ModalDialog,ConfirmDialog,ReauthDialog}.tsx'];
+// Outside React Router's own history, no screen hears of the change.
+const ADDRESS_BY_HAND = [
+  { selector: 'CallExpression[callee.property.name=/^(pushState|replaceState)$/]', message: 'Change the address with `useNavigate` or a hook of core/address.ts, so that every screen follows it.' },
+  { selector: "CallExpression[callee.property.name='addEventListener'][arguments.0.value='popstate']", message: 'Read the address with `useLocation`, or a hook of core/address.ts.' },
+];
+const ONE_OWNER = [...NEVER, ...ADDRESS_BY_HAND, HTTP_REGEX, ...COUNTED_FILTERS, ...CODE_WORDS, ...OWN_CLOCK, ...QUESTIONS, ...BY_ROLE, ROW_COPIES, ...DIALOG_CLOSE, ...DIALOG_STATE, SPOKEN_CODE, ...SUBMIT_BUTTON, BADGE, ...REQUIRED_MARK, FORM, TABS, WIDGET, TRY_AGAIN, ...LOST_LOADS, HAND_LOADED, FETCH, LATE_CONTACT];
 
 export default [
-  { ignores: ['dist/**', 'node_modules/**', 'scripts/**'] },
+  { ignores: ['dist/**', 'node_modules/**', 'scripts/**', 'src/core/apiTypes/**'] },
   js.configs.recommended,
   {
     files: ['src/**/*.{js,jsx,ts,tsx}'],
@@ -209,8 +229,22 @@ export default [
     },
   },
   {
+    // Rules that ask tsc what a value is. A refused request that no screen handles is shown by ToastProvider, so
+    // `void` before a call says that nothing waits for it, and an async function may be a button's action.
+    files: ['src/**/*.{ts,tsx}'],
+    languageOptions: { parserOptions: { projectService: true, tsconfigRootDir: import.meta.dirname } },
+    plugins: { api: { rules: { answer: apiAnswer } } },
+    rules: {
+      'api/answer': 'error',
+      '@typescript-eslint/await-thenable': 'error',
+      '@typescript-eslint/no-floating-promises': 'error',
+      '@typescript-eslint/no-misused-promises': ['error', { checksVoidReturn: false }],
+      '@typescript-eslint/no-unnecessary-type-assertion': 'error',
+    },
+  },
+  {
     files: ['src/**/*.{js,jsx,ts,tsx}'],
-    ignores: [...OWNERS, 'src/**/*.test.{js,jsx,ts,tsx}', 'src/**/__tests__/**'],
+    ignores: [...OWNERS, 'src/**/*.test.{js,jsx,ts,tsx}', 'src/**/__tests__/**', 'src/test/**'],
     rules: { 'no-restricted-syntax': ['error', ...ONE_OWNER] },
   },
   {
@@ -225,7 +259,7 @@ export default [
     ignores: ['src/**/__tests__/**'],
     plugins: { local: { rules: { 'module-folders': moduleFolders } } },
     rules: {
-      'local/module-folders': ['error', { allowed: { licensing: ['permits'], reservations: ['calendar'] } }],
+      'local/module-folders': ['error', { allowed: { reservations: ['calendar'] } }],
     },
   },
   {

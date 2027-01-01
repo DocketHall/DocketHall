@@ -210,20 +210,20 @@ def test_public_print_packet_hides_attachments_on_uploaded_packet_and_archived_d
 
 def test_merge_packet_with_attachments_enforces_page_limit(monkeypatch):
     import pytest
-    from fastapi import HTTPException
+    from app.refusals import Refusal
     from app.modules.agendas import packet_merge
 
     monkeypatch.setattr(packet_merge, "MAX_PRINT_PACKET_PAGES", 1)
     base = _one_page_pdf("Base")
     extra = _one_page_pdf("Extra")
     agenda = {"items": [{"position": 1, "documents": [{"id": 1, "position": 1, "doc_type": "PDF", "object_key": "k1"}]}]}
-    with pytest.raises(HTTPException) as exc:
+    with pytest.raises(Refusal) as exc:
         packet_merge.merge_packet_with_attachments(base, agenda, lambda _k: extra)
     assert exc.value.status_code == 413
 
 
 def test_generated_doc_sidecar_kept_by_storage_and_removed_with_doc(admin_client):
-    from app import file_use
+    from app.registry import file_use
     from app.backup import storage_admin
     from app.db import pool
     from app.storage import document_bucket, document_storage
@@ -404,7 +404,7 @@ def test_print_packet_does_not_duplicate_generated_document_and_keeps_uploaded_p
 def test_inline_generated_doc_uses_nested_headings_and_packet_includes_legislative_styles(monkeypatch, tmp_path):
     from app.modules.agendas.agenda_pdf import doc_renderers
     from app.modules.agendas.agenda_pdf.legislative import INLINE_LEGISLATIVE_CSS
-    from scripts.validate_pdf_ua_tree import validate_pdf
+    from validate_pdf_ua_tree import validate_pdf
 
     meta = {
         "number_line": "RESOLUTION NO. 2027-01",
@@ -516,7 +516,7 @@ def test_draft_pdf_upload_allowed_in_strict_mode_and_gated_at_publish(admin_clie
 
 
 def test_approved_web_version_is_inlined_in_packet_and_print_packet_has_clear_wording(admin_client, tmp_path):
-    from scripts.validate_pdf_ua_tree import validate_pdf
+    from validate_pdf_ua_tree import validate_pdf
     from tests.support.questions import agree
 
     agenda = make_agenda(admin_client, "Bridge Report")
@@ -574,7 +574,7 @@ def test_approved_web_version_is_inlined_in_packet_and_print_packet_has_clear_wo
 
 def test_markdown_attachment_renders_formatted_html_without_raw_markers(tmp_path):
     from app.modules.agendas.agenda_pdf.markdown_html import render_markdown_body_html
-    from scripts.validate_pdf_ua_tree import validate_pdf
+    from validate_pdf_ua_tree import validate_pdf
 
     md = (
         b"# Project Milestones\n\n"
@@ -634,7 +634,7 @@ def test_a_damaged_attachment_is_left_out_of_the_print_packet():
 
 
 def test_a_packet_is_never_made_without_the_agenda_itself():
-    from app.separate_process import UnreadablePdfError
+    from app.processes.separate_process import UnreadablePdfError
 
     with pytest.raises(UnreadablePdfError):
         merge_packet_with_attachments(b"%PDF-1.7 junk", _packet_of("good"), lambda _key: _one_page_pdf("Good one"))
@@ -655,14 +655,14 @@ def test_attachments_are_joined_outside_the_web_server(monkeypatch):
 
 def test_a_print_packet_past_a_limit_is_refused_with_advice(monkeypatch):
     import pytest
-    from fastapi import HTTPException
-    from app import separate_process
+    from app.refusals import Refusal
+    from app.processes import separate_process
     from app.modules.agendas import packet_merge
 
     base, extra = _one_page_pdf("Base"), _one_page_pdf("Extra")
 
     def refused():
-        with pytest.raises(HTTPException) as exc:
+        with pytest.raises(Refusal) as exc:
             packet_merge.merge_packet_with_attachments(base, _packet_of("a"), lambda _key: extra)
         return exc.value.status_code, exc.value.detail
 

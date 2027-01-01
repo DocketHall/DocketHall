@@ -14,9 +14,9 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Municipal Codification module definition."""
-from ...module_parts import AlertTopic, Alerts, BackupTable, EmbeddedFiles, Files, PublicCard, PublicSite, SavedCopies, StoredFiles
+from ...registry.module_parts import AlertTopic, Alerts, BackupTable, EmbeddedFiles, Files, PublicCard, PublicSite, SavedCopies, StoredFiles
 from ...registry import CivicModule
-from ...search_words import REFERENCE
+from ...text.search_words import REFERENCE
 from . import parts, routes, schema, tools
 from .adoption import CODE_ADOPTION
 from .migrations import MIGRATIONS
@@ -80,6 +80,11 @@ MODULE = CivicModule(
         ("GET", "/api/codification/public/full.pdf", 10, 60),
         ("GET", "/api/codification/public", 60, 60),
         ("GET", "/api/codification/sections/*/pdf", 20, 60),
+    ],
+    long_texts=[
+        (r"(POST|PATCH) /api/codification/sections(/[0-9]+(/reformat|/split)?)?", 4 * 1024 * 1024),
+        # Every section of a reviewed import.
+        (r"POST /api/codification/import-tree", 8 * 1024 * 1024),
     ],
     public=PublicSite(cards=(PublicCard("codification", "/code"),), search=parts.search, search_tier=REFERENCE),
     alerts=Alerts(

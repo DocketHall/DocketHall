@@ -350,7 +350,7 @@ def test_the_warning_days_are_a_setting_and_are_not_held_to_a_target(admin_clien
 
 def test_the_report_counts_the_days_of_each_type(admin_client, applicant_client):
     from app.db import pool
-    from app.modules.permits.operational_report import build_operational_report
+    from app.modules.permits.reports.operational import build_operational_report
 
 
     def counts():
@@ -392,3 +392,15 @@ def test_clearing_what_somebody_else_just_changed_asks_first(admin_client, their
     before = next(t for t in ok(admin_client.get("/api/permits/catalog"))["types"] if t["id"] == kind["id"])
     ok(admin_client.patch(f"{TYPES}/{kind['id']}", json=theirs))
     question(admin_client.patch(f"{TYPES}/{kind['id']}", json=mine, headers=opened(before)))
+
+
+def test_the_list_of_permits_shows_the_deadline_that_the_permit_shows(admin_client, permit):
+    listed = next(p for p in ok(admin_client.get("/api/permits")) if p["id"] == permit["id"])
+    assert listed["statutory_clock"] == clock(admin_client, permit)
+    assert listed["statutory_clock"]["deadline_date"] == "2026-04-30"
+
+
+def test_each_application_counts_from_the_day_it_was_sent_in_itself(admin_client, applicant_client):
+    a_permit(admin_client, applicant_client, submitted="2026-02-02")
+    later = a_permit(admin_client, applicant_client, submitted="2026-03-03")
+    assert clock(admin_client, later)["start_date"] == "2026-03-03"

@@ -21,49 +21,43 @@ import { formatCents } from '../../core/money.js';
 import ResidentsOnlyNote from './ResidentsOnlyNote.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
+import Form from '../../core/Form.jsx';
 import FormError from '../../core/FormError.jsx';
 import { isResident } from '../../core/savedAddresses.js';
-import type { Dispatch, FormEvent, Ref, SetStateAction } from 'react';
+import type { HoldAppForm } from './useSpotForms.js';
+import type { Dispatch, Ref, SetStateAction } from 'react';
 import type { SavedAddress } from '../../core/savedAddresses.js';
-import type { PickedSpot, PublicSpot, PublicSpotMap, PublicSpotPeriod, SpotBuyer } from './types.js';
+import type { PickedSpot, PublicSpot, PublicSpotMap, PublicSpotPeriod } from './types.js';
 import { CONTACT_NEEDED, EMAIL_LENGTH, PHONE_LENGTH } from '../../core/contactLimits.js';
 import { useUploadKind } from '../../core/uploadKinds.js';
 
 /** Who the spots are held for. */
-function HoldForm({ period, buyer, setBuyer, error, busy, onSubmit }: {
-  period: PublicSpotPeriod;
-  buyer: SpotBuyer;
-  setBuyer: (buyer: SpotBuyer) => void;
-  error: unknown;
-  busy: boolean;
-  onSubmit: (e: FormEvent) => void;
-}) {
+function HoldForm({ period, form }: { period: PublicSpotPeriod; form: HoldAppForm }) {
   const emailNeeded = Boolean(period.email_required);
   return (
-    <form className="form-stack" onSubmit={onSubmit} aria-label="Hold your spots">
+    <Form of={form} className="form-stack" aria-label="Hold your spots">
       <Field label="Your name" required>
-        <input name="name" maxLength={200} autoComplete="name" value={buyer.name} onChange={(e) => setBuyer({ ...buyer, name: e.target.value })} />
+        <input maxLength={200} autoComplete="name" {...form.register('name')} />
       </Field>
       <div className="field-row">
         <Field label="Email" required={emailNeeded} hint={emailNeeded ? 'If you pay later, we email you a link that keeps your spots.' : `${CONTACT_NEEDED}.`}>
-          <input name="email" type="email" maxLength={EMAIL_LENGTH} autoComplete="email" value={buyer.email} onChange={(e) => setBuyer({ ...buyer, email: e.target.value })} />
+          <input type="email" maxLength={EMAIL_LENGTH} autoComplete="email" {...form.register('email')} />
         </Field>
         <Field label="Phone" hint={emailNeeded ? undefined : 'With only a phone number, we cannot email you a confirmation.'}>
-          <input name="phone" type="tel" maxLength={PHONE_LENGTH} autoComplete="tel" value={buyer.phone} onChange={(e) => setBuyer({ ...buyer, phone: e.target.value })} />
+          <input type="tel" maxLength={PHONE_LENGTH} autoComplete="tel" {...form.register('phone')} />
         </Field>
       </div>
-      <FormError error={error} />
       <div className="form-actions">
-        <BusyButton type="submit" className="btn primary" busy={busy}>Continue and hold for {period.hold_minutes} minutes</BusyButton>
+        <BusyButton type="submit" className="btn primary" busy={form.busy}>Continue and hold for {period.hold_minutes} minutes</BusyButton>
       </div>
-    </form>
+    </Form>
   );
 }
 
 /** Choosing spots on the map, then holding them. */
 export default function SpotPickStep({
   me, stripeEnabled, headingRef, periods, period, mapId, layout, layoutError, loadLayout, picked, setPicked, setMapId, setPeriodId,
-  buyer, setBuyer, error, busy, onHold,
+  form,
 }: {
   me?: { addresses?: SavedAddress[] } | null;
   stripeEnabled: boolean;
@@ -78,11 +72,7 @@ export default function SpotPickStep({
   setPicked: Dispatch<SetStateAction<Map<number, PickedSpot>>>;
   setMapId: (id: string) => void;
   setPeriodId: (id: string) => void;
-  buyer: SpotBuyer;
-  setBuyer: (buyer: SpotBuyer) => void;
-  error: unknown;
-  busy: boolean;
-  onHold: (e: FormEvent) => void;
+  form: HoldAppForm;
 }) {
   const canPay = Boolean(period?.on_sale && (stripeEnabled || period.pay_later_days > 0));
   const canBuy = canPay && (!period.residents_only || isResident(me));
@@ -124,9 +114,9 @@ export default function SpotPickStep({
             : 'No spots selected yet.'}
         </p>
       )}
-      {picked.size === 0 && <FormError error={error} />}
+      {picked.size === 0 && <FormError error={form.error} />}
       {picked.size > 0 && (
-        <HoldForm period={period} buyer={buyer} setBuyer={setBuyer} error={error} busy={busy} onSubmit={onHold} />
+        <HoldForm period={period} form={form} />
       )}
     </>
   );

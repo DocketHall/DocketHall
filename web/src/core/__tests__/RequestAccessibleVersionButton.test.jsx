@@ -54,15 +54,15 @@ describe('accessible version requests without email', () => {
 it('keeps nothing that was typed once the dialog is closed', async () => {
   stubFetch({});
   render(<><ConfirmDialogHost /><RequestAccessibleVersionButton documentTitle="Budget.pdf" /></>);
-  const open = () => fireEvent.click(screen.getByRole('button', { name: /Request an accessible version/ }));
-  open();
+  const open = async () => fireEvent.click(await screen.findByRole('button', { name: /Request an accessible version/ }));
+  await open();
   const phone = screen.getByLabelText('Phone');
   phone.focus();
   fireEvent.change(phone, { target: { value: '555-0100' } });
   fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
   fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
   await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-  open();
+  await open();
   expect(screen.getByLabelText('Phone')).toHaveValue('');
 });
 

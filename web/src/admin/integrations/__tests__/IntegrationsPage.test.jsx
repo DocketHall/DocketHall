@@ -21,12 +21,13 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NOT_CONFIRMED, NotConfirmed } from '../../../core/http.js';
 import { apiCalls, sentBodies, serveApi } from '../../../test/api.js';
 import { hasUnsavedChanges } from '../../../core/unsavedChanges.js';
+import { loadedData } from '../../../core/loaded.js';
 import IntegrationsPage from '../IntegrationsPage.jsx';
 
 const mockApi = vi.fn();
 const mockConfirm = vi.fn();
 const mockToast = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../../../core/ConfirmDialog.jsx', async (original) => ({ ...(await original()), confirmAction: (...args) => mockConfirm(...args) }));
 vi.mock('../../../core/toast.jsx', () => ({ useToast: () => mockToast }));
 
@@ -50,7 +51,7 @@ describe('IntegrationsPage', () => {
 
   it('one failed section does not blank the others, and cannot be saved over', async () => {
     serve({ ...base, '/api/integrations/o365': new Error('Lookup failed') });
-    render(<IntegrationsPage initialTab="o365" />);
+    render(<IntegrationsPage />, { at: '/app/integrations/o365' });
     expect(await screen.findByText(/Lookup failed/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Save/ })).toHaveAttribute('aria-disabled', 'true');
     expect(screen.getByRole('tab', { name: /Subscribers.*\(250\)/ })).toBeInTheDocument();
@@ -58,7 +59,7 @@ describe('IntegrationsPage', () => {
 
   it('has nothing unsaved until something is changed, and keeps a change when another tab is shown', async () => {
     serve({ ...base, '/api/integrations/email': { smtp_host: 'mail.oakridge.example', smtp_port: 25, has_password: true, enabled: false } });
-    render(<IntegrationsPage initialTab="o365" />);
+    render(<IntegrationsPage />, { at: '/app/integrations/o365' });
     const tenant = await screen.findByDisplayValue('t');
     expect(hasUnsavedChanges()).toBe(false);
     fireEvent.change(tenant, { target: { value: 'other' } });
@@ -70,7 +71,7 @@ describe('IntegrationsPage', () => {
 
   it('confirms and reports a failed subscriber removal', async () => {
     serve({ ...base, 'DELETE /api/subscriptions/9': new Error('Try later') });
-    render(<IntegrationsPage initialTab="subscribers" />);
+    render(<IntegrationsPage />, { at: '/app/integrations/subscribers' });
     fireEvent.click(await screen.findByRole('button', { name: /Remove subscriber r@x.org/ }));
     await waitFor(() => expect(mockToast).toHaveBeenCalledWith('Try later', 'error'));
     expect(mockConfirm).toHaveBeenCalledTimes(1);
@@ -89,7 +90,7 @@ describe('IntegrationsPage', () => {
   it('switching the mail vendor switches the address, and the webhook secret is sent', async () => {
     const mail = { vendor: 'lob', api_url: 'https://api.lob.com/v1/letters', enabled: false };
     serve({ ...base, '/api/integrations/print-mail': mail, 'PUT /api/integrations/print-mail': mail });
-    const { container } = render(<IntegrationsPage initialTab="print_mail" />);
+    const { container } = render(<IntegrationsPage />, { at: '/app/integrations/print_mail' });
     await waitFor(() => expect(container.querySelector('#mail-api-url')).toHaveValue(mail.api_url));
     fireEvent.change(screen.getByDisplayValue(/Lob/), { target: { value: 'postgrid' } });
     expect(container.querySelector('#mail-api-url')).toHaveValue('https://api.postgrid.com/print-mail/v1/letters');
@@ -107,7 +108,7 @@ describe('saved SMTP password', () => {
     mockApi.mockImplementation(async (path) => (path === '/api/integrations/email'
       ? { smtp_host: 'smtp.example.com', smtp_port: 587, smtp_username: '', sender_email: 'a@example.com', has_password: true, password_masked: '••••', enabled: true }
       : {}));
-    render(<IntegrationsPage user={{ role: 'admin', is_infra_admin: true }} initialTab="email" />);
+    render(<IntegrationsPage user={{ role: 'admin', is_infra_admin: true }} />, { at: '/app/integrations/email' });
     const host = await screen.findByDisplayValue('smtp.example.com');
     const password = screen.getByLabelText(/^Replace SMTP Password/);
     expect(password).not.toBeRequired();
@@ -133,6 +134,8 @@ const saved = {
     from_name: 'Oakridge', from_address_line1: '1 Elm St', from_city: 'Oakridge', from_state: 'MN', from_zip: '55000', address_placement: 'top_first_page', color: true,
   },
 };
+/** What a save of the assistant's settings answers: not what was spent today, nor the models there are. */
+const { available_models: _models, today_spend_usd: _spent, today_requests: _asked, ...savedAi } = saved.ai;
 const paths = {
   google: '/api/integrations/google-cloud', email: '/api/integrations/email', o365: '/api/integrations/o365', ai: '/api/ai/status',
   stripe: '/api/payments/admin/stripe', mail: '/api/integrations/print-mail', subscribers: '/api/subscriptions',
@@ -140,17 +143,19 @@ const paths = {
 const topics = [{ id: 'agendas', label: 'Agendas', module_id: 'agendas' }, { id: 'records', label: 'Public Records', module_id: 'records' }];
 const subscriber = (id, over) => ({ id, email: `r${id}@home.example`, topic: 'agendas', topic_label: 'Agendas', is_active: true, created_at: '2026-01-05T15:00:00+00:00', ...over });
 
+// An answer is drawn a tick after it arrives.
+const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 10); }); });
+
 /** Open one tab with everything set up, and wait for its settings. The answers may be changed later. */
 async function openTab(tab, routes = {}, props = {}) {
   const table = { [paths.subscribers]: { topics, counts: { agendas: 2 }, subscribers: [], total: 0 } };
   for (const key of ['google', 'email', 'o365', 'ai', 'stripe', 'mail']) table[paths[key]] = saved[key];
   Object.assign(table, routes);
   serve(table);
-  render(<IntegrationsPage initialTab={tab} {...props} />);
-  await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0); }); });
+  render(<IntegrationsPage {...props} />, { at: `/app/integrations/${tab || ''}` });
+  await settle();
   return table;
 }
-const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0); }); });
 const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 const press = (name) => fireEvent.click(screen.getByRole('button', { name }));
 const openSection = (name) => fireEvent.click(screen.getByRole('tab', { name: new RegExp(name) }));
@@ -175,7 +180,7 @@ describe('saved secrets', () => {
     ['payments', paths.stripe, 'Save & Validate Stripe', [[/^Replace Stripe Secret Key/, 'secret_key'], [/^Replace Webhook Signing Secret/, 'webhook_secret']], stripeBody, { validate_key: true }],
     ['print_mail', paths.mail, 'Save Print & Mail Settings', [[/^API Key/, 'api_key'], [/^Delivery Webhook Secret/, 'webhook_secret']], mailBody],
   ];
-  const answerFor = { email: saved.email, google: saved.google, gemini: saved.ai, o365: saved.o365, payments: saved.stripe, print_mail: saved.mail };
+  const answerFor = { email: saved.email, google: saved.google, gemini: savedAi, o365: saved.o365, payments: saved.stripe, print_mail: saved.mail };
 
   it.each(forms)('%s: saving without retyping a secret leaves it out and keeps the other settings', async (tab, path, button, secrets, body) => {
     await openTab(tab, { [`PUT ${path}`]: answerFor[tab] });
@@ -357,8 +362,6 @@ describe('AI assistant settings', () => {
   });
 
   it('saves the model, spending limit and websites, and tells the rest of the app', async () => {
-    const changed = vi.fn();
-    window.addEventListener('dockethall:ai-config-changed', changed);
     await openTab('gemini', {
       'PUT /api/ai/config': (opts) => ({ ...JSON.parse(opts.body), configured: true, gemini_configured: true, meta_configured: false, source: 'integrations' }),
     });
@@ -371,11 +374,11 @@ describe('AI assistant settings', () => {
     press('Remove external URL https://library.oakridge.example/');
     press('Verify & Save');
     expect(await screen.findByText('Verified and saved (gemini-3.8-pro).')).toBeInTheDocument();
-    window.removeEventListener('dockethall:ai-config-changed', changed);
     expect(sentBody('PUT', '/api/ai/config')).toEqual({ model: 'gemini-3.8-pro', daily_spend_limit_usd: 0, external_search_urls: ['https://parks.oakridge.example/'] });
     expect(screen.getByText(/Today's estimated spend/)).toHaveTextContent('(unlimited, 3 calls)');
     expect(screen.queryByLabelText('External website URL 2')).not.toBeInTheDocument();
-    expect(changed).toHaveBeenCalledTimes(1);
+    // The assistant reads the same address.
+    expect(loadedData.getQueryData(['one', paths.ai])).toMatchObject({ configured: true, model: 'gemini-3.8-pro' });
   });
 
   it('asks for a spending limit instead of choosing one', async () => {
@@ -471,7 +474,7 @@ describe('subscribers and bulletins', () => {
   });
 
   it('removes a subscriber only after confirming', async () => {
-    await openTab('subscribers', { [paths.subscribers]: { topics, counts: { agendas: 2 }, subscribers: [subscriber(1), subscriber(2)], total: 2 }, 'DELETE /api/subscriptions/1': { deleted: true } });
+    await openTab('subscribers', { [paths.subscribers]: { topics, counts: { agendas: 2 }, subscribers: [subscriber(1), subscriber(2)], total: 2 }, 'DELETE /api/subscriptions/1': { ok: true } });
     mockConfirm.mockResolvedValueOnce(false);
     press('Remove subscriber r1@home.example from Agendas');
     await settle();

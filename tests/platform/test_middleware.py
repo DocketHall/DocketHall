@@ -3,7 +3,7 @@
 import asyncio
 
 import pytest
-from app import metrics
+from app.monitoring import metrics
 from app.middleware import csrf, demo_mode, request_log, tenant
 from fastapi import Request
 from fastapi.responses import JSONResponse

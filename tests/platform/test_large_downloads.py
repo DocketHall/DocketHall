@@ -21,6 +21,7 @@ import io
 import pytest
 
 from app import storage
+from app.refusals import Refusal
 from tests.support.agendas import make_agenda
 from tests.support.payments import make_permit, sql
 from tests.support.uploads import limit_size
@@ -202,7 +203,7 @@ def test_a_file_of_unknown_size_still_has_a_limit():
 
 def test_a_refused_file_is_closed():
     file = _Stored(size=11)
-    with pytest.raises(storage.HTTPException) as refused:
+    with pytest.raises(Refusal) as refused:
         storage.StoredFile(file, 10, "Too big")
     assert (refused.value.status_code, refused.value.detail, file.closed) == (413, "Too big", True)
 

@@ -15,48 +15,28 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
-import { publicFetch } from '../../../core/publicFetch.js';
+import { useEffect, useRef, useState } from 'react';
+import { usePublicApi } from '../../../core/usePublicApi.js';
 import { describeChanges, snapshot } from './boardChanges.js';
-import type { LiveBoard } from '../types.js';
+import type { LiveBoardOut } from '../../../core/apiTypes/index.js';
 
-/** The board as the public sees it, refreshed while the dialog that shows it is open. */
+const EVERY_MS = 3000;
+
+/** The board as the public sees it, asked for again and again while the dialog that shows it is open. */
 export default function useVotingBoard(agendaId: number | null) {
-  const [board, setBoard] = useState<LiveBoard | null>(null);
-  const [error, setError] = useState('');
   const [paused, setPaused] = useState(false);
+  const { data: board = null, error: failed, loading, reload } = usePublicApi<LiveBoardOut>(
+    agendaId ? `/api/agendas/public/${agendaId}/live-board` : null,
+    { fallback: 'Live board unavailable', ...(!paused && { every: EVERY_MS }) },
+  );
 
-  const requestRef = useRef(0);
+  // While it asks again after a failure the alert stays, so that it is not read out every time.
+  const [error, setError] = useState('');
+  if (!loading && error !== failed) setError(failed);
+
   const [announcement, setAnnouncement] = useState('');
   const seenRef = useRef<ReturnType<typeof snapshot> | null>(null);
-
-  const loadBoard = useCallback(async () => {
-    if (!agendaId) return;
-    const request = ++requestRef.current;
-    try {
-      const d = await publicFetch(`/api/agendas/public/${agendaId}/live-board`, { fallback: 'Live board unavailable' });
-      if (request !== requestRef.current) return;
-      setBoard(d);
-      setError('');
-    } catch (err) {
-      if (request !== requestRef.current) return;
-      // What a failed request or upload throws is an Error.
-      setError((err as Error).message || 'Unable to load live voting board');
-    }
-  }, [agendaId]);
-
-  useEffect(() => {
-    if (!agendaId) return undefined;
-    loadBoard();
-    if (paused) return undefined;
-    const timer = setInterval(() => {
-      if (typeof document !== 'undefined' && document.hidden) return;
-      loadBoard();
-    }, 3000);
-    return () => clearInterval(timer);
-  }, [agendaId, paused, loadBoard]);
-
-  useEffect(() => { setBoard(null); seenRef.current = null; setAnnouncement(''); }, [agendaId]);
+  useEffect(() => { seenRef.current = null; setAnnouncement(''); }, [agendaId]);
 
   // One short message per change; Pause stops the updates and so the messages.
   useEffect(() => {
@@ -67,5 +47,11 @@ export default function useVotingBoard(agendaId: number | null) {
     if (message) setAnnouncement(message);
   }, [board]);
 
-  return { board, error, paused, setPaused, announcement, loadBoard };
+  const loadBoard = () => { if (agendaId) void reload(); };
+  const togglePause = () => {
+    if (paused) loadBoard();
+    setPaused(!paused);
+  };
+
+  return { board, error, paused, togglePause, announcement, loadBoard };
 }

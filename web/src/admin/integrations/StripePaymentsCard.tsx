@@ -15,19 +15,66 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import Tag from '../../core/Tag.jsx';
+import { api } from '../../core/api.js';
 import LiveStatus from '../../core/LiveStatus.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
-import FormError from '../../core/FormError.jsx';
+import Form from '../../core/Form.jsx';
+import { useAppForm } from '../../core/form.js';
+import type { AppForm } from '../../core/form.js';
+import { useApi } from '../../core/useApi.js';
 import SettingsLoadError from './SettingsLoadError.jsx';
 import StripeSecretFields from './StripeSecretFields.jsx';
-import { KEY_REJECTED, useStripeSettings } from './useStripeSettings.js';
+import type { StripeConfig } from './types.js';
 import type { ShowToast } from '../../core/toast.jsx';
+import type { StripeSettingsOut } from '../../core/apiTypes/index.js';
+
+const PATH = '/api/payments/admin/stripe';
+
+/** The saved status once Stripe says it does not know the key (api/app/stripe_api.py). */
+const KEY_REJECTED = 'Stripe rejected the secret key';
+
+const formOf = (cfg?: StripeConfig) => ({
+  secret_key: '',
+  webhook_secret: '',
+  currency: cfg?.currency || 'usd',
+  external_payment_url: cfg?.external_payment_url || '',
+  enabled: Boolean(cfg?.has_secret_key && cfg.enabled),
+});
+
+export type StripeForm = AppForm<ReturnType<typeof formOf>>;
 
 export function StripePaymentsCard({ showToast }: { showToast: ShowToast }) {
-  const stripe = useStripeSettings(showToast);
-  const { cfg, extUrl, setExtUrl, enabled, setEnabled, busy, msg, error, loadError, load, handleSave } = stripe;
+  const { data: cfg, error: loadError, reload, change } = useApi<StripeSettingsOut>(PATH, { fallback: 'Request failed.' });
+  const [msg, setMsg] = useState('');
+  const form = useAppForm({
+    values: formOf(cfg),
+    blankAfter: true, // the keys are not left on the page
+    send: (values) => {
+      setMsg('');
+      return api<StripeSettingsOut>(PATH, {
+        method: 'PUT',
+        body: JSON.stringify({
+          publishable_key: (cfg?.publishable_key || '').trim(),
+          currency: values.currency.trim() || 'usd',
+          external_payment_url: values.external_payment_url.trim(),
+          enabled: values.enabled,
+          // Also with the key field blank, so that the saved key is checked again.
+          validate_key: true,
+          secret_key: values.secret_key.trim() || undefined,
+          webhook_secret: values.webhook_secret.trim() || undefined,
+        }),
+      });
+    },
+    done: (updated) => {
+      change(() => updated);
+      const okText = updated.last_status || 'Stripe settings saved';
+      if (okText === KEY_REJECTED) throw new Error(`${KEY_REJECTED}. Enter a new secret key.`);
+      setMsg(okText);
+      showToast(okText, 'ok');
+    },
+  });
   const on = Boolean(cfg?.enabled && cfg.has_secret_key);
   const rejected = cfg?.last_status === KEY_REJECTED;
   const unconfirmed = on && (rejected || !cfg?.validated_at);
@@ -48,7 +95,7 @@ export function StripePaymentsCard({ showToast }: { showToast: ShowToast }) {
         )}
       </div>
 
-      <SettingsLoadError message={loadError} onRetry={load} />
+      <SettingsLoadError message={loadError} onRetry={reload} />
 
       {unconfirmed && (
         <div className="error-msg" role="alert">
@@ -64,9 +111,8 @@ export function StripePaymentsCard({ showToast }: { showToast: ShowToast }) {
         </div>
       )}
 
-      <form onSubmit={handleSave} className="stack">
-        <FormError error={error} fields={{ secret_key: 'stripe-sk', currency: 'stripe-cur', webhook_secret: 'stripe-wh', external_payment_url: 'stripe-ext-url' }} />
-        <StripeSecretFields stripe={stripe} />
+      <Form of={form} className="stack">
+        <StripeSecretFields form={form} cfg={cfg} />
 
         <div className="field">
           <label htmlFor="stripe-ext-url">External Payment Portal URL (CPTeller / Hosted Checkout, optional)</label>
@@ -74,8 +120,7 @@ export function StripePaymentsCard({ showToast }: { showToast: ShowToast }) {
             id="stripe-ext-url"
             type="url"
             placeholder="https://secure.cpteller.com/terminal/portal/?op=..."
-            value={extUrl}
-            onChange={(e) => setExtUrl(e.target.value)}
+            {...form.register('external_payment_url')}
           />
           <span className="muted small-text">
             Used for permits, utility bills, citations, and reservations when Stripe Checkout is not enabled. CPTeller URLs are automatically pre-filled.
@@ -83,22 +128,17 @@ export function StripePaymentsCard({ showToast }: { showToast: ShowToast }) {
         </div>
 
         <label className="check-option">
-          <input
-            type="checkbox"
-            className="keep-size"
-            checked={enabled}
-            onChange={(e) => setEnabled(e.target.checked)}
-          />
+          <input type="checkbox" className="keep-size" {...form.register('enabled')} />
           <span>Enable Stripe online payments for Permits and Facility Rentals</span>
         </label>
 
         <div>
-          <BusyButton type="submit" className="btn primary" busy={busy || !cfg}>
-            {busy ? 'Validating…' : 'Save & Validate Stripe'}
+          <BusyButton type="submit" className="btn primary" busy={form.busy || !cfg}>
+            {form.busy ? 'Validating…' : 'Save & Validate Stripe'}
           </BusyButton>
         </div>
         <LiveStatus className="ok-msg">{msg}</LiveStatus>
-      </form>
+      </Form>
     </div>
   );
 }

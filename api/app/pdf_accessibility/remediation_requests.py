@@ -16,38 +16,43 @@
 """Requests from residents for an accessible version of a document."""
 from __future__ import annotations
 
+from typing import get_args
 from datetime import UTC, datetime, time, timedelta, tzinfo
 from typing import Annotated, Any
 from urllib.parse import urlencode
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, Field
 
-from ..web_addresses import is_web_address
-from ..bounded_types import Email, Phone, RequiredText
-from ..dates import long_date
-from ..paging import PAGE_SIZE, Limit, Offset, cut_page
-from ..rows import Conn, Row, returned_row
+from ..refusals import NotFound, Refusal
+from ..values.web_addresses import is_web_address
+from ..values.bounded_types import Email, Phone, RequiredText
+from ..values.dates import long_date
+from ..answers.paging import PAGE_SIZE, Limit, Offset, cut_page
+from ..db.rows import Conn, Row
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
-from ..civic_time import city_timezone, is_business_day
+from ..values.civic_time import city_timezone, is_business_day
 from ..db import pool
-from ..field_errors import require_contact
-from ..notification_items import ActionItem, Bell, snippet
+from ..values.field_errors import require_contact
+from ..registry.notification_items import ActionItem, Bell, snippet
 from ..pdf.access import require_pdf_tools
-from ..public_limits import may_email_staff
+from ..limits.public_limits import may_email_staff
 from ..registry import find_stored_pdf_kind
-from ..two_editors import ask_before_overwriting
+from ..saving.two_editors import ask_before_overwriting
+from . import request_queries
 from .companions import get_pdf_settings_row, public_file_states
 from .exemptions import is_public_document
 from .models import AccessibilityContactOut, RemediationRequestReceiptOut
 from .request_emails import send_receipt, send_result, tell_staff
 from .status import get_accessibility_contact
-from ..words import in_sentence, counted
+from ..text.words import in_sentence, counted
+from .answers import RemediationRequestOut, RemediationRequestPageOut
+from .values import RemediationStatus
 
 router = APIRouter(prefix="/api/pdf", tags=["pdf"])
 
-_VALID_REQUEST_STATUSES = ("open", "in_progress", "fulfilled", "declined")
+_VALID_REQUEST_STATUSES = get_args(RemediationStatus)
 _MAX_CONFIRMATIONS_PER_ADDRESS_PER_DAY = 3
 
 
@@ -101,13 +106,6 @@ def _row_to_req(r: Row, tz: tzinfo) -> dict[str, Any]:
     }
 
 
-_REQ_COLS = (
-    "id, source_type, source_id, document_title, document_url, requester_name, requester_email, "
-    "notes, status, sla_target_days, due_at, resolution_note, resolved_by, resolved_at, created_at, updated_at, "
-    "requester_phone"
-)
-
-
 def request_link(title: str, document_url: str, source_type: str, source_id: int) -> str:
     """Where a resident asks for an accessible version of this document, for a page made here. Not escaped."""
     return "/pages/accessibility-statement?" + urlencode({
@@ -142,35 +140,17 @@ def create_public_remediation_request(body: RemediationRequestCreateIn, request:
         due = add_business_days(datetime.now(tz), sla_days)
         recent = 0
         if email:
-            recent = returned_row(conn.execute(
-                "SELECT COUNT(*) FROM pdf_remediation_requests "
-                "WHERE LOWER(requester_email) = LOWER(%s) AND created_at > now() - interval '1 day'",
-                (email,),
-            ))[0]
-        row = returned_row(conn.execute(
-            "INSERT INTO pdf_remediation_requests "
-            "(source_type, source_id, document_title, document_url, requester_name, requester_email, requester_phone, "
-            " notes, status, sla_target_days, due_at) "
-            "VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'open', %s, %s) "
-            f"RETURNING {_REQ_COLS}",
-            (
-                st,
-                body.source_id,
-                body.document_title,
-                doc_url,
-                body.requester_name.strip(),
-                email,
-                phone,
-                body.notes.strip(),
-                sla_days,
-                due,
-            ),
-        ))
+            recent = request_queries.requests_from_address_today(conn, email)
+        row = request_queries.insert_request(
+            conn, source_type=st, source_id=body.source_id, document_title=body.document_title, document_url=doc_url,
+            requester_name=body.requester_name.strip(), requester_email=email, requester_phone=phone,
+            notes=body.notes.strip(), sla_target_days=sla_days, due_at=due,
+        )
         due_text = f"{due:%A}, {long_date(due)}"
         days_text = counted(sla_days, 'business day')
         answer_by = f"{due_text} ({days_text}, not counting federal holidays)"
         emailed = bool(email) and recent < _MAX_CONFIRMATIONS_PER_ADDRESS_PER_DAY and send_receipt(conn, email, contact, row["id"], answer_by)
-        if contact["contact_email"] and may_email_staff(request, "pdf_remediation_request"):
+        if contact["contact_email"] and may_email_staff(conn, request, "pdf_remediation_request"):
             tell_staff(
                 conn, contact, row["id"], answer_by, source_type=st, source_id=body.source_id, document_url=doc_url,
             )
@@ -194,7 +174,7 @@ def public_accessibility_contact():
         return get_accessibility_contact(conn)
 
 
-@router.get("/remediation-requests")
+@router.get("/remediation-requests", response_model=RemediationRequestPageOut, response_model_exclude_unset=True)
 def list_remediation_requests(
     response: Response,
     status: Annotated[str, Query(max_length=64)] = "all",
@@ -205,18 +185,9 @@ def list_remediation_requests(
     st = (status or "all").strip().lower()
     with pool.connection() as conn:
         if st in _VALID_REQUEST_STATUSES:
-            rows = conn.execute(
-                f"SELECT {_REQ_COLS} FROM pdf_remediation_requests WHERE status = %s "
-                "ORDER BY due_at ASC NULLS LAST, created_at DESC, id DESC LIMIT %s OFFSET %s",
-                (st, limit + 1, offset),
-            ).fetchall()
+            rows = request_queries.requests_with_status(conn, st, limit + 1, offset)
         else:
-            rows = conn.execute(
-                f"SELECT {_REQ_COLS} FROM pdf_remediation_requests "
-                "ORDER BY CASE status WHEN 'open' THEN 0 WHEN 'in_progress' THEN 1 ELSE 2 END, "
-                "due_at ASC NULLS LAST, created_at DESC, id DESC LIMIT %s OFFSET %s",
-                (limit + 1, offset),
-            ).fetchall()
+            rows = request_queries.all_requests(conn, limit + 1, offset)
         tz = city_timezone(conn)
         items = [
             {**_row_to_req(r, tz), "web_version_url": _web_version_path(conn, r["source_type"], r["source_id"])}
@@ -225,7 +196,9 @@ def list_remediation_requests(
     return {"items": items}
 
 
-@router.patch("/remediation-requests/{request_id}")
+@router.patch(
+    "/remediation-requests/{request_id}", response_model=RemediationRequestOut, response_model_exclude_unset=True,
+)
 def update_remediation_request(
     request_id: int,
     body: RemediationRequestUpdateIn,
@@ -234,47 +207,39 @@ def update_remediation_request(
     require_not_demo_mode("Updating accessibility remediation requests")
     new_status = (body.status or "").strip().lower()
     if new_status not in _VALID_REQUEST_STATUSES:
-        raise HTTPException(status_code=400, detail="Unsupported request status")
+        raise Refusal("Unsupported request status")
     is_done = new_status in ("fulfilled", "declined")
     note = body.resolution_note.strip() if "resolution_note" in body.model_fields_set else None
     with pool.connection() as conn, conn.transaction():
-        previous = conn.execute(
-            "SELECT status FROM pdf_remediation_requests WHERE id = %s FOR UPDATE", (request_id,)
-        ).fetchone()
+        previous = request_queries.lock_request(conn, request_id)
         contact = get_accessibility_contact(conn)
         if note is not None:
             ask_before_overwriting(
                 conn, "pdf_remediation_requests", {"resolution_note": note}, {"id": request_id}, logged=("pdf_remediation_request", request_id)
             )
-        row = conn.execute(
-            "UPDATE pdf_remediation_requests "
-            "SET status = %s, resolution_note = COALESCE(%s, resolution_note), "
-            "    resolved_by = CASE WHEN %s THEN %s ELSE resolved_by END, "
-            "    resolved_at = CASE WHEN %s THEN now() ELSE resolved_at END, "
-            "    updated_at = now() "
-            f"WHERE id = %s RETURNING {_REQ_COLS}",
-            (new_status, note, is_done, user["username"], is_done, request_id),
-        ).fetchone()
+        row = request_queries.update_request(
+            conn, request_id, status=new_status, resolution_note=note, is_done=is_done, username=user["username"],
+        )
         if not row:
-            raise HTTPException(status_code=404, detail="Remediation request not found")
+            raise NotFound("Remediation request not found")
         result = _row_to_req(row, city_timezone(conn))
         result["result_emailed"] = False
         newly_done = is_done and previous and previous["status"] != new_status
         web_version = _web_version_path(conn, result["source_type"], result["source_id"]) if newly_done else ""
         if newly_done and new_status == "fulfilled" and not web_version and not result["resolution_note"].strip():
-            raise HTTPException(  # undoes the change
-                status_code=400,
-                detail="There is no published web version to open. Say in the resolution note where to get the accessible copy.",
+            raise Refusal(  # undoes the change
+                "There is no published web version to open. Say in the resolution note where to get the accessible copy.",
             )
         if newly_done and result["requester_email"]:
             result["result_emailed"] = send_result(conn, contact, result, web_version)
-    record_audit(
-        user["username"],
-        "pdf.remediation_request_update",
-        "pdf_remediation_request",
-        str(request_id),
-        f"Updated PDF accessibility request #{request_id} to {in_sentence('document_request_status', new_status)}",
-    )
+        record_audit(
+            user["username"],
+            "pdf.remediation_request_update",
+            "pdf_remediation_request",
+            str(request_id),
+            f"Updated PDF accessibility request #{request_id} to {in_sentence('document_request_status', new_status)}",
+            conn=conn,
+        )
     return result
 
 

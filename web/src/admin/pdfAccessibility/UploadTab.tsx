@@ -16,17 +16,20 @@
  */
 
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
+import { api } from '../../core/api.js';
 import PersonChecks from '../../core/PersonChecks.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
-import FormError from '../../core/FormError.jsx';
+import Form from '../../core/Form.jsx';
 import RequiredMark from '../../core/RequiredMark.jsx';
 import UploadResult from './UploadResult.jsx';
 import type { UploadCheck as UploadCheckResult } from './types.js';
-import type { useUploadActions, useUploadState } from './useUpload.js';
 import FileInput from '../../core/FileInput.jsx';
-
-type UploadProps = ReturnType<typeof useUploadState> & ReturnType<typeof useUploadActions>;
+import { useAppForm } from '../../core/form.js';
+import { validationError } from '../../core/http.js';
+import { useToast } from '../../core/toast.jsx';
+import { counted } from '../../core/words.js';
+import type { ConvertedDocumentOut, PdfUploadCheckOut, UploadRemediationOut } from '../../core/apiTypes/index.js';
 
 /** Each thing the checks found, in words: what failed and how to correct it, then what to look at. */
 function Findings({ uploadCheck }: { uploadCheck: UploadCheckResult }) {
@@ -61,74 +64,128 @@ function UploadCheck({ uploadCheck }: { uploadCheck: UploadCheckResult }) {
   );
 }
 
-type UploadOptionsProps = Pick<UploadProps, 'uploadTitle' | 'setUploadTitle' | 'uploadLang' | 'setUploadLang' | 'uploadOcr' | 'setUploadOcr'>;
+const noFile = () => validationError([{ loc: ['body', 'file'], msg: 'Select a PDF file first.' }]);
 
-function UploadOptions({ uploadTitle, setUploadTitle, uploadLang, setUploadLang, uploadOcr, setUploadOcr }: UploadOptionsProps) {
-  return (
-    <>
-      <div className="row">
-        <div className="field field-main">
-          <label htmlFor="pdf-a11y-title" className="muted hint-label">Document Title (optional)</label>
-          <input
-            id="pdf-a11y-title"
-            type="text"
-            value={uploadTitle}
-            onChange={(e) => setUploadTitle(e.target.value)}
-            placeholder="Defaults to filename or existing PDF title"
-          />
-        </div>
-        <div className="field field-sm">
-          <label htmlFor="pdfaccessibilitypage-language" className="muted hint-label">Language (optional)</label>
-          <input id="pdfaccessibilitypage-language"
-            type="text"
-            value={uploadLang}
-            onChange={(e) => setUploadLang(e.target.value)}
-            placeholder="Keep the PDF's own"
-          />
-        </div>
-      </div>
-      <label className="check-option">
-        <input type="checkbox" checked={uploadOcr} onChange={(e) => setUploadOcr(e.target.checked)} />
-        Run OCR on scanned pages lacking selectable text
-      </label>
-    </>
-  );
+function download(result: UploadRemediationOut) {
+  if (!result.pdf_base64) return;
+  const bin = atob(result.pdf_base64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+  const url = URL.createObjectURL(new Blob([bytes], { type: 'application/pdf' }));
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = result.filename || 'remediated.pdf';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  URL.revokeObjectURL(url);
 }
 
-export default function UploadTab(props: UploadProps) {
-  const {
-    handleUploadHtml, handleUploadRemediate, handleFileSelected, uploadError, fileRef, uploadChecking, uploadCheck,
-    uploadBusy, uploadResult,
-  } = props;
+/** Either button sends the form: one makes a web page of the file, the other mends the file itself. */
+async function sendFile({ file, title, language, run_ocr, wanted }: UploadForm) {
+  if (!file) throw noFile();
+  const body = new FormData();
+  body.append('file', file);
+  body.append('title', title.trim());
+  if (wanted === 'web') return { converted: await api<ConvertedDocumentOut>('/api/pdf/accessible-html', { method: 'POST', body }) };
+  body.append('language', language.trim());
+  body.append('run_ocr', run_ocr ? 'true' : 'false');
+  return { fixed: await api<UploadRemediationOut>('/api/pdf/remediate', { method: 'POST', body }) };
+}
+
+interface UploadForm { file: File | null; title: string; language: string; run_ocr: boolean; wanted: 'web' | 'fix' }
+
+const BLANK: UploadForm = { file: null, title: '', language: '', run_ocr: true, wanted: 'web' };
+
+interface UploadTabProps {
+  /** Shows the web page beside the file, which is at `uploadUrl` in this browser. */
+  onConverted: (converted: ConvertedDocumentOut, uploadUrl: string) => void;
+}
+
+export default function UploadTab({ onConverted }: UploadTabProps) {
+  const showToast = useToast();
+  const [fileUrl, setFileUrl] = useState('');
+  const [checking, setChecking] = useState(false);
+  const [check, setCheck] = useState<UploadCheckResult | null>(null);
+  const [fixed, setFixed] = useState<UploadRemediationOut | null>(null);
+  useEffect(() => () => { if (fileUrl) URL.revokeObjectURL(fileUrl); }, [fileUrl]);
+
+  const form = useAppForm({
+    values: BLANK,
+    within: '/app/pdf-accessibility',
+    send: sendFile,
+    done: ({ converted, fixed: res }) => {
+      if (converted) onConverted(converted, fileUrl);
+      if (!res) return;
+      setFixed(res);
+      const left = res.remaining_problems?.length || 0;
+      const outcome = res.changed ? 'The updated file is ready.' : 'Nothing in this file was changed.';
+      showToast(left ? `${outcome} ${counted(left, 'problem remains', 'problems remain')}.` : `${outcome} It still needs human review.`, left ? 'warning' : 'ok');
+    },
+  });
+
+  async function chooseFile(file: File | null) {
+    form.set('file', file);
+    form.setError(null);
+    setCheck(null);
+    setFixed(null);
+    setChecking(Boolean(file));
+    setFileUrl(file ? URL.createObjectURL(file) : '');
+    if (!file) return;
+    const stillChosen = () => form.getValues('file') === file;
+    try {
+      const body = new FormData();
+      body.append('file', file);
+      const answer = await api<PdfUploadCheckOut>('/api/pdf/check', { method: 'POST', body });
+      if (stillChosen()) setCheck(answer);
+    } catch (err) {
+      if (stillChosen()) form.setError(err);
+    } finally {
+      if (stillChosen()) setChecking(false);
+    }
+  }
+
   return (
     <div className="card">
       <h2>Check a File</h2>
       <p className="muted">
         Check a PDF before you post it. You can convert it to a web page, or set its title and language and add text to scanned pages.
       </p>
-      <form noValidate onSubmit={handleUploadHtml} className="single-column column-narrow">
-        <FormError error={uploadError} fields={{ file: 'pdf-a11y-file', title: 'pdf-a11y-title', language: 'pdfaccessibilitypage-language' }} />
+      <Form of={form} noValidate className="single-column column-narrow" fields={{ file: 'pdf-a11y-file', title: 'pdf-a11y-title', language: 'pdfaccessibilitypage-language' }}>
         <div>
           <label htmlFor="pdf-a11y-file" className="muted hint-label">PDF File<RequiredMark /></label>
-          <FileInput id="pdf-a11y-file" ref={fileRef} kind="pdf_to_check" required onChange={handleFileSelected} className="w-full" />
+          <FileInput id="pdf-a11y-file" kind="pdf_to_check" required onChange={(e) => chooseFile(e.target.files?.[0] ?? null)} className="w-full" />
         </div>
 
-        <div role="status" className="muted small-text">{uploadChecking ? 'Running automatic checks…' : ''}</div>
-        {uploadCheck && <UploadCheck uploadCheck={uploadCheck} />}
-        {uploadCheck && <PersonChecks />}
+        <div role="status" className="muted small-text">{checking ? 'Running automatic checks…' : ''}</div>
+        {check && <UploadCheck uploadCheck={check} />}
+        {check && <PersonChecks />}
 
-        <UploadOptions {...props} />
-          <div className="cluster">
-            <BusyButton type="submit" className="btn sm primary" busy={uploadBusy}>
-              Convert to a Web Page
-            </BusyButton>
-            <BusyButton className="btn sm" busy={uploadBusy} onClick={handleUploadRemediate}>
-              {uploadBusy ? 'Processing…' : 'Fix Metadata / OCR Only'}
-            </BusyButton>
+        <div className="row">
+          <div className="field field-main">
+            <label htmlFor="pdf-a11y-title" className="muted hint-label">Document Title (optional)</label>
+            <input id="pdf-a11y-title" type="text" placeholder="Defaults to filename or existing PDF title" {...form.register('title')} />
           </div>
-        </form>
+          <div className="field field-sm">
+            <label htmlFor="pdfaccessibilitypage-language" className="muted hint-label">Language (optional)</label>
+            <input id="pdfaccessibilitypage-language" type="text" placeholder="Keep the PDF's own" {...form.register('language')} />
+          </div>
+        </div>
+        <label className="check-option">
+          <input type="checkbox" {...form.register('run_ocr')} />
+          Run OCR on scanned pages lacking selectable text
+        </label>
+        <div className="cluster">
+          <BusyButton type="submit" className="btn sm primary" busy={form.busy} onClick={() => form.set('wanted', 'web')}>
+            Convert to a Web Page
+          </BusyButton>
+          <BusyButton type="submit" className="btn sm" busy={form.busy} onClick={() => { setFixed(null); form.set('wanted', form.getValues('file') ? 'fix' : 'web'); }}>
+            {form.busy ? 'Processing…' : 'Fix Metadata / OCR Only'}
+          </BusyButton>
+        </div>
+      </Form>
 
-      {uploadResult && <UploadResult {...props} uploadResult={uploadResult} />}
+      {fixed && <UploadResult uploadResult={fixed} downloadRemediated={() => download(fixed)} />}
     </div>
   );
 }

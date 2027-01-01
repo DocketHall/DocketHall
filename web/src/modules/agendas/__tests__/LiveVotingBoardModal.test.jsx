@@ -48,6 +48,56 @@ describe('messages', () => {
   });
 });
 
+describe('updating by itself', () => {
+  const URL = '/api/agendas/public/3/live-board';
+  let answer;
+  const asked = () => fetch.mock.calls.filter(([url]) => url === URL).length;
+  const wait = (ms) => act(async () => { await vi.advanceTimersByTimeAsync(ms); });
+
+  beforeEach(async () => {
+    vi.useFakeTimers();
+    answer = () => jsonResponse({ active_item: { position: 1, title: 'Roll call', minutes_roll_call: [] } });
+    vi.stubGlobal('fetch', vi.fn(async () => answer()));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  it('asks every three seconds, not while paused, and at once when resumed', async () => {
+    render(<LiveVotingBoardModal agendaId={3} onClose={() => {}} />);
+    await wait(100);
+    expect(asked()).toBe(1);
+    await wait(6000);
+    expect(asked()).toBe(3);
+    fireEvent.click(screen.getByRole('button', { name: 'Pause Auto-Update' }));
+    await wait(9000);
+    expect(asked()).toBe(3);
+    fireEvent.click(screen.getByRole('button', { name: 'Resume Auto-Update' }));
+    await wait(100);
+    expect(asked()).toBe(4);
+    await wait(3000);
+    expect(asked()).toBe(5);
+  });
+
+  it('keeps the same alert while it tries again, and drops it when the board is back', async () => {
+    const works = answer;
+    answer = () => jsonResponse({ detail: 'Board offline' }, 500);
+    render(<LiveVotingBoardModal agendaId={3} onClose={() => {}} />);
+    await wait(100);
+    const alert = screen.getByText('Board offline');
+    let finish;
+    answer = () => new Promise((resolve) => { finish = () => resolve(works()); });
+    await wait(3000);
+    expect(asked()).toBe(2);
+    expect(screen.getByText('Board offline')).toBe(alert);
+    await act(async () => { finish(); await vi.advanceTimersByTimeAsync(100); });
+    expect(screen.getByText('Roll call')).toBeInTheDocument();
+    expect(screen.queryByText('Board offline')).toBeNull();
+  });
+});
+
 describe('announcements', () => {
   afterEach(() => {
     vi.unstubAllGlobals();

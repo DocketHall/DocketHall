@@ -20,8 +20,8 @@ import re
 from collections.abc import Iterable
 from typing import NamedTuple
 
-from ...dates import dates_in, iso_date
-from ...rows import Conn
+from ...values.dates import dates_in, iso_date
+from ...db.rows import Conn
 
 _SERVICE_PERIOD = re.compile(r"From:(.*?)To:(.*)")
 
@@ -93,7 +93,9 @@ class BilledUsage:
         numbers = sorted({(n or "").strip().upper() for n in account_numbers})
         # A bill that was waived or refunded in full asks for nothing, so its usage may be billed again.
         rows = conn.execute(
-            "SELECT reference_number, account_number, statement_meta FROM municipal_bills WHERE bill_type = 'utility' "
+            "SELECT reference_number, account_number, statement_meta FROM municipal_bills JOIN utility_statements ON bill_id = id "
+            # By the number, not the account: a statement can be for a number whose account this upload is about to make.
+            "WHERE bill_type = 'utility' "
             "AND UPPER(account_number) = ANY(%s) AND payment_status NOT IN ('waived', 'refunded') ORDER BY id",
             (numbers,),
         ).fetchall()

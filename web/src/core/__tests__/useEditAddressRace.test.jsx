@@ -1,6 +1,8 @@
 import { afterEach, beforeEach, expect, it } from 'vitest';
 import { useState } from 'react';
 import { createRoot } from 'react-dom/client';
+import { createBrowserRouter } from 'react-router';
+import { RouterProvider } from 'react-router/dom';
 import { waitFor } from '@testing-library/react';
 import { goTo } from '../../test/editAddress.js';
 import { useEditAddress } from '../useEditAddress.js';
@@ -14,8 +16,9 @@ function Screen() {
 }
 
 let root;
+let router;
 beforeEach(() => { globalThis.IS_REACT_ACT_ENVIRONMENT = false; }); // act() would run every effect before Back
-afterEach(() => { root.unmount(); globalThis.IS_REACT_ACT_ENVIRONMENT = true; goTo('/'); });
+afterEach(() => { root.unmount(); router.dispose(); globalThis.IS_REACT_ACT_ENVIRONMENT = true; goTo('/'); });
 
 it('closes a form on a Back that comes as soon as the form is on the screen', async () => {
   goTo('/app/gallery-manage?edit=album-1');
@@ -30,7 +33,8 @@ it('closes a form on a Back that comes as soon as the form is on the screen', as
     }).observe(box, { childList: true, subtree: true });
   });
   root = createRoot(box);
-  root.render(<Screen />);
+  router = createBrowserRouter([{ path: '*', element: <Screen /> }]);
+  root.render(<RouterProvider router={router} useTransitions={false} />);
   await wentBack;
   await waitFor(() => expect(box).toHaveTextContent('Albums'));
   expect(location.search).toBe('');

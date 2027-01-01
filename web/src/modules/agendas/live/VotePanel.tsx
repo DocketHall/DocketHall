@@ -39,7 +39,7 @@ export default function VotePanel({
   hasNext, unsaved, attendance,
 }: OwnProps) {
   return (
-    <div className="card flush-bottom field-lg" data-no-unsaved>
+    <div className="card flush-bottom field-lg">
       <h3 className="flush-top">Live Motion &amp; Roll-Call Vote</h3>
       <div className="row gap-below">
         <div className="field field-sm">

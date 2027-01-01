@@ -15,52 +15,33 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useState } from 'react';
-import { notNeeded } from '../../../core/notNeeded.js';
-import { publicFetch } from '../../../core/publicFetch.js';
-import { usePagedList } from '../../../core/usePagedList.js';
+import { useMemo } from 'react';
+import { useSettled } from '../../../core/loaded.js';
+import { usePublicApi, usePublicFeed } from '../../../core/usePublicApi.js';
 import { CATEGORIES } from '../recordFields.js';
-import type { RepositoryRecord } from '../types.js';
+import type { PublicRecord } from '../types.js';
+import type { PublicCompanionsOut, RecordFiltersOut, RecordOut } from '../../../core/apiTypes/index.js';
 
-const RECORDS_PAGE_SIZE = 200;
-
-/** What the list can be narrowed by: the categories and years that published records have. */
-function useRecordFilterOptions() {
-  const [options, setOptions] = useState<{ categories: string[]; years: string[] }>({ categories: CATEGORIES, years: [] });
-  useEffect(() => {
-    publicFetch('/api/records/public/filters')
-      .then((d: { categories?: string[]; years?: string[] } | null) => {
-        if (d?.categories && d.years) setOptions({ categories: d.categories, years: d.years });
-      })
-      .catch(notNeeded('the usual categories still narrow the list'));
-  }, []);
-  return options;
-}
+/** The server sends pages of 200. */
+const RECORDS = { rowsOf: (rows: RecordOut[]) => rows, moreAfter: (rows: RecordOut[]) => rows.length >= 200 };
+const USUAL: RecordFiltersOut = { categories: CATEGORIES, years: [] };
 
 /** Published records for the search, category and year. */
 export function useRecordList({ q, category, year }: { q: string; category: string; year: string }) {
-  const [updatingIds, setUpdatingIds] = useState(() => new Set<number>());
+  const search = useSettled(q.trim(), 200);
+  const params = new URLSearchParams();
+  if (search) params.set('q', search);
+  if (category) params.set('category', category);
+  if (year) params.set('year', year);
+  const records = usePublicFeed<RecordOut[], PublicRecord>(
+    `/api/records/public${params.size ? `?${params}` : ''}`, RECORDS, { keep: true, fallback: 'Public records could not be loaded.' },
+  );
+  const list = { ...records, loading: records.asking || search !== q.trim(), error: records.error || records.moreError };
 
-  useEffect(() => {
-    publicFetch('/api/pdf/public/companions?source_type=record')
-      .then((d: { updating?: { source_id: number }[] } | null) => setUpdatingIds(new Set((d?.updating || []).map((c) => Number(c.source_id)))))
-      .catch(notNeeded('it only adds that a web version is being updated'));
-  }, []);
+  // The list is of use without either of these: the usual categories still narrow it, and it only does not say that a web version is being updated.
+  const { data: filters = USUAL } = usePublicApi<RecordFiltersOut>('/api/records/public/filters');
+  const { data: versions } = usePublicApi<PublicCompanionsOut>('/api/pdf/public/companions?source_type=record');
+  const updatingIds = useMemo(() => new Set((versions?.updating || []).map((c) => Number(c.source_id))), [versions]);
 
-  const loadPage = useCallback(async (offset: number): Promise<RepositoryRecord[]> => {
-    const params = new URLSearchParams();
-    if (q.trim()) params.set('q', q.trim());
-    if (category) params.set('category', category);
-    if (year) params.set('year', year);
-    if (offset) params.set('offset', String(offset));
-    const qs = params.toString();
-    const d = await publicFetch(`/api/records/public${qs ? `?${qs}` : ''}`, { fallback: 'Public records could not be loaded.' });
-    return Array.isArray(d) ? d : (d.items || []);
-  }, [q, category, year]);
-  const list = usePagedList(loadPage, { pageSize: RECORDS_PAGE_SIZE, delay: q ? 200 : 0 });
-  const items: RepositoryRecord[] = list.items;
-
-  const { categories: categoryOptions, years: yearOptions } = useRecordFilterOptions();
-
-  return { updatingIds, list, items, categoryOptions, yearOptions };
+  return { updatingIds, list, items: list.items, categoryOptions: filters.categories, yearOptions: filters.years };
 }

@@ -364,7 +364,7 @@ def test_someone_elses_approval_at_the_same_home_does_not_make_a_person_a_reside
 
 
 def test_one_person_can_send_only_so_many_requests_a_day(resident, monkeypatch):
-    from app import residency_routes
+    from app.accounts import residency_routes
 
     monkeypatch.setattr(residency_routes, "REQUESTS_PER_DAY", 1)
     ask(resident, add(resident))
@@ -385,7 +385,7 @@ def test_the_bell_shows_requests_to_those_who_may_decide(resident, clerk, admin_
     ("12 Oak St|Unit 2", "12 Oak St|Unit 3", False), ("12 Oak St|", "12 Oak Ave|", False), ("12 Oak St|", "112 Oak St|", False),
 ])
 def test_one_home_is_known_however_it_is_written(one, other, same):
-    from app.residency import household_key
+    from app.people.residency import household_key
 
     first, second = (household_key({"line1": t.split("|")[0], "line2": t.split("|")[1], "zip_code": z}) for t, z in ((one, "55000"), (other, "55000-1234")))
     assert (first == second) is same
@@ -409,7 +409,7 @@ def clerk_name(client) -> str:
 
 
 def test_an_approval_still_counts_on_its_last_day(resident, clerk):
-    from app.civic_time import city_today
+    from app.values.civic_time import city_today
     from app.db import pool
 
     home = add(resident)
@@ -433,14 +433,14 @@ def test_waiting_requests_come_a_page_at_a_time(resident, clerk):
 
 def households(client) -> list[str]:
     from app.db import pool
-    from app.residency import resident_households
+    from app.people.residency import resident_households
 
     with pool.connection() as conn:
         return resident_households(conn, client.user["id"])
 
 
 def today():
-    from app.civic_time import city_today
+    from app.values.civic_time import city_today
     from app.db import pool
 
     with pool.connection() as conn:
@@ -526,7 +526,7 @@ def test_the_hint_counts_only_others_still_verified_at_that_address(resident, cl
 
 
 def test_an_approval_given_on_leap_day_ends_on_february_28(rules, monkeypatch):
-    from app import residency
+    from app.people import residency
     from app.db import pool
 
     monkeypatch.setattr(residency, "city_today", lambda conn: date(2028, 2, 29))

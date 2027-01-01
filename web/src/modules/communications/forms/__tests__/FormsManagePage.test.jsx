@@ -18,12 +18,13 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { ConfirmDialogHost } from '../../../../core/ConfirmDialog.jsx';
 import { ToastProvider } from '../../../../core/toast.jsx';
 import FormsManagePage from '../FormsManagePage.jsx';
 import { findRowAction } from '../../../../test/rowMenu.js';
 
 const mockApi = vi.fn();
-vi.mock('../../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../../../../core/ModuleNotificationsCard.jsx', () => ({ default: () => null }));
 
 describe('editing a saved form', () => {
@@ -88,6 +89,7 @@ describe('editing a saved form', () => {
     add('Date');
     expect(screen.queryByLabelText('Not before')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: '+ Add Question' }));
+    await screen.findByText('(Date)');
     add('Date');
     fireEvent.change(screen.getByLabelText('Not before'), { target: { value: 'date' } });
     fireEvent.click(screen.getByRole('button', { name: '+ Add Question' }));
@@ -118,12 +120,47 @@ describe('editing a saved form', () => {
 
   it('clears only the closing date and leaves the form address after saving', async () => {
     history.replaceState(null, '', '/app/forms-manage/1');
-    show({ initialTab: 'create', initialFormId: 1 });
+    show();
     await screen.findByRole('button', { name: 'Save Form' });
     fireEvent.change(screen.getByLabelText('Closes After Date'), { target: { value: '' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Form' }));
     await waitFor(() => expect(patches()).toEqual([['/api/forms/1', { closes_at: null }]]));
     await waitFor(() => expect(location.pathname).toBe('/app/forms-manage'));
+  });
+
+  it('keeps the form and the question being typed when the server refuses them', async () => {
+    const answer = mockApi.getMockImplementation();
+    mockApi.mockImplementation(async (path, opts) => {
+      if (opts?.method === 'PATCH') throw new Error('Titles must differ');
+      return answer(path, opts);
+    });
+    show();
+    fireEvent.click(await findRowAction('Edit form Permit intake'));
+    fireEvent.change(screen.getByLabelText('Title (required)'), { target: { value: 'Survey' } });
+    fireEvent.change(screen.getByLabelText('Question / Field Label'), { target: { value: 'Height' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save Form' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Titles must differ');
+    expect(screen.getByLabelText('Title (required)')).toHaveValue('Survey');
+    expect(screen.getByLabelText('Question / Field Label')).toHaveValue('Height');
+    expect(screen.getByText('Form Questions (1)')).toBeInTheDocument();
+
+    mockApi.mockImplementation(answer);
+    fireEvent.click(screen.getByRole('button', { name: 'Save Form' }));
+    await waitFor(() => expect(patches()).toHaveLength(2));
+    expect(patches()[1][1]).toEqual({ title: 'Survey', fields: [field('z'), expect.objectContaining({ key: 'height', label: 'Height' })] });
+  });
+
+  it('asks before a question that was not added is lost, and not after only looking at one', async () => {
+    render(<ToastProvider><FormsManagePage /><ConfirmDialogHost /></ToastProvider>);
+    fireEvent.click(await findRowAction('Edit form Permit intake'));
+    fireEvent.click(screen.getByRole('button', { name: 'Edit field: Question z' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(await findRowAction('Edit form Permit intake'));
+    fireEvent.change(await screen.findByLabelText('Question / Field Label'), { target: { value: 'Height' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
+    await findRowAction('Edit form Permit intake');
+    expect(patches()).toEqual([]);
   });
 
   it('never shows one form\'s responses under another title', async () => {
@@ -143,7 +180,7 @@ describe('editing a saved form', () => {
 
   it('closes the responses and their address together', async () => {
     history.replaceState(null, '', '/app/forms-manage/1/submissions');
-    show({ initialTab: 'list', initialFormId: 1, initialView: 'submissions' });
+    show();
     fireEvent.click(await screen.findByRole('button', { name: 'Close' }));
     expect(location.pathname).toBe('/app/forms-manage');
     expect(screen.queryByText('Survey resident')).toBeNull();
@@ -166,7 +203,7 @@ describe('building forms and reading responses', () => {
             form_kind: 'form',
             is_public: true,
             submission_count: 1,
-            fields: [{ id: 'priority', label: 'Top Priority', type: 'text', required: true }],
+            fields: [{ key: 'priority', label: 'Top Priority', type: 'text', required: true }],
           },
         ];
       }
@@ -177,7 +214,6 @@ describe('building forms and reading responses', () => {
             created_at: '2026-12-01T12:00:00Z',
             submitter_name: 'Resident',
             status: 'new',
-            data: undefined,
             responses: { priority: 'More shade trees' },
           },
         ];
@@ -223,7 +259,8 @@ describe('building forms and reading responses', () => {
       return [];
     });
 
-    render(<FormsManagePage initialTab="create" />);
+    history.replaceState(null, '', '/app/forms-manage/create');
+    render(<FormsManagePage />);
 
     fireEvent.change(screen.getByLabelText(/Title \(required\)/i), {
       target: { value: "choose Oakridge's mascot" },
@@ -312,7 +349,8 @@ describe('building forms and reading responses', () => {
       return [];
     });
 
-    render(<FormsManagePage initialTab="create" />);
+    history.replaceState(null, '', '/app/forms-manage/create');
+    render(<FormsManagePage />);
 
     fireEvent.change(screen.getByLabelText(/Title \(required\)/i), {
       target: { value: 'Mascot Poll' },
@@ -324,7 +362,7 @@ describe('building forms and reading responses', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Create Form' }));
 
-    expect(screen.getByRole('alert')).toHaveTextContent('Please enter a Question / Field Label for your options before saving.');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Please enter a Question / Field Label for your options before saving.');
     const postCalls = mockApi.mock.calls.filter(([p, o]) => p === '/api/forms' && o?.method === 'POST');
     expect(postCalls).toHaveLength(0);
   });
@@ -336,7 +374,8 @@ describe('building forms and reading responses', () => {
       return [];
     });
 
-    render(<FormsManagePage initialTab="create" />);
+    history.replaceState(null, '', '/app/forms-manage/create');
+    render(<FormsManagePage />);
 
     fireEvent.change(screen.getByLabelText(/Title \(required\)/i), {
       target: { value: 'Squirrel Survey' },

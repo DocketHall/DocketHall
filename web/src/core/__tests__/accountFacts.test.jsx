@@ -20,7 +20,7 @@ import { fireEvent, render, screen } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 
 const mockApi = vi.fn();
-vi.mock('../api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../api.js', async (original) => ({ ...(await original()), api: (await import('../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../MyAccountPage.jsx', () => ({ default: () => <div>Account page</div> }));
 vi.mock('../ActionItemsPage.jsx', () => ({ default: () => <div>Action items page</div> }));
 
@@ -28,6 +28,7 @@ import AccountMenu from '../AccountMenu.jsx';
 import CivicAppLauncher from '../CivicAppLauncher.jsx';
 import CoreShell from '../CoreShell.jsx';
 import PasswordDialog from '../shell/PasswordDialog.jsx';
+import { pressEscape } from '../../test/rowMenu.js';
 
 const LOG = [{ section_title: 'Staff', items: [{ section: 'action-items', label: 'Items' }] }];
 
@@ -61,7 +62,7 @@ it.each([[['permits.submit'], true], [['*'], true], [['permits.manage'], false],
     fireEvent.click(screen.getByRole('button', { name }));
     expect(screen.getByText('My Account')).toBeInTheDocument();
     expect(Boolean(screen.queryByText('My Permits'))).toBe(there);
-    fireEvent.keyDown(document, { key: 'Escape' });
+    pressEscape();
   }
 });
 
@@ -74,6 +75,6 @@ it('offers the workspace beside the city services only to someone at the city', 
 });
 
 it('asks for a password as long as the server wants', () => {
-  render(<PasswordDialog me={{ min_password_length: 12 }} setPwOpen={() => {}} curPw="" setCurPw={() => {}} newPw="" setNewPw={() => {}} confirmPw="" setConfirmPw={() => {}} pwMsg={{}} setPwMsg={() => {}} />);
+  render(<PasswordDialog me={{ min_password_length: 12 }} onClose={() => {}} />);
   expect(screen.getByLabelText(/^New password \(at least 12 characters\)/)).toHaveAttribute('minLength', '12');
 });

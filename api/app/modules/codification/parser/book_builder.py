@@ -33,7 +33,7 @@ from .ocr_and_clean import (
     infer_section_info_from_filename,
     smart_title,
 )
-from ....words import counted
+from ....text.words import counted
 
 
 def _is_toc_block(paragraph: str) -> bool:

@@ -24,13 +24,12 @@ import LiveVotingBoardModal from './LiveVotingBoardModal.jsx';
 import MeetingRecording from './public/MeetingRecording.jsx';
 import AgendaList from './public/AgendaList.jsx';
 import AgendaDetailView from './public/AgendaDetailView.jsx';
-import { useAgendaList } from './public/useAgendaList.js';
+import { filterMeetings, NO_FILTER, useAgendaList, useCompanions } from './public/useAgendaList.js';
 import { useAgendaDetail } from './public/useAgendaDetail.js';
 import { useCommentDraft } from './public/useCommentDraft.js';
 import { parseTimestampSeconds } from './public/media.js';
 import type { UserPayload } from '../../core/types.js';
 import type { PublicAgenda } from './types.js';
-import type { RefObject } from 'react';
 import type { Media } from './public/MeetingRecording.jsx';
 import type { RequireAuth } from './public/useCommentDraft.js';
 import NotFoundNote from '../../core/NotFoundNote.jsx';
@@ -46,36 +45,47 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
   const [activeMedia, setActiveMedia] = useState<Media | null>(null);
   const [mediaStartSec, setMediaStartSec] = useState(0);
   const [liveBoardOpen, setLiveBoardOpen] = useState(false);
-  const draft = useCommentDraft(me);
-  const detail = useAgendaDetail(initialItemId, draft.resetComment);
-  const { selectedAgendaId, setSelectedAgendaId, agendaDetail, setAgendaDetail, openAgendaDetail } = detail;
+  const detail = useAgendaDetail(initialItemId);
+  const { selectedAgendaId, setSelectedAgendaId, agendaDetail, changeDetail, openAgendaDetail } = detail;
+  const draft = useCommentDraft({ me, agendaId: selectedAgendaId, changeDetail });
   const listHeadingRef = useRef<HTMLParagraphElement>(null);
   // Opening focuses the heading; closing returns to the button that opened it.
   // The hook only focuses what the ref holds, and allows for it holding nothing.
-  const detailHeadingRef = useViewFocus(selectedAgendaId, { fallbackRef: listHeadingRef as RefObject<HTMLElement>, focusOnMount: true });
+  const detailHeadingRef = useViewFocus(selectedAgendaId, { fallbackRef: listHeadingRef, focusOnMount: true });
   const mediaHeadingRef = useViewFocus(activeMedia ? `${activeMedia.id}:${mediaStartSec}` : null);
   usePageTitle(selectedAgendaId ? agendaDetail?.title : null);
   const list = useAgendaList();
-  const { q, bodyFilter, yearFilter, loading, filtered, companionKeys, updatingKeys, archivedEntries } = list;
+  const companions = useCompanions();
+  const [filter, setFilter] = useState(NO_FILTER);
+  const filtered = useMemo(() => filterMeetings(list.agendas, filter), [list.agendas, filter]);
   // The meetings to come are all shown; only the earlier ones are paged.
   const past = useMemo(() => filtered.filter((a) => !a.upcoming), [filtered]);
   const pg = usePagination(past, 10);
-  useResultAnnouncement(`${q}|${bodyFilter}|${yearFilter}`, loading ? null : countFound(filtered.length, 'meeting'));
+  useResultAnnouncement(`${filter.q}|${filter.body}|${filter.year}`, list.loading ? null : countFound(filtered.length, 'meeting'));
 
-  function jumpToTimestamp(agendaObj: PublicAgenda, tsRaw: string) {
-    setMediaStartSec(parseTimestampSeconds(tsRaw));
-    setActiveMedia(agendaObj);
-  }
-
-  const view = {
-    companionKeys, updatingKeys, archivedEntries, activeMedia, setActiveMedia, setMediaStartSec,
-    selectedAgendaId, setSelectedAgendaId, openAgendaDetail, onItemChange, me,
+  const play = (meeting: Media | null, from = 0) => {
+    setMediaStartSec(from);
+    setActiveMedia(meeting);
   };
 
   return (
     <div className="card">
       {detail.missing && <NotFoundNote what="meeting" />}
-      {!selectedAgendaId && <AgendaList list={list} pg={pg} view={view} headingRef={listHeadingRef} />}
+      {!selectedAgendaId && (
+        <AgendaList
+          list={list}
+          filter={filter}
+          onFilter={setFilter}
+          filtered={filtered}
+          pg={pg}
+          headingRef={listHeadingRef}
+          companions={companions}
+          playingId={activeMedia?.id}
+          onPlay={(meeting) => play(meeting)}
+          onOpen={(id) => { openAgendaDetail(id); onItemChange?.(String(id)); }}
+          me={me}
+        />
+      )}
 
       {activeMedia && (
         <MeetingRecording media={activeMedia} startSec={mediaStartSec} headingRef={mediaHeadingRef} onClose={() => setActiveMedia(null)} />
@@ -93,8 +103,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
             onItemChange?.('');
           }}
           onLiveBoard={() => setLiveBoardOpen(true)}
-          onJump={jumpToTimestamp}
-          onSubmit={(e) => draft.submitPublicComment(e, { onRequireAuth, selectedAgendaId, setAgendaDetail })}
+          onJump={(meeting: PublicAgenda, timestamp: string) => play(meeting, parseTimestampSeconds(timestamp))}
         />
       )}
       {liveBoardOpen && <LiveVotingBoardModal agendaId={selectedAgendaId} onClose={() => setLiveBoardOpen(false)} />}

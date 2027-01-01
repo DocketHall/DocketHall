@@ -25,7 +25,7 @@ from types import SimpleNamespace
 import pytest
 
 from app.ai_assistant import providers as ai_providers
-from app.untrusted_text import wrap_untrusted
+from app.text.untrusted_text import wrap_untrusted
 from tests.support.assistant import command, ADMIN, done, fake_provider, sql
 from tests.support.payments import make_permit
 from tests.support.platform import browser, sign_up
@@ -173,7 +173,7 @@ def test_one_city_cannot_take_every_place():
 
 def test_each_member_of_staff_has_a_limit_of_their_own(admin_client, monkeypatch):
     from app.ai_assistant import question_limit
-    from app.rate_limit import SlidingWindowLimiter
+    from app.limits.rate_limit import SlidingWindowLimiter
 
     fake_provider(monkeypatch, "Hi")
     monkeypatch.setattr(question_limit, "is_rate_limiting_enabled", lambda: True)

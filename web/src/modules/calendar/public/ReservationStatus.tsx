@@ -21,10 +21,14 @@ import BusyButton from '../../../core/BusyButton.jsx';
 import StatusLookup from '../../../core/StatusLookup.jsx';
 import { feeWithTotal } from '../../../core/money.js';
 import LookupFee from './LookupFee.jsx';
-import type { useReservationLookup } from './useReservationLookup.js';
+import type { StatusLookupState } from '../../../core/useStatusLookup.js';
+import type { ReservationLookupOut } from '../../../core/apiTypes/index.js';
 
-export default function ReservationStatus({ lookup, paymentsEnabled, busy }: {
-  lookup: ReturnType<typeof useReservationLookup>; paymentsEnabled: boolean; busy: boolean;
+export default function ReservationStatus({ lookup, paymentsEnabled, paying, payFee }: {
+  lookup: StatusLookupState<ReservationLookupOut>;
+  paymentsEnabled: boolean;
+  paying: boolean;
+  payFee: (found: ReservationLookupOut) => void;
 }) {
   return (
     <div className="divided column-narrow">
@@ -41,8 +45,8 @@ export default function ReservationStatus({ lookup, paymentsEnabled, busy }: {
             <LookupFee of={found} />
             {paymentsEnabled && found.id && found.status === 'approved'
               && found.payment_status === 'unpaid' && found.total_cents > 0 && (
-              <BusyButton className="btn sm primary" busy={busy} onClick={() => lookup.payFee(found)}>
-                {busy ? 'Please wait…' : `Pay Rental Fee Online (${feeWithTotal(found)})`}
+              <BusyButton className="btn sm primary" busy={paying} onClick={() => payFee(found)}>
+                {paying ? 'Please wait…' : `Pay Rental Fee Online (${feeWithTotal(found)})`}
               </BusyButton>
             )}
           </>

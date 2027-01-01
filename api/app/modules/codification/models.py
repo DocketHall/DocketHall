@@ -22,8 +22,9 @@ from __future__ import annotations
 
 from pydantic import BaseModel, Field
 
-from ...bounded_types import RequiredText
+from ...values.bounded_types import RequiredText
 from ...answers import PublicAnswer
+from .values import NodeType
 
 
 class CodeSectionOut(PublicAnswer):
@@ -32,19 +33,19 @@ class CodeSectionOut(PublicAnswer):
     id: int
     chapter_id: int
     parent_id: int | None
-    node_type: str
-    section_number: str | None
+    node_type: NodeType
+    section_number: str
     article: str
-    title: str | None
-    summary: str | None
-    body: str | None
-    ordinance_ref: str | None
+    title: str
+    summary: str
+    body: str
+    ordinance_ref: str
     effective_date: str | None
-    source_pdf_url: str | None
+    source_pdf_url: str
     has_uploaded_pdf: bool
-    sort_order: int | None
+    sort_order: int
     is_published: bool
-    updated_at: str | None
+    updated_at: str
     parent_pdf_section_id: int | None
     descendant_count: int
     children: list[CodeSectionOut]
@@ -53,10 +54,10 @@ class CodeSectionOut(PublicAnswer):
 
 class CodeChapterOut(PublicAnswer):
     id: int
-    code_prefix: str | None
-    title: str | None
-    description: str | None
-    sort_order: int | None
+    code_prefix: str
+    title: str
+    description: str
+    sort_order: int
     is_published: bool
     sections: list[CodeSectionOut]
 

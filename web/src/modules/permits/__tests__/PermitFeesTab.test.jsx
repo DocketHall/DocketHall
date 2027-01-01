@@ -27,7 +27,7 @@ import { goTo, itHasAnAddress } from '../../../test/editAddress.js';
 import { hasUnsavedChanges } from '../../../core/unsavedChanges.js';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const FEES = '/api/permits/42/fees';
 const plan = {
@@ -199,8 +199,8 @@ describe('changing a fee', () => {
     click('Adjust fee Plan review');
     type('Edit fee amount', '0');
     click('Save fee Plan review');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter an amount above zero');
     expect(mockApi).not.toHaveBeenCalled();
-    expect(screen.getByRole('alert')).toHaveTextContent('Enter an amount above zero');
     await waitFor(() => expect(screen.getByLabelText('Edit fee amount')).toHaveFocus());
     type('Edit fee amount', '99');
     click('Save fee Plan review');

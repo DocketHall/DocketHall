@@ -24,27 +24,30 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query, Response
 
-from ...file_use import remove_unused_files
+from ...registry.file_use import remove_unused_files
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...db import pool
-from ...paging import PAGE_SIZE, Limit, Offset, cut_page
+from ...answers.paging import PAGE_SIZE, Limit, Offset, cut_page
 from ...registry import require_public_card_enabled
 from . import deleting, editing, listings, starting
 from .answers import PublicAgendaListOut
 from .helpers import get_agenda_viewer_user, get_staff_user
 from .models import AgendaIn, AgendaPatch, SaveTemplateIn
 from .services import loaded_agenda
+from .staff_answers import (
+    AgendaAsTemplateOut, AgendaDeletedOut, AgendaOut, AgendaDetailOut, CouncilRosterOut, OrdinanceHistoryOut,
+)
 
 router = APIRouter()
 
 
-@router.get("")
+@router.get("", response_model=list[AgendaOut], response_model_exclude_unset=True)
 def list_agendas(response: Response, status: Annotated[str | None, Query(max_length=64)] = None, _: dict = Depends(get_staff_user), limit: Limit = PAGE_SIZE, offset: Offset = 0):
     return cut_page(response, listings.staff_list(status, limit + 1, offset), limit, offset)
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, response_model=AgendaDetailOut, response_model_exclude_unset=True)
 def create_agenda(body: AgendaIn, user: dict = Depends(get_staff_user)):
     # audit-exempt: start_agenda calls record_audit()
     return starting.start_agenda(body, user)
@@ -60,7 +63,7 @@ def list_public_finalized_agendas(response: Response, limit: Limit = PAGE_SIZE, 
     return {"items": cut_page(response, listings.finalized_list(limit + 1, offset), limit, offset)}
 
 
-@router.get("/council")
+@router.get("/council", response_model=list[AgendaOut], response_model_exclude_unset=True)
 def list_council_finalized_agendas(
     response: Response,
     limit: Limit = PAGE_SIZE,
@@ -71,7 +74,7 @@ def list_council_finalized_agendas(
     return cut_page(response, listings.finalized_list(limit + 1, offset), limit, offset)
 
 
-@router.get("/council-members")
+@router.get("/council-members", response_model=CouncilRosterOut, response_model_exclude_unset=True)
 def list_council_roster(body: Annotated[str, Query(max_length=200)] = "", _: dict = Depends(get_staff_user)):
     """The members of the meeting's body as the city lists them, or else council accounts and past roll-call names."""
     seated = listings.body_seats(body)
@@ -80,7 +83,7 @@ def list_council_roster(body: Annotated[str, Query(max_length=200)] = "", _: dic
     return {"members": listings.council_roster()}
 
 
-@router.get("/ordinance-history")
+@router.get("/ordinance-history", response_model=OrdinanceHistoryOut, response_model_exclude_unset=True)
 def list_ordinance_passage_history(
     response: Response, limit: Limit = 100, offset: Offset = 0, _: dict = Depends(get_staff_user),
 ):
@@ -88,43 +91,36 @@ def list_ordinance_passage_history(
     return {"items": cut_page(response, listings.ordinance_history(limit + 1, offset), limit, offset)}
 
 
-@router.get("/{agenda_id}")
+@router.get("/{agenda_id}", response_model=AgendaDetailOut, response_model_exclude_unset=True)
 def get_agenda(agenda_id: int, _: dict = Depends(get_staff_user)):
     with pool.connection() as conn:
         return loaded_agenda(conn, agenda_id)
 
 
-@router.patch("/{agenda_id}")
+@router.patch("/{agenda_id}", response_model=AgendaDetailOut, response_model_exclude_unset=True)
 def update_agenda(agenda_id: int, body: AgendaPatch, user: dict = Depends(get_staff_user)):
-    edited = editing.edit_agenda(agenda_id, body, user)
-    # Publishing and amendments are recorded in the transaction that makes them.
-    title = edited.agenda["title"]
-    if edited.reopened:
-        record_audit(user["username"], "agenda.unfinalized", "agendas", agenda_id, f"Un-finalized agenda '{title}'")
-    if edited.minutes_approved:
-        record_audit(user["username"], "agenda.minutes_approved", "agendas", agenda_id, f"Approved minutes for '{title}'")
-    elif edited.minutes_reverted:
-        record_audit(user["username"], "agenda.minutes_reverted", "agendas", agenda_id, f"Reverted approved minutes for '{title}' to '{body.minutes_status}'")
-    return edited.agenda
+    # audit-exempt: edit_agenda calls record_audit()
+    return editing.edit_agenda(agenda_id, body, user)
 
 
-@router.post("/{agenda_id}/clone", status_code=201)
+@router.post("/{agenda_id}/clone", status_code=201, response_model=AgendaDetailOut, response_model_exclude_unset=True)
 def clone_agenda(agenda_id: int, user: dict = Depends(get_staff_user)):
-    copy, title = starting.clone_agenda(agenda_id, user)
-    record_audit(user["username"], "agenda.cloned", "agendas", str(copy["id"]), f"Cloned agenda #{agenda_id} as '{title}'")
-    return copy
+    # audit-exempt: clone_agenda calls record_audit()
+    return starting.clone_agenda(agenda_id, user)
 
 
-@router.post("/{agenda_id}/save-template", status_code=201)
+@router.post(
+    "/{agenda_id}/save-template", status_code=201,
+    response_model=AgendaAsTemplateOut, response_model_exclude_unset=True,
+)
 def save_agenda_as_template(
     agenda_id: int, body: SaveTemplateIn, user: dict = Depends(get_staff_user)
 ):
-    template = starting.save_as_template(agenda_id, body.name)
-    record_audit(user["username"], "agenda.template_saved", "agendas", str(agenda_id), f"Saved agenda #{agenda_id} as template '{template['name']}'")
-    return template
+    # audit-exempt: save_as_template calls record_audit()
+    return starting.save_as_template(agenda_id, body.name, user["username"])
 
 
-@router.delete("/{agenda_id}")
+@router.delete("/{agenda_id}", response_model=AgendaDeletedOut, response_model_exclude_unset=True)
 def delete_agenda(agenda_id: int, user: dict = Depends(get_staff_user)):
     require_not_demo_mode("Deleting agendas")
     with pool.connection() as conn, conn.transaction():

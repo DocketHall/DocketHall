@@ -31,7 +31,7 @@ beforeEach(() => {
     '/api/payments/config': { enabled: true },
     '/api/payments/checkout': {},
     '/api/calendar/public': { facilities: [], items: [], booked_slots: [] },
-    '/api/calendar/programs/public': [{ id: 4, title: 'Camp', category: 'Camp', start_date: '2099-01-01', capacity: 5, status: 'open', fee_text: '$20.00', total_cents: 2000 }],
+    '/api/calendar/programs/public': [{ id: 4, title: 'Camp', category: 'Camp', start_date: '2099-01-01', capacity: 5, status: 'open', fee_text: '$20.00' }],
   };
   vi.stubGlobal('fetch', vi.fn(async (url) => new Response(JSON.stringify(answers[String(url).split('?')[0]] ?? {}), { headers: { 'Content-Type': 'application/json' } })));
 });

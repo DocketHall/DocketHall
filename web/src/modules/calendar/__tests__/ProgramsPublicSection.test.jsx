@@ -29,13 +29,15 @@ const LIST = 'GET /api/calendar/programs/public';
 const REGISTER = 'POST /api/calendar/programs/7/register';
 const CHECKOUT = 'POST /api/payments/checkout';
 const SOCCER = {
-  id: 7, title: 'Youth Soccer', category: 'Sports', status: 'open', fee_text: '$25.00', total_cents: 2500,
+  id: 7, title: 'Youth Soccer', category: 'Sports', status: 'open', fee_text: '$25.00',
   capacity: 10, spots_remaining: 4, is_full: false, start_date: '2030-06-01',
 };
 const DONE = {
   id: 31, registration_number: 'REG-2030-0001', participant_name: 'Sam', program_title: 'Youth Soccer',
   status: 'confirmed', payment_status: 'unpaid', fee_text: '$25.00', total_cents: 2500,
 };
+/** What anyone with the number is told, which names nobody. */
+const { participant_name: _name, ...FOUND } = DONE;
 
 async function register() {
   fireEvent.click(await screen.findByRole('button', { name: 'Register for Youth Soccer' }));
@@ -156,11 +158,22 @@ describe('ProgramsPublicSection', () => {
     expect(screen.getByRole('textbox', { name: 'Participant Name' })).toHaveValue('Sam');
   });
 
+  it('keeps what was typed when the form is closed and opened again', async () => {
+    serveFetch({ [LIST]: () => reply([SOCCER]) });
+    render(<ProgramsPublicSection />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Register for Youth Soccer' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Participant Name' }), { target: { value: 'Sam' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByRole('textbox', { name: 'Participant Name' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Register for Youth Soccer' }));
+    expect(screen.getByRole('textbox', { name: 'Participant Name' })).toHaveValue('Sam');
+  });
+
   it('looks up a registration by its number', async () => {
     serveFetch({
       [LIST]: () => reply([SOCCER]),
       'GET /api/calendar/programs/registrations/public-lookup?registration_number=REG-2030-0001':
-        () => reply({ ...DONE, status: 'waitlisted' }),
+        () => reply({ ...FOUND, status: 'waitlisted' }),
     });
     render(<ProgramsPublicSection />);
     fireEvent.change(await screen.findByRole('textbox', { name: 'Registration number' }), {

@@ -19,45 +19,18 @@
 
 import React from 'react';
 import RequiredMark from '../core/RequiredMark.jsx';
-import type { RefObject } from 'react';
+import type { AppForm } from '../core/form.js';
+import type { AuthValues } from './authRequests.js';
 import type { AuthMode } from './types.js';
 import { EMAIL_LENGTH } from '../core/contactLimits.js';
 
-type Field =
-  | 'identifier' | 'password' | 'confirmPassword' | 'firstName' | 'lastName' | 'email' | 'username' | 'totpCode';
-
-/** Each field's value and the way to set it, as `password` and `setPassword`. */
-type FieldProps = Record<Field, string> & { [F in Field as `set${Capitalize<F>}`]: (value: string) => void };
-
-export default function AuthFields({
-  mode,
-  minLength,
-  identifier,
-  setIdentifier,
-  password,
-  setPassword,
-  confirmPassword,
-  setConfirmPassword,
-  firstName,
-  setFirstName,
-  lastName,
-  setLastName,
-  email,
-  setEmail,
-  username,
-  setUsername,
-  needsCode,
-  totpRef,
-  totpCode,
-  setTotpCode,
-}: FieldProps & {
+export default function AuthFields({ form, mode, minLength, needsCode }: {
+  form: AppForm<AuthValues>;
   mode: AuthMode;
   /** How long a new password must be. */
   minLength: number;
   needsCode: boolean;
-  totpRef: RefObject<HTMLInputElement | null>;
 }) {
-  // The fragment keeps React matching these fields from one step to the next as it did inside the form.
   return (
     <>
       {mode === 'forgot' ? (
@@ -68,8 +41,7 @@ export default function AuthFields({
             required
             autoComplete="username"
             placeholder="you@example.com"
-            value={identifier}
-            onChange={(e) => setIdentifier(e.target.value)}
+            {...form.register('identifier')}
           />
         </div>
       ) : mode === 'reset' ? (
@@ -82,8 +54,7 @@ export default function AuthFields({
               required
               minLength={minLength}
               autoComplete="new-password"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              {...form.register('new_password')}
             />
           </div>
           <div className="field">
@@ -94,8 +65,7 @@ export default function AuthFields({
               required
               minLength={minLength}
               autoComplete="new-password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
+              {...form.register('confirm_password')}
             />
           </div>
         </>
@@ -110,8 +80,7 @@ export default function AuthFields({
                   required
                   maxLength={100}
                   autoComplete="given-name"
-                  value={firstName}
-                  onChange={(e) => setFirstName(e.target.value)}
+                  {...form.register('first_name')}
                 />
               </div>
               <div className="field">
@@ -121,15 +90,14 @@ export default function AuthFields({
                   maxLength={100}
                   autoComplete="family-name"
                   aria-describedby="auth-last-name-hint"
-                  value={lastName}
-                  onChange={(e) => setLastName(e.target.value)}
+                  {...form.register('last_name')}
                 />
                 <p className="field-hint" id="auth-last-name-hint">Leave this empty if you use one name.</p>
               </div>
             </>
           )}
           {mode === 'register' ? (
-            <div className="field">
+            <div key="email" className="field">
               <label htmlFor="auth-email">Email Address<RequiredMark /></label>
               <input
                 id="auth-email"
@@ -138,24 +106,22 @@ export default function AuthFields({
                 required
                 autoComplete="email"
                 placeholder="you@example.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                {...form.register('email')}
               />
             </div>
           ) : (
-            <div className="field">
+            <div key="username" className="field">
               <label htmlFor="auth-username">Email or Username<RequiredMark /></label>
               <input
                 id="auth-username"
                 required
                 autoComplete="username"
                 placeholder="you@example.com"
-                value={username}
-                onChange={(e) => setUsername(e.target.value)}
+                {...form.register('username')}
               />
             </div>
           )}
-          <div className="field">
+          <div key="password" className="field">
             <label htmlFor="auth-password">
               {mode === 'register' ? 'Password (at least 8 characters)' : 'Password'}<RequiredMark />
             </label>
@@ -165,23 +131,20 @@ export default function AuthFields({
               required
               minLength={mode === 'register' ? 8 : 1}
               autoComplete={mode === 'register' ? 'new-password' : 'current-password'}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
+              {...form.register('password')}
             />
           </div>
           {mode === 'login' && needsCode && (
             <div className="field">
               <label htmlFor="auth-totp">Authenticator Code<RequiredMark /></label>
               <input
-                ref={totpRef}
                 id="auth-totp"
                 type="text"
                 inputMode="numeric"
                 autoComplete="one-time-code"
                 required
                 maxLength={16}
-                value={totpCode}
-                onChange={(e) => setTotpCode(e.target.value)}
+                {...form.register('totp_code')}
               />
             </div>
           )}

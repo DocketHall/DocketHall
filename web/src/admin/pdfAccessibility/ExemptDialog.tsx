@@ -16,29 +16,29 @@
  */
 
 import React from 'react';
+import { useWatch } from 'react-hook-form';
 import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
-import FormError from '../../core/FormError.jsx';
+import Form from '../../core/Form.jsx';
 import ModalDialog from '../../core/ModalDialog.jsx';
 import CloseDialogButton from '../../core/CloseDialogButton.jsx';
 import ModalHeader from '../../core/ModalHeader.jsx';
+import { useAppForm } from '../../core/form.js';
 import { formatDateOnly } from '../../core/format.js';
-import { EXEMPTION_CONDITIONS } from './constants.js';
+import { refresh } from '../../core/loaded.js';
+import { useToast } from '../../core/toast.jsx';
+import { EMPTY_EXEMPTION, EXEMPTION_CONDITIONS } from './constants.js';
+import { putTriage, sayTriaged } from './triage.js';
 import type { AuditItem, ExemptionType } from './types.js';
-import type { AuditView } from './useAuditActions.js';
 
-function Conditions({ exemption, setExemption }: Pick<AuditView, 'exemption' | 'setExemption'>) {
+/** The boxes are named as the API names the conditions, so that the one it refuses is marked. */
+function Conditions({ type, confirmed, onChange }: { type: ExemptionType; confirmed: Record<string, boolean>; onChange: (next: Record<string, boolean>) => void }) {
   return (
     <fieldset className="gap-below small-text">
       <legend>Confirm each condition</legend>
-      {EXEMPTION_CONDITIONS[exemption.exemption_type].map(([key, label]) => (
+      {EXEMPTION_CONDITIONS[type].map(([key, label]) => (
         <label key={key} className="check-option align-top">
-          <input
-            type="checkbox"
-            name={key}
-            checked={Boolean(exemption.conditions[key])}
-            onChange={(e) => { const { checked } = e.target; setExemption((x) => ({ ...x, conditions: { ...x.conditions, [key]: checked } })); }}
-          />
+          <input type="checkbox" name={key} checked={Boolean(confirmed[key])} onChange={(e) => onChange({ ...confirmed, [key]: e.target.checked })} />
           {label}
         </label>
       ))}
@@ -46,56 +46,56 @@ function Conditions({ exemption, setExemption }: Pick<AuditView, 'exemption' | '
   );
 }
 
-export default function ExemptDialog({
-  exemptModal, setExemptModal, exemptError, exemptReason, setExemptReason, exemption, setExemption, saveExemption, triageBusyKey, complianceDate,
-}: AuditView) {
-  const archived = exemption.exemption_type === 'archived_web';
+export default function ExemptDialog({ item, complianceDate, onClose }: { item: AuditItem; complianceDate: string; onClose: () => void }) {
+  const showToast = useToast();
+  const form = useAppForm({
+    values: { ...EMPTY_EXEMPTION, exempt_reason: item.exempt_reason || '' },
+    send: ({ exempt_reason, ...exemption }) => putTriage(item, { triage_status: 'archived_exempt', exempt_reason: exempt_reason.trim(), ...exemption }),
+    done: async () => {
+      sayTriaged(showToast, item, 'archived_exempt');
+      onClose();
+      await refresh('/api/pdf/audit');
+    },
+  });
+  const type = useWatch({ control: form.control, name: 'exemption_type' });
+  const conditions = useWatch({ control: form.control, name: 'conditions' });
+  const archived = type === 'archived_web';
   const limit = complianceDate ? `Must be before the compliance date, ${formatDateOnly(complianceDate)}.` : '';
   const dateHint = limit && `${limit} ${archived
     ? 'For a scan, use the date of the paper, not of the scan.'
     : 'The file must also have been posted here before then, and not replaced on or after it.'}`;
   return (
-    <ModalDialog className="modal-backdrop" ariaLabelledBy="pdf-exempt-title" onClose={() => setExemptModal(null)} busy={triageBusyKey}>
+    <ModalDialog className="modal-backdrop" ariaLabelledBy="pdf-exempt-title" onClose={onClose} busy={form.busy}>
       <div className="modal-card sm">
         <ModalHeader id="pdf-exempt-title">Mark as Exempt (Not Accessible)</ModalHeader>
-        <p className="gap-below-sm flush-top">{(exemptModal as AuditItem /* shown only for a chosen file */).title}</p>
+        <p className="gap-below-sm flush-top">{item.title}</p>
         <p className="muted small-text">
           An exemption is a legal exception, not accessibility. The city must still provide the information when asked. If this PDF is replaced or edited, the exemption is removed.
         </p>
-        <form noValidate onSubmit={saveExemption}>
-          <FormError error={exemptError} />
+        <Form of={form} noValidate>
           <Field label="Which exemption applies">
-            <select
-              name="exemption_type"
-              value={exemption.exemption_type}
-              onChange={(e) => { const { value } = e.target; setExemption((x) => ({ ...x, exemption_type: value as ExemptionType /* the options below */, conditions: {} })); }}
-            >
+            <select {...form.register('exemption_type', { onChange: () => form.set('conditions', {}) })}>
               <option value="archived_web">Archived web content</option>
               <option value="preexisting_document">Preexisting document, not in current use</option>
             </select>
           </Field>
           <Field label={archived ? 'Date of the document (for a scan, of the original paper)' : 'Date the document was created'} hint={dateHint} required>
-            <input
-              name="document_date"
-              type="date"
-              value={exemption.document_date}
-              onChange={(e) => { const { value } = e.target; setExemption((x) => ({ ...x, document_date: value })); }}
-            />
+            <input type="date" {...form.register('document_date')} />
           </Field>
           <p className="muted small-text">
             {archived
               ? 'The public finds this file only in the document archive. Other pages link to it there.'
               : 'The file stays where it is. The document archive also lists it as an older document.'}
           </p>
-          <Conditions exemption={exemption} setExemption={setExemption} />
+          <Conditions type={type} confirmed={conditions} onChange={(next) => form.set('conditions', next)} />
           <Field label="Reason or attorney note" hint="At least 8 characters. For example: historical report kept unchanged for reference." required>
-            <textarea name="exempt_reason" rows={3} value={exemptReason} onChange={(e) => setExemptReason(e.target.value)} />
+            <textarea rows={3} {...form.register('exempt_reason')} />
           </Field>
           <div className="modal-footer">
             <CloseDialogButton />
-            <BusyButton type="submit" className="btn primary" busy={triageBusyKey}>{triageBusyKey ? 'Saving…' : 'Save Exempt Status'}</BusyButton>
+            <BusyButton type="submit" className="btn primary" busy={form.busy}>{form.busy ? 'Saving…' : 'Save Exempt Status'}</BusyButton>
           </div>
-        </form>
+        </Form>
       </div>
     </ModalDialog>
   );

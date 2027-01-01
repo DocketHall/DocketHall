@@ -17,33 +17,26 @@
 
 import RepositoryFilters from './RepositoryFilters.jsx';
 import RecordsList from './RecordsList.jsx';
-import RecordDetail from './RecordDetail.jsx';
-import type { UserPayload } from '../../core/types.js';
-import type { useRecordActions } from './useRecordActions.js';
+import type { ReactNode } from 'react';
 import type { useRecordLists } from './useRecordLists.js';
-import type { useSelectedRecord } from './useSelectedRecord.js';
 import type { RepositoryRecord } from './types.js';
 
-export default function RepositoryTab({ me, lists, record, actions, canManage, openDetail, closeDetail }: {
-  me?: UserPayload | null;
-  lists: ReturnType<typeof useRecordLists>;
-  record: ReturnType<typeof useSelectedRecord>;
-  actions: ReturnType<typeof useRecordActions>;
-  canManage: boolean;
+type Lists = ReturnType<typeof useRecordLists>;
+
+export default function RepositoryTab({ filters, list, pg, selected, openDetail, children }: Pick<Lists, 'filters' | 'list' | 'pg'> & {
+  selected: RepositoryRecord | null;
   openDetail: (rec: RepositoryRecord) => void;
-  closeDetail: () => void;
+  /** The panel of the open record. */
+  children: ReactNode;
 }) {
-  const { selected, editForm } = record;
   return (
     <>
-      <RepositoryFilters filters={lists.filters} />
+      <RepositoryFilters filters={filters} />
 
       <div className={`split-detail-layout${selected ? '' : ' single'}`}>
-        <RecordsList list={lists.list} pg={lists.pg} selected={selected} openDetail={openDetail} />
+        <RecordsList list={list} pg={pg} selected={selected} openDetail={openDetail} />
 
-        {selected && editForm && (
-          <RecordDetail me={me} record={record} actions={actions} canManage={canManage} closeDetail={closeDetail} />
-        )}
+        {children}
       </div>
     </>
   );

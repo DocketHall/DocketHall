@@ -16,39 +16,30 @@
  */
 
 import CreatePanel from '../../../core/CreatePanel.jsx';
+import OpenProblem from '../../../core/OpenProblem.jsx';
+import { useViewFocus } from '../../../core/useViewFocus.js';
 import BlogPostForm from './BlogPostForm.jsx';
 import BlogPostList from './BlogPostList.jsx';
-import type { ShowToast } from '../../../core/toast.jsx';
-import type { useBlogData } from './useBlogData.js';
-import type { usePostFormState } from './useBlogFormState.js';
-import type { usePostActions } from './usePostActions.js';
+import type { BlogCategory, BlogPost } from './types.js';
+import type { BlogPosts } from './useBlogData.js';
+import { useFormRecord } from '../useFormRecord.js';
 
-interface BlogPostsTabProps {
-  post: ReturnType<typeof usePostFormState>;
-  data: ReturnType<typeof useBlogData>;
-  saving: boolean;
-  showToast: ShowToast;
-  actions: ReturnType<typeof usePostActions>;
-}
-
-export default function BlogPostsTab({ post, data, saving, showToast, actions }: BlogPostsTabProps) {
-  const { editPostId } = post;
-  const { categories, posts, loadPosts } = data;
+export default function BlogPostsTab({ categories, list }: { categories: BlogCategory[]; list: BlogPosts }) {
+  const { record, visit, address, open, close, keep } = useFormRecord<BlogPost>('blog-manage/posts', { items: list.posts, ready: list.loaded, closed: 'blog-manage' });
+  const headingRef = useViewFocus(record?.id);
   return (
     <>
-      <CreatePanel label="+ New Post" editing={Boolean(editPostId)} savedCount={posts.length}>
-        <BlogPostForm
-          post={post}
-          categories={categories}
-          loadPosts={loadPosts}
-          saving={saving}
-          showToast={showToast}
-          handleSavePost={actions.handleSavePost}
-          resetPostForm={actions.resetPostForm}
-        />
+      <OpenProblem opened={address} what="post" />
+      <CreatePanel label="+ New Post" editing={Boolean(record)} savedCount={list.posts.length}>
+        <BlogPostForm post={record} visit={visit} headingRef={headingRef} categories={categories} onKeep={keep} onClose={close} />
       </CreatePanel>
 
-      <BlogPostList data={data} startEditPost={actions.startEditPost} closeDeletedPost={actions.closeDeletedPost} />
+      <BlogPostList
+        categories={categories}
+        list={list}
+        startEditPost={(p) => open(p.id)}
+        closeDeletedPost={(id) => { if (id === record?.id) close(); }}
+      />
     </>
   );
 }

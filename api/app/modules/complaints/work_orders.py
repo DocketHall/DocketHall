@@ -16,36 +16,39 @@
 """Public works orders and 311 requests: adding, changing, finding and deleting them."""
 from __future__ import annotations
 
+from typing import get_args
 import io
 import mimetypes
 import os
 import secrets
 
-from fastapi import HTTPException, Request
+from fastapi import Request
 from psycopg.errors import ForeignKeyViolation
 
-from ...stand_ins import ANONYMOUS
-from ... import mail, webhooks
-from ...file_use import remove_unused_files
-from ...ask_first import ask_first, ask_to_delete
-from ...told import was_told, who_is_told
+from ...refusals import Conflict, NotFound, Refusal
+from ...text.stand_ins import ANONYMOUS
+from ...messages import mail, webhooks
+from ...registry.file_use import remove_unused_files
+from ...saving.ask_first import ask_first, ask_to_delete
+from ...messages.told import was_told, who_is_told
 from ...auth.sessions import current_user
 from ...audit import record_audit
-from ...civic_time import city_today
+from ...values.civic_time import city_today
 from ...db import pool
-from ...document_privacy import without_private_details
-from ...field_errors import field_error
-from ...mail import send_notification_email
-from ...public_limits import enforce_visitor_limit, may_email_staff
-from ...rows import Conn, Row, require_row
+from ...storage.document_privacy import without_private_details
+from ...values.field_errors import field_error
+from ...messages.mail import send_notification_email
+from ...values.money import format_cents, read_cents
+from ...limits.public_limits import enforce_visitor_limit, may_email_staff
+from ...db.rows import Conn, Row, require_row
 from ...storage import (
     WORK_ORDER_PHOTO, StoredFile, document_bucket, document_storage, open_stored_file, staged_object,
     validate_document_upload,
 )
 from ...tenancy import tenant_object_key
-from ...writes import NOW
+from ...saving.writes import NOW
 from . import work_order_queries as queries
-from ...receipts import send_receipt
+from ...messages.receipts import send_receipt
 from .case_view import iso_or_empty
 from .documents import safe_filename
 from .models import PublicWorkOrderIn, WorkOrderIn, WorkOrderPatch
@@ -53,10 +56,11 @@ from .numbers import ORDER_NUMBERS
 from .queries import lock_case_number, now_unless_set
 from .status_emails import work_order_news
 from .links import work_order_link
-from ...words import in_sentence
+from ...text.words import in_sentence
+from .values import WorkOrderStatus
 
 WO_PRIORITIES = ("low", "normal", "high", "emergency")
-WO_STATUSES = ("open", "assigned", "in_progress", "completed", "cancelled")
+WO_STATUSES = get_args(WorkOrderStatus)
 
 
 def _row_to_wo(r: Row) -> dict:
@@ -71,7 +75,7 @@ def _row_to_wo(r: Row) -> dict:
         "priority": r["priority"],
         "status": r["status"],
         "assigned_crew": r["assigned_crew"],
-        "estimated_cost": r["estimated_cost"],
+        "estimated_cost": format_cents(r["estimated_cost_cents"]),
         "reporter_name": r["reporter_name"],
         "reporter_email": r["reporter_email"],
         "completion_notes": r["completion_notes"],
@@ -103,7 +107,7 @@ def _linked_asset(conn: Conn, record_id: int | None, typed_tag: str) -> dict:
         return _asset_with_tag(conn, typed_tag.strip())
     tag = queries.asset_tag(conn, record_id)
     if tag is None:
-        raise HTTPException(status_code=400, detail="Referenced municipal asset not found")
+        raise Refusal("Referenced municipal asset not found")
     return {"asset_id": tag, "asset_record_id": record_id}
 
 
@@ -112,7 +116,7 @@ def create_work_order_row(conn: Conn, body: WorkOrderIn) -> dict:
     prio = body.priority.strip().lower()
     year = city_today(conn).year
     if body.source_complaint_id is not None and not queries.complaint_exists(conn, body.source_complaint_id):
-        raise HTTPException(status_code=400, detail="Referenced complaint not found")
+        raise Refusal("Referenced complaint not found")
     values = {
         "work_order_number": f"WO-{year}-{secrets.token_hex(4).upper()}",
         "source_complaint_id": body.source_complaint_id,
@@ -122,7 +126,7 @@ def create_work_order_row(conn: Conn, body: WorkOrderIn) -> dict:
         "description": desc,
         "priority": prio if prio in WO_PRIORITIES else "normal",
         "assigned_crew": body.assigned_crew.strip(),
-        "estimated_cost": body.estimated_cost.strip(),
+        "estimated_cost_cents": read_cents(body.estimated_cost),
         "reporter_name": body.reporter_name.strip(),
         "reporter_email": body.reporter_email,
         "latitude": body.latitude,
@@ -131,7 +135,7 @@ def create_work_order_row(conn: Conn, body: WorkOrderIn) -> dict:
     try:
         order_id = queries.insert_order(conn, values)
     except ForeignKeyViolation as exc:
-        raise HTTPException(status_code=400, detail="Referenced complaint or municipal asset not found") from exc
+        raise Refusal("Referenced complaint or municipal asset not found") from exc
     number = f"WO-{year}-{order_id:04d}-{secrets.token_hex(4).upper()}"
     wo = _row_to_wo(queries.set_order_number(conn, order_id, number))
     webhooks.dispatch_webhook_event("work_order.created", {"id": wo["id"], "work_order_number": wo["work_order_number"], "category": wo["category"], "location": wo["location"]}, conn=conn)
@@ -142,7 +146,7 @@ def add_public_request(body: PublicWorkOrderIn, request: Request) -> dict:
     """Add a 311 request from the public, and tell staff."""
     with pool.connection() as conn, conn.transaction():
         wo = create_work_order_row(conn, WorkOrderIn(**body.model_dump(), priority="normal"))
-        if may_email_staff(request, "complaints_work_order"):
+        if may_email_staff(conn, request, "complaints_work_order"):
             pin = ""
             if wo["latitude"] is not None and wo["longitude"] is not None:
                 pin = f"\nMap pin: https://www.openstreetmap.org/?mlat={wo['latitude']}&mlon={wo['longitude']}&zoom=18"
@@ -177,10 +181,10 @@ def _read_order(number: str) -> Row | None:
 
 def look_up(work_order_number: str, request: Request) -> dict:
     if not work_order_number.strip():
-        raise HTTPException(status_code=400, detail="Work order number is required")
+        raise Refusal("Work order number is required")
     row = ORDER_NUMBERS.find(work_order_number, request, _read_order)
     if not row:
-        raise HTTPException(status_code=404, detail="Work order not found")
+        raise NotFound("Work order not found")
     return {
         "work_order_number": row["work_order_number"],
         "category": row["category"],
@@ -234,7 +238,9 @@ def _order_changes(body: WorkOrderPatch) -> dict:
         if field in changes:
             changes[field] = changes[field].lower()
             if changes[field] not in allowed:
-                raise HTTPException(status_code=400, detail=f"Invalid work order {field}")
+                raise Refusal(f"Invalid work order {field}")
+    if "estimated_cost" in changes:  # An empty one takes the cost away.
+        changes["estimated_cost_cents"] = read_cents(changes.pop("estimated_cost"))
     if changes.get("status") == "completed":
         changes["completed_at"] = now_unless_set("completed_at")
     return {**changes, "updated_at": NOW}
@@ -269,7 +275,7 @@ def edit_work_order(wo_id: int, body: WorkOrderPatch, user: dict) -> dict:
     with pool.connection() as conn, conn.transaction():
         before = queries.lock_order(conn, wo_id)
         if not before:
-            raise HTTPException(status_code=404, detail="Work order not found")
+            raise NotFound("Work order not found")
         # Saved again with the same status, nothing new has happened.
         new_status = changes.get("status") if changes.get("status") != before["status"] else None
         if body.asset_record_id is not None or body.asset_id is not None:
@@ -277,7 +283,7 @@ def edit_work_order(wo_id: int, body: WorkOrderPatch, user: dict) -> dict:
         try:
             row = require_row(queries.update_order(conn, wo_id, changes))
         except ForeignKeyViolation as exc:
-            raise HTTPException(status_code=400, detail="Referenced municipal asset not found") from exc
+            raise Refusal("Referenced municipal asset not found") from exc
         if new_status == "cancelled":
             _ask_to_cancel(conn, row)
         if new_status == "completed" and row["asset_record_id"]:
@@ -307,10 +313,10 @@ def add_photo(work_order_number: str, filename: str | None, raw: bytes, request:
     """The photo that goes with a 311 request. Whoever sent the request has its number."""
     order = ORDER_NUMBERS.find(work_order_number, request, _read_order)
     if not order:
-        raise HTTPException(status_code=404, detail="Work order not found")
+        raise NotFound("Work order not found")
     with pool.connection() as conn:
         if not queries.takes_photo(conn, order["id"]):
-            raise HTTPException(status_code=409, detail=_NO_MORE_PHOTOS)
+            raise Conflict(_NO_MORE_PHOTOS)
     # Reading a picture takes far more work than sending one.
     enforce_visitor_limit(request, "service_request_photos", _MAX_PHOTOS_PER_VISITOR, 86400)
     name = safe_filename(os.path.basename(filename or "photo"))
@@ -324,7 +330,7 @@ def add_photo(work_order_number: str, filename: str | None, raw: bytes, request:
         conn.transaction(),
     ):
         if not queries.add_photo(conn, order["id"], key, name):
-            raise HTTPException(status_code=409, detail=_NO_MORE_PHOTOS)
+            raise Conflict(_NO_MORE_PHOTOS)
         record_audit(
             ANONYMOUS, "complaints.wo_photo", "public_works_orders", str(order["id"]),
             f"Photo added to {order['work_order_number']}", conn=conn,
@@ -336,7 +342,7 @@ def open_photo(wo_id: int) -> tuple[StoredFile, str, str]:
     with pool.connection() as conn:
         photo = queries.order_photo(conn, wo_id)
     if not photo:
-        raise HTTPException(status_code=404, detail="This work order has no photo")
+        raise NotFound("This work order has no photo")
     stored = open_stored_file(photo["photo_object_key"])
     name = safe_filename(photo["photo_filename"])
     return stored, mimetypes.guess_type(name)[0] or "application/octet-stream", name
@@ -346,7 +352,7 @@ def delete_order(wo_id: int, user: dict) -> None:
     with pool.connection() as conn:
         deleted = queries.delete_order(conn, wo_id)
         if deleted is None:
-            raise HTTPException(status_code=404, detail="Work order not found")
+            raise NotFound("Work order not found")
         ask_to_delete(f"work order {deleted['work_order_number']}", because=["Its photo is deleted too."] if deleted["photo_object_key"] else [])
         record_audit(
             user["username"],

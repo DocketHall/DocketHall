@@ -20,11 +20,12 @@ import TabList from '../../core/TabList.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import { todayIso } from '../../core/api.js';
+import { refresh } from '../../core/loaded.js';
 import { useToast } from '../../core/toast.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import { uploadFile } from '../../core/uploadFile.js';
 import { warnUploadCheck } from '../../core/warnPdf.js';
-import { useUrlTab } from '../../core/useUrlTab.js';
+import { useTab } from '../../core/address.js';
 import AddBacklogCard, { EMPTY_ITEM } from './backlog/AddBacklogCard.jsx';
 import BacklogFilterBar from './backlog/BacklogFilterBar.jsx';
 import BacklogItemCard from './backlog/BacklogItemCard.jsx';
@@ -32,6 +33,7 @@ import { useTodoForm } from './backlog/useTodoForm.js';
 import useBacklogData from './backlog/useBacklogData.js';
 import useBacklogFilters from './backlog/useBacklogFilters.js';
 import type { AgendaDoc, BacklogItem } from './types.js';
+import type { BacklogItemOut } from '../../core/apiTypes/index.js';
 
 export { isAgendaFinalized, recurrenceLabel } from './backlog/agendaRules.js';
 export { default as CreateTodoModal } from './backlog/CreateTodoModal.jsx';
@@ -41,32 +43,30 @@ const BACKLOG_TABS = ['list', 'add'];
 interface BacklogPageProps {
   onNavigate: (hash: string) => void;
   embedded?: boolean;
-  onAgendasChanged?: () => void;
 }
 
-export default function BacklogPage({ onNavigate, embedded = false, onAgendasChanged }: BacklogPageProps) {
-  const { items, agendas, bodies, sections, loaded, loading, loadError, reload, loadAll } = useBacklogData();
+export default function BacklogPage({ onNavigate, embedded = false }: BacklogPageProps) {
+  const { items, agendas, bodies, sections, loaded, loadError, reload } = useBacklogData();
 
-  // The same list is reached from the Agendas tabs and from its own menu entry.
-  const base = window.location.pathname.startsWith('/app/backlog') ? 'backlog' : 'agendas/queue';
-  const [tab, setTab] = useUrlTab(base, BACKLOG_TABS, 'list', '', { guard: false });
+  const [tab, setTab] = useTab('agendas/queue', BACKLOG_TABS);
   const [dragOverId, setDragOverId] = useState<number | null>(null);
   const showToast = useToast();
   const filters = useBacklogFilters(items);
   const { folderOptions, filteredItems } = filters;
   const newTodo = useTodoForm(EMPTY_ITEM, {
+    within: '/app/agendas/queue',
     onSaved: async () => {
       showToast('Added to Todos & Backlog', 'ok');
-      setTab('list');
-      await loadAll();
+      setTab('list', { saved: true });
+      await refresh('/api/agendas');
     },
   });
 
   const uploadDoc = async (itemId: number, file: File) => {
-    const backlog = await uploadFile(`/api/agendas/backlog/${itemId}/documents`, file);
+    const backlog = await uploadFile<BacklogItemOut[]>(`/api/agendas/backlog/${itemId}/documents`, file);
     const stored = (Array.isArray(backlog) ? backlog : []).find((it: BacklogItem) => it.id === itemId);
     showToast(`Uploaded "${file.name}"`, 'ok');
-    await loadAll();
+    await refresh('/api/agendas');
     warnUploadCheck(stored?.documents?.find((d: AgendaDoc) => d.upload_check)?.upload_check, file, showToast);
   };
 
@@ -95,15 +95,15 @@ export default function BacklogPage({ onNavigate, embedded = false, onAgendasCha
         ]}
       />
 
-      {tab === 'add' && <AddBacklogCard todo={newTodo} bodies={bodies} />}
+      {tab === 'add' && <AddBacklogCard form={newTodo} bodies={bodies} />}
 
       {tab === 'list' && (
       <div className="card">
         <BacklogFilterBar filters={filters} bodies={bodies} />
 
-        {!loaded ? (loadError
-          ? <LoadError message={loadError} busy={loading} onRetry={reload} />
-          : <LoadingSkeleton variant="table" label="Loading…" />
+        {loadError && <LoadError message={loadError} onRetry={reload} />}
+        {!loaded ? (
+          !loadError && <LoadingSkeleton variant="table" label="Loading…" />
         ) : !filteredItems.length ? (
           <EmptyState>No matching todos or backlog items.</EmptyState>
         ) : (
@@ -117,8 +117,6 @@ export default function BacklogPage({ onNavigate, embedded = false, onAgendasCha
                 dragOverId={dragOverId}
                 setDragOverId={setDragOverId}
                 uploadDoc={uploadDoc}
-                loadAll={loadAll}
-                onAgendasChanged={onAgendasChanged}
                 onNavigate={onNavigate}
               />
             ))}

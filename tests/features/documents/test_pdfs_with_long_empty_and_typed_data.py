@@ -37,7 +37,7 @@ def _tags(pdf: bytes) -> list[str]:
 
 
 def _report(rows, **kwargs) -> bytes:
-    from app.modules.permits.report_pdf import render_landscape_table_pdf
+    from app.modules.permits.reports.pdf import render_landscape_table_pdf
 
     headers = ["Permit #", "Permit Type", "Name", "License #", "Project Address", "Issued", "Valuation", "City Fee",
                "75%", "Plan Ck.", "75%", "Surcharge", "Paid", "Finaled"]
@@ -56,7 +56,7 @@ def test_a_wide_report_keeps_every_column_on_the_page():
 
 
 def test_a_long_report_says_what_it_leaves_out(monkeypatch):
-    from app.modules.permits import report_pdf
+    from app.modules.permits.reports import pdf as report_pdf
 
     monkeypatch.setattr(report_pdf, "_MAX_PDF_REPORT_ROWS", 2)
     pdf = _report([["BP-1"] * 14, ["BP-2"] * 14, ["BP-3"] * 14], totals=["Totals", *[""] * 13])
@@ -111,7 +111,7 @@ def test_a_spreadsheet_with_only_column_names_and_a_very_long_cell_are_explained
 
 @pytest.mark.parametrize("meters", [1, 2])
 def test_an_ordinary_utility_statement_is_one_page(meters):
-    from app.payments.bill_pdfs import render_utility_batch_pdf
+    from app.modules.utilities.statement_pdfs import render_utility_batch_pdf
 
     address = {"mailing_address_line1": "12 Elm St", "mailing_address_line2": "Oakridge, MN 55000"}
     reading = {"meter_id": "M-1", "prev_date": "11/01/2026", "cur_date": "12/01/2026", "consumption_display": "100"}
@@ -221,7 +221,7 @@ def test_a_photo_is_not_turned_into_a_png():
 
 
 def test_a_report_with_very_long_text_or_too_many_permits_says_so(monkeypatch):
-    from app.modules.permits import report_pdf
+    from app.modules.permits.reports import pdf as report_pdf
 
     monkeypatch.setattr(report_pdf, "_MAX_PDF_REPORT_CHARS", 100)
     said = _words(_report([["BP-1"] * 14, ["BP-2"] * 14, ["BP-3"] * 14], read_limit_reached=True))
@@ -234,7 +234,7 @@ def test_a_long_tax_roll_is_printed_in_parts(admin_client, monkeypatch):
 
     accounts = [
         {"parcel_id": f"P-{n}", "service_address": "1 Elm St", "account_number": f"A-{n}", "customer_name": "Pat",
-         "utility_balance": 10.0, "admin_fee": 0.0, "total_certified": 10.0}
+         "balance_cents": 1000, "admin_fee_cents": 0, "total_cents": 1000}
         for n in (1, 2, 3)
     ]
     monkeypatch.setattr(tax_certification, "_ACCOUNTS_PER_PDF", 2)
@@ -276,6 +276,6 @@ def test_a_wide_word_table_is_printed_in_parts_that_each_name_their_rows():
 def test_the_inspection_summary_says_when_the_read_limit_cut_it_short(admin_client, applicant_client, monkeypatch):
     for _ in range(2):
         permit_with_status(admin_client, applicant_client, "issued")
-    monkeypatch.setattr("app.csv_utils.MOST_ROWS", 1)
+    monkeypatch.setattr("app.answers.csv_utils.MOST_ROWS", 1)
     res = admin_client.get("/api/permits/reports/inspector.pdf?inspector=nobody-by-this-name")
     assert "it reached that limit" in _words(res.content)

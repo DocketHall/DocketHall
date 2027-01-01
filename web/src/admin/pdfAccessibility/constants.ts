@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import type { Checklist, Exemption, ExemptionType, PolicySettings } from './types.js';
+import type { Exemption, ExemptionType } from './types.js';
 
 
 export const WEB_ONLY_TYPES = ['record', 'notice'];
@@ -37,18 +37,10 @@ export const EXEMPTION_CONDITIONS: Record<ExemptionType, [string, string][]> = {
 
 export const EMPTY_EXEMPTION: Exemption = { exemption_type: 'archived_web', document_date: '', conditions: {} };
 
-export const SETTINGS_TEXT_FIELDS: [keyof PolicySettings, string, string, string?][] = [
+export const SETTINGS_TEXT_FIELDS: ['contact_name' | 'contact_title' | 'contact_phone' | 'contact_email' | 'remediation_target', string, string, string?][] = [
   ['contact_name', 'Accessibility contact name', 'text'],
   ['contact_title', 'Contact job title', 'text'],
   ['contact_phone', 'Contact phone', 'tel'],
   ['contact_email', 'Contact email', 'email', 'Also gets an email about each new request for an accessible version.'],
   ['remediation_target', 'When older documents will be fixed (shown to residents)', 'text'],
 ];
-
-export const EMPTY_CHECKLIST: Checklist = {
-  numbers_dates_checked: false,
-  headings_tables_order_checked: false,
-  alt_text_checked: false,
-  visual_keyboard_checked: false,
-  review_note: '',
-};

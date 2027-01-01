@@ -15,7 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React from 'react';
+import Popover from './Popover.jsx';
 import ServiceIcon from './ServiceIcon.jsx';
 import { accountLinksFor, PUBLIC_TABS } from './siteParts.js';
 
@@ -31,7 +32,7 @@ export interface App {
 const DEFAULT_PUBLIC_APPS: App[] = [
   { id: 'pay', order: 20, label: 'Pay Bills', href: '/pay' },
   ...PUBLIC_TABS.flatMap(({ id, launcher }) => (launcher ? [{ href: `/${id}`, ...launcher, id }] : [])),
-].sort((a, b) => a.order! - b.order!); // every default has its place
+].sort((a, b) => a.order - b.order); // every default has its place
 
 interface CivicAppLauncherProps {
   activeId?: string;
@@ -42,10 +43,7 @@ interface CivicAppLauncherProps {
   ecosystemLinks?: { href: string; label: string }[];
 }
 
-/**
- * 9-Dots "City Services & Apps" Launcher popover with Escape dismissal,
- * outside-click close, focus restoration, and active-route highlighting.
- */
+/** The button of nine dots, which opens the city's services. */
 export default function CivicAppLauncher({
   activeId = '',
   me = null,
@@ -54,34 +52,6 @@ export default function CivicAppLauncher({
   isAppAllowed,
   ecosystemLinks = [],
 }: CivicAppLauncherProps) {
-  const [open, setOpen] = useState(false);
-  const wrapRef = useRef<HTMLDivElement>(null);
-  const btnRef = useRef<HTMLButtonElement>(null);
-  const panelId = useId();
-
-  useEffect(() => {
-    if (!open) return undefined;
-    wrapRef.current?.querySelector<HTMLElement>('[role="dialog"] a, [role="dialog"] button')?.focus();
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.preventDefault();
-        setOpen(false);
-        btnRef.current?.focus();
-      }
-    };
-    const onPointerDown = (e: MouseEvent) => {
-      if (wrapRef.current && !wrapRef.current.contains(e.target as Node)) { // a mouse event's target is a node
-        setOpen(false);
-      }
-    };
-    document.addEventListener('keydown', onKeyDown);
-    document.addEventListener('mousedown', onPointerDown);
-    return () => {
-      document.removeEventListener('keydown', onKeyDown);
-      document.removeEventListener('mousedown', onPointerDown);
-    };
-  }, [open]);
-
   const apps = (Array.isArray(publicApps) && publicApps.length > 0 ? publicApps : DEFAULT_PUBLIC_APPS)
     .filter((a) => !isAppAllowed || isAppAllowed(a.id));
   const workspaceLinks = me
@@ -93,25 +63,11 @@ export default function CivicAppLauncher({
     : [];
 
   return (
-    <div
-      ref={wrapRef}
-      className="civic-launcher-wrap"
-      onBlur={(e) => {
-        // Close when focus moves elsewhere. A null target (a click on plain text) keeps it open.
-        if (e.relatedTarget && !e.currentTarget.contains(e.relatedTarget)) setOpen(false);
-      }}
-    >
-      <button
-        ref={btnRef}
-        type="button"
-        className="icon-pill-btn"
-        aria-label="City services and apps"
-        aria-haspopup="dialog"
-        aria-expanded={open}
-        aria-controls={open ? panelId : undefined}
-        title="City services and apps"
-        onClick={() => setOpen((v) => !v)}
-      >
+    <Popover
+      name="City services and apps"
+      around="civic-launcher-wrap"
+      button={{ className: 'icon-pill-btn', 'aria-label': 'City services and apps', title: 'City services and apps' }}
+      label={(
         <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
           <circle cx="5" cy="5" r="2" />
           <circle cx="12" cy="5" r="2" />
@@ -123,15 +79,10 @@ export default function CivicAppLauncher({
           <circle cx="12" cy="19" r="2" />
           <circle cx="19" cy="19" r="2" />
         </svg>
-      </button>
-
-      {open && (
-        <div
-          id={panelId}
-          role="dialog"
-          aria-label="City services and apps"
-          className="popover"
-        >
+      )}
+    >
+      {(close) => (
+        <>
           <div className="kicker">City Services</div>
           <div className="card-grid">
             {apps.map((item) => {
@@ -144,13 +95,10 @@ export default function CivicAppLauncher({
                   className="menu-item"
                   aria-current={isCurrent ? 'page' : undefined}
                   onClick={(e) => {
-                    if (onSelectApp && item.id && !item.external) {
-                      e.preventDefault();
-                      setOpen(false);
-                      onSelectApp(item);
-                    } else {
-                      setOpen(false);
-                    }
+                    close();
+                    if (!onSelectApp || !item.id || item.external) return;
+                    e.preventDefault();
+                    onSelectApp(item);
                   }}
                 >
                   <ServiceIcon id={item.icon || item.id} size={22} badge />
@@ -169,7 +117,7 @@ export default function CivicAppLauncher({
                     key={item.href}
                     href={item.href}
                     className="menu-item"
-                    onClick={() => setOpen(false)}
+                    onClick={close}
                   >
                     <ServiceIcon id={item.id} size={20} badge />
                     <span>{item.label}</span>
@@ -190,7 +138,7 @@ export default function CivicAppLauncher({
                     target="_blank"
                     rel="noreferrer"
                     className="menu-item"
-                    onClick={() => setOpen(false)}
+                    onClick={close}
                   >
                     <span>{lnk.label}</span>
                     <span className="sr-only"> (opens in new tab)</span>
@@ -199,8 +147,8 @@ export default function CivicAppLauncher({
               </div>
             </>
           )}
-        </div>
+        </>
       )}
-    </div>
+    </Popover>
   );
 }

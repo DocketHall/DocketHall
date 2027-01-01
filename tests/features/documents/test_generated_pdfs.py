@@ -731,12 +731,12 @@ class GeneratedPdfsTests(unittest.TestCase):
             with tenant_context("oak_ridge", "tenant_oak_ridge"):
                 mock_conn = MagicMock()
                 mock_conn.__enter__.return_value = mock_conn
-                mock_conn.execute.return_value.fetchone.return_value = ("oakridge.gov",)
-                with patch("app.tenancy.raw_connection", return_value=mock_conn):
+                mock_conn.execute.return_value.fetchone.return_value = {"custom_domain": "oakridge.gov"}
+                with patch("app.tenancy.pool.reading", return_value=mock_conn):
                     self.assertEqual(resolve_minutes_base_url(), "https://oakridge.gov")
 
-                mock_conn.execute.return_value.fetchone.return_value = ("",)
-                with patch("app.tenancy.raw_connection", return_value=mock_conn):
+                mock_conn.execute.return_value.fetchone.return_value = {"custom_domain": ""}
+                with patch("app.tenancy.pool.reading", return_value=mock_conn):
                     self.assertEqual(resolve_minutes_base_url(), "https://oak-ridge.example.com")
 
     def test_minutes_pdf_draft_watermark_vs_approved(self):

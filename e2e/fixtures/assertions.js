@@ -23,7 +23,7 @@ export async function assertA11yClean(page, contextLabel = 'page') {
   expect(violations, `WCAG 2.1/2.2 AA violation(s) on ${contextLabel}:\n${summary}`).toEqual([]);
 }
 
-// The browser logs each question the server asks (`api/app/ask_first.py`) as an error. The page shows it.
+// The browser logs each question the server asks (`api/app/saving/ask_first.py`) as an error. The page shows it.
 const ASKS_FIRST = /status of 409 \(Conflict\)/;
 
 /**

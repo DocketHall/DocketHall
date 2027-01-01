@@ -17,14 +17,15 @@
 from collections import Counter
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+from fastapi import APIRouter, Depends, Query, Response
 
-from ..dates import date_text
-from ..civic_time import city_timezone
+from ..refusals import NotAllowed
+from ..values.dates import date_text
+from ..values.civic_time import city_timezone
 from ..auth.roles import has_permission
-from ..csv_utils import Downloaded, csv_download, csv_moment
+from ..answers.csv_utils import Downloaded, csv_download, csv_moment
 from ..db import pool
-from ..payable import FeeLines, LedgerLine
+from ..registry.payable import FeeLines, LedgerLine
 from ..registry import get_all_registered_modules, is_module_enabled
 from .bill_status import billed_cents, owed_cents
 from .bills import (
@@ -34,9 +35,9 @@ from .bills import (
     require_billing_staff,
 )
 from .reconciliation_queries import DETAIL_COLS, ledger_rows
-from ..money import format_cents
+from ..values.money import format_cents
 from .models import ReconciliationOut
-from ..words import words_for, counted
+from ..text.words import words_for, counted
 
 router = APIRouter()
 
@@ -54,7 +55,7 @@ def _fees_requested(user: dict, req_types: list[str]) -> tuple[list[FeeLines], l
             has_permission(user, "billing.manage") or has_permission(user, fees.permission)
         )
         if fees.bill_type in req_types and not allowed:
-            raise HTTPException(status_code=403, detail=f"Insufficient permissions for {fees.bill_type} reconciliation")
+            raise NotAllowed(f"Insufficient permissions for {fees.bill_type} reconciliation")
         if allowed and (not req_types or fees.bill_type in req_types):
             chosen.append(fees)
     return chosen, [t for t in req_types if t not in kinds]
@@ -140,7 +141,7 @@ def get_gl_reconciliation(
     return {"summary": summary, "total_rows": sum(group["count"] for group in groups.values())}
 
 
-@router.get("/reconciliation.csv")
+@router.get("/reconciliation.csv", response_class=Response)
 def export_gl_reconciliation_csv(
     date_from: Annotated[str, Query(max_length=32)] = "",
     date_to: Annotated[str, Query(max_length=32)] = "",

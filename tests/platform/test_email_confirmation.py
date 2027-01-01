@@ -30,7 +30,8 @@ SMTP = ("smtp.example.com", 587, "city@example.com", "app-password", "")
 @pytest.fixture()
 def outbox(monkeypatch):
     """Turn outgoing mail on and collect what would be sent."""
-    from app import mail, mail_server, subscriptions
+    from app import subscriptions
+    from app.messages import mail, mail_server
     from app.modules.reservations import reservation_mail, reservation_requests
 
     sent = []
@@ -311,7 +312,7 @@ def test_public_lists_do_not_name_staff(admin_client, anon_client):
 
 
 def test_smtp_password_must_be_retyped_for_a_new_server(admin_client, monkeypatch):
-    from app import mail_server
+    from app.messages import mail_server
 
     monkeypatch.setattr(mail_server, "validate_smtp_host", lambda host, **_: host)
     base = {"sender_email": "city@example.com", "smtp_host": "smtp.example.com", "smtp_port": 587, "smtp_username": "city"}
@@ -331,7 +332,7 @@ def test_smtp_password_must_be_retyped_for_a_new_server(admin_client, monkeypatc
 
 
 def test_print_mail_key_must_be_retyped_for_a_new_vendor(admin_client, monkeypatch):
-    from app import external_search
+    from app.other_sites import external_search
 
     monkeypatch.setattr(external_search, "validate_public_url", lambda url, **_: url)
     url = "/api/integrations/print-mail"
@@ -352,7 +353,7 @@ def test_print_mail_key_must_be_retyped_for_a_new_vendor(admin_client, monkeypat
 def test_image_comments_are_removed(ext, fmt):
     import io
 
-    from app.images import strip_image_metadata
+    from app.storage.images import strip_image_metadata
     from PIL import Image
 
     raw = io.BytesIO()

@@ -25,26 +25,26 @@ from ....answers import PublicAnswer
 
 class PublicPageOut(PublicAnswer):
     id: int
-    slug: str | None
-    title: str | None
-    summary: str | None
-    body: str | None
-    category: str | None
-    sort_order: int | None
+    slug: str
+    title: str
+    summary: str
+    body: str
+    category: str
+    sort_order: int
     is_public: bool
-    created_at: str | None
-    updated_at: str | None
+    created_at: str
+    updated_at: str
     shows_test_results: bool = False
 
 
 class QuickLinkOut(PublicAnswer):
     id: int
-    label: str | None
-    description: str | None
-    url: str | None
-    sort_order: int | None
+    label: str
+    description: str
+    url: str
+    sort_order: int
     is_public: bool
-    created_at: str | None
+    created_at: str
 
 
 class PublicPagesOut(PublicAnswer):

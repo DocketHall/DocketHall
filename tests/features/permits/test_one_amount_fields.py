@@ -35,7 +35,7 @@ def refused(res, field):
 
 @pytest.mark.parametrize("case", CASES, ids=[repr(c["text"]) for c in CASES])
 def test_only_one_amount_is_read_as_one(case):
-    from app.money import require_one_amount
+    from app.values.money import require_one_amount
 
     if case["one"]:
         assert require_one_amount(case["text"]) == case["text"]
@@ -48,7 +48,7 @@ def test_a_work_order_cost_that_is_not_an_amount_is_refused(admin_client):
     body = {"description": "Fix sign"}
     refused(admin_client.post(WORK_ORDERS, json={**body, "estimated_cost": "abc"}), "estimated_cost")
     order = ok(admin_client.post(WORK_ORDERS, json={**body, "estimated_cost": " $1,500 "}), 201)
-    assert order["estimated_cost"] == "$1,500"
+    assert order["estimated_cost"] == "$1,500.00"
     url = f"{WORK_ORDERS}/{order['id']}"
     refused(admin_client.patch(url, json={"estimated_cost": "abc"}), "estimated_cost")
     assert ok(admin_client.patch(url, json={"estimated_cost": ""}))["estimated_cost"] == ""

@@ -17,14 +17,19 @@
 
 import React from 'react';
 import AuditRow from './AuditRow.jsx';
-import type { AuditView } from './useAuditActions.js';
+import { keyOf } from './triage.js';
+import type { RowActions } from './AuditRow.jsx';
+import type { AuditItem } from './types.js';
+import type { BulkSorting } from './useBulkTriage.js';
+import type { Repairs } from './useRepair.js';
 
-export default function AuditResults(props: AuditView) {
-  const { auditItems, loadingAudit, auditErr, auditSummary } = props;
-  if (auditItems.length === 0) {
-    if (loadingAudit || auditErr) return null;
-    return <p className="muted flush">{auditSummary?.has_more ? 'No match in the PDFs checked so far.' : 'No stored PDFs match the current filter.'}</p>;
-  }
+interface AuditResultsProps extends RowActions {
+  items: AuditItem[];
+  bulk: BulkSorting;
+  repairs: Repairs;
+}
+
+export default function AuditResults({ items, bulk, repairs, ...rowActions }: AuditResultsProps) {
   return (
     <div role="region" aria-label="PDF accessibility audit results" tabIndex={0} className="scroll-x">
       <table aria-label="PDF accessibility audit results" className="table responsive-cards">
@@ -40,7 +45,18 @@ export default function AuditResults(props: AuditView) {
           </tr>
         </thead>
         <tbody>
-          {auditItems.map((it) => <AuditRow key={`${it.source_type}:${it.source_id}`} {...props} it={it} />)}
+          {items.map((it) => (
+            <AuditRow
+              key={keyOf(it)}
+              it={it}
+              selected={bulk.selected.includes(keyOf(it))}
+              onSelect={bulk.toggle}
+              sortedTogether={bulk.rounds}
+              repairing={repairs.busyKey === keyOf(it)}
+              onRepair={repairs.repair}
+              {...rowActions}
+            />
+          ))}
         </tbody>
       </table>
     </div>

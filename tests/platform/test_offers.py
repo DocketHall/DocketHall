@@ -4,7 +4,8 @@ import inspect
 
 import pytest
 
-from app import city_modules, offers, registry
+from app import city_modules, registry
+from app.registry import offers
 from tests.support.modules import garden_plots_installed, leave_out
 from tests.support.payments import turn_off
 

@@ -16,7 +16,7 @@
 """A speaker sign-up is confirmed by email, and can be taken back."""
 
 import re
-from app.dates import in_words
+from app.values.dates import in_words
 from urllib.parse import parse_qs, urlsplit
 
 import pytest

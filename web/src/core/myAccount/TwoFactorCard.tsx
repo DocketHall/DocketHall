@@ -19,17 +19,15 @@ import React, { useState } from 'react';
 import Field from '../Field.jsx';
 import Tag from '../Tag.jsx';
 import BusyButton from '../BusyButton.jsx';
+import Form from '../Form.jsx';
+import { useAppForm } from '../form.js';
 import { api } from '../api.js';
 import { useToast } from '../toast.jsx';
 import { useViewFocus } from '../useViewFocus.js';
+import type { TotpSetupOut, TotpStateOut } from '../apiTypes/index.js';
 
 /** `POST /api/auth/totp/setup`. */
-interface TotpSetup {
-  secret: string;
-  otpauth_uri: string;
-  /** "" when the code cannot be drawn. */
-  qr_svg: string;
-}
+
 
 interface TwoFactorCardProps {
   enabled: boolean;
@@ -39,44 +37,37 @@ interface TwoFactorCardProps {
 
 /** Turn two-factor sign-in on or off for the signed-in member of staff. */
 export default function TwoFactorCard({ enabled, loaded, onChanged }: TwoFactorCardProps) {
-  const [setup, setSetup] = useState<TotpSetup | null>(null);
-  const [password, setPassword] = useState('');
-  const [code, setCode] = useState('');
+  const [setup, setSetup] = useState<TotpSetupOut | null>(null);
   const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [starting, setStarting] = useState(false);
   const showToast = useToast();
   const setupRef = useViewFocus(setup ? 'setup' : '');
 
-  // A wrong password answers 401 here, which must not be mistaken for an expired session.
-  const post = <T,>(path: string, body?: { password: string; code: string }) => api<T>(path, {
-    method: 'POST',
-    skipAuthRedirect: true,
-    ...(body ? { body: JSON.stringify(body) } : {}),
-  });
-
-  const run = async (fn: () => Promise<void>) => {
-    setBusy(true);
+  const start = async () => {
+    setStarting(true);
     setError('');
     try {
-      await fn();
+      setSetup(await api<TotpSetupOut>('/api/auth/totp/setup', { method: 'POST', skipAuthRedirect: true }));
     } catch (err) {
       setError((err as Error).message);
     } finally {
-      setBusy(false);
+      setStarting(false);
     }
   };
 
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    run(async () => {
-      await post(`/api/auth/totp/${enabled ? 'disable' : 'enable'}`, { password, code: code.trim() });
+  const form = useAppForm({
+    values: { password: '', code: '' },
+    blankAfter: true,
+    // A wrong password answers 401 here, which must not be mistaken for an expired session.
+    send: ({ password, code }) => api<TotpStateOut>(`/api/auth/totp/${enabled ? 'disable' : 'enable'}`, {
+      method: 'POST', skipAuthRedirect: true, body: JSON.stringify({ password, code: code.trim() }),
+    }),
+    done: async () => {
       setSetup(null);
-      setPassword('');
-      setCode('');
       showToast(enabled ? 'Two-factor sign-in is off.' : 'Two-factor sign-in is on. Other sessions were signed out.', 'ok');
       await onChanged().catch(() => {});
-    });
-  };
+    },
+  });
 
   return (
     <div className="card column-narrow">
@@ -89,8 +80,8 @@ export default function TwoFactorCard({ enabled, loaded, onChanged }: TwoFactorC
         <BusyButton
           type="button"
           className="btn primary"
-          busy={busy || !loaded}
-          onClick={() => run(async () => setSetup(await post<TotpSetup>('/api/auth/totp/setup')))}
+          busy={starting || !loaded}
+          onClick={start}
         >
           Set Up Two-Factor Sign-In
         </BusyButton>
@@ -115,17 +106,17 @@ export default function TwoFactorCard({ enabled, loaded, onChanged }: TwoFactorC
         </div>
       )}
       {(enabled || setup) && (
-        <form onSubmit={submit}>
+        <Form of={form}>
           <Field label="Password" required>
-            <input id="totp-password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+            <input id="totp-password" type="password" autoComplete="current-password" {...form.register('password')} />
           </Field>
           <Field label="6-digit code" required>
-            <input id="totp-code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={16} value={code} onChange={(e) => setCode(e.target.value)} />
+            <input id="totp-code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={16} {...form.register('code')} />
           </Field>
-          <BusyButton type="submit" className={`btn ${enabled ? 'danger' : 'primary'}`} busy={busy}>
+          <BusyButton type="submit" className={`btn ${enabled ? 'danger' : 'primary'}`} busy={form.busy}>
             {enabled ? 'Turn Off Two-Factor Sign-In' : 'Turn On Two-Factor Sign-In'}
           </BusyButton>
-        </form>
+        </Form>
       )}
       {error && <div className="error-msg" role="alert">{error}</div>}
     </div>

@@ -46,8 +46,8 @@ def bills():
 def test_each_kind_is_billed_its_own_fee_once(admin_client, applicant_client, monkeypatch):
     license_id, year = make_expiring_license(admin_client, applicant_client)
     set_clock(monkeypatch, f"{year}-06-10T18:00:00+00:00")
-    sql("UPDATE permits SET expires_at = %s, fee_amount = '$150.00' WHERE id = %s", f"{year}-06-20", license_id)
-    now_costs(license_id, fee_amount="$80.25")
+    sql("UPDATE permits SET expires_at = %s, fee_amount_cents = 15000 WHERE id = %s", f"{year}-06-20", license_id)
+    now_costs(license_id, fee_amount_cents=8025)
     contractor = make_contractor(admin_client, license_expires_at=f"{year}-06-21")["id"]
     program = ok(admin_client.post("/api/permits/compliance-programs", json={
         "property_address": "12 Elm St", "next_inspection_date": f"{year}-06-22"}), 201)["id"]
@@ -105,7 +105,7 @@ def test_the_bills_are_counted_and_added_up_before_they_are_made(admin_client):
     assert ok(admin_client.post("/api/permits/renewals/generate", json=body))["created_bills"] == 0
     # The nightly job has nobody to ask.
     sql("INSERT INTO contractor_licenses (license_number, business_name, license_expires_at) VALUES ('L-3', 'Dock Co', CURRENT_DATE + 5)")
-    from app.modules.permits.renewals import run_recurring_renewals
+    from app.modules.permits.renewals.renewing import run_recurring_renewals
 
     assert run_recurring_renewals()["created_bills"] == 1
 
@@ -115,17 +115,17 @@ def balance(permit):
 
 
 @pytest.mark.parametrize(("use", "cents"), [
-    ({"fee_amount": "$80/yr"}, 8000),
+    ({"fee_amount_cents": 8000, "fee_is_yearly": True}, 8000),
     ({"upfront_fee_cents": 12050}, 12050),
-    ({"fee_amount": "$80", "upfront_fee_cents": 0}, 0),
-    ({"fee_amount": "$150 + $100/hr"}, None),
+    ({"fee_amount_cents": 8000, "upfront_fee_cents": 0}, 0),
+    ({"fee_amount_cents": None, "fee_note": "$150 + $100/hr"}, None),
     ({"is_active": False}, None),
 ])
 def test_the_bill_and_the_renewal_ask_for_the_same_catalog_price(admin_client, applicant_client, use, cents):
     """The old permit cost $150, with an extra fee that is not part of renewing it."""
     billed, year = make_expiring_license(admin_client, applicant_client)
     renewed, _ = make_expiring_license(admin_client, applicant_client)
-    sql("UPDATE permits SET fee_amount = '$150.00'")
+    sql("UPDATE permits SET fee_amount_cents = 15000")
     now_costs(billed, **use)
     now_costs(renewed, **use)
     asked = applicant_client.post(f"/api/permits/{renewed}/renew").json()
@@ -143,10 +143,10 @@ def test_the_bill_and_the_renewal_ask_for_the_same_catalog_price(admin_client, a
 def test_a_license_priced_by_the_value_of_the_work_is_renewed_at_that_price(admin_client, applicant_client):
     billed, year = make_expiring_license(admin_client, applicant_client)
     renewed, _ = make_expiring_license(admin_client, applicant_client)
-    sql("UPDATE permits SET estimated_value = '$8,000'")
+    sql("UPDATE permits SET estimated_value_cents = 800000")
     sql("UPDATE permit_types SET pricing_mode = 'valuation', state_surcharge_cents = 100")
     for license_id in (billed, renewed):
-        now_costs(license_id, fee_amount="", upfront_fee_cents=None, requires_plans=True)
+        now_costs(license_id, fee_amount_cents=None, upfront_fee_cents=None, requires_plans=True)
     cents = 14700 + 9555 + 400  # by the brackets a city starts with, 65% for plan review, and the state surcharge
     assert balance(ok(agree(applicant_client, "POST", f"/api/permits/{renewed}/renew"), 201)) == cents
     generate(admin_client)
@@ -184,13 +184,13 @@ def test_a_renewal_already_sent_in_is_not_billed(admin_client, applicant_client)
     assert (generate(admin_client)["created_bills"], bills()) == (0, {})
 
 
-@pytest.mark.parametrize(("status", "meta", "charged"), [
-    ("paid", "{}", 0), ("waived", "{}", 0), ("refunded", "{}", 8000), ("waived", '{"waived_on_revocation": true}', 8000)])
-def test_a_bill_that_was_undone_does_not_stand_for_the_fee(admin_client, applicant_client, status, meta, charged):
+@pytest.mark.parametrize(("status", "revoked", "charged"), [
+    ("paid", False, 0), ("waived", False, 0), ("refunded", False, 8000), ("waived", True, 8000)])
+def test_a_bill_that_was_undone_does_not_stand_for_the_fee(admin_client, applicant_client, status, revoked, charged):
     license_id, _ = make_expiring_license(admin_client, applicant_client)
     now_costs(license_id, upfront_fee_cents=8000)
     make_expiring_license(admin_client, applicant_client)  # its bill says nothing about the other license
     generate(admin_client)
-    sql("UPDATE municipal_bills SET payment_status = %s, statement_meta = %s::jsonb WHERE reference_number LIKE %s",
-        status, meta, f"REN-LIC-{license_id}-%")
+    sql("UPDATE municipal_bills SET payment_status = %s, waived_on_revocation = %s WHERE reference_number LIKE %s",
+        status, revoked, f"REN-LIC-{license_id}-%")
     assert balance(ok(agree(applicant_client, "POST", f"/api/permits/{license_id}/renew"), 201)) == charged

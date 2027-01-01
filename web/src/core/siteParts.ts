@@ -15,9 +15,10 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import type { ElementType } from 'react';
+import type { ElementType, ReactNode } from 'react';
 import type { Features } from './features.js';
-import type { JsonAnswer } from './types.js';
+import type { UserPayload } from './types.js';
+import type { BrandingOut } from './apiTypes/index.js';
 import { hasPermission, type Holder } from './roles.js';
 
 /**
@@ -31,6 +32,24 @@ import { hasPermission, type Holder } from './roles.js';
  *   - footer: links in the footer, under one of its headings
  *   - floating: { order, tab, Tool }, a button over every public page but its own, while the page `tab` is on
  */
+/** What the public site gives to the page of a module. `features` are the switches of the page's own module. */
+export interface SitePage {
+  me?: UserPayload | null;
+  /** The thing that the address names, or "". */
+  slug: string;
+  onSelect: (slug?: string) => void;
+  onRequireAuth: (reason?: string) => void;
+  features: Record<string, boolean>;
+  publicFeatures: Features;
+  /** With those of the modules that are off. */
+  switches: Features;
+  branding: Partial<BrandingOut>;
+  enabledModules: string[];
+  tabAllowed: (tab: string) => boolean;
+  selectTab: (tab: string, slug?: string) => void;
+  setReserveTitle: (title: string) => void;
+}
+
 export interface PublicTab {
   /** Its address. */
   id: string;
@@ -42,18 +61,18 @@ export interface PublicTab {
   category: string;
   Page: ElementType;
   /** What to give the page. */
-  props: (page: JsonAnswer) => object;
+  props: (page: SitePage) => object;
   moduleId: string;
   /** Its name in the hidden-cards setting, when that is not the id. */
   card?: string;
   /** The page's heading when its card is not shown. */
   heading?: string;
   /** When it is not simply on with its module. */
-  on?: (enabled: string[], features: JsonAnswer) => boolean;
+  on?: (enabled: string[], features: Features) => boolean;
   /** Its address works while it is off, for links the city has already sent. */
   opensAlways?: boolean;
   /** Other text for the switches that are on. */
-  wording?: (features: JsonAnswer) => object | null;
+  wording?: (features: Features) => Partial<Omit<PublicTab, 'id'>> | null;
   /** Old path names that open this page, e.g. `/code` for `/codification`. */
   aliases?: string[];
   /** Where an old address leads. */
@@ -70,18 +89,16 @@ export interface PublicTab {
   hero?: { order: number; label: string; primary?: boolean };
 }
 
-/** An entry of one of a module's lists: its place among the others, and what its own reader looks for. */
-type Ordered = { order: number } & Record<string, JsonAnswer>;
-
-interface SitePart {
-  icons?: Record<string, { color: string; bg: string; border: string; glyph: JsonAnswer }>;
+export interface SitePart {
+  icons?: Record<string, { color: string; bg: string; border: string; glyph: ReactNode }>;
   sectionIcons?: Record<string, string>;
   actionLabels?: Record<string, string>;
-  accountLinks?: Ordered[];
+  accountLinks?: { order: number; icon: string; label: string; section: string; permission: string }[];
   switchesWhenOff?: Record<string, boolean>;
   tabs?: Omit<PublicTab, 'moduleId'>[];
-  footer?: Ordered[];
-  floating?: Ordered[];
+  /** `always` is for a page that stays reachable at `href` while its module is off. */
+  footer?: { order: number; column: string; label: string | ((features: Features) => string); tab: string; href?: string; always?: boolean }[];
+  floating?: { order: number; tab: string; Tool: ElementType }[];
 }
 
 const PARTS = Object.entries(import.meta.glob<SitePart>('../modules/*/site.{jsx,tsx}', { eager: true, import: 'default' }))

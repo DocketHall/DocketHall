@@ -16,17 +16,17 @@
 """The city's name, time zone, alert banner, footer, colors and home page text."""
 import re
 
-from fastapi import HTTPException
 from psycopg.types.json import Jsonb
 
-from ..web_addresses import web_address
+from ..refusals import Refusal
+from ..values.web_addresses import web_address
 from ..audit import record_audit
 from ..auth.config import is_demo_mode, require_not_demo_mode
-from ..civic_time import city_timezone, is_valid_timezone
+from ..values.civic_time import city_timezone, is_valid_timezone
 from ..db import pool
 from ..env import is_managed_hosting
-from ..rows import Conn
-from ..two_editors import ask_before_overwriting
+from ..db.rows import Conn
+from ..saving.two_editors import ask_before_overwriting
 from .models import GeneralPreferencesIn
 from .queries import DEFAULT_THEME_COLORS, load_site_settings, save_preference_columns
 
@@ -38,7 +38,7 @@ def validate_hex_color(value: str, fallback: str, label: str) -> str:
     if not clean:
         return fallback
     if not _HEX_COLOR_RE.match(clean):
-        raise HTTPException(status_code=400, detail=f"{label} must be a 6-digit hex color like #2d4a2d")
+        raise Refusal(f"{label} must be a 6-digit hex color like #2d4a2d")
     return clean.lower()
 
 
@@ -50,7 +50,9 @@ def get_preferences_branding():
         "city_timezone": prefs["city_timezone"],
         "city_timezone_effective": prefs["city_timezone_effective"],
         "has_city_logo": bool(prefs.get("has_city_logo", False)),
+        "logo_version": prefs["logo_version"],
         "has_hero_image": bool(prefs.get("has_hero_image", False)),
+        "hero_version": prefs["hero_version"],
         "alert_enabled": bool(prefs.get("alert_enabled", False)),
         "alert_level": prefs.get("alert_level", "danger"),
         "alert_title": prefs.get("alert_title", ""),
@@ -99,7 +101,7 @@ def _general_preferences(conn: Conn) -> dict:
 def _clean_timezone(value: str) -> str:
     clean = (value or "").strip()
     if clean and not is_valid_timezone(clean):
-        raise HTTPException(status_code=400, detail="Time zone must be a name such as America/Chicago")
+        raise Refusal("Time zone must be a name such as America/Chicago")
     return clean
 
 
@@ -137,7 +139,7 @@ def _general_preference_updates(body: GeneralPreferencesIn) -> dict:
             out[field] = Jsonb([c.strip().lower() for c in value if c and c.strip()])
         elif field == "home_blog_count":
             if not 1 <= int(value) <= 20:
-                raise HTTPException(status_code=400, detail="Main page blog entry count must be between 1 and 20")
+                raise Refusal("Main page blog entry count must be between 1 and 20")
             out[field] = int(value)
         else:
             out[field] = value
@@ -151,11 +153,11 @@ def _refuse_blanks(conn: Conn, updates: dict) -> None:
     """Refuse a change that would silently show nothing, or rename the site."""
     saved = load_site_settings(conn)
     if updates.get("city_title") == "" and saved["city_title"].strip():
-        raise HTTPException(status_code=400, detail="Enter a City Title. Without one the site is called DocketHall")
+        raise Refusal("Enter a City Title. Without one the site is called DocketHall")
     if {"alert_enabled", "alert_message"} & updates.keys():
         after = {**saved, **updates}
         if after["alert_enabled"] and not after["alert_message"].strip():
-            raise HTTPException(status_code=400, detail=ALERT_NEEDS_MESSAGE)
+            raise Refusal(ALERT_NEEDS_MESSAGE)
 
 
 def update_general_preferences(body: GeneralPreferencesIn, user: dict):
@@ -192,7 +194,7 @@ def update_home_text(
     """Update custom portal welcome text and/or main-page blog feed display preferences."""
     require_not_demo_mode("Updating portal home text")
     if home_blog_count is not None and not (1 <= int(home_blog_count) <= 20):
-        raise HTTPException(status_code=400, detail="Main page blog entry count must be between 1 and 20")
+        raise Refusal("Main page blog entry count must be between 1 and 20")
     clean_heading = home_heading.strip() if home_heading is not None else None
     clean_intro = home_intro_body.strip() if home_intro_body is not None else None
     clean_blog_heading = home_blog_heading.strip() if home_blog_heading is not None else None

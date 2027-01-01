@@ -30,6 +30,7 @@ import { ReaderAccount } from './reader/readerAccount.js';
 import { useCodeTree, useCompanionIds } from './reader/useCodeData.js';
 import { useCodeNavigation } from './reader/useCodeNavigation.js';
 import { useCodeSearch, useSearchMatches } from './reader/useCodeSearch.js';
+import { useContentsExpansion } from './reader/useContentsExpansion.js';
 import { useCopySectionLink } from './reader/useCopySectionLink.js';
 import type { CodeChapter, TreeSection, ViewMode } from './types.js';
 
@@ -37,17 +38,13 @@ import type { CodeChapter, TreeSection, ViewMode } from './types.js';
 function useReaderFocus() {
   const [q, setQ] = useState('');
   const headingRef = useRef<HTMLHeadingElement>(null);
-  const qRef = useRef('');
   const [focusRequest, setFocusRequest] = useState(0);
-  useEffect(() => {
-    qRef.current = q.trim();
-  }, [q]);
   // Move focus into the page that was just opened, once its heading is on screen
   useEffect(() => {
     if (focusRequest) headingRef.current?.focus({ preventScroll: true });
   }, [focusRequest]);
 
-  return { q, setQ, qRef, headingRef, setFocusRequest };
+  return { q, setQ, headingRef, setFocusRequest };
 }
 
 function pageName(viewMode: ViewMode, activeChapter: CodeChapter | null | undefined, activeSection: TreeSection | null | undefined) {
@@ -65,16 +62,15 @@ function neighbours(ordered: TreeSection[], activeSection: TreeSection | null | 
 
 interface CodeLibraryViewerProps {
   branding?: { city_title?: string };
-  initialSection?: string;
   me?: { email?: string } | null;
 }
 
-export default function CodeLibraryViewer({ branding = {}, initialSection = '', me = null }: CodeLibraryViewerProps) {
+export default function CodeLibraryViewer({ branding = {}, me = null }: CodeLibraryViewerProps) {
   const ReaderHeading: 'h1' | 'h2' = 'h2';
   const [sidebarOpen, setSidebarOpen] = useState(() => (
     typeof window !== 'undefined' ? window.innerWidth >= 860 : true
   ));
-  const { q, setQ, qRef, headingRef, setFocusRequest } = useReaderFocus();
+  const { q, setQ, headingRef, setFocusRequest } = useReaderFocus();
   const cityTitle = (branding?.city_title || '').trim();
 
   const { companionIds, archivedEntries } = useCompanionIds();
@@ -90,19 +86,14 @@ export default function CodeLibraryViewer({ branding = {}, initialSection = '', 
     totalNodeCount,
     subsectionTocCache,
   } = useCodeTree();
-  const nav = useCodeNavigation({
-    initialSection,
-    fullChapters,
-    sectionById,
-    qRef,
-    setFocusRequest,
-  });
+  const nav = useCodeNavigation({ fullChapters, q, setFocusRequest });
   const { viewMode, openOverview, openChapter, openSection } = nav;
-  const { searchResults, searchFailed } = useCodeSearch(q, nav.setViewMode);
+  const { searchResults, searchFailed } = useCodeSearch(q, nav.showSearch);
   const { copiedKey, copySectionLink } = useCopySectionLink();
 
   const activeChapter = nav.activeChapterId ? chapterById.get(nav.activeChapterId) : null;
   const activeSection = nav.activeSectionId ? sectionById.get(nav.activeSectionId) : null;
+  const expansion = useContentsExpansion(activeChapter, activeSection);
   const { prevSection, nextSection } = neighbours(orderedReadableSections, activeSection);
 
   usePageTitle(pageName(viewMode, activeChapter, activeSection));
@@ -137,7 +128,14 @@ export default function CodeLibraryViewer({ branding = {}, initialSection = '', 
             loadFailed={loadFailed}
             q={q}
             subsectionTocCache={subsectionTocCache}
-            {...nav}
+            viewMode={viewMode}
+            activeChapterId={nav.activeChapterId}
+            activeSectionId={nav.activeSectionId}
+            activeAnchorId={nav.activeAnchorId}
+            expansion={expansion}
+            openOverview={openOverview}
+            openChapter={openChapter}
+            openSection={openSection}
           />
         )}
 
@@ -160,11 +158,11 @@ export default function CodeLibraryViewer({ branding = {}, initialSection = '', 
             viewMode={viewMode}
             searchMatchCount={searchMatchCount}
             searchFailed={searchFailed}
-            setViewMode={nav.setViewMode}
+            showSearch={nav.showSearch}
           />
 
           {/* MODE 1: SEARCH RESULTS */}
-          {viewMode === 'search' && (
+          {viewMode === 'search' && (searchResults || !searchFailed) && (
             <SearchResultsView
               {...heading}
               q={q}
@@ -203,8 +201,6 @@ export default function CodeLibraryViewer({ branding = {}, initialSection = '', 
               {...reading}
               activeSection={activeSection}
               activeChapter={activeChapter}
-              inlineAllChildren={nav.inlineAllChildren}
-              setInlineAllChildren={nav.setInlineAllChildren}
               prevSection={prevSection}
               nextSection={nextSection}
             />

@@ -47,7 +47,7 @@ def test_a_bill_entered_by_staff(admin_client, sent, kind, called):
 def test_a_citation_says_how_to_contest_it(admin_client, sent, monkeypatch, closed):
     ok(admin_client.put("/api/branding", json={"office_address": "1 Town Sq\nOakridge", "office_phone": "651-555-0100"}))
     if closed:
-        monkeypatch.setattr(f"app.payments.bill_emails.{closed}", lambda *_: False)
+        monkeypatch.setattr(f"app.modules.citations.papers.{closed}", lambda *_: False)
     ref = make_bill(admin_client, bill_type="citation", payer_email="dana@example.com")["reference_number"]
     (mail,) = to(sent, "dana@example.com")
     where = "City Hall (1 Town Sq Oakridge, 651-555-0100)"

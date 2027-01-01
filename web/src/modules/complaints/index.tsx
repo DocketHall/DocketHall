@@ -31,50 +31,13 @@ const complaintsModule = {
     { section: 'preferences-complaints', label: '311 & Code Preferences', permission: 'complaints.settings' },
   ],
   routes: [
+    { path: 'preferences-complaints', permission: 'complaints.settings', component: ComplaintPrefsPage },
+    { path: 'complaints-file', permission: 'complaints.submit', component: ComplaintsFilePage },
+    { path: 'my-complaints/:id?', permission: 'complaints.submit', component: MyComplaintsPage },
+    { path: 'complaints-log/:id?', permission: 'complaints.log', component: ComplaintLogPage },
+    { path: ['complaints-manage/work_orders', 'complaints-manage/assets'], permission: 'complaints.work_orders', component: ComplaintsManagePage },
     {
-      match: (hash: string) => (hash === 'preferences-complaints' ? {} : null),
-      permission: 'complaints.settings',
-      component: ComplaintPrefsPage,
-    },
-    {
-      match: (hash: string) => (hash === 'complaints-file' ? {} : null),
-      permission: 'complaints.submit',
-      component: ComplaintsFilePage,
-    },
-    {
-      match: (hash: string) => {
-        if (hash === 'my-complaints') return {};
-        const num = hash.match(/^my-complaints\/(\d+)$/);
-        return num ? { initialId: Number(num[1]) } : null;
-      },
-      permission: 'complaints.submit',
-      component: MyComplaintsPage,
-    },
-    {
-      match: (hash: string) => {
-        if (hash === 'complaints-log') return {};
-        const num = hash.match(/^complaints-log\/(\d+)$/);
-        return num ? { initialId: Number(num[1]) } : null;
-      },
-      permission: 'complaints.log',
-      component: ComplaintLogPage,
-    },
-    {
-      match: (hash: string) => {
-        const tab = hash.match(/^complaints-manage\/(work_orders|assets)$/);
-        return tab ? { initialTab: tab[1] } : null;
-      },
-      permission: 'complaints.work_orders',
-      component: ComplaintsManagePage,
-    },
-    {
-      match: (hash: string) => {
-        if (hash === 'complaints-manage') return {};
-        const num = hash.match(/^complaints-manage\/(\d+)$/);
-        if (num) return { initialId: Number(num[1]) };
-        const tab = hash.match(/^complaints-manage\/(queue|reinspection|intake)$/);
-        return tab ? { initialTab: tab[1] } : null;
-      },
+      path: ['complaints-manage/:id?', 'complaints-manage/queue', 'complaints-manage/reinspection', 'complaints-manage/intake'],
       permission: 'complaints.manage',
       component: ComplaintsManagePage,
     },

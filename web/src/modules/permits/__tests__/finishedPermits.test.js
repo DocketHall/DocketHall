@@ -18,12 +18,13 @@
 import React from 'react';
 import { cleanup, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import account from '../account.jsx';
+import accountParts from '../account.jsx';
 import { filterPermits } from '../permitQueueFilter.js';
 import { amountDue } from '../permitFees.js';
 import ApplicantStatus from '../workspace/ApplicantStatus.jsx';
 import FeeStrip from '../workspace/FeeStrip.jsx';
 
+const account = accountParts.find((part) => part.unpaid);
 const FINISHED = ['denied', 'closed', 'revoked', 'withdrawn', 'expired', 'cancelled'];
 
 const permit = (status, id = 1) => ({

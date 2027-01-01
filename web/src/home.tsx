@@ -15,40 +15,38 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { Suspense, useEffect, useMemo, useState } from 'react';
+import React, { lazy, Suspense, useEffect, useMemo, useState } from 'react';
 import type { Dispatch, SetStateAction } from 'react';
-import { createRoot } from 'react-dom/client';
 import '../app.css';
-import { onHashChange, pushUrl } from './core/router.js';
+import { useLocation, useNavigate } from 'react-router';
+import OnDemand from './core/OnDemand.jsx';
 import ErrorBoundary from './core/ErrorBoundary.jsx';
-import { watchRequiredFields } from './core/emptyRequiredFields.js';
-import { watchForUpdates } from './core/siteUpdated.js';
+import { startSite } from './core/site.jsx';
 import { ConfirmDialogHost } from './core/ConfirmDialog.jsx';
 import { signOutWithFieldWork } from './core/fieldWork.js';
 import { safeAppRedirectPath, safeHttpUrl } from './core/safeUrl.js';
 import { FLOATING_TOOLS } from './core/siteParts.js';
-import { DemoBanner, HeaderSearchOverlay, PublicFooter, PublicHeader, UrgentAlertBanner } from './core/PublicChrome.jsx';
+import { DemoBanner, PublicFooter, PublicHeader, UrgentAlertBanner } from './core/PublicChrome.jsx';
 import ActionGavel from './core/ActionGavel.jsx';
-import AuthModal from './public/AuthModal.jsx';
 import EmailVerificationBanners from './public/home/EmailVerificationBanners.jsx';
-import { takeEmailedCode } from './public/home/emailedCode.js';
+import { emailedCodeIn, takeEmailedCode } from './public/home/emailedCode.js';
 import HeroBanner from './public/home/HeroBanner.jsx';
 import HomeOverview from './public/home/HomeOverview.jsx';
 import { CatalogEmpty, CatalogLoading, PageNotFound } from './public/home/HomeStates.jsx';
-import HomeTextDialog from './public/home/HomeTextDialog.jsx';
 import PublicTabContent from './public/home/PublicTabContent.jsx';
-import { buildVisibleTabs, cardOf, isPublicTabAllowed, isTabOn, publicPath } from './public/home/tabs.js';
+import { buildVisibleTabs, cardOf, isPublicTabAllowed, isTabOn } from './public/home/tabs.js';
 import useEmailVerification from './public/home/useEmailVerification.js';
 import useHomeData from './public/home/useHomeData.js';
-import useHomeTextEditor from './public/home/useHomeTextEditor.js';
 import useRouteHeading from './public/home/useRouteHeading.js';
-import type { HomeData } from './public/home/useHomeData.js';
 import type { HomeContentProps } from './public/home/PublicTabContent.jsx';
 import type { AuthModalState, OpenAuth, PublicBranding, PublicFeatures, PublicUser, SelectTab } from './public/types.js';
 import { hasPermission } from './core/roles.js';
-import { guardNavigation, useUnsavedWarning } from './core/unsavedChanges.js';
 
-// Before anything reads the address.
+const AuthModal = lazy(() => import('./public/AuthModal.jsx'));
+const HeaderSearch = lazy(() => import('./core/HeaderSearch.jsx'));
+const HomeTextDialog = lazy(() => import('./public/home/HomeTextDialog.jsx'));
+
+// Before the router, or anything else, reads the address.
 const emailed = takeEmailedCode();
 
 /**
@@ -92,7 +90,7 @@ function FloatingTools({ activeTab, enabledModules, publicFeatures }: {
   return FLOATING_TOOLS
     .filter((tool) => activeTab !== tool.tab && isTabOn(tool.tab, enabledModules, publicFeatures))
     .map((tool) => (
-      <ErrorBoundary key={tool.tab} fallback={null}><Suspense fallback={null}><tool.Tool activeTab={activeTab} /></Suspense></ErrorBoundary>
+      <ErrorBoundary key={tool.tab} optional><Suspense fallback={null}><tool.Tool activeTab={activeTab} /></Suspense></ErrorBoundary>
     ));
 }
 
@@ -104,24 +102,6 @@ function HomeContent(props: Omit<HomeContentProps, 'enabledModules'> & { enabled
   const shown = { ...props, enabledModules };
   if (activeTab === 'overview') return <HomeOverview {...shown} />;
   return <PublicTabContent {...shown} />;
-}
-
-function useSiteNavigation({ enabledModules, publicFeatures, hiddenCards, catalogState, setNotFound, setActiveTab, setActiveItemSlug }: HomeData) {
-  // Until the module list arrives every link stays visible; selectTab re-checks.
-  const tabAllowed = (tabId: string) => catalogState !== 'ready' || (isPublicTabAllowed(tabId, enabledModules, publicFeatures) && !hiddenCards.has(cardOf(tabId)));
-
-  function selectTab(tabId: string, slug = '') {
-    if (tabId !== 'overview' && !isPublicTabAllowed(tabId, enabledModules, publicFeatures)) return;
-    const targetPath = publicPath(tabId, slug);
-    guardNavigation(() => {
-      setNotFound(false);
-      setActiveTab(tabId);
-      setActiveItemSlug(slug || '');
-      if (location.pathname !== targetPath || location.hash) pushUrl(targetPath);
-    }, { to: targetPath });
-  }
-
-  return { tabAllowed, selectTab };
 }
 
 function HomeHeader({ branding, activeTab, me, setMe, searchOpen, setSearchOpen, selectTab, tabAllowed, openAuth }: {
@@ -167,41 +147,44 @@ function HomeHeader({ branding, activeTab, me, setMe, searchOpen, setSearchOpen,
         {me && <ActionGavel me={me} />}
       </PublicHeader>
       {signOutError && <div className="error-msg boxed-pad" role="alert">{signOutError}</div>}
-      <HeaderSearchOverlay
-        open={searchOpen}
+      {searchOpen && <OnDemand><HeaderSearch
         onClose={() => setSearchOpen(false)}
         onSelectResult={(item) => {
           if (safeHttpUrl(item.href)) window.location.href = safeHttpUrl(item.href);
           else if (item.tab) selectTab(item.tab, item.slug || '');
         }}
-      />
+      /></OnDemand>}
     </>
   );
 }
 
 function PublicHomePage() {
-  useUnsavedWarning();
-  const params = useMemo(() => new URLSearchParams(location.search), []);
+  const location = useLocation();
+  const navigate = useNavigate();
+  // As it was when the visitor came in.
+  const [params] = useState(() => new URLSearchParams(location.search));
   const verification = useEmailVerification(emailed.verify);
   const data = useHomeData(params);
   const {
     branding, setBranding, enabledModules, publicFeatures, modulePages, switches, me, catalogState,
-    activeTab, activeItemSlug, notFound, hiddenCards,
+    activeTab, activeItemSlug, notFound, hiddenCards, selectTab,
   } = data;
   // null until the visitor picks a filter.
   const [pickedCategory, setServiceCategory] = useState<string | null>(null);
   const [reserveTitle, setReserveTitle] = useState('');
   const [searchOpen, setSearchOpen] = useState(false);
-  const editor = useHomeTextEditor(branding, setBranding);
+  const [editingText, setEditingText] = useState(false);
   const [authModal, setAuthModal] = useState(() => initialAuthModal(params));
 
   // An emailed link opened in a tab that already shows this page changes only the fragment.
   const { setVerifyToken } = verification;
-  useEffect(() => onHashChange(() => {
-    const { reset, verify } = takeEmailedCode();
+  useEffect(() => {
+    const { reset, verify, rest } = emailedCodeIn(location);
+    if (rest === null) return;
+    void navigate(rest, { replace: true });
     if (reset) setAuthModal({ open: true, register: false, resetToken: reset, nextUrl: '/app', reason: '' });
     if (verify) setVerifyToken(verify);
-  }), [setVerifyToken]);
+  }, [location, navigate, setVerifyToken]);
 
   const visibleTabs = useMemo(
     () => buildVisibleTabs(enabledModules, hiddenCards, switches, modulePages),
@@ -219,7 +202,8 @@ function PublicHomePage() {
   const { activeTabHeading, routeAnnouncement, mainRef } = useRouteHeading({
     activeTab, activeItemSlug, reserveTitle, visibleTabs, notFound, publicFeatures, branding, catalogState,
   });
-  const { tabAllowed, selectTab } = useSiteNavigation(data);
+  // Until the module list arrives every link stays visible; selectTab re-checks.
+  const tabAllowed = (tabId: string) => catalogState !== 'ready' || (isPublicTabAllowed(tabId, enabledModules, publicFeatures) && !hiddenCards.has(cardOf(tabId)));
   const showHero = enabledModules !== null && visibleTabs.length > 0 && activeTab === 'overview' && !notFound && branding.has_hero_image;
 
   return (
@@ -245,7 +229,7 @@ function PublicHomePage() {
       <main id="main-content" ref={mainRef} tabIndex={-1} className="portal-main-flush">
         <EmailVerificationBanners verification={verification} me={me} setAuthModal={setAuthModal} />
         {showHero && (
-          <HeroBanner branding={branding} canEditHomeText={canEditHomeText} onEditText={editor.openHomeEditor} selectTab={selectTab} />
+          <HeroBanner branding={branding} canEditHomeText={canEditHomeText} onEditText={() => setEditingText(true)} selectTab={selectTab} />
         )}
 
         <div className="home-main">
@@ -260,13 +244,14 @@ function PublicHomePage() {
             <a className="btn sm danger" href="/app">Change Password in Workspace</a>
           </div>
         )}
+        <ErrorBoundary address={location.pathname}>
         <HomeContent
           {...data}
           visibleTabs={visibleTabs}
           selectTab={selectTab}
           setSearchOpen={setSearchOpen}
           canEditHomeText={canEditHomeText}
-          onEditText={editor.openHomeEditor}
+          onEditText={() => setEditingText(true)}
           openAuth={openAuth}
           serviceCategory={serviceCategory}
           setServiceCategory={setServiceCategory}
@@ -274,34 +259,26 @@ function PublicHomePage() {
           tabAllowed={tabAllowed}
           setReserveTitle={setReserveTitle}
         />
+        </ErrorBoundary>
         </div>
       </main>
 
       {authModal.open && (
-        <AuthModal
+        <OnDemand><AuthModal
+          key={authModal.resetToken || String(authModal.register)}
           initialRegister={authModal.register}
           initialResetToken={authModal.resetToken}
           nextUrl={authModal.nextUrl}
           reason={authModal.reason}
           demoMode={Boolean(branding.demo_mode)}
           onClose={() => setAuthModal((prev) => ({ ...prev, open: false, resetToken: '' }))}
-        />
+        /></OnDemand>
       )}
-      {editor.homeEditOpen && <HomeTextDialog editor={editor} branding={branding} />}
+      {editingText && <OnDemand><HomeTextDialog branding={branding} setBranding={setBranding} onClose={() => setEditingText(false)} /></OnDemand>}
       <FloatingTools activeTab={activeTab} enabledModules={enabledModules} publicFeatures={publicFeatures} />
       <PublicFooter branding={branding} onSelectTab={selectTab} isTabAllowed={tabAllowed} features={switches} signedIn={Boolean(me)} />
     </div>
   );
 }
 
-watchForUpdates();
-watchRequiredFields();
-
-createRoot(document.getElementById('home-root')!).render(
-  <React.StrictMode>
-    <ErrorBoundary>
-      <PublicHomePage />
-      <ConfirmDialogHost />
-    </ErrorBoundary>
-  </React.StrictMode>,
-);
+startSite('home-root', <><PublicHomePage /><ConfirmDialogHost /></>);

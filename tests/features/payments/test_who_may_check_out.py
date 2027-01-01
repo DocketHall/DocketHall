@@ -18,8 +18,8 @@
 import pytest
 from app.modules.reservations import online_payments as calendar_payments
 from app.payments import bill_checkout, bill_kinds
-from app.modules.permits import online_payments as permit_payments
-from fastapi import HTTPException
+from app.modules.permits.fees import online_payments as permit_payments
+from app.refusals import Refusal
 from tests.support.payments import clerk, make_bill, make_registration, make_reservation
 from tests.support.rows import row
 
@@ -27,7 +27,7 @@ VERIFIED = {"id": 5, "email": "Pat@Example.com", "email_verified": True, "permis
 
 
 def _status(call) -> int:
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(Refusal) as refused:
         call()
     return refused.value.status_code
 
@@ -115,7 +115,7 @@ def test_an_unverified_address_does_not_make_someone_the_owner(public_cards):
 @pytest.fixture()
 def pay(monkeypatch):
     """Start a checkout, and return its status and what the checkout page was sent."""
-    from app import stripe_api
+    from app.payments import stripe_api
 
     forms = []
     monkeypatch.setenv("APP_BASE_URL", "https://city.example")

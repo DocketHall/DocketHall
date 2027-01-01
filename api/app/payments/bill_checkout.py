@@ -18,13 +18,14 @@ from __future__ import annotations
 
 from urllib.parse import quote
 
-from fastapi import HTTPException, Request
+from fastapi import Request
 
-from ..stand_ins import STRIPE
+from ..refusals import NotFound, Refusal
+from ..text.stand_ins import STRIPE
 from ..env import constant_time_equal
-from ..payable import UNDERPAID, Charge, PayableItem, PayableKind, is_verified_owner
+from ..registry.payable import UNDERPAID, Charge, PayableItem, PayableKind, is_verified_owner
 from ..registry import find_payable_kind, is_module_enabled
-from ..rows import Conn, Row, require_row
+from ..db.rows import Conn, Row, require_row
 from .account_balances import follow_bill, lock_utility_accounts
 from .bill_access import require_bill_number
 from .bill_status import open_status, owed_cents, takes_payment
@@ -32,7 +33,7 @@ from .bill_kinds import find_bill_kind, public_bill_types
 from .bill_queries import BILL_COLS
 from .paid_bills import go_on_if_paid, lock_before_payment
 from .bills import bill_types_allowed_for, load_verified_public_bill
-from ..words import words_for
+from ..text.words import words_for
 
 
 def _mark_bill_paid(conn: Conn, item_id: int, session_id: str, paid_amount_cents: int | None) -> bool:
@@ -49,7 +50,7 @@ def _mark_bill_paid(conn: Conn, item_id: int, session_id: str, paid_amount_cents
     due_cents = prev["amount_due_cents"] or 0
     prev_paid_cents = prev["amount_paid_cents"] or 0
     if paid_amount_cents is not None and paid_amount_cents <= 0:
-        raise HTTPException(status_code=400, detail=UNDERPAID)
+        raise Refusal(UNDERPAID)
     recorded_cents = paid_amount_cents if paid_amount_cents is not None else owed_cents(prev)
     new_paid_cents = prev_paid_cents + recorded_cents
     next_status = open_status(due_cents, new_paid_cents)
@@ -75,8 +76,9 @@ def _current_statement_for_rolled_over_bill(conn: Conn, bill_id: int) -> int | N
     """The statement that now carries the balance of a rolled-over utility bill: an open one, or else one for nothing."""
     later = conn.execute(
         "SELECT n.id, n.payment_status, n.amount_due_cents, n.amount_paid_cents FROM municipal_bills o JOIN municipal_bills n "
-        "ON n.bill_type = 'utility' AND UPPER(n.account_number) = UPPER(o.account_number) AND n.id > o.id "
-        "WHERE o.id = %s AND o.bill_type = 'utility' AND o.payment_status = 'rolled_over' AND o.account_number <> '' "
+        "ON n.utility_account_id = o.utility_account_id "
+        "AND n.id > o.id "  # harmless: the bill itself is rolled over, so takes_payment() leaves it out
+        "WHERE o.id = %s AND o.payment_status = 'rolled_over' "
         "ORDER BY n.id DESC",
         (bill_id,),
     ).fetchall()
@@ -105,24 +107,24 @@ def _require_bill_payer(user: dict | None, row: Row, reference_number: str) -> N
     if _is_staff_or_owner(user, row):
         return
     if row["bill_type"] not in public_bill_types():
-        raise HTTPException(status_code=404, detail="Public payment for this bill type is disabled")
+        raise NotFound("Public payment for this bill type is disabled")
     provided_ref = reference_number.strip().upper()
     expected_ref = str(row["reference_number"] or "").strip().upper()
     if not provided_ref or not expected_ref or not constant_time_equal(provided_ref, expected_ref):
-        raise HTTPException(status_code=404, detail="Bill or citation not found")
+        raise NotFound("Bill or citation not found")
 
 
 def _refuse_unpayable_bill(payment_status: str) -> None:
     if payment_status == "paid":
-        raise HTTPException(status_code=400, detail="This bill is already paid")
+        raise Refusal("This bill is already paid")
     if payment_status == "waived":
-        raise HTTPException(status_code=400, detail="This bill has been waived")
+        raise Refusal("This bill has been waived")
     if payment_status == "rolled_over":
-        raise HTTPException(status_code=400, detail="This bill has been rolled over to a newer billing cycle")
+        raise Refusal("This bill has been rolled over to a newer billing cycle")
     if payment_status == "certified_to_tax":
-        raise HTTPException(status_code=400, detail="This bill has been certified to county property taxes")
+        raise Refusal("This bill has been certified to county property taxes")
     if payment_status == "refunded":
-        raise HTTPException(status_code=400, detail="This bill was refunded and cancelled")
+        raise Refusal("This bill was refunded and cancelled")
 
 
 def _bill_charge(conn: Conn, item_id: int, reference_number: str, user: dict | None, base: str) -> Charge:
@@ -133,17 +135,17 @@ def _bill_charge(conn: Conn, item_id: int, reference_number: str, user: dict | N
         (item_id,),
     ).fetchone()
     if not row:
-        raise HTTPException(status_code=404, detail="Bill or citation not found")
+        raise NotFound("Bill or citation not found")
     kind = find_bill_kind(row["bill_type"])
     if not kind:
-        raise HTTPException(status_code=404, detail="Online payment for this bill type is disabled")
+        raise NotFound("Online payment for this bill type is disabled")
     if kind.module and not is_module_enabled(kind.module):
-        raise HTTPException(status_code=404, detail=f'Module "{kind.module}" is disabled')
+        raise NotFound(f'Module "{kind.module}" is disabled')
     _require_bill_payer(user, row, reference_number)
     _refuse_unpayable_bill(row["payment_status"])
     cents = owed_cents(row)
     if cents <= 0:
-        raise HTTPException(status_code=400, detail="No payable dollar amount is set on this bill")
+        raise Refusal("No payable dollar amount is set on this bill")
     desc = f"{words_for('bill_type', row['bill_type'])} {row['reference_number']}" + (f" — {row['description']}" if row["description"] else "")
     # The pay page shows this bill again on return, to whoever could open it before. The number alone opens nothing.
     ref = quote(row["reference_number"], safe="")

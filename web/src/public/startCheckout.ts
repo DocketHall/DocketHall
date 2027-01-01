@@ -17,10 +17,11 @@
 
 import { safeHttpUrl } from '../core/safeUrl.js';
 import { publicFetch } from '../core/publicFetch.js';
+import type { CheckoutOut } from '../core/apiTypes/index.js';
 
 /** Open the payment page for one thing that is owed. */
 export async function startCheckout(itemType: string, itemId: number, referenceNumber?: string) {
-  const data = await publicFetch('/api/payments/checkout', {
+  const data = await publicFetch<CheckoutOut>('/api/payments/checkout', {
     body: { item_type: itemType, item_id: itemId, reference_number: referenceNumber || '' },
     fallback: 'Could not start checkout',
   });

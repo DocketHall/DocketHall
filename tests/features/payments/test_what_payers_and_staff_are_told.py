@@ -62,14 +62,14 @@ def test_a_late_fee_notice_asks_only_for_what_is_still_owed(admin_client, mail, 
 
 
 def test_a_reminder_asks_only_for_what_is_still_owed(admin_client, mail):
-    from app import payments
+    from app.payments import late_fees
 
     bill = overdue(admin_client)
     pay(admin_client, bill)
     sql("UPDATE municipal_bills SET late_fee_applied = TRUE WHERE id = %s", bill["id"])
     ok(agree(admin_client, "PUT", "/api/payments/automation-settings", json={
         "auto_late_fees_enabled": True, "grace_days": 0, "flat_fee": "$15.00", "delinquency_notice_days": 5}))
-    assert payments.run_daily_late_fees_and_delinquency()["delinquency_notices"] == 1
+    assert late_fees.run_daily_late_fees_and_delinquency()["delinquency_notices"] == 1
     assert "Current amount due: $70.00." in mail()[-1][2]
 
 
@@ -149,7 +149,7 @@ def test_a_file_that_changes_nothing_or_repeats_its_own_new_bill_needs_no_confir
 
 @pytest.mark.parametrize("kind", ["utility", "citation", "license", "misc"])
 def test_no_new_bill_is_due_in_the_past(admin_client, kind):
-    from app.civic_time import city_today
+    from app.values.civic_time import city_today
 
     body = {"bill_type": kind, "payer_name": "Pat", "description": "Weeds", "amount_due": "5"}
     late = admin_client.post(BILLS, json={**body, "due_date": (city_today() - timedelta(days=1)).isoformat()})
@@ -158,7 +158,7 @@ def test_no_new_bill_is_due_in_the_past(admin_client, kind):
 
 
 def test_the_email_about_an_imported_old_bill_says_it_is_past_due(admin_client, mail):
-    from app.civic_time import city_today
+    from app.values.civic_time import city_today
 
     rows = "".join(f"IMP-{n},misc,,Pat,pat{n}@example.com,,Dog,5,{due}\n"
                    for n, due in enumerate(("2020-01-31", city_today().isoformat(), "")))

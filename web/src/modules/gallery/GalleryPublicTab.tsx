@@ -15,13 +15,14 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { publicFetch } from '../../core/publicFetch.js';
 import LoadError from '../../core/LoadError.jsx';
 import { announce } from '../../core/announce.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { useViewFocus } from '../../core/useViewFocus.js';
-import { ApiError,  } from '../../core/api.js';
+import { listOf } from '../../core/loaded.js';
+import { usePublicApi } from '../../core/usePublicApi.js';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import { useConfirmDialog } from '../../core/ConfirmDialog.jsx';
@@ -29,9 +30,11 @@ import GalleryAlbum from './GalleryAlbum.jsx';
 import GalleryAlbumList from './GalleryAlbumList.jsx';
 import GallerySlideshow from './GallerySlideshow.jsx';
 import type { UserPayload } from '../../core/types.js';
-import type { Album, AlbumDetail, Photo, PhotoLikes } from './types.js';
+import type { PublicPhoto } from './types.js';
+import { useOpenAlbum } from './useOpenAlbum.js';
 import { hasPermission } from '../../core/roles.js';
 import NotFoundNote from '../../core/NotFoundNote.jsx';
+import type { PhotoLikesOut, PublicAlbumOut } from '../../core/apiTypes/index.js';
 
 interface GalleryPublicTabProps {
   me?: UserPayload | null;
@@ -40,94 +43,15 @@ interface GalleryPublicTabProps {
 }
 
 export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onSlugChange }: GalleryPublicTabProps) {
-  const [albums, setAlbums] = useState<Album[]>([]);
-  const [selectedAlbum, setSelectedAlbum] = useState<AlbumDetail | null>(null);
+  const { data, loading, error: listError, reload } = usePublicApi<PublicAlbumOut[]>('/api/gallery/public/albums');
+  const albums = listOf(data);
+  const { album: selectedAlbum, photos, missing, problem, openAlbum, moreBusy, loadMorePhotos, setLikes } = useOpenAlbum(initialAlbumSlug, onSlugChange);
   const [slideIdx, setSlideIdx] = useState<number | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [listError, setListError] = useState('');
-  const [albumError, setAlbumError] = useState<{ ref: string; updateUrl: boolean; message: string; missing?: boolean } | null>(null);
-  const [moreBusy, setMoreBusy] = useState(false);
   const [likedIds, setLikedIds] = useState(() => new Set<number>());
   const [shareMsg, setShareMsg] = useState('');
   const { askConfirm, confirmDialog } = useConfirmDialog();
 
-  const loadAlbums = useCallback(async () => {
-    setLoading(true);
-    setListError('');
-    try {
-      const data = await publicFetch<Album[]>('/api/gallery/public/albums');
-      setAlbums(Array.isArray(data) ? data : []);
-    } catch (err) {
-      setAlbums([]);
-      // publicFetch throws nothing else.
-      setListError((err as Error).message);
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  const albumSeqRef = useRef(0);
-  const openAlbum = useCallback(async (slugOrId: string, updateUrl = true) => {
-    const seq = ++albumSeqRef.current;
-    setAlbumError(null);
-    if (!slugOrId) {
-      setSelectedAlbum(null);
-      setSlideIdx(null);
-      if (updateUrl && onSlugChange) onSlugChange('');
-      return;
-    }
-    try {
-      const data = await publicFetch<AlbumDetail>(`/api/gallery/public/albums/${encodeURIComponent(slugOrId)}`);
-      if (seq !== albumSeqRef.current) return;
-      setSelectedAlbum(data);
-      setSlideIdx(null);
-      if (updateUrl && onSlugChange) onSlugChange(data.slug || String(data.id));
-    } catch (err) {
-      if (seq !== albumSeqRef.current) return;
-      setSelectedAlbum(null);
-      // Only publicFetch's ApiError carries a status; a network failure has none.
-      const failure = err as ApiError;
-      setAlbumError({
-        ref: slugOrId,
-        updateUrl,
-        missing: failure.status === 404,
-        message: `This album could not be loaded: ${failure.message}`,
-      });
-    }
-  }, [onSlugChange]);
-
-  const loadMorePhotos = async () => {
-    const seq = albumSeqRef.current;
-    // The button that calls this is drawn only while an album is open.
-    const { id, photos: shown } = selectedAlbum!;
-    setMoreBusy(true);
-    try {
-      const data = await publicFetch<AlbumDetail>(`/api/gallery/public/albums/${id}?offset=${shown.length}`);
-      if (seq !== albumSeqRef.current) return;
-      const fresh = (data.photos || []).filter((p) => !shown.some((x) => x.id === p.id));
-      // Closing or changing the album moves albumSeqRef on, so it is still open here.
-      setSelectedAlbum((alb) => ({ ...alb!, photo_count: fresh.length ? data.photo_count : shown.length, photos: [...alb!.photos, ...fresh] }));
-    } catch (err) {
-      if (seq === albumSeqRef.current) setAlbumError({ ref: String(id), updateUrl: false, message: `More photos could not be loaded: ${(err as Error).message}` });
-    } finally {
-      setMoreBusy(false);
-    }
-  };
-
-  useEffect(() => {
-    loadAlbums();
-  }, [loadAlbums]);
-
-  useEffect(() => {
-    if (initialAlbumSlug) {
-      openAlbum(initialAlbumSlug, false);
-    } else {
-      setSelectedAlbum(null);
-      setSlideIdx(null);
-    }
-  }, [initialAlbumSlug, openAlbum]);
-
-  const photos = useMemo(() => selectedAlbum?.photos || [], [selectedAlbum]);
+  useEffect(() => { setSlideIdx(null); }, [initialAlbumSlug, selectedAlbum?.id]);
 
   useEffect(() => {
     if (slideIdx === null) return undefined;
@@ -140,18 +64,12 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
     return () => window.removeEventListener('keydown', onKey);
   }, [slideIdx, photos.length]);
 
-  const handleLike = async (photo: Photo) => {
+  const handleLike = async (photo: PublicPhoto) => {
     if (!photo || likedIds.has(photo.id)) return;
     try {
-      const updated = await publicFetch<PhotoLikes>(`/api/gallery/public/photos/${photo.id}/like`, { method: 'POST' });
+      const updated = await publicFetch<PhotoLikesOut>(`/api/gallery/public/photos/${photo.id}/like`, { method: 'POST' });
       setLikedIds((prev) => new Set([...prev, photo.id]));
-      setSelectedAlbum((alb) => {
-        if (!alb) return alb;
-        return {
-          ...alb,
-          photos: (alb.photos || []).map((p) => (p.id === photo.id ? { ...p, likes_count: updated.likes_count } : p)),
-        };
-      });
+      setLikes(photo.id, updated.likes_count);
     } catch {
       // ignore
     }
@@ -204,10 +122,8 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
         )}
       </div>
 
-      {albumError?.missing && <NotFoundNote what="album" />}
-      {albumError && !albumError.missing && (
-        <LoadError message={albumError.message} onRetry={() => openAlbum(albumError.ref, albumError.updateUrl)} />
-      )}
+      {missing && <NotFoundNote what="album" />}
+      {problem && <LoadError message={problem.message} onRetry={problem.retry} />}
 
       {selectedAlbum ? (
         <GalleryAlbum
@@ -225,7 +141,7 @@ export default function GalleryPublicTab({ me = null, initialAlbumSlug = '', onS
         />
       ) : listError ? (
         <div className="card">
-          <LoadError what="Photo albums" message={listError} onRetry={loadAlbums} />
+          <LoadError what="Photo albums" message={listError} onRetry={reload} />
         </div>
       ) : loading ? (
         <div className="card"><LoadingSkeleton variant="table" label="Loading photo albums…" /></div>

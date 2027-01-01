@@ -22,13 +22,13 @@ from . import queries
 from .models import ChapterIn, SectionIn, SectionPatch
 from .services import add_chapter, add_section, edit_section
 from ...db import pool
-from ...rows import returned_row
-from ...tool_call import ToolCall, ToolResult
-from ...tool_helpers import (
+from ...db.rows import returned_row
+from ...registry.tool_call import ToolCall, ToolResult
+from ...registry.tool_helpers import (
     extract_search_terms,
     text_arg,
 )
-from ...untrusted_text import wrap_untrusted
+from ...text.untrusted_text import wrap_untrusted
 
 
 def search_city_code_tool(call: ToolCall) -> ToolResult:

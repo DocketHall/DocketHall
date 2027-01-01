@@ -19,7 +19,7 @@ Its files were checked when the time was set, and at that time nobody is there t
 So a file that comes later has the checks of a public one when it comes.
 """
 from ...pdf_accessibility import companions as pdf_companions
-from ...rows import Conn
+from ...db.rows import Conn
 from .helpers import require_document_accessibility, require_image_descriptions
 
 

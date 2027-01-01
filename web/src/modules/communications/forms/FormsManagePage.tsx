@@ -15,68 +15,54 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useRef } from 'react';
 import TabList from '../../../core/TabList.jsx';
-import type { CityForm } from '../types.js';
-import { fetchAllPages } from '../../../core/fetchAllPages.js';
 import ModuleNotificationsCard from '../../../core/ModuleNotificationsCard.jsx';
-import { pushAppUrl } from '../../../core/useUrlTab.js';
 import { useKeepFocus } from '../../../core/useKeepFocus.js';
-import { FORM_NOTIFICATION_EVENTS } from './manage/constants.js';
-import { useFormsData } from './manage/useFormsData.js';
-import { useFormsEditor } from './manage/useFormsEditor.js';
+import { FORM_NOTIFICATION_EVENTS, FORM_TABS } from './manage/constants.js';
+import { useMatch, useNavigate } from 'react-router';
+import { useTab } from '../../../core/address.js';
+import { listOf, refresh, type Loaded } from '../../../core/loaded.js';
+import { useApi } from '../../../core/useApi.js';
+import { useViewFocus } from '../../../core/useViewFocus.js';
+import type { StaffFormOut } from '../../../core/apiTypes/index.js';
+import type { CityForm } from '../types.js';
+import { useFormRecord } from '../useFormRecord.js';
 import FormEditor from './manage/FormEditor.jsx';
 import FormsList from './manage/FormsList.jsx';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
 import OpenProblem from '../../../core/OpenProblem.jsx';
-import type { OpenedByAddress } from '../../../core/useDetailFromUrl.js';
-import FormResponses, { type OpenFormVm } from './manage/FormResponses.jsx';
+import FormResponses from './manage/FormResponses.jsx';
 
-interface FormsManagePageProps {
-  initialTab?: string;
-  initialFormId?: number | null;
-  initialView?: string;
+/** The form that the address names, to edit it. */
+function useEditedForm(all: Loaded<StaffFormOut[]>, elsewhere: boolean) {
+  const { record, visit, address, open } = useFormRecord<CityForm>('forms-manage', { items: listOf(all.data), ready: !all.asking && !all.error, elsewhere });
+  // A list that was not read says nothing about whether the form is there.
+  const notRead = !record && address.opening && all.error;
+  const opened = notRead ? { missing: false, failed: notRead, opening: all.asking, retry: () => { void all.reload(); } } : address;
+  return { record, visit, opened, open };
 }
 
-export default function FormsManagePage({ initialTab = '', initialFormId = null, initialView = '' }: FormsManagePageProps) {
+export default function FormsManagePage() {
   const keepRef = useKeepFocus();
-  const state = useFormsData({ initialTab });
-  const { setSelectedForm, setSubmissions, setSubsError, setSubsLoading } = state;
-  // The address already acted on, so that reloading the list does not open a form again.
-  const openedRef = useRef('');
-  const subsSeqRef = useRef(0);
+  const allForms = useApi<StaffFormOut[]>('/api/forms', { fallback: 'Forms could not be loaded.' });
+  const forms = listOf(allForms.data);
+  // /app/forms-manage/7 edits form 7, and /app/forms-manage/7/submissions shows what it was sent.
+  const navigate = useNavigate();
+  const answersTo = Number(useMatch('/app/forms-manage/:id/submissions')?.params.id) || null;
+  const [tab, setTab] = useTab('forms-manage', FORM_TABS, { ofRecord: answersTo ? 'list' : 'create' });
 
-  const loadSubmissions = useCallback(async (frm: CityForm, pushUrl = true) => {
-    const seq = ++subsSeqRef.current;
-    setSelectedForm(frm);
-    // Never leave another form's responses under this title.
-    setSubmissions([]);
-    setSubsError('');
-    setSubsLoading(true);
-    if (pushUrl && typeof location !== 'undefined') {
-      const target = `/app/forms-manage/${frm.id}/submissions`;
-      openedRef.current = `${frm.id}/submissions`;
-      if (location.pathname !== target) pushAppUrl(target);
-    }
-    try {
-      const rows = await fetchAllPages(`/api/forms/${frm.id}/submissions`);
-      if (seq === subsSeqRef.current) setSubmissions(rows);
-    } catch (err) {
-      if (seq === subsSeqRef.current) setSubsError((err as Error /* the request throws nothing else */).message);
-    } finally {
-      if (seq === subsSeqRef.current) setSubsLoading(false);
-    }
-  }, [setSelectedForm, setSubmissions, setSubsError, setSubsLoading]);
+  const { record, visit, opened, open } = useEditedForm(allForms, Boolean(answersTo));
+  // Until the form in the address is open, an empty one in its place would look like the saved one.
+  const notOpen = opened.missing || Boolean(opened.failed) || opened.opening;
+  const editHeadingRef = useViewFocus(tab === 'create' ? record?.id || 'new' : null);
 
-  const vm = { ...state, ...useFormsEditor(state, loadSubmissions, openedRef, initialFormId, initialView) };
-  const { forms, tab, setTab, selectedForm, openNewForm } = vm;
-  // The form in the address, until it is open: an empty form in its place would look like the saved one.
-  const notOpen: OpenedByAddress | null = initialFormId && vm.editingId !== initialFormId ? {
-    missing: !vm.formsLoading && !vm.formsError && !forms.some((f) => f.id === initialFormId),
-    failed: vm.formsLoading ? '' : vm.formsError,
-    opening: vm.formsLoading,
-    retry: vm.loadForms,
-  } : null;
+  const selectedForm = forms.find((f) => f.id === answersTo);
+  const responsesHeadingRef = useViewFocus(selectedForm?.id);
+  const showResponses = (id: number | null) => {
+    if (id === null) setTab('list', { saved: true });
+    else if (id === selectedForm?.id) void refresh(`/api/forms/${id}/submissions`); // pressed again, to see what has come in
+    else void navigate(`/app/forms-manage/${id}/submissions`);
+  };
 
   return (
     <section ref={keepRef} id="section-forms-manage">
@@ -84,7 +70,7 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
         <h1 className="flush">Forms &amp; Opinion Polls</h1>
         <div className="actions">
           {tab !== 'create' && (
-            <button type="button" className="btn primary" onClick={openNewForm}>
+            <button type="button" className="btn primary" onClick={() => setTab('create')}>
               + Create Form / Poll
             </button>
           )}
@@ -95,20 +81,22 @@ export default function FormsManagePage({ initialTab = '', initialFormId = null,
       <TabList
         label="Forms management sections"
         tab={tab === 'notifications' ? tab : 'list'}
-        onTab={(next) => { if (next === 'list') setSelectedForm(null); setTab(next); }}
+        onTab={setTab}
         tabs={[
           ['list', `Forms & Polls (${forms.length})`],
           ['notifications', 'Email Notifications'],
         ]}
       />
-      {tab === 'create' && (notOpen ? <OpenProblem opened={notOpen} what="form" /> : <FormEditor vm={vm} />)}
-      {tab === 'create' && notOpen?.opening && <LoadingSkeleton label="Loading the form…" />}
+      {tab === 'create' && (notOpen ? <OpenProblem opened={opened} what="form" /> : (
+        <FormEditor key={visit} saved={record} headingRef={editHeadingRef} onClose={(options) => setTab('list', options)} />
+      ))}
+      {tab === 'create' && opened.opening && <LoadingSkeleton label="Loading the form…" />}
 
       {tab === 'list' && (
       <>
-      <FormsList vm={vm} openedRef={openedRef} loadSubmissions={loadSubmissions} />
+      <FormsList forms={forms} error={allForms.error} onRetry={allForms.reload} selectedId={selectedForm?.id} onEdit={open} onResponses={showResponses} />
 
-      {selectedForm && <FormResponses vm={vm as OpenFormVm /* a form is selected */} loadSubmissions={loadSubmissions} />}
+      {selectedForm && <FormResponses form={selectedForm} headingRef={responsesHeadingRef} onClose={() => setTab('list')} />}
       </>
       )}
 

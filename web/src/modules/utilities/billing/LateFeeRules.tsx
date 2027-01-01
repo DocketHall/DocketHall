@@ -7,12 +7,10 @@
  * License, or (at your option) any later version.
  */
 
-import type { UtilitySettings } from '../types.js';
+import type { AppForm } from '../../../core/form.js';
+import type { RatesFields } from './constants.js';
 
-export default function LateFeeRules({ settings, setSettings }: {
-  settings: UtilitySettings;
-  setSettings: (settings: UtilitySettings) => void;
-}) {
+export default function LateFeeRules({ form }: { form: AppForm<RatesFields> }) {
   return (
     <div className="card stack">
       <h2 className="card-title">Late Fee &amp; Property Tax Certification Rules (City-Specific)</h2>
@@ -23,8 +21,7 @@ export default function LateFeeRules({ settings, setSettings }: {
         <label>
           Late Fee Calculation Mode
           <select
-            value={settings.late_fee_mode || 'percent'}
-            onChange={(e) => setSettings({ ...settings, late_fee_mode: e.target.value })}
+            {...form.register('late_fee_mode')}
           >
             <option value="percent">Percentage of unpaid balance</option>
             <option value="flat">Flat dollar fee</option>
@@ -36,8 +33,7 @@ export default function LateFeeRules({ settings, setSettings }: {
           <input
             type="number"
             step="0.01"
-            value={settings.late_penalty_pct ?? 5}
-            onChange={(e) => setSettings({ ...settings, late_penalty_pct: e.target.value })}
+            {...form.register('late_penalty_pct')}
           />
         </label>
         <label>
@@ -45,16 +41,14 @@ export default function LateFeeRules({ settings, setSettings }: {
           <input
             type="number"
             step="0.01"
-            value={settings.late_fee_flat ?? 15}
-            onChange={(e) => setSettings({ ...settings, late_fee_flat: e.target.value })}
+            {...form.register('late_fee_flat')}
           />
         </label>
         <label>
           Grace Period (Days)
           <input
             type="number"
-            value={settings.late_fee_grace_days ?? 5}
-            onChange={(e) => setSettings({ ...settings, late_fee_grace_days: e.target.value })}
+            {...form.register('late_fee_grace_days')}
           />
         </label>
         <label>
@@ -62,8 +56,7 @@ export default function LateFeeRules({ settings, setSettings }: {
           <input
             type="number"
             step="0.01"
-            value={settings.tax_cert_min_balance ?? 50}
-            onChange={(e) => setSettings({ ...settings, tax_cert_min_balance: e.target.value })}
+            {...form.register('tax_cert_min_balance')}
           />
         </label>
         <label>
@@ -71,15 +64,13 @@ export default function LateFeeRules({ settings, setSettings }: {
           <input
             type="number"
             step="0.01"
-            value={settings.tax_cert_admin_fee ?? 25}
-            onChange={(e) => setSettings({ ...settings, tax_cert_admin_fee: e.target.value })}
+            {...form.register('tax_cert_admin_fee')}
           />
         </label>
         <label>
           County Auditor / Treasurer Name
           <input
-            value={settings.tax_cert_county_name || ''}
-            onChange={(e) => setSettings({ ...settings, tax_cert_county_name: e.target.value })}
+            {...form.register('tax_cert_county_name')}
             placeholder="e.g. Example County Auditor"
           />
         </label>

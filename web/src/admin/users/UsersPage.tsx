@@ -21,7 +21,9 @@ import { confirmAction } from '../../core/ConfirmDialog.jsx';
 import { tabPanelAttrs } from '../../core/a11y.js';
 import { ROLE_LABELS as ROLE_NAMES, api } from '../../core/api.js';
 import { useToast } from '../../core/toast.jsx';
-import { useUrlTab } from '../../core/useUrlTab.js';
+import { listOf, refresh } from '../../core/loaded.js';
+import { useRows } from '../../core/useApi.js';
+import { useTab } from '../../core/address.js';
 import { useEditAddress } from '../../core/useEditAddress.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import AccessTokensTab from './AccessTokensTab.jsx';
@@ -30,11 +32,11 @@ import DirectoryTab from './DirectoryTab.jsx';
 import GrantsDialog from './GrantsDialog.jsx';
 import PasswordBanner from './PasswordBanner.jsx';
 import TwoFactorCard from '../../core/myAccount/TwoFactorCard.jsx';
-import { useGrants } from './useGrants.js';
 import { useNewUserForm } from './useNewUserForm.js';
 import { usePermissionCatalog } from './usePermissionCatalog.js';
-import { useUsersList } from './useUsersList.js';
+import { usePositions } from './usePositions.js';
 import type { UserPayload } from '../../core/types.js';
+import type { StaffAccountOut } from '../../core/apiTypes/index.js';
 import type { CatalogPermission, DirectoryUser, TemporaryPassword } from './types.js';
 import { counted } from '../../core/words.js';
 
@@ -43,17 +45,17 @@ const TAB_TITLES: Record<string, string> = { directory: 'Users Directory', add: 
 interface UsersPageProps {
   me?: UserPayload & { personal_access_tokens_enabled?: boolean };
   permissionsCatalog?: CatalogPermission[];
-  initialTab?: string;
 }
 
 const USERS_TABS = ['directory', 'add', 'security', 'tokens'];
 const ROLE_LABELS: Partial<Record<string, string>> = ROLE_NAMES;
-const NO_PERMISSIONS: CatalogPermission[] = []; // one array, so effects that depend on the catalog do not rerun
+const NO_PERMISSIONS: CatalogPermission[] = [];
 
-export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, initialTab = '' }: UsersPageProps) {
-  const [tab, setTab] = useUrlTab('users', USERS_TABS, 'directory', initialTab);
+export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS }: UsersPageProps) {
+  const [tab, setTab] = useTab('users', USERS_TABS);
   usePageTitle(TAB_TITLES[tab]);
-  const { users, loadError, loaded, loadUsers } = useUsersList();
+  const directory = useRows<StaffAccountOut>('/api/users');
+  const users: DirectoryUser[] = listOf(directory.data);
   const [pwBanner, setPwBanner] = useState<TemporaryPassword | null>(null);
   const [copied, setCopied] = useState(false);
   const [userSearch, setUserSearch] = useState('');
@@ -66,18 +68,18 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
     setCopied(false);
   };
   const form = useNewUserForm({
-    permissionsCatalog,
-    loadUsers,
     onCreated: (banner) => {
       showPassword(banner);
       setTab('directory');
     },
   });
-  const { positions, typePermissions } = form;
-  const grants = useGrants({ positions, loadUsers });
+  const { positions, typePermissions, failed } = usePositions();
+  // The account as it was when its permissions were opened.
+  const [grantsUser, setGrantsUser] = useState<DirectoryUser | null>(null);
+  const closeGrants = () => setGrantsUser(null);
   // An administrator has every permission, so there is nothing to grant.
   useEditAddress('grants', {
-    rows: users.filter((u) => u.role !== 'admin'), editingId: grants.grantsUser?.id, open: grants.openGrantsModal, close: grants.closeGrants,
+    rows: users.filter((u) => u.role !== 'admin'), editingId: grantsUser?.id, open: setGrantsUser, close: closeGrants,
   });
 
   const changeRole = async (u: DirectoryUser, nextRole: string) => {
@@ -90,7 +92,7 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
     if (!ok) return;
     try {
       await api(`/api/users/${u.id}`, { method: 'PATCH', body: JSON.stringify({ role: nextRole }) });
-      await loadUsers();
+      await refresh('/api/users');
     } catch (error) {
       showToast((error as Error).message, 'error');
     }
@@ -119,14 +121,21 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
       <div {...tabPanelAttrs('users', tab)}>
 
       {tab === 'add' && (
-        <AddUserTab form={form} groupedPerms={groupedPerms} permissionsCatalog={permissionsCatalog} />
+        <AddUserTab
+          form={form}
+          positions={positions}
+          positionsFailed={failed}
+          typePermissions={typePermissions}
+          groupedPerms={groupedPerms}
+          permissionsCatalog={permissionsCatalog}
+        />
       )}
 
       {tab === 'security' && !me?.is_platform_support && (
         <TwoFactorCard
           enabled={Boolean(users.find((u) => u.id === me?.id)?.totp_enabled)}
           loaded={users.length > 0}
-          onChanged={loadUsers}
+          onChanged={() => refresh('/api/users')}
         />
       )}
 
@@ -135,19 +144,21 @@ export default function UsersPage({ me, permissionsCatalog = NO_PERMISSIONS, ini
       {tab === 'directory' && (
         <DirectoryTab
           users={users}
-          loadError={loadError}
-          loaded={loaded}
-          loadUsers={loadUsers}
+          loadError={directory.error}
+          loaded={Boolean(directory.data)}
+          onRetry={directory.reload}
           filters={{ userSearch, setUserSearch, roleFilter, setRoleFilter }}
           me={me}
-          rowProps={{ permByKey, openGrantsModal: grants.openGrantsModal, changeRole, showPassword }}
+          rowProps={{ permByKey, openGrantsModal: setGrantsUser, changeRole, showPassword }}
         />
       )}
 
       </div>
-      {grants.grantsUser && (
+      {grantsUser && (
         <GrantsDialog
-          grants={{ ...grants, grantsUser: grants.grantsUser }}
+          key={grantsUser.id}
+          account={grantsUser}
+          onClose={closeGrants}
           positions={positions}
           groupedPerms={groupedPerms}
           typePermissions={typePermissions}

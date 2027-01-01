@@ -15,7 +15,7 @@
 
 """The tables of the AI assistant."""
 
-from ..migrations import Migration
+from ..schema_changes.migration import Migration
 
 TABLES = """
 CREATE TABLE ai_daily_usage (

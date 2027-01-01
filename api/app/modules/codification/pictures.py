@@ -22,17 +22,17 @@ import logging
 import re
 import uuid
 
-from fastapi import HTTPException
 
 from ...audit import record_audit
-from ...images import clean_picture
-from ...picture_process import MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS
+from ...refusals import NotFound
+from ...storage.images import clean_picture
+from ...processes.picture_process import MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS
 from ...db import pool
 from ...pdf.ua import NO_DESCRIPTION_ALT, esc, is_placeholder_alt
 from ...storage import WEB_PICTURE, document_bucket, document_storage, open_stored_file, staged_object, StoredFile
 from ...tenancy import tenant_object_key
 from . import queries
-from ...words import counted
+from ...text.words import counted
 
 logger = logging.getLogger(__name__)
 
@@ -133,7 +133,7 @@ def store_picture(section_id: int, data: bytes, user: dict) -> dict:
     """Keep a picture for this section, without its metadata, and record it."""
     with pool.connection() as conn:
         if not queries.section_exists(conn, section_id):
-            raise HTTPException(status_code=404, detail="Section not found")
+            raise NotFound("Section not found")
     ext, mime, cleaned = clean_picture(data)
     filename = f"{uuid.uuid4().hex[:12]}.{ext}"
     key = _object_key(section_id, filename)
@@ -143,7 +143,7 @@ def store_picture(section_id: int, data: bytes, user: dict) -> dict:
         conn.transaction(),
     ):
         if not queries.section_exists(conn, section_id, for_share=True):
-            raise HTTPException(status_code=404, detail="Section not found")
+            raise NotFound("Section not found")
         record_audit(user["username"], "codification.section_image_uploaded", "code_sections", section_id, f"Uploaded image {filename} for section #{section_id}", conn=conn)
     return {
         "url": f"/api/codification/images/{section_id}/{filename}",

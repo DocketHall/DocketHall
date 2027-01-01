@@ -21,7 +21,7 @@ So a module can be added for one city without editing anything else.
 import ast
 import re
 
-from tests.rules.test_import_boundaries import LAYERS
+from tests.rules.test_import_boundaries import layers
 from tests.support.paths import REPO
 from tests.support.web_source import MARKUP, source_files
 
@@ -29,13 +29,13 @@ APP = REPO / "api" / "app"
 WEB = REPO / "web" / "src"
 
 # Finding the modules is this package's job, and features are what the modules are made of.
-NOT_SHARED = {"modules", *LAYERS["features"].split()} - {"sla"}
+NOT_SHARED = {"modules", *layers()["features"]} - {"sla"}
 
 # The same word with another meaning: tables named in the audit log,
 # the default storage bucket, and a job title.
 NOT_THE_MODULE = {
-    ("audit_names.py", "permits"), ("audit_names.py", "records"),
-    ("storage/paths.py", "records"), ("positions.py", "communications"),
+    ("audit/names.py", "permits"), ("audit/names.py", "records"),
+    ("storage/paths.py", "records"), ("accounts/positions.py", "communications"),
 }
 
 

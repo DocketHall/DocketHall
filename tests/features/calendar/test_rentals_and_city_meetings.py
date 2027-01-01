@@ -18,8 +18,8 @@
 
 import pytest
 
-from app.civic_time import parse_clock
-from app.dates import in_words
+from app.values.civic_time import parse_clock
+from app.values.dates import in_words
 from app.modules.reservations.city_use import is_at, span
 
 from tests.support.assistant import agreed, done

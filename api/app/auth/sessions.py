@@ -18,7 +18,7 @@ import hashlib
 import hmac
 import secrets
 from datetime import UTC, datetime, timedelta
-from fastapi import HTTPException, Request, Response
+from fastapi import Request, Response
 
 from .. import tenancy
 from ..db import pool
@@ -39,10 +39,11 @@ from .platform_support import (
 )
 from .roles import does_staff_work, effective_permissions, has_permission
 from .usernames import sign_in_name
-from ..rows import Conn
+from ..db.rows import Conn
+from ..refusals import NotAllowed, NotSignedIn
 
 def _device_signature(account: str, nonce: str) -> str:
-    slug = (tenancy.get_current_tenant_slug() or "default").strip().lower()
+    slug = tenancy.get_current_tenant_slug()
     msg = f"device:{slug}:{account.strip().lower()}:{nonce}"
     return hmac.new(platform_signing_key(), msg.encode("utf-8", "surrogatepass"), hashlib.sha256).hexdigest()
 
@@ -106,7 +107,7 @@ def current_user(request: Request) -> dict | None:
         return None
     must_change = _must_change_password(row["username"], bool(row["is_default_password"]))
     if must_change and request.scope["path"] not in _BEFORE_PASSWORD_CHANGE:
-        raise HTTPException(status_code=403, detail="Choose your own password before you continue.")
+        raise NotAllowed("Choose your own password before you continue.")
     explicit = list(row["permissions"]) if row["permissions"] else []
     exp_at = row["expires_at"]
     return {
@@ -128,7 +129,7 @@ def current_user(request: Request) -> dict | None:
 def require_authenticated(request: Request) -> dict:
     user = current_user(request)
     if not user:
-        raise HTTPException(status_code=401, detail="Not authenticated")
+        raise NotSignedIn("Not authenticated")
     return user
 
 
@@ -136,10 +137,7 @@ def require_session_authenticated(request: Request) -> dict:
     """Require a cookie-backed session; refuse personal access tokens."""
     user = require_authenticated(request)
     if user.get("auth_method") == "pat":
-        raise HTTPException(
-            status_code=403,
-            detail="This action requires a signed-in browser session, not a personal access token.",
-        )
+        raise NotAllowed("This action requires a signed-in browser session, not a personal access token.")
     return user
 
 
@@ -147,7 +145,7 @@ def require_staff_session(request: Request) -> dict:
     """Require a browser session of somebody who works for the city; refuse residents and personal access tokens."""
     user = require_session_authenticated(request)
     if not does_staff_work(user):
-        raise HTTPException(status_code=403, detail="This is for city staff.")
+        raise NotAllowed("This is for city staff.")
     return user
 
 
@@ -168,14 +166,11 @@ def is_full_admin(user: dict | None) -> bool:
 def require_admin(request: Request) -> dict:
     user = current_user(request)
     if not user:
-        raise HTTPException(status_code=401, detail="Not authenticated")
+        raise NotSignedIn("Not authenticated")
     if user["role"] != "admin":
-        raise HTTPException(status_code=403, detail="Admin access required")
+        raise NotAllowed("Admin access required")
     if user.get("auth_method") == "pat":
-        raise HTTPException(
-            status_code=403,
-            detail="Personal access tokens cannot access administrator-only endpoints.",
-        )
+        raise NotAllowed("Personal access tokens cannot access administrator-only endpoints.")
     return user
 
 
@@ -183,10 +178,7 @@ def require_session_admin(request: Request) -> dict:
     """Require a cookie-backed admin session; refuse personal access tokens."""
     user = require_admin(request)
     if user.get("auth_method") == "pat":
-        raise HTTPException(
-            status_code=403,
-            detail="This action requires a signed-in browser session, not a personal access token.",
-        )
+        raise NotAllowed("This action requires a signed-in browser session, not a personal access token.")
     return user
 
 
@@ -197,7 +189,7 @@ def can_manage_infra(user: dict | None) -> bool:
     if user.get("is_platform_support"):
         return True
     return not is_managed_hosting() and not (
-        tenancy.is_multi_tenant() and (tenancy.get_current_tenant_slug() or "default") != "default"
+        tenancy.is_multi_tenant() and tenancy.get_current_tenant_slug() != "default"
     )
 
 
@@ -205,14 +197,11 @@ def require_infra_admin(request: Request) -> dict:
     """Allow local admins in self-hosted mode; require platform support when MANAGED_HOSTING=true or non-default tenant."""
     user = require_admin(request)
     if user.get("auth_method") == "pat":
-        raise HTTPException(
-            status_code=403,
-            detail="Personal access tokens cannot be used for infrastructure administration.",
-        )
+        raise NotAllowed("Personal access tokens cannot be used for infrastructure administration.")
     if is_managed_hosting() and not user.get("is_platform_support"):
-        raise HTTPException(status_code=403, detail="This setting is managed by your hosting provider.")
-    if tenancy.is_multi_tenant() and (tenancy.get_current_tenant_slug() or "default") != "default" and not user.get("is_platform_support"):
-        raise HTTPException(status_code=403, detail="This setting is managed by the platform administrator.")
+        raise NotAllowed("This setting is managed by your hosting provider.")
+    if tenancy.is_multi_tenant() and tenancy.get_current_tenant_slug() != "default" and not user.get("is_platform_support"):
+        raise NotAllowed("This setting is managed by the platform administrator.")
     return user
 
 
@@ -230,16 +219,13 @@ def db_user_id(user: dict | None) -> int | None:
 def _verify_platform_recent_reauth(token: str, max_age_seconds: int) -> None:
     # The confirmation time is signed into the token, so extending the session does not refresh it.
     if not verify_platform_token(token):
-        raise HTTPException(status_code=401, detail="Not authenticated")
+        raise NotSignedIn("Not authenticated")
     try:
         age = int(datetime.now(UTC).timestamp()) - platform_token_auth_time(token)
     except Exception as exc:
-        raise HTTPException(status_code=403, detail="Recent password confirmation required.") from exc
+        raise NotAllowed("Recent password confirmation required.") from exc
     if age > max_age_seconds:
-        raise HTTPException(
-            status_code=403,
-            detail="Recent password confirmation required. Please re-authenticate and retry.",
-        )
+        raise NotAllowed("Recent password confirmation required. Please re-authenticate and retry.")
 
 
 def _fetch_session_reauthenticated_at(token_hash: str, conn: Conn | None) -> datetime | None:
@@ -260,22 +246,16 @@ def verify_recent_reauth_for_user(
 ) -> dict:
     """Verify that the given authenticated session was recently password/TOTP-confirmed."""
     if user.get("auth_method") == "pat":
-        raise HTTPException(
-            status_code=403,
-            detail="Personal access tokens cannot confirm sensitive actions. Sign in with a browser session.",
-        )
+        raise NotAllowed("Personal access tokens cannot confirm sensitive actions. Sign in with a browser session.")
     token = request.cookies.get(SESSION_COOKIE)
     if not token:
-        raise HTTPException(status_code=401, detail="Not authenticated")
+        raise NotSignedIn("Not authenticated")
     if token.startswith("ps."):
         _verify_platform_recent_reauth(token, max_age_seconds)
         return user
     reauth_at = _fetch_session_reauthenticated_at(session_token_hash(token), conn)
     if not reauth_at or (datetime.now(UTC) - reauth_at).total_seconds() > max_age_seconds:
-        raise HTTPException(
-            status_code=403,
-            detail="Recent password confirmation required. Please re-authenticate and retry.",
-        )
+        raise NotAllowed("Recent password confirmation required. Please re-authenticate and retry.")
     return user
 
 
@@ -296,9 +276,9 @@ def require_permission(*perms: str):
     def _dep(request: Request) -> dict:
         user = current_user(request)
         if not user:
-            raise HTTPException(status_code=401, detail="Not authenticated")
+            raise NotSignedIn("Not authenticated")
         if not any(has_permission(user, p) for p in perms):
-            raise HTTPException(status_code=403, detail="Insufficient permissions")
+            raise NotAllowed("Insufficient permissions")
         return user
     return _dep
 
@@ -308,9 +288,9 @@ def require_all_permissions(*perms: str):
     def _dep(request: Request) -> dict:
         user = current_user(request)
         if not user:
-            raise HTTPException(status_code=401, detail="Not authenticated")
+            raise NotSignedIn("Not authenticated")
         if not all(has_permission(user, p) for p in perms):
-            raise HTTPException(status_code=403, detail="Insufficient permissions")
+            raise NotAllowed("Insufficient permissions")
         return user
     return _dep
 

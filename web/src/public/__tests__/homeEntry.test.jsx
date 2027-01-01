@@ -3,7 +3,7 @@
  * Licensed under the GNU Affero General Public License v3.0+
  */
 
-import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, fireEvent, goBack, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse } from '../../test/fetch.js';
 
@@ -44,6 +44,8 @@ beforeEach(() => {
     if (p === '/api/me') return me();
     if (p === '/api/email-verification/confirm') return jsonResponse({ ok: true, email: 'pat@example.com' });
     if (p === '/api/payments/verify-session') return jsonResponse({ paid: true, item_type: 'bill', item_id: 1 });
+    if (p === '/api/calendar/programs/public') return jsonResponse([]);
+    if (p === '/api/complaints/public-log') return jsonResponse({ items: [] });
     if (p.startsWith('/api/calendar/public')) return jsonResponse({ month: '2026-12', facilities: [], items: [], booked_slots: [] });
     if (p === '/api/auth/sso-providers') return jsonResponse({ o365_enabled: true });
     if (p === '/api/docs/public') return jsonResponse([{ slug: 'pay-a-bill', title: 'Pay a bill', body: 'How to pay.' }]);
@@ -137,8 +139,8 @@ describe('public entry page', () => {
     await openHome('/');
     await screen.findByRole('group', { name: 'Filter city services by category' });
     act(() => {
-      history.replaceState(null, '', '/#reset=reset-code-1234567');
-      window.dispatchEvent(new HashChangeEvent('hashchange'));
+      history.pushState(null, '', '/#reset=reset-code-1234567');
+      window.dispatchEvent(new PopStateEvent('popstate'));
     });
     expect(await screen.findByRole('dialog', { name: 'Choose a New Password' })).toBeInTheDocument();
     expect(location.hash).toBe('');
@@ -221,7 +223,13 @@ describe('public entry page', () => {
 
   it('asks before Back or a link of the site loses what was typed', async () => {
     modules = () => jsonResponse({ enabled: ['complaints'], features: {} });
-    await openHome('/complaints');
+    await openHome('/');
+    const link = await waitFor(() => {
+      const found = document.querySelector('a[href="/complaints"]');
+      expect(found).not.toBeNull();
+      return found;
+    });
+    fireEvent.click(link);
     const type = async (value) => {
       const field = await screen.findByLabelText(/^Maintenance Issue Description/, {}, { timeout: 5000 });
       field.focus();
@@ -235,7 +243,7 @@ describe('public entry page', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(location.pathname).toBe('/complaints');
 
-    act(() => { history.replaceState(null, '', '/'); window.dispatchEvent(new PopStateEvent('popstate')); });
+    await goBack();
     fireEvent.click(within(await asked()).getByRole('button', { name: 'Keep editing' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(location.pathname).toBe('/complaints');

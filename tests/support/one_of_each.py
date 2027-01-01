@@ -17,7 +17,6 @@
 """One real record of every kind that a route can name, and which kind each route names."""
 
 import functools
-import json
 import uuid
 from datetime import date, timedelta
 
@@ -206,7 +205,7 @@ def one_of_each(owner, member) -> dict[str, object]:  # noqa: PLR0915
 
     `owner` (a resident) and `member` (of the council) are the users who own what people can own.
     """
-    from app.crypto import encrypt_secret
+    from app.credentials.crypto import encrypt_secret
 
     made: dict[str, object] = {"users": add("users", email="clerk@example.com")}
     made["staff"] = add("users", email="staff@example.com", role="admin")
@@ -322,7 +321,8 @@ def one_of_each(owner, member) -> dict[str, object]:  # noqa: PLR0915
         "ON CONFLICT (provider) DO UPDATE SET enabled = TRUE, api_key = EXCLUDED.api_key", encrypt_secret("key"), encrypt_secret("sk_test_key"))
     batch = made["municipal_bills.batch_id"] = f"batch-{uid()}"
     numbered("municipal_bills", "reference_number", f"UTIL-{uid()}", bill_type="utility", payer_email=owner["email"], amount_due_cents=5000,
-             statement_meta=json.dumps({"batch_id": batch}), notice_held=True)
+             notice_held=True)
+    sql("INSERT INTO utility_statements (bill_id, batch_id) VALUES (%s, %s)", made["municipal_bills"], batch)
     new("utility_accounts", applicant_user_id=owner["id"], status="pending")
     new("payment_reversals", kind="refund")
     new("unapplied_payments")
@@ -331,8 +331,8 @@ def one_of_each(owner, member) -> dict[str, object]:  # noqa: PLR0915
     address = new("user_addresses", user_id=owner["id"], state="MN", zip_code="55000", connection="owner")
     new("personal_access_tokens", user_id=owner["id"], name="CLI", token_prefix="dh_pat_test", token_hash=f"hash-{uid()}",
         scopes='[]', access_mode="read", expires_at="2040-01-01T00:00:00Z")
-    new("address_verifications", user_id=owner["id"], address_id=address, connection="owner", proof_file_key=_file(), proof_file_name="plan.pdf")
-    made["ended_verifications"] = add("address_verifications", user_id=owner["id"], status="approved", connection="renter",
+    new("address_verifications", user_id=owner["id"], address_id=address, connection="owner", proof_kind="lease", proof_file_key=_file(), proof_file_name="plan.pdf")
+    made["ended_verifications"] = add("address_verifications", user_id=owner["id"], status="approved", connection="renter", proof_kind="lease",
                                       expires_on="2040-01-01")
     new("core_outbox", kind="email", status="failed", payload="{}")
     new("outbound_webhooks", target_url="https://example.com/hook")

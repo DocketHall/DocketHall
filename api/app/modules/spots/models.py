@@ -20,8 +20,9 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from ...bounded_types import Email, NameStr, Phone, RequiredText, ShortStr, TextStr
-from ...reserve_links import LINK_NAME_MAX
+from ...values.bounded_types import Email, NameStr, Phone, RequiredText, ShortStr, TextStr
+from ...registry.reserve_links import LINK_NAME_MAX
+from .values import GroupStyle, Scene, SpotFieldType
 
 MAX_SPOTS_PER_ORDER = 50
 
@@ -29,13 +30,11 @@ MAX_SPOTS_PER_ORDER = 50
 class FieldDef(BaseModel):
     key: str = Field(..., max_length=40, pattern=r"^[a-z][a-z0-9_]*$")
     label: RequiredText = Field(..., max_length=120)
-    type: Literal["text", "select"] = "text"
+    type: SpotFieldType = "text"
     options: list[ShortStr] = Field(default_factory=list, max_length=50)
     required: bool = False
 
 
-Scene = Literal["", "lake", "road"]
-GroupStyle = Literal["", "rack"]
 
 
 class MapIn(BaseModel):

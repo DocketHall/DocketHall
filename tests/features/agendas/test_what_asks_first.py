@@ -138,7 +138,7 @@ def test_taking_a_speaker_off_the_list(admin_client):
 
 def _in(days):
     """A day that many days from today in the city."""
-    from app.civic_time import city_today
+    from app.values.civic_time import city_today
     from app.db import pool
 
     with pool.connection() as conn:
@@ -159,7 +159,7 @@ def test_less_notice_than_promised_needs_a_reason_while_the_meeting_is_to_come(a
     (72, 72, ""), (72, 71.5, "72 hours"), (72, 0, "72 hours"), (72, -1, "72 hours"), (1, 0.5, "1 hour"), (0, -1, ""),
 ])
 def test_notice_is_counted_to_the_start_of_the_meeting(admin_client, promised, before, said):
-    from app.civic_time import city_timezone
+    from app.values.civic_time import city_timezone
     from app.db import pool
     from app.modules.agendas.publishing import _short_notice
 

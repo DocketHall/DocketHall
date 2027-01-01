@@ -17,98 +17,69 @@
 
 import { useRef, useState } from 'react';
 import { useToast } from '../../core/toast.jsx';
-import { pushAppUrl, useUrlTab } from '../../core/useUrlTab.js';
+import { useTab } from '../../core/address.js';
 import { useFeature } from '../../core/features.js';
 import { useEditAddress } from '../../core/useEditAddress.js';
 import { usePageTitle } from '../../core/pageTitle.js';
-import { editedFields } from '../../core/recordForm.js';
-import { guardNavigation, useUnsavedChanges } from '../../core/unsavedChanges.js';
-import { useViewFocus } from '../../core/useViewFocus.js';
+import { focusElement, useViewFocus } from '../../core/useViewFocus.js';
 import AssetsManageTab from './AssetsManageTab.jsx';
 import { OralIntakeTab, ReinspectionQueueTab, WorkOrdersTab } from './ComplaintsSecondaryTabs.jsx';
 import CaseDetail from './manage/CaseDetail.jsx';
 import { ManageHeading, ManageTabs } from './manage/ManageHeader.jsx';
-import { orderToEdit } from './manage/caseForms.js';
 import QueueList from './manage/QueueList.jsx';
 import { QueueFilters, QueueStats } from './manage/QueueSummary.jsx';
 import WorkOrderDialog from './manage/WorkOrderDialog.jsx';
-import { useCaseActions } from './manage/useCaseActions.js';
-import { useCaseDrafts } from './manage/useCaseDrafts.js';
-import { useCaseEntryActions } from './manage/useCaseEntryActions.js';
 import { useCaseNavigation } from './manage/useCaseNavigation.js';
 import { useCaseRefresh } from './manage/useCaseRefresh.js';
 import { useCaseSelection } from './manage/useCaseSelection.js';
-import { useCodeSections } from './manage/useCodeSections.js';
-import { useDocumentActions } from './manage/useDocumentActions.js';
 import { useManageAccess } from './manage/useManageAccess.js';
 import { useManageLists } from './manage/useManageLists.js';
-import { useOralIntake } from './manage/useOralIntake.js';
 import type { UserPayload } from '../../core/types.js';
-import type { EditingWorkOrder } from './manage/WorkOrderDialog.jsx';
-import type { Complaint, WorkOrder } from './types.js';
+import type { WorkOrder } from './types.js';
 
 /** The work order in the dialog. The email about a new request leads to ?edit=order-<id>. */
 function useEditedOrder(rows: WorkOrder[]) {
-  const [editing, setEditing] = useState<EditingWorkOrder | null>(null);
-  useEditAddress('order', {
-    rows, editingId: editing?.id, open: (wo) => setEditing(orderToEdit(wo)), close: () => setEditing(null),
-  });
-  return [editing, setEditing] as const;
+  const [editing, setEditing] = useState<WorkOrder | null>(null);
+  useEditAddress('order', { rows, editingId: editing?.id, open: setEditing, close: () => setEditing(null) });
+  return [editing && (rows.find((wo) => wo.id === editing.id) ?? editing), setEditing] as const;
 }
 
-export default function ComplaintsManagePage({ me, initialId = null, initialTab = '' }: { me?: UserPayload | null; initialId?: number | null; initialTab?: string }) {
+export default function ComplaintsManagePage({ me }: { me?: UserPayload | null }) {
   const showToast = useToast();
-  const { canViewPrivate, canDelete, managesCases, makesOrders, tabs, firstTab } = useManageAccess(me);
+  const { canViewPrivate, canDelete, managesCases, makesOrders, tabs } = useManageAccess(me);
   const [q, setQ] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
 
   const novOn = useFeature('complaints', 'nov_enforcement');
-  const [tab, setTab] = useUrlTab('complaints-manage', tabs, firstTab, initialTab);
+  const [tab, setTab] = useTab('complaints-manage', tabs);
 
   const selection = useCaseSelection();
-  const { selected, editForm, selectedIdRef, applyCase } = selection;
-  const drafts = useCaseDrafts(me);
-  const { errors, setError, resetCaseDrafts } = drafts;
-  const { edit, setEdit } = selection;
-  // The open case and its drafts stay in the page while another tab is shown.
-  useUnsavedChanges(Boolean(edit) && (Object.keys(editedFields(edit!.base, edit!.form)).length > 0 || drafts.hasDrafts), {
-    discard: () => {
-      setEdit((prev) => prev && { ...prev, form: prev.base });
-      resetCaseDrafts();
-    },
-  });
-  const [savingWo, setSavingWo] = useState(false);
+  const { selected, selectedIdRef, applyCase } = selection;
   const detailHeadingRef = useViewFocus(selected?.id);
   const pageHeadingRef = useRef<HTMLHeadingElement | null>(null);
   usePageTitle(tab === 'queue' && selected ? selected.complaint_number
     : ({ reinspection: 'Reinspection and Deadlines', intake: 'Log Complaint', work_orders: 'Work Orders', assets: 'Assets' } as Record<string, string>)[tab] || ''); // other tabs have no title of their own
 
   const { stats, queue, pg, workOrders, reinspections } = useManageLists({ q, statusFilter, tab, managesCases });
-  const loadAll = queue.reload;
-  const items: Complaint[] = queue.items;
   const woList: WorkOrder[] = workOrders.items;
-  const setWoList = workOrders.setItems;
+  const setWoList = workOrders.change;
   const [editingWo, setEditingWo] = useEditedOrder(woList);
 
-  useCaseRefresh({ items, applyCase, loadAll, selectedIdRef });
-  const { codeSections, codeLoad } = useCodeSections();
+  useCaseRefresh({ queue, applyCase, selectedIdRef });
+  const { openCase, closeCase, showCreated, leaveDeleted, opened } = useCaseNavigation({ selection, queue });
 
-  const { openCase, closeCase, openById, opened } = useCaseNavigation({
-    selection, resetCaseDrafts, tab, setTab, queue, initialId, showToast, pushAppUrl,
-  });
-  const oral = useOralIntake({ openCase, loadAll, setError, showToast });
-  const caseActions = useCaseActions({
-    me, selection, drafts, closeCase, loadAll, setTab, showToast, detailHeadingRef, pageHeadingRef,
-  });
-  const documentActions = useDocumentActions({ selection, drafts, loadAll, showToast });
-  const entryActions = useCaseEntryActions({ me, selection, drafts, loadAll, showToast });
+  const showOrders = () => {
+    setTab('work_orders');
+    // The pressed button leaves with the case panel.
+    setTimeout(() => focusElement(pageHeadingRef.current), 0);
+  };
 
   return (
     <div className="stack-lg">
       <ManageHeading tab={tab} novOn={novOn} headingRef={pageHeadingRef} />
 
       {tab !== 'work_orders' && tab !== 'assets' && (
-        <ManageTabs tab={tab} setTab={setTab} count={items.length} />
+        <ManageTabs tab={tab} setTab={setTab} count={queue.items.length} />
       )}
 
       {tab === 'work_orders' && (
@@ -118,10 +89,10 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
         <AssetsManageTab canDelete={canDelete} />
       )}
       {tab === 'reinspection' && (
-        <ReinspectionQueueTab list={reinspections} onOpen={(id) => guardNavigation(() => openById(id))} />
+        <ReinspectionQueueTab list={reinspections} onOpen={openCase} />
       )}
       {tab === 'intake' && (
-        <OralIntakeTab oralForm={oral.oralForm} setOralForm={oral.setOralForm} handleLogOral={oral.handleLogOral} saving={oral.savingOral} error={errors.oral} />
+        <OralIntakeTab showToast={showToast} onCreated={showCreated} />
       )}
 
       {tab === 'queue' && (
@@ -131,42 +102,31 @@ export default function ComplaintsManagePage({ me, initialId = null, initialTab 
           <QueueFilters q={q} setQ={setQ} statusFilter={statusFilter} setStatusFilter={setStatusFilter} />
 
           <div className={`split-detail-layout${selected ? '' : ' single'}`}>
-            <QueueList queue={queue} pg={pg} selected={selected} openCase={(c) => { if (c.id !== selected?.id) guardNavigation(() => openCase(c)); }} />
+            <QueueList queue={queue} pg={pg} selected={selected} openCase={(c) => openCase(c.id)} />
 
-            {selected && editForm && (
+            {selected && (
               <CaseDetail
-                selection={selection}
-                drafts={drafts}
-                caseActions={caseActions}
-                documentActions={documentActions}
-                entryActions={entryActions}
-                codeSections={codeSections}
-                codeLoad={codeLoad}
+                key={selected.id}
+                selected={selected}
+                applyCase={applyCase}
+                me={me}
                 novOn={novOn}
                 workOrdersOn={makesOrders}
                 canDelete={canDelete}
                 canViewPrivate={canViewPrivate}
                 headingRef={detailHeadingRef}
-                onClose={() => guardNavigation(() => closeCase())}
+                onClose={closeCase}
+                onDeleted={leaveDeleted}
+                onOrderMade={showOrders}
+                // The notice form, with the pressed button, has just closed.
+                onNoticeIssued={() => setTimeout(() => focusElement(detailHeadingRef.current), 0)}
               />
             )}
           </div>
         </>
       )}
 
-      {editingWo && (
-        <WorkOrderDialog
-          editingWo={editingWo}
-          setEditingWo={setEditingWo}
-          savingWo={savingWo}
-          setSavingWo={setSavingWo}
-          woList={woList}
-          setWoList={setWoList}
-          error={errors.wo}
-          setError={setError}
-          showToast={showToast}
-        />
-      )}
+      {editingWo && <WorkOrderDialog order={editingWo} setWoList={setWoList} onClose={() => setEditingWo(null)} />}
     </div>
   );
 }

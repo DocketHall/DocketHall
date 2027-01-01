@@ -24,10 +24,11 @@ describe('reservation pages', () => {
         facilities: [{ id: 3, name: 'Town Hall', description: 'Seats sixty.', daily_fee: '$50.00', hourly_fee: '' }],
         booked_slots: [],
       },
+      '/api/calendar/facilities/public/3/price': { total_cents: 5000, total_text: '$50.00', detail: '' },
       '/api/calendar/spots/public': { periods: [period(1, 'Lockers next', false), period(2, 'Lockers now', true)] },
       '/api/calendar/spots/public/periods': { id: 1, name: 'North', groups: [] },
       '/api/calendar/programs/public': [
-        { id: 7, title: 'Camp', category: 'Camp', status: 'open', fee_text: '$20.00', total_cents: 2000, capacity: 0, start_date: '2099-01-01' },
+        { id: 7, title: 'Camp', category: 'Camp', status: 'open', fee_text: '$20.00', capacity: 0, start_date: '2099-01-01' },
       ],
     });
   });

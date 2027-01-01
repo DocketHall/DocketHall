@@ -45,7 +45,10 @@ def test_deleting_an_unused_file_does_not_ask_for_the_password(admin_client):
     assert asked.status_code == 409 and not asked.json()["question"]["reason"]
 
 
-@pytest.mark.parametrize("request_", [EXPORT, IMPORT, LIST, DELETE, PURGE])
+@pytest.mark.parametrize("request_", [
+    EXPORT, IMPORT, LIST, DELETE, PURGE, ("GET", "/api/backup/policy", {}), ("PUT", "/api/backup/policy", {"json": {}}),
+    ("GET", "/api/backup/snapshots/download?key=backups/default/a.zip", {}), ("POST", "/api/backup/run-offsite", {}),
+])
 def test_a_hosted_city_leaves_them_to_its_host(admin_client, monkeypatch, request_):
     monkeypatch.setenv("MANAGED_HOSTING", "true")
     res = send(admin_client, request_)

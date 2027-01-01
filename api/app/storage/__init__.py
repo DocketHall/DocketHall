@@ -19,10 +19,10 @@ from __future__ import annotations
 from contextlib import contextmanager
 import logging
 
-from fastapi import HTTPException
 
 from ..db import read_secret
 from ..env import settings as env_settings
+from ..refusals import NotFound
 from . import removals
 from .file_types import (
     ADDRESS_PROOF,
@@ -51,7 +51,7 @@ from .file_types import (
 )
 from .local import LocalObjectResponse, LocalStorageClient
 from .paths import DEFAULT_BUCKET, _validate_safe_object_path
-from .reading import DEFAULT_MAX_OBJECT_READ_BYTES, read_object_limited, read_upload, read_upload_now
+from .reading import DEFAULT_MAX_OBJECT_READ_BYTES, read_object_limited, read_upload
 from .responses import StoredFile, StoredFileResponse
 from .s3 import BotoS3StorageClient, S3ObjectResponse
 from .tenant import TenantStorage
@@ -121,7 +121,7 @@ def get_object_or_404(bucket_name: str, object_name: str, *, detail: str = "File
     try:
         return get_storage_client().get_object(bucket_name, object_name)
     except (PermissionError, ValueError) as exc:
-        raise HTTPException(status_code=404, detail=detail) from exc
+        raise NotFound(detail) from exc
     except Exception as exc:
         resp = getattr(exc, "response", None)
         err_code = ((resp or {}).get("Error") or {}).get("Code") if isinstance(resp, dict) else ""
@@ -131,7 +131,7 @@ def get_object_or_404(bucket_name: str, object_name: str, *, detail: str = "File
             or "NoSuchKey" in type(exc).__name__
             or "NoSuchKey" in str(exc)
         ):
-            raise HTTPException(status_code=404, detail=detail) from exc
+            raise NotFound(detail) from exc
         raise
 
 
@@ -214,7 +214,7 @@ __all__ = [
     "open_stored_file",
     "read_object_limited",
     "read_upload",
-    "read_upload_now",
+    "read_upload",
     "remove_storage_objects",
     "safe_inline_media_type",
     "staged_object",

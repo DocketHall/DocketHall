@@ -15,18 +15,22 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useState } from 'react';
+import { useWatch } from 'react-hook-form';
 import StatusBadge from '../../core/StatusBadge.jsx';
 import { api } from '../../core/api.js';
+import { listOf, refresh } from '../../core/loaded.js';
+import { useApi } from '../../core/useApi.js';
 import { useToast } from '../../core/toast.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import { announce } from '../../core/announce.js';
 import BusyButton from '../../core/BusyButton.jsx';
-import FormError from '../../core/FormError.jsx';
+import Form from '../../core/Form.jsx';
+import { useAppForm } from '../../core/form.js';
 import { holdFocus } from '../../core/holdFocus.js';
-import type { FormEvent } from 'react';
-import type { AgendaItem, Speaker, StaffSpeaker } from './types.js';
+import type { AgendaItem, Speaker } from './types.js';
 import { inWords } from '../../core/words.js';
+import type { AgendaSpeakerOut } from '../../core/apiTypes/index.js';
 
 interface SpeakerQueuePanelProps {
   agendaId: number;
@@ -36,50 +40,24 @@ interface SpeakerQueuePanelProps {
 
 export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker }: SpeakerQueuePanelProps) {
   const showToast = useToast();
-  const [speakers, setSpeakers] = useState<StaffSpeaker[]>([]);
-  const [walkinName, setWalkinName] = useState('');
-  const [walkinItemId, setWalkinItemId] = useState('');
-  const [adding, setAdding] = useState(false);
-  const [loadErr, setLoadErr] = useState('');
-  const [addErr, setAddErr] = useState<Error | null>(null);
-
-  const loadSpeakers = useCallback(async () => {
-    if (!agendaId) return;
-    try {
-      const list = await api(`/api/agendas/${agendaId}/speakers`);
-      setSpeakers(Array.isArray(list) ? list : []);
-      setLoadErr('');
-    } catch (err) {
-      // What a failed request or upload throws is an Error.
-      setLoadErr((err as Error).message || 'The speaker queue could not be loaded.');
-    }
-  }, [agendaId]);
-
-  useEffect(() => {
-    loadSpeakers();
-  }, [loadSpeakers]);
-
-  async function addWalkin(e: FormEvent) {
-    e.preventDefault();
-    setAdding(true);
-    setAddErr(null);
-    try {
-      await api(`/api/agendas/${agendaId}/speakers`, {
-        method: 'POST',
-        body: JSON.stringify({
-          speaker_name: walkinName.trim(),
-          agenda_item_id: walkinItemId ? Number(walkinItemId) : null,
-        }),
-      });
-      announce(`${walkinName.trim()} added to the speaker queue`);
-      setWalkinName('');
-      await loadSpeakers();
-    } catch (err) {
-      setAddErr(err as Error);
-    } finally {
-      setAdding(false);
-    }
-  }
+  const { data, error: loadErr, reload } = useApi<AgendaSpeakerOut[]>(`/api/agendas/${agendaId}/speakers`, { fallback: 'The speaker queue could not be loaded.' });
+  const speakers = listOf(data);
+  // The item stays for the next speaker.
+  const [itemId, setItemId] = useState('');
+  const walkin = useAppForm({
+    values: { speaker_name: '', agenda_item_id: itemId },
+    blankAfter: true,
+    send: ({ speaker_name, agenda_item_id }) => api<AgendaSpeakerOut>(`/api/agendas/${agendaId}/speakers`, {
+      method: 'POST',
+      body: JSON.stringify({ speaker_name: speaker_name.trim(), agenda_item_id: agenda_item_id ? Number(agenda_item_id) : null }),
+    }),
+    done: (_, { speaker_name, agenda_item_id }) => {
+      setItemId(agenda_item_id);
+      announce(`${speaker_name.trim()} added to the speaker queue`);
+      return refresh('/api/agendas');
+    },
+  });
+  const named = useWatch({ control: walkin.control, name: 'speaker_name' }).trim();
 
   async function setSpeakerStatus(s: Speaker, status: string) {
     const restore = holdFocus();
@@ -91,7 +69,7 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
       if (status === 'speaking') {
         onCallSpeaker?.(s);
       }
-      await loadSpeakers();
+      await refresh('/api/agendas');
       if (status !== 'speaking') announce(`${s.speaker_name}: ${inWords('speaker_status', status)}`);
       restore();
     } catch (err) {
@@ -103,10 +81,10 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
     <div className="divided">
       <div className="between gap-below">
         <div className="small-text"><h3 className="plain-heading">Speaker Queue ({speakers.filter((s) => s.status === 'waiting' || s.status === 'speaking').length} active)</h3></div>
-        <button type="button" className="btn sm" onClick={loadSpeakers}>Refresh</button>
+        <button type="button" className="btn sm" onClick={reload}>Refresh</button>
       </div>
 
-      {loadErr && <LoadError message={`Speaker queue: ${loadErr}`} onRetry={loadSpeakers} />}
+      {loadErr && <LoadError message={`Speaker queue: ${loadErr}`} onRetry={reload} />}
       {speakers.length > 0 && (
         <div className="stack-sm scroll-y gap-below">
           {speakers.map((s) => (
@@ -156,35 +134,24 @@ export default function SpeakerQueuePanel({ agendaId, items = [], onCallSpeaker 
         </div>
       )}
 
-      <form onSubmit={addWalkin} className="row wraps">
+      <Form of={walkin} className="row wraps">
         <label className="labelled-field">
           <span>Add walk-in speaker</span>
-          <input aria-label="Add walk-in speaker"
-            data-field="speaker_name"
-            placeholder="Add walk-in speaker…"
-            value={walkinName}
-            onChange={(e) => setWalkinName(e.target.value)}
-          />
+          <input aria-label="Add walk-in speaker" placeholder="Add walk-in speaker…" {...walkin.register('speaker_name')} />
         </label>
         <label className="labelled-field">
           <span>Walk-in agenda item</span>
-          <select
-            value={walkinItemId}
-            onChange={(e) => setWalkinItemId(e.target.value)}
-            data-field="agenda_item_id"
-            className="fit-width excerpt"
-          >
+          <select className="fit-width excerpt" {...walkin.register('agenda_item_id')}>
             <option value="">General Comment</option>
             {items.map((it) => (
               <option key={it.id} value={it.id}>{it.position}. {it.title}</option>
             ))}
           </select>
         </label>
-        <BusyButton type="submit" className="btn sm" busy={adding || !walkinName.trim()}>
+        <BusyButton type="submit" className="btn sm" busy={walkin.busy || !named}>
           Add
         </BusyButton>
-        <FormError error={addErr} />
-      </form>
+      </Form>
     </div>
   );
 }

@@ -16,16 +16,7 @@
  */
 
 import React, { lazy } from 'react';
-import type { Resident } from './types.js';
-import type { ComplaintsPublicTabProps } from './ComplaintsPublicTab.jsx';
-
-interface SitePage {
-  me?: Resident | null;
-  slug?: string;
-  onSelect?: ComplaintsPublicTabProps['onItemChange'];
-  onRequireAuth?: ComplaintsPublicTabProps['onRequireAuth'];
-  features?: Record<string, boolean>;
-}
+import type { SitePage, SitePart } from '../../core/siteParts.js';
 
 const ComplaintsPublicTab = lazy(() => import('./ComplaintsPublicTab.jsx'));
 
@@ -84,4 +75,4 @@ export default {
   footer: [
     { column: 'City Services', order: 50, label: 'Report an Issue', tab: 'complaints' },
   ],
-};
+} satisfies SitePart;

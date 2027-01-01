@@ -14,8 +14,8 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """What the PDF accessibility tools need to know about agenda attachments, packets and minutes."""
-from ...module_parts import StoredPdfKind, StoredPdfTable
-from ...rows import Conn
+from ...registry.module_parts import StoredPdfKind, StoredPdfTable
+from ...db.rows import Conn
 from .finality import is_council_finalized, require_agenda_not_finalized
 from .agenda_pdf.packet_and_minutes import attachment_file_path
 

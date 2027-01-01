@@ -19,24 +19,24 @@ from __future__ import annotations
 
 import logging
 
-from ...dates import day_text
+from ...values.dates import day_text
 from ... import db, storage
 from ...auth.roles import has_permission
 from ...db import pool
-from ...tool_call import ToolCall, ToolResult
-from ...tool_helpers import (
+from ...registry.tool_call import ToolCall, ToolResult
+from ...registry.tool_helpers import (
     extract_document_text,
     extract_search_terms,
     read_storage_object_limited,
     sent_args,
     text_arg,
 )
-from ...untrusted_text import wrap_untrusted
+from ...text.untrusted_text import wrap_untrusted
 from .queries import find_request_by_number, matching_requests
 from .requests import FOIA_STATUSES, edit_foia_request
 from .models import FoiaRequestPatch, RecordCreateIn, RecordPatchIn
 from .documents import add_record, edit_record, readable_file, search_records
-from ...words import in_sentence
+from ...text.words import in_sentence
 
 logger = logging.getLogger(__name__)
 

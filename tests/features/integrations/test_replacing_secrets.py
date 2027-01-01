@@ -147,7 +147,7 @@ def test_the_signing_secret_of_a_webhook(admin_client):
     assert asked["title"] == "Replace the saved signing secret of “Road works”?"
     assert _question(admin_client.patch(f"{url}/{number}", json={"clear_secret": True}))["button"] == "Remove"
 
-    from app.crypto import decrypt_secret
+    from app.credentials.crypto import decrypt_secret
     assert decrypt_secret(sql(stored, number)[0]) == decrypt_secret(first[0]) == OLD
     ok(agree(admin_client, "PATCH", f"{url}/{number}", json={"secret": NEW}))
     assert decrypt_secret(sql(stored, number)[0]) == NEW

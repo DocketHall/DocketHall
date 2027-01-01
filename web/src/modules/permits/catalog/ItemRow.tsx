@@ -16,10 +16,10 @@
  */
 
 import { api, formatMoney } from '../../../core/api.js';
+import { refresh } from '../../../core/loaded.js';
 import RowActions from '../../../core/RowActions.jsx';
 import { openInstead } from '../../../core/useEditAddress.js';
 import type { PermitUse } from '../detailTypes.js';
-import type { PermitCategory } from './usePermitCategory.js';
 
 function chargedText(u: PermitUse) {
   if (u.fee_formula) return u.fee_formula;
@@ -27,18 +27,17 @@ function chargedText(u: PermitUse) {
   return u.asks_value ? 'worked out from the project value' : 'nothing; staff set the fee';
 }
 
-export default function ItemRow({ u, vm }: { u: PermitUse; vm: PermitCategory }) {
-  const { startEditUse, onReload } = vm;
+export default function ItemRow({ u, onEdit }: { u: PermitUse; onEdit: (use: PermitUse) => void }) {
   // Only the escrow amount is asked for and collected: one written in the fee text alone is not.
   const escrowOnlyInText = !u.escrow_cents && /\$[\d,.]+[^$;()]*\bescrow\b/i.test(u.fee_note || '');
   return (
-    <tr key={`u-${u.id}`}>
+    <tr>
       <td>{u.name}</td>
       <td>
         {u.fee_text || '—'}
         <div className="muted help-text">
           Charged on submission: {chargedText(u)}
-          {(u.escrow_cents ?? 0) > 0 && ` · Escrow: ${formatMoney(u.escrow_cents! / 100)}`}
+          {(u.escrow_cents ?? 0) > 0 && ` · Escrow: ${formatMoney(u.escrow_cents / 100)}`}
         </div>
         {escrowOnlyInText && (
           <div className="help-text text-warn">
@@ -56,7 +55,7 @@ export default function ItemRow({ u, vm }: { u: PermitUse; vm: PermitCategory })
             type="button"
             className="btn sm"
             aria-label={`Edit permit type ${u.name}`}
-            onClick={() => openInstead(() => startEditUse(u))}
+            onClick={() => openInstead(() => onEdit(u))}
           >
             Edit
           </button>
@@ -66,7 +65,7 @@ export default function ItemRow({ u, vm }: { u: PermitUse; vm: PermitCategory })
             aria-label={`Delete permit type ${u.name}`}
             onClick={async () => {
               await api(`/api/permits/admin/uses/${u.id}`, { method: 'DELETE' });
-              await onReload();
+              await refresh('/api/permits');
             }}
           >
             Delete

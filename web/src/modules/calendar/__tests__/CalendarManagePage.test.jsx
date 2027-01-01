@@ -25,7 +25,7 @@ import { findRowAction } from '../../../test/rowMenu.js';
 import { itHasAnAddress } from '../../../test/editAddress.js';
 
 const mockApi = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 describe('events and lists', () => {
   const event = (id, over = {}) => ({ id, title: `Event ${id}`, event_date: '2099-01-01', start_time: '', end_time: '', location: '', category: 'Community Event', description: '', is_public: true, ...over });
@@ -34,7 +34,7 @@ describe('events and lists', () => {
   let reservations;
   let failing;
   const calls = (method) => mockApi.mock.calls.filter(([, o]) => o?.method === method);
-  const show = (tab) => render(<ToastProvider><CalendarManagePage initialTab={tab} /></ToastProvider>);
+  const show = (tab) => render(<ToastProvider><CalendarManagePage /></ToastProvider>, { at: tab && `/app/calendar-manage/${tab}` });
 
   beforeEach(() => {
     failing = false;
@@ -87,6 +87,43 @@ describe('events and lists', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save Event' }));
     await waitFor(() => expect(calls('PATCH')).toHaveLength(1));
     expect(JSON.parse(calls('PATCH')[0][1].body)).toEqual({ location: 'Library' });
+    expect(calls('PATCH')[0][1].opened).toEqual(events[0]);
+  });
+
+  it('adds an event, and keeps the typing when it is refused', async () => {
+    const answer = mockApi.getMockImplementation();
+    let refuse = true;
+    mockApi.mockImplementation(async (path, opts) => {
+      if (opts?.method && refuse) throw new Error('Try later');
+      return answer(path, opts);
+    });
+    show('events');
+    fireEvent.change(await screen.findByLabelText(/^Event Title/), { target: { value: ' Fair ' } });
+    fireEvent.change(screen.getByLabelText(/^Date/), { target: { value: '2099-06-01' } });
+    fireEvent.click(screen.getByLabelText('Public Event'));
+    fireEvent.click(screen.getByRole('button', { name: 'Add Calendar Event' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Try later');
+    expect(screen.getByLabelText(/^Event Title/)).toHaveValue(' Fair ');
+    refuse = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Add Calendar Event' }));
+    await waitFor(() => expect(screen.getByLabelText(/^Event Title/)).toHaveValue(''));
+    expect(JSON.parse(calls('POST')[1][1].body)).toEqual({
+      title: 'Fair', event_date: '2099-06-01', start_time: '', end_time: '', location: '', category: 'Community Event', description: '', is_public: false,
+    });
+    expect(screen.getByLabelText('Public Event')).toBeChecked();
+  });
+
+  it('keeps what was typed about a reservation when it is refused', async () => {
+    reservations = [reservation(7, { event_date: '2099-05-05' })];
+    const answer = mockApi.getMockImplementation();
+    mockApi.mockImplementation(async (path, opts) => { if (opts?.method) throw new Error('Try later'); return answer(path, opts); });
+    show('reservations');
+    fireEvent.click(await findRowAction('Edit or Write to Renter'));
+    const dialog = await screen.findByRole('dialog');
+    fireEvent.change(within(dialog).getByLabelText('Staff Notes'), { target: { value: 'Called' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Try later');
+    expect(within(dialog).getByLabelText('Staff Notes')).toHaveValue('Called');
   });
 
   it('deletes an event, which the server asks about', async () => {
@@ -259,11 +296,10 @@ describe('switched-off calendar features', () => {
     mockApi.mockImplementation(async () => []);
   });
 
-  const show = (calendar, initialTab = '') => render(
+  const show = (calendar, tab = '') => render(
     <FeaturesContext.Provider value={{ reservations: calendar }}>
-      <ToastProvider><CalendarManagePage initialTab={initialTab} /></ToastProvider>
-    </FeaturesContext.Provider>,
-  );
+      <ToastProvider><CalendarManagePage /></ToastProvider>
+    </FeaturesContext.Provider>, { at: tab && `/app/calendar-manage/${tab}` });
 
   it('leaves only events, and asks the server for nothing else', async () => {
     show({ reservations: false, programs: false }, 'programs');
@@ -285,7 +321,7 @@ describe('the address of a reservation being edited', () => {
     mockApi.mockReset();
     mockApi.mockImplementation(async (path) => (path.includes('/reservations')
       ? [{ id: 7, reservation_number: 'RES-7', facility_name: 'Hall', event_date: '2099-01-01', fee_text: '$5.00', total_cents: 500, payment_status: 'unpaid', status: 'pending' }] : []));
-    render(<ToastProvider><CalendarManagePage initialTab="reservations" /></ToastProvider>);
+    render(<ToastProvider><CalendarManagePage /></ToastProvider>);
   };
   itHasAnAddress({
     base: '/app/calendar-manage/reservations', edit: 'reservation-7', show, form: 'Staff Notes',

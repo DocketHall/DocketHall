@@ -21,12 +21,13 @@ import unittest
 from unittest.mock import patch
 
 import pytest
-from fastapi import HTTPException
 
 from tests.support.outbox import mail_settings
 from tests.support.payments import ok, sql
 from tests.support.permits import catch_mail, limit_rates, make_expiring_license
 from tests.support.questions import agree
+
+from app.refusals import NotAllowed, Refusal
 
 
 def test_a_renewal_notice_shows_the_fee_with_one_dollar_sign(admin_client, applicant_client, monkeypatch):
@@ -47,7 +48,7 @@ def test_bulk_mail_cannot_be_sent_twice_in_a_row(admin_client, monkeypatch, path
         "VALUES ('L-1', 'Fence Co', 'fence@example.com', CURRENT_DATE - 1)")
     sql("INSERT INTO recurring_compliance_programs (program_type, property_address, local_agent_email, next_inspection_date, status) "
         "VALUES ('Fire Safety', '12 Elm St', 'agent@example.com', '2020-01-01', 'active')")
-    monkeypatch.setattr("app.mail.resolve_event_recipients", lambda *_: ["clerk@example.com"])
+    monkeypatch.setattr("app.messages.mail.resolve_event_recipients", lambda *_: ["clerk@example.com"])
     # Being asked does not count as sending.
     assert admin_client.post(f"/api/permits/{path}").json()["question"]
     assert sql("SELECT count(*) FROM core_outbox") == (0,)
@@ -57,7 +58,7 @@ def test_bulk_mail_cannot_be_sent_twice_in_a_row(admin_client, monkeypatch, path
 
 class RenewalsTests(unittest.TestCase):
     def test_renewals_generate_validates_positive_fees_and_fees(self):
-        from app.modules.permits.renewals import RenewalsGenerateIn
+        from app.modules.permits.renewals.renewing import RenewalsGenerateIn
 
         ok = RenewalsGenerateIn(
             default_license_fee="100.00",
@@ -73,10 +74,12 @@ class RenewalsTests(unittest.TestCase):
                 RenewalsGenerateIn(default_license_fee=bad)
 
     def test_bulk_reminders_require_not_demo_mode(self):
-        from app.modules.permits.reminder_routes import send_compliance_program_reminders, send_contractor_renewal_reminders
+        from app.modules.permits.renewals.reminder_routes import send_compliance_program_reminders, send_contractor_renewal_reminders
 
         for fn in (send_contractor_renewal_reminders, send_compliance_program_reminders):
-            with patch("app.modules.permits.reminder_routes.require_not_demo_mode", side_effect=HTTPException(status_code=403, detail="demo")):
-                with self.assertRaises(HTTPException) as ctx:
+            with patch("app.modules.permits.renewals.reminder_routes.require_not_demo_mode", side_effect=NotAllowed(
+                "demo",
+            )):
+                with self.assertRaises(Refusal) as ctx:
                     fn({"username": "admin", "role": "admin"})
                 self.assertEqual(ctx.exception.status_code, 403)

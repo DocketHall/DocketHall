@@ -15,19 +15,20 @@
 
 """Importing many files at once: how much one request may bring in, and what staff are told when it fails."""
 
-import asyncio
 import io
 import threading
 import zipfile
 
 import pytest
-from fastapi import HTTPException, UploadFile
+from fastapi import UploadFile
 
 from tests.support.backup import attach_pdf, make_chapter, make_section
 from tests.features.documents.test_stored_pdf_repair import text_pdf
 from tests.support.payments import ok, sql
 from tests.support.questions import agree
 from tests.support.uploads import limit_size
+
+from app.refusals import Refusal
 
 URL = "/api/codification"
 SECRET = "refused by 10.0.0.7 with key sk-12345"
@@ -213,7 +214,7 @@ def test_a_stored_pdf_exactly_at_the_limit_is_read(admin_client, monkeypatch):
     ("JOB_SECONDS", 0.01, 422, "too complex or damaged"), ("_WAIT_SECONDS", 0, 503, "busy"),
 ])
 def test_a_stored_pdf_that_cannot_be_read_in_time_is_reported(admin_client, monkeypatch, name, value, status, message):
-    from app import separate_process
+    from app.processes import separate_process
 
     section = make_section(admin_client)
     attach_pdf(section)
@@ -282,12 +283,12 @@ def test_uploads_are_read_just_past_their_limit(monkeypatch):
 
     def read(*files):
         uploads = [UploadFile(io.BytesIO(b"x" * size), filename=name) for name, size in files]
-        return [len(raw) for _, _, raw in asyncio.run(bulk_import._read_uploads(uploads))]
+        return [len(raw) for _, _, raw in bulk_import._read_uploads(uploads)]
 
     assert read(("a.PDF", 500), ("b.pdf", 100)) == [101, 100]
     assert read(("a.zip", 250)) == [250]
     assert read(("a.zip", 300)) == [251]
     assert read(("a.zip", 200), ("b.pdf", 100)) == [200, 100]
-    with pytest.raises(HTTPException) as refused:
+    with pytest.raises(Refusal) as refused:
         read(("a.zip", 201), ("b.pdf", 100))
     assert refused.value.status_code == 413

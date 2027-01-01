@@ -16,33 +16,26 @@
  */
 
 import React from 'react';
+import { useWatch } from 'react-hook-form';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FileInput from '../../../core/FileInput.jsx';
-import FormError from '../../../core/FormError.jsx';
+import Form from '../../../core/Form.jsx';
 import MoreDetails from '../MoreDetails.jsx';
-import type { FormEvent } from 'react';
+import { sharedForm } from './useMeetingDetails.js';
 import type useMeetingDetails from './useMeetingDetails.js';
 import type { Agenda } from '../types.js';
 
-export interface RecordingCardProps extends Pick<ReturnType<typeof useMeetingDetails>, 'details' | 'setDetails' | 'saveMsg' | 'changeCaptions'> {
-  agenda: Agenda;
-  busy: boolean;
-  onSubmit: (e: FormEvent) => void;
-}
+export type RecordingCardProps = ReturnType<typeof useMeetingDetails>['recording'] & { agenda: Agenda; busy: boolean };
 
 /** The video or audio of the meeting, with its captions or transcript. */
-export default function RecordingCard({ agenda, details, setDetails, saveMsg, changeCaptions, busy, onSubmit }: RecordingCardProps) {
-  const msg = saveMsg.recording ? saveMsg : null;
+export default function RecordingCard({ agenda, form, message, changeCaptions, busy }: RecordingCardProps) {
+  const [mediaUrl, mediaType] = useWatch({ control: form.control, name: ['media_url', 'media_type'] });
   return (
     <MoreDetails label="Meeting recording (optional)" className="card gap-below" open={Boolean(agenda.media_url)}>
-    <form
-      data-no-unsaved // AgendaDetailPage declares these
-      className="row gap-above-sm"
-      onSubmit={onSubmit}
-    >
+    <Form of={form} {...sharedForm(form)} className="row gap-above-sm">
       <div className="field field-sm">
         <label htmlFor="detail-media-type">Media Type</label>
-        <select id="detail-media-type" value={details.media_type} onChange={(e) => setDetails({ media_type: e.target.value })}>
+        <select id="detail-media-type" {...form.register('media_type')}>
           <option value="">None</option>
           <option value="video">Video</option>
           <option value="audio">Audio</option>
@@ -56,26 +49,23 @@ export default function RecordingCard({ agenda, details, setDetails, saveMsg, ch
           type="url"
           aria-describedby="detail-media-captions-hint"
           placeholder="https://youtube.com/... or recording URL"
-          value={details.media_url}
-          onChange={(e) => setDetails({ media_url: e.target.value, media_captions_confirmed: false })}
+          {...form.register('media_url', { onChange: () => form.set('media_captions_confirmed', false) })}
         />
         <span id="detail-media-captions-hint" className="muted small-text">A published video needs captions you have reviewed; audio needs a transcript. Unchecked automatic captions are not enough.</span>
       </div>
-      {details.media_url.trim() !== '' && (
+      {mediaUrl.trim() !== '' && (
         <fieldset className="panel box-pad full-basis">
           <legend className="strong small-text">Captions and transcript</legend>
           <div className="field">
-            <label htmlFor="detail-media-transcript">Transcript {details.media_type === 'audio' ? '(required to publish)' : '(optional)'}</label>
+            <label htmlFor="detail-media-transcript">Transcript {mediaType === 'audio' ? '(required to publish)' : '(optional)'}</label>
             <textarea
               id="detail-media-transcript"
-              data-field="media_transcript"
               rows={5}
               maxLength={500000}
-              value={details.media_transcript}
-              onChange={(e) => setDetails({ media_transcript: e.target.value })}
+              {...form.register('media_transcript')}
             />
           </div>
-          {details.media_type !== 'audio' && (
+          {mediaType !== 'audio' && (
             <div className="field">
               <label htmlFor="detail-media-captions-file">Caption file (WebVTT)</label>
               <FileInput
@@ -88,7 +78,7 @@ export default function RecordingCard({ agenda, details, setDetails, saveMsg, ch
                   if (!file) return;
                   const fd = new FormData();
                   fd.append('file', file);
-                  changeCaptions({ method: 'POST', body: fd }, 'Caption file uploaded').finally(() => { input.value = ''; });
+                  void changeCaptions({ method: 'POST', body: fd }, 'Caption file uploaded').finally(() => { input.value = ''; });
                 }}
               />
               <span id="detail-captions-file-hint" className="muted small-text">
@@ -107,19 +97,16 @@ export default function RecordingCard({ agenda, details, setDetails, saveMsg, ch
           <label className="check-option">
             <input
               type="checkbox"
-              data-field="media_captions_confirmed"
               className="fit-width"
-              checked={details.media_captions_confirmed}
-              onChange={(e) => setDetails({ media_captions_confirmed: e.target.checked })}
+              {...form.register('media_captions_confirmed')}
             />
-            <span>I have checked that the {details.media_type === 'audio' ? 'transcript' : 'captions'} for this recording are complete and accurate</span>
+            <span>I have checked that the {mediaType === 'audio' ? 'transcript' : 'captions'} for this recording are complete and accurate</span>
           </label>
         </fieldset>
       )}
       <BusyButton type="submit" className="btn sm primary" busy={busy}>Save Recording</BusyButton>
-      {msg?.text && !msg.isError && <span className="ok-msg flush">{msg.text}</span>}
-      <FormError error={msg?.isError ? (msg.error || msg.text) : null} fields={{ media_type: 'detail-media-type', media_url: 'detail-media-url' }} />
-    </form>
+      {message && <span className="ok-msg flush">{message}</span>}
+    </Form>
     </MoreDetails>
   );
 }

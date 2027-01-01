@@ -17,14 +17,14 @@
 import io
 import uuid
 
-from fastapi import HTTPException, UploadFile
-from fastapi.concurrency import run_in_threadpool
+from fastapi import UploadFile
 from PIL import Image as PILImage
 
 from ..audit import record_audit
 from ..auth.config import require_not_demo_mode
-from ..images import strip_image_metadata
-from ..picture_process import MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS
+from ..refusals import NotFound, Refusal
+from ..storage.images import strip_image_metadata
+from ..processes.picture_process import MAX_IMAGE_DIMENSION, MAX_IMAGE_PIXELS
 from ..db import pool
 from ..storage import (
     CITY_BANNER, CITY_LOGO, StoredFileResponse, document_bucket, document_storage, open_stored_file, read_upload, remove_storage_objects,
@@ -51,12 +51,12 @@ def _image_format(raw: bytes) -> str:
                 or h > MAX_IMAGE_DIMENSION
                 or (w * h) > MAX_IMAGE_PIXELS
             ):
-                raise HTTPException(status_code=400, detail="Image dimensions exceed maximum allowed size")
+                raise Refusal("Image dimensions exceed maximum allowed size")
             im.verify()
-    except HTTPException:
+    except Refusal:
         raise
     except Exception as exc:
-        raise HTTPException(status_code=400, detail="Uploaded file is not a valid image") from exc
+        raise Refusal("Uploaded file is not a valid image") from exc
     return fmt
 
 
@@ -64,21 +64,21 @@ def _without_metadata(raw: bytes, ext: str) -> bytes:
     try:
         return strip_image_metadata(raw, ext, strict=True)
     except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+        raise Refusal(str(exc)) from exc
 
 
 def _as_png(raw: bytes) -> bytes:
     try:
         with PILImage.open(io.BytesIO(raw)) as im:
             if getattr(im, "is_animated", False):
-                raise HTTPException(status_code=400, detail="Animated images are not permitted")
+                raise Refusal("Animated images are not permitted")
             buf = io.BytesIO()
             im.convert("RGBA").save(buf, format="PNG")
             return buf.getvalue()
-    except HTTPException:
+    except Refusal:
         raise
     except Exception as exc:
-        raise HTTPException(status_code=400, detail="Invalid or unsupported image file") from exc
+        raise Refusal("Invalid or unsupported image file") from exc
 
 
 def _logo_file(raw: bytes) -> tuple[bytes, str, str]:
@@ -90,7 +90,7 @@ def _logo_file(raw: bytes) -> tuple[bytes, str, str]:
         return _without_metadata(raw, "png"), "png", "image/png"
     if fmt in ("GIF", "WEBP", "BMP", "TIFF"):
         return _as_png(raw), "png", "image/png"
-    raise HTTPException(status_code=400, detail=CITY_LOGO.refusal)
+    raise Refusal(CITY_LOGO.refusal)
 
 
 def _hero_file(raw: bytes) -> tuple[bytes, str, str]:
@@ -102,7 +102,7 @@ def _hero_file(raw: bytes) -> tuple[bytes, str, str]:
         return _without_metadata(raw, ext), ext, content_type
     if fmt in ("GIF", "BMP", "TIFF"):
         return _as_png(raw), "png", "image/png"
-    raise HTTPException(status_code=400, detail=CITY_BANNER.refusal)
+    raise Refusal(CITY_BANNER.refusal)
 
 
 def _store_logo(out_bytes: bytes, ext: str, content_type: str, user: dict) -> dict:
@@ -144,10 +144,10 @@ def _store_logo(out_bytes: bytes, ext: str, content_type: str, user: dict) -> di
     return prefs
 
 
-async def upload_preferences_logo(file: UploadFile, _: dict):
+def upload_preferences_logo(file: UploadFile, _: dict):
     require_not_demo_mode("Uploading city logo")
-    raw = await read_upload(file, CITY_LOGO)
-    return await run_in_threadpool(lambda: _store_logo(*_logo_file(raw), _))
+    raw = read_upload(file, CITY_LOGO)
+    return _store_logo(*_logo_file(raw), _)
 
 
 def get_preferences_logo():
@@ -155,7 +155,7 @@ def get_preferences_logo():
         prefs = load_site_settings(conn)
     key = prefs.get("city_logo_key") or ""
     if not key:
-        raise HTTPException(status_code=404, detail="No city logo configured")
+        raise NotFound("No city logo configured")
 
     ext = key.rsplit(".", 1)[-1].lower() if "." in key else "png"
     media_type = _LOGO_MEDIA.get(ext, "image/png")
@@ -163,10 +163,10 @@ def get_preferences_logo():
     try:
         # Saved again as a PNG, a logo can be larger than the file that was sent.
         stored = open_stored_file(key, 2 * CITY_LOGO.max_bytes, missing="City logo file not found", too_large="City logo exceeds size limit")
-    except HTTPException:
+    except Refusal:
         raise
     except Exception as exc:
-        raise HTTPException(status_code=404, detail="City logo file not found") from exc
+        raise NotFound("City logo file not found") from exc
 
     return StoredFileResponse(
         stored,
@@ -248,13 +248,13 @@ def _store_hero(out_bytes: bytes, ext: str, content_type: str, user: dict) -> di
     return prefs
 
 
-async def upload_preferences_hero(
+def upload_preferences_hero(
     file: UploadFile,
     _: dict,
 ):
     require_not_demo_mode("Uploading hero banner")
-    raw = await read_upload(file, CITY_BANNER)
-    return await run_in_threadpool(lambda: _store_hero(*_hero_file(raw), _))
+    raw = read_upload(file, CITY_BANNER)
+    return _store_hero(*_hero_file(raw), _)
 
 
 def get_preferences_hero():
@@ -262,17 +262,17 @@ def get_preferences_hero():
         prefs = load_site_settings(conn)
     key = prefs.get("hero_image_key") or ""
     if not key:
-        raise HTTPException(status_code=404, detail="No hero banner configured")
+        raise NotFound("No hero banner configured")
 
     ext = key.rsplit(".", 1)[-1].lower() if "." in key else "webp"
     media_type = _HERO_MEDIA.get(ext, "image/webp")
 
     try:
         stored = open_stored_file(key, CITY_BANNER.max_bytes, missing="Hero banner file not found", too_large="Hero banner exceeds size limit")
-    except HTTPException:
+    except Refusal:
         raise
     except Exception as exc:
-        raise HTTPException(status_code=404, detail="Hero banner file not found") from exc
+        raise NotFound("Hero banner file not found") from exc
 
     return StoredFileResponse(
         stored,

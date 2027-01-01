@@ -15,103 +15,85 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import { useWatch } from 'react-hook-form';
 import DataTable from '../../../../core/DataTable.jsx';
 import RequiredMark from '../../../../core/RequiredMark.jsx';
 import Field from '../../../../core/Field.jsx';
 import Tag from '../../../../core/Tag.jsx';
 import { api, formatDateOnly } from '../../../../core/api.js';
+import { refresh } from '../../../../core/loaded.js';
 import CreatePanel from '../../../../core/CreatePanel.jsx';
-import { changedFields, formPayload } from '../../../../core/formFields.js';
 import BusyButton from '../../../../core/BusyButton.jsx';
-import FormError from '../../../../core/FormError.jsx';
+import Form from '../../../../core/Form.jsx';
 import RowActions from '../../../../core/RowActions.jsx';
 import { EMPTY_BOARD } from './constants.js';
-import type { DirectoryVm } from './useDirectoryEditors.js';
+import type { BoardSeat } from '../../types.js';
+import { useOpenRow, useRowForm } from '../../rowForm.js';
 import { EMAIL_LENGTH } from '../../../../core/contactLimits.js';
 
-export default function BoardsTab({ vm }: { vm: DirectoryVm }) {
-  const { editBoardId, boards, boardHeadingRef, setBoardError, boardForm, setBusy, openedRef, showToast, setBoardForm, setEditBoardId, loadAll, boardError, busy, openBoard } = vm;
+export default function BoardsTab({ boards }: { boards: BoardSeat[] }) {
+  const { row, open, close, headingRef } = useOpenRow('board', boards);
+  const form = useRowForm({
+    path: '/api/directory/boards', area: '/api/directory', blank: EMPTY_BOARD, row, added: 'Board seat added', updated: 'Board seat updated', onClose: close,
+  });
+  const [vacant, member] = useWatch({ control: form.control, name: ['is_vacant', 'member_name'] });
+  const needsSeat = vacant && !member.trim();
   return (
     <>
-      <CreatePanel label="+ Add Board Member" editing={Boolean(editBoardId)} savedCount={boards.length}>
+      <CreatePanel label="+ Add Board Member" editing={Boolean(row)} savedCount={boards.length}>
         <div className="card">
-          <h2 ref={boardHeadingRef} tabIndex={-1}>{editBoardId ? 'Edit Board / Commission Seat' : 'Add Board or Commission Member'}</h2>
-          <form
-            onSubmit={async (e) => {
-              e.preventDefault();
-              setBoardError(null);
-              setBusy(true);
-              try {
-                const payload = formPayload(EMPTY_BOARD, boardForm);
-                if (editBoardId) {
-                  const opened = openedRef.current.board!; // kept when the seat was opened
-                  await api(`/api/directory/boards/${editBoardId}`, { method: 'PATCH', body: JSON.stringify(changedFields(payload, formPayload(EMPTY_BOARD, opened))), opened });
-                  showToast('Board seat updated', 'ok');
-                } else {
-                  await api('/api/directory/boards', { method: 'POST', body: JSON.stringify(payload) });
-                  showToast('Board seat added', 'ok');
-                }
-                setBoardForm({ ...EMPTY_BOARD });
-                setEditBoardId(null);
-                await loadAll();
-              } catch (err) {
-                setBoardError(err);
-              } finally {
-                setBusy(false);
-              }
-            }}
-          >
-            <FormError error={boardError} fields={{ board_name: 'directorymanagepage-board-commission', seat_name: 'directorymanagepage-seat-role', member_name: 'directorymanagepage-member-name', email: 'directorymanagepage-email', term_start: 'directorymanagepage-term-start', term_end: 'directorymanagepage-term-end', notes: 'directorymanagepage-notes', sort_order: 'directorymanagepage-order' }} />
+          <h2 ref={headingRef} tabIndex={-1}>{row ? 'Edit Board / Commission Seat' : 'Add Board or Commission Member'}</h2>
+          <Form of={form}>
             <div className="row gap-below">
               <Field label="Board / Commission" className="field-md" required>
-                <input id="directorymanagepage-board-commission" placeholder="e.g. Planning Commission" value={boardForm.board_name} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, board_name: value })); }} />
+                <input id="directorymanagepage-board-commission" placeholder="e.g. Planning Commission" {...form.register('board_name')} />
               </Field>
               <div className="field field-sm">
-                <label htmlFor="directorymanagepage-seat-role">Seat / Role{boardForm.is_vacant && !boardForm.member_name.trim() && <RequiredMark />}</label>
-                <input id="directorymanagepage-seat-role" required={boardForm.is_vacant && !boardForm.member_name.trim()} placeholder="e.g. Chair — Seat 1" value={boardForm.seat_name} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, seat_name: value })); }} />
+                <label htmlFor="directorymanagepage-seat-role">Seat / Role{needsSeat && <RequiredMark />}</label>
+                <input id="directorymanagepage-seat-role" required={needsSeat} placeholder="e.g. Chair — Seat 1" {...form.register('seat_name')} />
               </div>
               <div className="field field-md">
-                <label htmlFor="directorymanagepage-member-name">Member Name{!boardForm.is_vacant && <RequiredMark />}</label>
-                <input id="directorymanagepage-member-name" required={!boardForm.is_vacant} placeholder={boardForm.is_vacant ? 'Leave blank if vacant' : 'e.g. Pat Lee'} value={boardForm.member_name} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, member_name: value })); }} />
+                <label htmlFor="directorymanagepage-member-name">Member Name{!vacant && <RequiredMark />}</label>
+                <input id="directorymanagepage-member-name" required={!vacant} placeholder={vacant ? 'Leave blank if vacant' : 'e.g. Pat Lee'} {...form.register('member_name')} />
               </div>
             </div>
             <div className="row gap-below">
               <div className="field field-md">
                 <label htmlFor="directorymanagepage-email">Email</label>
-                <input id="directorymanagepage-email" type="email" maxLength={EMAIL_LENGTH} autoComplete="email" value={boardForm.email} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, email: value })); }} />
+                <input id="directorymanagepage-email" type="email" maxLength={EMAIL_LENGTH} autoComplete="email" {...form.register('email')} />
               </div>
               <div className="field input-sm">
                 <label htmlFor="directorymanagepage-term-start">Term Start</label>
-                <input id="directorymanagepage-term-start" type="date" value={boardForm.term_start} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, term_start: value })); }} />
+                <input id="directorymanagepage-term-start" type="date" {...form.register('term_start')} />
               </div>
               <div className="field input-sm">
                 <label htmlFor="directorymanagepage-term-end">Term End</label>
-                <input id="directorymanagepage-term-end" type="date" value={boardForm.term_end} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, term_end: value })); }} />
+                <input id="directorymanagepage-term-end" type="date" {...form.register('term_end')} />
               </div>
               <div className="field field-sm">
                 <label htmlFor="directorymanagepage-notes">Notes</label>
-                <input id="directorymanagepage-notes" value={boardForm.notes} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, notes: value })); }} />
+                <input id="directorymanagepage-notes" {...form.register('notes')} />
               </div>
               <div className="field input-xs">
                 <label htmlFor="directorymanagepage-order">Order</label>
-                <input id="directorymanagepage-order" type="number" value={boardForm.sort_order} onChange={(e) => { const { value } = e.target; setBoardForm((f) => ({ ...f, sort_order: value })); }} />
+                <input id="directorymanagepage-order" type="number" {...form.register('sort_order')} />
               </div>
             </div>
             <div className="cluster-section">
               <label className="check-option">
-                <input type="checkbox" className="keep-size" checked={boardForm.is_vacant} onChange={(e) => { const { checked } = e.target; setBoardForm((f) => ({ ...f, is_vacant: checked })); }} />
+                <input type="checkbox" className="keep-size" {...form.register('is_vacant')} />
                 <span>Vacant Seat (Seeking Applicants)</span>
               </label>
               <label className="check-option">
-                <input type="checkbox" className="keep-size" checked={boardForm.is_public} onChange={(e) => { const { checked } = e.target; setBoardForm((f) => ({ ...f, is_public: checked })); }} />
+                <input type="checkbox" className="keep-size" {...form.register('is_public')} />
                 <span>Visible on Public Portal</span>
               </label>
             </div>
             <div className="actions">
-              <BusyButton type="submit" className="btn primary" busy={busy}>{editBoardId ? 'Save Seat' : 'Add Seat'}</BusyButton>
-              {editBoardId && <button type="button" className="btn" onClick={() => { setEditBoardId(null); setBoardForm({ ...EMPTY_BOARD }); }}>Cancel</button>}
+              <BusyButton type="submit" className="btn primary" busy={form.busy}>{row ? 'Save Seat' : 'Add Seat'}</BusyButton>
+              {row && <button type="button" className="btn" onClick={close}>Cancel</button>}
             </div>
-          </form>
+          </Form>
         </div>
       </CreatePanel>
       <div className="card">
@@ -127,8 +109,8 @@ export default function BoardsTab({ vm }: { vm: DirectoryVm }) {
                 <td className="small-text">{formatDateOnly(b.term_start, '—')} &rarr; {formatDateOnly(b.term_end, '—')}</td>
                 <td>
                   <RowActions label={`More actions for ${b.board_name} seat ${b.seat_name || b.member_name || 'member'}`}>
-                    <button type="button" className="btn sm" aria-label={`Edit ${b.board_name} seat ${b.seat_name || b.member_name || 'member'}`} onClick={() => openBoard(b)}>Edit</button>
-                    <button type="button" className="btn sm danger" aria-label={`Delete ${b.board_name} seat ${b.seat_name || b.member_name || 'member'}`} onClick={async () => { await api(`/api/directory/boards/${b.id}`, { method: 'DELETE' }); await loadAll(); }}>Delete</button>
+                    <button type="button" className="btn sm" aria-label={`Edit ${b.board_name} seat ${b.seat_name || b.member_name || 'member'}`} onClick={() => open(b)}>Edit</button>
+                    <button type="button" className="btn sm danger" aria-label={`Delete ${b.board_name} seat ${b.seat_name || b.member_name || 'member'}`} onClick={async () => { await api(`/api/directory/boards/${b.id}`, { method: 'DELETE' }); await refresh('/api/directory'); }}>Delete</button>
                   </RowActions>
                 </td>
               </tr>

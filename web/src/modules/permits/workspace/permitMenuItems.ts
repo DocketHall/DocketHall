@@ -16,20 +16,22 @@
  */
 
 
+import type { NavigateFunction } from 'react-router';
 import { withTold } from '../../../core/mailStatus.js';
 import { api, PERMIT_PREFILL_STORAGE_KEY } from '../../../core/api.js';
-import { pushAppUrl } from '../../../core/useUrlTab.js';
 import { REVOCABLE_STATUSES } from '../statuses.js';
 import type { PermitDetail, ShowToast } from '../detailTypes.js';
+import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
 /** The entries of "More permit actions". */
-export function permitMenuItems({ permit, inspectionsEnabled = true, isManager, onUpdated, onDeleted, showToast }: {
+export function permitMenuItems({ permit, inspectionsEnabled = true, isManager, onUpdated, onDeleted, showToast, navigate }: {
   permit: PermitDetail;
   inspectionsEnabled?: boolean;
   isManager?: boolean;
   onUpdated: (permit: PermitDetail) => void;
   onDeleted?: (permit: PermitDetail) => void;
   showToast: ShowToast;
+  navigate: NavigateFunction;
 }) {
   /** The server asks first. */
   const change = async (action: 'revoke' | 'reinstate' | 'withdraw', done: string) => {
@@ -58,7 +60,7 @@ export function permitMenuItems({ permit, inspectionsEnabled = true, isManager, 
             prerequisite_permit_id: permit.id,
           }));
         } catch {}
-        pushAppUrl(isManager ? '/app/permits-review/new' : '/app/permits-apply');
+        void navigate(isManager ? '/app/permits-review/new' : '/app/permits-apply');
       },
     },
     {
@@ -74,7 +76,7 @@ export function permitMenuItems({ permit, inspectionsEnabled = true, isManager, 
       onClick: async () => {
         if (permit.certificate_of_occupancy === 'needs_reason') {
           try {
-            onUpdated(await api<PermitDetail>(`/api/permits/${permit.id}/certificate-of-occupancy`, { method: 'POST' }));
+            onUpdated(await api<PermitDetailOut>(`/api/permits/${permit.id}/certificate-of-occupancy`, { method: 'POST' }));
           } catch (err) {
             showToast((err as Error).message, 'error');
             return;

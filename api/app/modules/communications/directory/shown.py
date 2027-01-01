@@ -14,8 +14,8 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """How each kind of directory entry is shown."""
-from ....dates import day_text
-from ....rows import Row
+from ....values.dates import day_text
+from ....db.rows import Row
 
 
 def contact(r: Row) -> dict:

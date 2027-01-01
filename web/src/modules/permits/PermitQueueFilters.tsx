@@ -20,7 +20,7 @@ import CsvLink from '../../core/CsvLink.jsx';
 import { FilterSelect } from '../../core/FilterChips.jsx';
 import { queueChoices } from './permitQueueFilter.js';
 import type { UserPayload } from '../../core/types.js';
-import type { PermitRecord } from './types.js';
+import type { PermitSummary } from './types.js';
 import { counted } from '../../core/words.js';
 import { SEARCH_LENGTH } from '../../core/searchWords.js';
 
@@ -33,8 +33,8 @@ interface PermitQueueFiltersProps {
   me?: UserPayload | null;
   loaded?: boolean;
   /** The permits that the search box leaves. */
-  searched: PermitRecord[];
-  filtered: PermitRecord[];
+  searched: PermitSummary[];
+  filtered: PermitSummary[];
   feeTotals: { total: string; parts: string };
   exportUrl: string;
 }

@@ -23,34 +23,34 @@ from __future__ import annotations
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, File, Form, Query, Response, UploadFile
-from fastapi.concurrency import run_in_threadpool
 
 from . import categories, comments, pictures, posts
 from .helpers import CategoryIn, CategoryPatch, CommentModerateIn, PostIn, PostPatch
-from ....paging import Search
-from ....audit import record_audit
+from ....answers.paging import Search
 from ....auth.config import require_not_demo_mode
 from ....auth.sessions import require_permission
+from ....answers import DeletedOut
+from .answers import PublicBlogCategoryOut
+from .staff_answers import BlogCommentQueueOut, BlogPostOut, BlogCommentModeratedOut
 
 router = APIRouter()
 
 
-@router.get("/categories")
+@router.get("/categories", response_model=list[PublicBlogCategoryOut], response_model_exclude_unset=True)
 def list_categories(_: dict = Depends(require_permission("blog.manage"))):
     """List all blog categories for staff management."""
     return categories.all_categories()
 
 
-@router.post("/categories", status_code=201)
+@router.post("/categories", status_code=201, response_model=PublicBlogCategoryOut, response_model_exclude_unset=True)
 def create_category(body: CategoryIn, user: dict = Depends(require_permission("blog.manage"))):
     """Create a new blog category with custom header text, comment policy, and RSS settings."""
     require_not_demo_mode("Creating blog categories")
-    category = categories.add_category(body)
-    record_audit(user["username"], "blog.category_create", "blog_categories", str(category["id"]), f"Created blog category '{category['name']}'")
-    return category
+    # audit-exempt: add_category calls record_audit()
+    return categories.add_category(body, user["username"])
 
 
-@router.patch("/categories/{category_id}")
+@router.patch("/categories/{category_id}", response_model=PublicBlogCategoryOut, response_model_exclude_unset=True)
 def update_category(
     category_id: int,
     body: CategoryPatch,
@@ -58,49 +58,45 @@ def update_category(
 ):
     """Update an existing blog category."""
     require_not_demo_mode("Updating blog categories")
-    category = categories.change_category(category_id, body)
-    record_audit(user["username"], "blog.category_update", "blog_categories", str(category_id), f"Updated blog category #{category_id}")
-    return category
+    # audit-exempt: change_category calls record_audit()
+    return categories.change_category(category_id, body, user["username"])
 
 
-@router.delete("/categories/{category_id}")
+@router.delete("/categories/{category_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_category(category_id: int, user: dict = Depends(require_permission("blog.manage"))):
     """Delete a blog category, its posts/comments, and clean up stored images."""
     require_not_demo_mode("Deleting blog categories")
-    name = categories.remove_category(category_id)
-    record_audit(user["username"], "blog.category_delete", "blog_categories", str(category_id), f"Deleted blog category #{category_id}: {name}")
+    # audit-exempt: remove_category calls record_audit()
+    categories.remove_category(category_id, user["username"])
     return {"deleted": True, "id": category_id}
 
 
-@router.post("/categories/{category_id}/image")
-async def upload_category_image(
+@router.post("/categories/{category_id}/image", response_model=PublicBlogCategoryOut, response_model_exclude_unset=True)
+def upload_category_image(
     category_id: int,
     file: UploadFile = File(...),
     user: dict = Depends(require_permission("blog.manage")),
 ):
     """Upload a header image for a blog category."""
     require_not_demo_mode("Uploading blog category images")
-    await run_in_threadpool(pictures.require_category, category_id)
-    picture = await pictures.read_picture(file, f"blog/categories/{category_id}")
+    pictures.require_category(category_id)
+    picture = pictures.read_picture(file, f"blog/categories/{category_id}")
 
-    def store() -> dict:
-        category = pictures.set_category_picture(category_id, picture)
-        record_audit(user["username"], "blog.category_image", "blog_categories", str(category_id), f"Uploaded {picture.filename} to category #{category_id}")
-        return category
-
-    return await run_in_threadpool(store)
+    # audit-exempt: set_category_picture calls record_audit()
+    return pictures.set_category_picture(category_id, picture, user["username"])
 
 
-@router.delete("/categories/{category_id}/image")
+@router.delete(
+    "/categories/{category_id}/image", response_model=PublicBlogCategoryOut, response_model_exclude_unset=True,
+)
 def delete_category_image(category_id: int, user: dict = Depends(require_permission("blog.manage"))):
     """Remove the header image from a blog category."""
     require_not_demo_mode("Deleting blog category images")
-    category = pictures.remove_category_picture(category_id)
-    record_audit(user["username"], "blog.category_image_delete", "blog_categories", str(category_id), f"Removed image from category #{category_id}")
-    return category
+    # audit-exempt: remove_category_picture calls record_audit()
+    return pictures.remove_category_picture(category_id, user["username"])
 
 
-@router.get("/posts")
+@router.get("/posts", response_model=list[BlogPostOut], response_model_exclude_unset=True)
 def list_posts(
     response: Response,
     category_id: int | None = None,
@@ -116,7 +112,7 @@ def list_posts(
     )
 
 
-@router.post("/posts", status_code=201)
+@router.post("/posts", status_code=201, response_model=BlogPostOut, response_model_exclude_unset=True)
 def create_post(
     body: PostIn,
     user: dict = Depends(require_permission("blog.manage")),
@@ -126,7 +122,7 @@ def create_post(
     return posts.add_post(body, user)
 
 
-@router.patch("/posts/{post_id}")
+@router.patch("/posts/{post_id}", response_model=BlogPostOut, response_model_exclude_unset=True)
 def update_post(
     post_id: int,
     body: PostPatch,
@@ -137,17 +133,17 @@ def update_post(
     return posts.edit_post(post_id, body, user)
 
 
-@router.delete("/posts/{post_id}")
+@router.delete("/posts/{post_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_post(post_id: int, user: dict = Depends(require_permission("blog.manage"))):
     """Delete a blog post and remove its uploaded cover image."""
     require_not_demo_mode("Deleting blog posts")
-    title = posts.remove_post(post_id)
-    record_audit(user["username"], "blog.post_delete", "blog_posts", str(post_id), f"Deleted blog post #{post_id}: {title}")
+    # audit-exempt: remove_post calls record_audit()
+    posts.remove_post(post_id, user["username"])
     return {"deleted": True, "id": post_id}
 
 
-@router.post("/posts/{post_id}/image")
-async def upload_post_image(
+@router.post("/posts/{post_id}/image", response_model=BlogPostOut, response_model_exclude_unset=True)
+def upload_post_image(
     post_id: int,
     file: UploadFile = File(...),
     image_alt: str | None = Form(default=None, max_length=500),
@@ -156,27 +152,22 @@ async def upload_post_image(
 ):
     """Upload a featured cover image for a blog post."""
     require_not_demo_mode("Uploading blog post images")
-    await run_in_threadpool(pictures.require_post, post_id)
-    picture = await pictures.read_picture(file, f"blog/posts/{post_id}")
+    pictures.require_post(post_id)
+    picture = pictures.read_picture(file, f"blog/posts/{post_id}")
 
-    def store() -> dict:
-        post = pictures.set_post_picture(post_id, picture, image_alt, image_decorative)
-        record_audit(user["username"], "blog.post_image", "blog_posts", str(post_id), f"Uploaded {picture.filename} to blog post #{post_id}")
-        return post
-
-    return await run_in_threadpool(store)
+    # audit-exempt: set_post_picture calls record_audit()
+    return pictures.set_post_picture(post_id, picture, image_alt, image_decorative, user["username"])
 
 
-@router.delete("/posts/{post_id}/image")
+@router.delete("/posts/{post_id}/image", response_model=BlogPostOut, response_model_exclude_unset=True)
 def delete_post_image(post_id: int, user: dict = Depends(require_permission("blog.manage"))):
     """Remove the featured cover image from a blog post."""
     require_not_demo_mode("Deleting blog post images")
-    post = pictures.remove_post_picture(post_id)
-    record_audit(user["username"], "blog.post_image_delete", "blog_posts", str(post_id), f"Removed image from blog post #{post_id}")
-    return post
+    # audit-exempt: remove_post_picture calls record_audit()
+    return pictures.remove_post_picture(post_id, user["username"])
 
 
-@router.get("/comments")
+@router.get("/comments", response_model=BlogCommentQueueOut, response_model_exclude_unset=True)
 def list_comments(
     response: Response,
     status: Annotated[str, Query(max_length=64)] = "pending",
@@ -189,7 +180,7 @@ def list_comments(
     return comments.page_of(response, status=status.strip().lower(), post_id=post_id, limit=limit, offset=offset)
 
 
-@router.patch("/comments/{comment_id}")
+@router.patch("/comments/{comment_id}", response_model=BlogCommentModeratedOut, response_model_exclude_unset=True)
 def moderate_comment(
     comment_id: int,
     body: CommentModerateIn,
@@ -197,15 +188,14 @@ def moderate_comment(
 ):
     """Approve, reject, or return a blog comment to pending moderation."""
     require_not_demo_mode("Moderating blog comments")
-    comment = comments.moderate(comment_id, body.status, user["username"])
-    record_audit(user["username"], "blog.comment_moderate", "blog_comments", str(comment_id), f"Set comment #{comment_id} -> {body.status}")
-    return comment
+    # audit-exempt: moderate calls record_audit()
+    return comments.moderate(comment_id, body.status, user["username"])
 
 
-@router.delete("/comments/{comment_id}")
+@router.delete("/comments/{comment_id}", response_model=DeletedOut, response_model_exclude_unset=True)
 def delete_comment(comment_id: int, user: dict = Depends(require_permission("blog.manage"))):
     """Permanently delete a blog comment."""
     require_not_demo_mode("Deleting blog comments")
-    author = comments.remove(comment_id)
-    record_audit(user["username"], "blog.comment_delete", "blog_comments", str(comment_id), f"Deleted comment #{comment_id} by {author}")
+    # audit-exempt: remove calls record_audit()
+    comments.remove(comment_id, user["username"])
     return {"deleted": True, "id": comment_id}

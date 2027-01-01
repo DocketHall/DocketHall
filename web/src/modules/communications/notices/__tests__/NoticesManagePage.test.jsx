@@ -22,9 +22,10 @@ import { ApiError } from '../../../../core/api.js';
 import { ConfirmDialogHost } from '../../../../core/ConfirmDialog.jsx';
 import { rowAction } from '../../../../test/rowMenu.js';
 import NoticesManagePage from '../NoticesManagePage.jsx';
+import { refresh } from '../../../../core/loaded.js';
 
 const mockApi = vi.fn();
-vi.mock('../../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../../../../core/ModuleNotificationsCard.jsx', () => ({ default: () => null }));
 
 describe('posts and files', () => {
@@ -120,10 +121,11 @@ describe('posts and files', () => {
 
   it('drops a chosen file when another post is opened', async () => {
     handlers['PATCH /api/notices/2'] = () => notice(2);
-    render(<NoticesManagePage me={{ role: 'admin' }} />);
+    render(<><NoticesManagePage me={{ role: 'admin' }} /><ConfirmDialogHost /></>);
     fireEvent.click(await screen.findByRole('button', { name: 'Edit notice Notice 1' }));
     choose();
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Edit notice Notice 2' }));
     fireEvent.change(screen.getByLabelText('Title (required)'), { target: { value: 'Renamed' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save Changes' }));
@@ -159,11 +161,10 @@ describe('posts and files', () => {
 
   it('stays closed after a post opened from a link is cancelled', async () => {
     window.history.replaceState(null, '', '/app/notices-manage/2');
-    const { rerender } = render(<NoticesManagePage initialNoticeId={2} />);
+    render(<NoticesManagePage />);
     fireEvent.click(await screen.findByRole('button', { name: 'Cancel' }));
     expect(window.location.pathname).toBe('/app/notices-manage');
-    rerender(<NoticesManagePage initialNoticeId={null} />);
-    await act(async () => { window.dispatchEvent(new Event('dockethall:ai-action')); });
+    await act(async () => { refresh(); });
     expect(screen.queryByLabelText('Title (required)')).not.toBeInTheDocument();
   });
 
@@ -191,7 +192,7 @@ describe('editor focus and save errors', () => {
   });
 
   it('focuses the editor, keeps a save error on the form, and returns focus on cancel', async () => {
-    render(<NoticesManagePage />);
+    render(<><NoticesManagePage /><ConfirmDialogHost /></>);
     const edit = await screen.findByRole('button', { name: 'Edit notice Street sweeping' });
     edit.focus();
     fireEvent.click(edit);
@@ -205,7 +206,9 @@ describe('editor focus and save errors', () => {
     expect((await screen.findByRole('alert')).textContent).toBe('Title is taken');
     await waitFor(() => expect(title.getAttribute('aria-invalid')).toBe('true'));
 
+    expect(title).toHaveValue('Other');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Discard changes' }));
     await waitFor(() => expect(document.activeElement?.getAttribute('aria-label')).toBe('Edit notice Street sweeping'));
   });
 });

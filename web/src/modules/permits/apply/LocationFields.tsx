@@ -15,36 +15,33 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import AddressPicker from '../../../core/AddressPicker.jsx';
 import Field from '../../../core/Field.jsx';
 import MoreDetails from '../../../core/MoreDetails.jsx';
 import ParcelAutocompleteInput from '../ParcelAutocompleteInput.jsx';
-import type { Me, Parcel, SurveyLookup } from '../detailTypes.js';
-import type { ApplicationForm } from './useApplicationFields.js';
+import type { Me, SurveyLookup } from '../detailTypes.js';
+import type { Application, ApplicationForm } from './application.js';
 import type { Labels } from './applicationLabels.js';
 import { inSentence } from '../../../core/words.js';
 
 function ParcelLookup({ form }: { form: ApplicationForm }) {
-  const { parcelSearch, setParcelSearch, setPropertyAddress, setBuildingName, setSuiteName, setParcelId, setOwnerName } = form;
+  const [search, setSearch] = useState('');
   return (
     <div className="field">
-      <label htmlFor="perm-parcel-lookup">Parcel Lookup (optional — search saved parcels)</label>
       <ParcelAutocompleteInput
         id="perm-parcel-lookup"
+        label="Parcel Lookup (optional — search saved parcels)"
         type="search"
         placeholder="Search by Parcel ID, Address, or Owner..."
-        value={parcelSearch}
-        onChange={setParcelSearch}
+        value={search}
+        onChange={setSearch}
         listboxLabel="Matching saved parcels"
-        onSelect={(pr: Partial<Parcel>) => {
-          if (pr.address) setPropertyAddress(pr.address);
-          if (pr.building_name) setBuildingName(pr.building_name);
-          if (pr.suite_name) setSuiteName(pr.suite_name);
-          if (pr.parcel_id) setParcelId(pr.parcel_id);
-          if (pr.owner_name) setOwnerName(pr.owner_name);
-          setParcelSearch(pr.address || pr.parcel_id || '');
+        onSelect={(pr) => {
+          for (const name of ['building_name', 'suite_name', 'parcel_id', 'owner_name'] as const) if (pr[name]) form.set(name, pr[name]);
+          if (pr.address) form.set('property_address', pr.address);
+          setSearch(pr.address || pr.parcel_id || '');
         }}
       />
     </div>
@@ -57,14 +54,10 @@ function UnlessNeeded({ needed, filled, error, children }: { needed: boolean; fi
   return <MoreDetails label="Add a building or suite" open={filled} error={error} fields={['building_name', 'suite_name']}>{children}</MoreDetails>;
 }
 
-export default function LocationFields({ form, isReq, labels, isAnnualLicense, showParcel, surveyNotice, me = null, error }: {
-  form: ApplicationForm; isReq: (field: string) => boolean; labels: Labels; isAnnualLicense: boolean; showParcel?: boolean;
-  surveyNotice?: SurveyLookup | null; me?: Me | null; error?: unknown;
+export default function LocationFields({ form, answers, isReq, labels, isAnnualLicense, showParcel, surveyNotice, me = null }: {
+  form: ApplicationForm; answers: Application; isReq: (field: string) => boolean; labels: Labels; isAnnualLicense: boolean; showParcel?: boolean;
+  surveyNotice?: SurveyLookup | null; me?: Me | null;
 }) {
-  const {
-    propertyAddress, buildingName, suiteName, parcelId,
-    setPropertyAddress, setBuildingName, setSuiteName, setParcelId,
-  } = form;
   const needsAddress = isReq('property_address');
   return (
     <>
@@ -79,22 +72,23 @@ export default function LocationFields({ form, isReq, labels, isAnnualLicense, s
         hint={isAnnualLicense ? 'For example: Park Rack #4 or 101 Main St' : 'For example: 101 Main St'}
         required={needsAddress}
         name="property_address"
-        value={propertyAddress}
-        onChange={setPropertyAddress}
+        value={answers.property_address}
+        onChange={(text) => form.set('property_address', text)}
+        onPrefill={(text) => form.prefill({ property_address: text })}
       />
-      <UnlessNeeded needed={isReq('building_name') || isReq('suite_name')} filled={Boolean(buildingName || suiteName)} error={error}>
+      <UnlessNeeded needed={isReq('building_name') || isReq('suite_name')} filled={Boolean(answers.building_name || answers.suite_name)} error={form.error}>
       <div className="field-row">
         <Field label={labels.building_name} required={isReq('building_name')}>
-          <input id="perm-bldg" name="building_name" maxLength={500} value={buildingName} onChange={(e) => setBuildingName(e.target.value)} />
+          <input id="perm-bldg" maxLength={500} {...form.register('building_name')} />
         </Field>
         <Field label={labels.suite_name} required={isReq('suite_name')}>
-          <input id="perm-suite" name="suite_name" maxLength={500} value={suiteName} onChange={(e) => setSuiteName(e.target.value)} />
+          <input id="perm-suite" maxLength={500} {...form.register('suite_name')} />
         </Field>
       </div>
       </UnlessNeeded>
       {showParcel && (
         <Field label={labels.parcel_id} required={isReq('parcel_id')}>
-          <input id="perm-parcel" name="parcel_id" maxLength={500} value={parcelId} onChange={(e) => setParcelId(e.target.value)} />
+          <input id="perm-parcel" maxLength={500} {...form.register('parcel_id')} />
         </Field>
       )}
 

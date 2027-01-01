@@ -25,7 +25,7 @@ import { rowAction } from '../../../test/rowMenu.js';
 const mockApi = vi.fn();
 const mockConfirm = vi.fn();
 const mockToast = vi.fn();
-vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (...args) => mockApi(...args) }));
+vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 vi.mock('../../../core/ConfirmDialog.jsx', async (original) => ({ ...(await original()), confirmAction: (...args) => mockConfirm(...args) }));
 vi.mock('../../../core/toast.jsx', () => ({ useToast: () => mockToast }));
 
@@ -56,7 +56,7 @@ const ORDERS = '/api/calendar/spots/orders?period_id=8';
 
 const calls = (method, path) => apiCalls(mockApi, method, path);
 const writes = () => mockApi.mock.calls.filter(([, opts]) => opts?.method && opts.method !== 'GET');
-const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 0); }); });
+const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 10); }); }); // the lists are drawn a tick after they arrive
 const press = (name) => fireEvent.click(rowAction(name));
 const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 
@@ -193,6 +193,7 @@ describe('recording a paper application', () => {
       application_received: true, period_id: 8, spot_ids: [103], answers: { 103: { boat: 'Heron' } },
     });
     // The next applicant starts with an empty form.
+    await settle();
     press('Spot A1 open, Dock A');
     expect(screen.getByLabelText(/^Applicant name/)).toHaveValue('');
     expect(screen.getByLabelText(/both in hand/)).not.toBeChecked();
@@ -242,6 +243,16 @@ describe('recording a paper application', () => {
     await waitFor(() => expect(calls('POST', '/api/calendar/spots/orders')).toHaveLength(2));
     expect(calls('POST', '/api/calendar/spots/orders')[1][1].body).toMatchObject({ name: 'Lee Fox', spot_ids: [103], answers: { 103: { boat: 'Heron' } } });
     await settle();
+  });
+
+  it('keeps what was typed while no spot is selected', async () => {
+    await openPanel([]);
+    fill();
+    press('Spot A3 selected, Dock A');
+    expect(screen.queryByLabelText(/^Applicant name/)).toBeNull();
+    press('Spot A3 open, Dock A');
+    expect(screen.getByLabelText(/^Applicant name/)).toHaveValue('Lee Fox');
+    expect(screen.getByLabelText(/^Boat name/)).toHaveValue('Heron');
   });
 
   it('leaves out a spot that was picked and then dropped', async () => {
@@ -337,6 +348,7 @@ describe('changing a reservation', () => {
     press('Cancel & refund Marina A1');
     fireEvent.change(screen.getByLabelText(/^Refund check number/), { target: { value: '9001' } });
     fireEvent.click(screen.getByRole('button', { name: 'Keep reservation' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
     press('Cancel & refund Marina A3');
     expect(screen.getByLabelText(/^Refund receipt number/)).toHaveValue('');
   });

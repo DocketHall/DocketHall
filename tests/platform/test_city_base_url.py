@@ -17,10 +17,6 @@
 
 from __future__ import annotations
 
-import os
-import unittest
-from unittest.mock import MagicMock, patch
-
 from tests.support.payments import sql
 from tests.support.platform import another_city
 
@@ -39,32 +35,19 @@ def test_a_suspended_citys_own_domain_is_not_used_in_links(api_client, monkeypat
             assert resolve_tenant_base_url() == "https://oakridge.example.com"
 
 
-class CityBaseUrlTests(unittest.TestCase):
-    def test_each_city_has_its_own_base_url(self):
-        from app.tenancy import resolve_tenant_base_url, tenant_context
-
-        env = {
-            "APP_BASE_URL": "https://portal.example.com",
-            "MULTI_TENANT": "true",
-            "TENANT_BASE_DOMAIN": "example.com",
-        }
-        with patch.dict(os.environ, env, clear=False):
-            with tenant_context("oak_ridge", "tenant_oak_ridge"):
-                mock_conn = MagicMock()
-                mock_conn.__enter__.return_value = mock_conn
-                mock_conn.execute.return_value.fetchone.return_value = ("oakridge.gov",)
-                with patch("app.tenancy.raw_connection", return_value=mock_conn):
-                    self.assertEqual(resolve_tenant_base_url(), "https://oakridge.gov")
-
-                mock_conn.execute.return_value.fetchone.return_value = ("",)
-                with patch("app.tenancy.raw_connection", return_value=mock_conn):
-                    self.assertEqual(resolve_tenant_base_url(), "https://oak-ridge.example.com")
-
-
-def test_the_default_city_uses_the_sites_own_address(api_client, monkeypatch):
-    from app.tenancy import resolve_tenant_base_url
+def test_a_city_without_its_own_domain_has_an_address_under_the_servers(api_client, monkeypatch):
+    from app.tenancy import resolve_tenant_base_url, tenant_context
 
     monkeypatch.setenv("APP_BASE_URL", "https://portal.example.com")
     monkeypatch.setenv("TENANT_BASE_DOMAIN", "example.com")
-    with another_city(monkeypatch):
+    with another_city(monkeypatch), tenant_context("oak_ridge", "tenant_oakridge"):
+        assert resolve_tenant_base_url() == "https://oak-ridge.example.com"
+
+
+def test_the_default_city_uses_the_sites_own_address(api_client, monkeypatch):
+    from app.tenancy import resolve_tenant_base_url, tenant_context
+
+    monkeypatch.setenv("APP_BASE_URL", "https://portal.example.com")
+    monkeypatch.setenv("TENANT_BASE_DOMAIN", "example.com")
+    with another_city(monkeypatch), tenant_context("default", "public"):
         assert resolve_tenant_base_url() == "https://portal.example.com"

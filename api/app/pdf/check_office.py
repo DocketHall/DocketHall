@@ -28,7 +28,7 @@ import zipfile
 
 from defusedxml.ElementTree import fromstring as safe_fromstring
 
-from ..words import counted
+from ..text.words import counted
 from .check_report import check_result, is_placeholder_alt, is_placeholder_title, score_report
 from .languages import is_language_tag
 

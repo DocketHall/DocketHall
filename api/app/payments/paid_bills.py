@@ -14,9 +14,9 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Work in other modules that waits until a bill is paid."""
-from ..offers import PaidBills
+from ..registry.offers import PaidBills
 from ..registry import find_offers
-from ..rows import Conn, Row
+from ..db.rows import Conn, Row
 
 
 def lock_before_payment(conn: Conn, bill_id: int) -> None:

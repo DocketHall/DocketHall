@@ -268,7 +268,7 @@ def test_a_fee_line_marked_paid_is_not_money_by_itself(admin_client):
 
 def test_a_fee_alone_is_not_money_received_on_a_permit(admin_client):
     from app.db import pool
-    from app.modules.permits.fees import permit_payment_received
+    from app.modules.permits.fees.totals import permit_payment_received
 
     pid = _permit(admin_client)
     with pool.connection() as conn:
@@ -331,7 +331,7 @@ def test_what_another_permit_owes_does_not_count_on_this_one(admin_client):
 
 
 def test_a_waived_permit_is_not_marked_paid_on_the_state_report(admin_client):
-    from app.civic_time import city_now
+    from app.values.civic_time import city_now
 
     pid = _permit(admin_client)
     _add(admin_client, pid, "waiver", 100)
@@ -343,13 +343,13 @@ def test_a_waived_permit_is_not_marked_paid_on_the_state_report(admin_client):
 
 
 def test_a_payment_of_nothing_is_not_credited_to_a_permit(admin_client):
-    from fastapi import HTTPException
+    from app.refusals import Refusal
 
     from app.db import pool
-    from app.modules.permits.online_payments import PERMIT_PAYMENTS
+    from app.modules.permits.fees.online_payments import PERMIT_PAYMENTS
 
     pid = _permit(admin_client)
-    with pytest.raises(HTTPException), pool.connection() as conn, conn.transaction():
+    with pytest.raises(Refusal), pool.connection() as conn, conn.transaction():
         PERMIT_PAYMENTS.record_payment(conn, pid, "cs_test_nothing", 0)
     permit = _get(admin_client, pid)
     assert (permit["payment_status"], _payments(permit)) == ("unpaid", [])

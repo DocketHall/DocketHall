@@ -9,10 +9,10 @@ from __future__ import annotations
 from datetime import date
 import re
 
-from ...civic_time import clock_in_words, parse_clock
-from ...offers import CityGathering, CityGatherings, FacilityRentals
+from ...values.civic_time import clock_in_words, parse_clock
+from ...registry.offers import CityGathering, CityGatherings, FacilityRentals
 from ...registry import find_offers
-from ...rows import Conn, Row
+from ...db.rows import Conn, Row
 from . import queries
 
 # How long a meeting with no end time is taken to last.

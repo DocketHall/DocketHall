@@ -17,12 +17,12 @@
 import logging
 from typing import Any
 
-from fastapi import HTTPException
 
 from ..db import pool
-from ..module_parts import StoredPdfKind
+from ..refusals import NotFound, Refusal, TooLarge
+from ..registry.module_parts import StoredPdfKind
 from ..registry import find_stored_pdf_kind, is_module_enabled
-from ..rows import Conn, Row
+from ..db.rows import Conn, Row
 from ..storage import PDF_TO_CHECK, document_bucket
 from ..tenancy import get_current_tenant_slug
 from .. import storage
@@ -40,7 +40,7 @@ def read_bounded_storage_pdf(bucket: str, object_key: str) -> bytes:
         if hasattr(obj, "release_conn"):
             obj.release_conn()
     if len(raw) > PDF_TO_CHECK.max_bytes:
-        raise HTTPException(status_code=413, detail="Stored PDF exceeds 50 MB limit")
+        raise TooLarge("Stored PDF exceeds 50 MB limit")
     return raw
 
 
@@ -65,7 +65,7 @@ def original_bytes(source_type: str, source_id: int, sha256: str) -> bytes | Non
         return None
     try:
         return read_bounded_storage_pdf(document_bucket(), earlier[-1]["object_key"].lstrip("/"))
-    except HTTPException:
+    except Refusal:
         logger.warning("The original of %s #%s could not be read", source_type, source_id, exc_info=True)
         return None
 
@@ -74,7 +74,7 @@ def is_key_in_current_tenant(object_key: str) -> bool:
     clean_key = (object_key or "").lstrip("/")
     if not clean_key:
         return False
-    slug = get_current_tenant_slug() or "default"
+    slug = get_current_tenant_slug()
     if slug == "default" and clean_key.startswith("tenants/"):
         return False
     return not (slug != "default" and not clean_key.startswith(f"tenants/{slug}/"))
@@ -83,13 +83,13 @@ def is_key_in_current_tenant(object_key: str) -> bool:
 def resolve_single_target(conn: Conn, source_type: str, source_id: int) -> dict[str, Any]:
     found = find_stored_pdf_kind(source_type)
     if not found:
-        raise HTTPException(status_code=400, detail="Unsupported PDF source type")
+        raise Refusal("Unsupported PDF source type")
     mod_id, kind = found
     if not is_module_enabled(mod_id):
-        raise HTTPException(status_code=404, detail=f'Module "{mod_id}" is disabled')
+        raise NotFound(f'Module "{mod_id}" is disabled')
     row = kind.stored_in.find(conn, source_id)
     if not row or not row["object_key"] or not is_key_in_current_tenant(row["object_key"]):
-        raise HTTPException(status_code=404, detail="Stored PDF record not found")
+        raise NotFound("Stored PDF record not found")
     return {"object_key": row["object_key"].lstrip("/"), "default_title": row["label"]}
 
 

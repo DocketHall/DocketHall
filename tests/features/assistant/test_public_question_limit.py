@@ -24,7 +24,7 @@ from tests.support.platform import nothing_leaves_this_computer, outside_calls_b
 @pytest.fixture()
 def public_assistant(api_client, monkeypatch):
     from app.ai_assistant import routes
-    from app.rate_limit import rate_limiter
+    from app.limits.rate_limit import rate_limiter
 
     monkeypatch.setattr(routes, "is_module_enabled", lambda _module: True)
     monkeypatch.setattr(routes, "is_feature_enabled", lambda *_: True)

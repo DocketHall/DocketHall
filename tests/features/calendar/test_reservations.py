@@ -24,7 +24,7 @@ from datetime import date, timedelta
 from unittest.mock import MagicMock, patch
 
 from app.modules.reservations import facilities, program_routes, reservation_rules, routes
-from fastapi import HTTPException
+from app.refusals import Refusal
 from pydantic import ValidationError
 from tests.support.rows import row
 from tests.support.questions import agree
@@ -107,7 +107,7 @@ class ReservationsTests(unittest.TestCase):
             patch.object(facilities.pool, "connection", return_value=nullcontext(fake_conn)),
         ):
             body = routes.FacilityIn(name="Community Hall")
-            with self.assertRaises(HTTPException) as ctx:
+            with self.assertRaises(Refusal) as ctx:
                 routes.create_facility(body, user={"username": "admin"})
             self.assertEqual(ctx.exception.status_code, 409)
 

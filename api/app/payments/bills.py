@@ -18,26 +18,27 @@
 import json
 import secrets
 import uuid
-from decimal import Decimal
 from typing import Annotated, Literal
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, Query, Request, Response
 from psycopg.errors import UniqueViolation
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
-from .. import mail
+from ..messages import mail
 from ..audit import record_audit
 from ..auth.sessions import current_user
 from ..auth.config import require_not_demo_mode
-from ..civic_time import city_today
+from ..refusals import Conflict, NotFound, Refusal
+from ..values.civic_time import city_today
 from ..db import pool
-from ..field_errors import field_error
-from ..money import format_cents, optional_amount, require_amount
-from ..ask_first import ask_first, ask_to_delete
-from ..payment_receipts import (
-    ask_about_overpayment, ask_to_mark_paid, ask_to_waive, bill_name, email_payment_receipt,
+from ..values.field_errors import field_error
+from ..values.money import format_cents, optional_amount, require_amount
+from ..saving.ask_first import ask_first, ask_to_delete
+from .payment_receipts import (
+    ask_about_overpayment, ask_to_mark_paid, ask_to_waive, email_payment_receipt,
 )
+from ..saving.two_editors import ask_about
 from .bill_access import (
     ALL_BILL_TYPES as ALL_BILL_TYPES,
     bill_types_allowed_for,
@@ -56,15 +57,13 @@ from .bill_fields import (
     BillPatchIn,
     BillType as BillType,
     PaymentMethod,
-    check_citation_amount,
     check_covers_paid,
     check_due_date,
     check_line_items,
-    check_new_citation,
     row_to_bill,
     read_due_date,
 )
-from .bill_kinds import find_bill_kind, public_bill_types
+from .bill_kinds import bill_name, find_bill_kind, kind_of, public_bill_types
 from .bill_status import GIVEN_UP_BILL_STATUSES, OPEN_BILL_STATUSES, SETTLED_BILL_STATUSES, drops_paid_citation, open_status, overpaid_cents, owed_cents, takes_payment, unpaid_cents
 from . import bill_queries
 from .bill_queries import BILL_COLS, find_bills, insert_bill, insert_numbered_bill
@@ -72,12 +71,13 @@ from .transaction_queries import add_transaction, transactions_of
 from .carried_debt import give_back, has_later_payment, is_partly_certified
 from .paid_bills import go_on_if_paid, lock_before_payment
 from .account_balances import carry_charge_forward, follow_bill, lock_utility_accounts, where_the_rest_goes
-from ..paging import Search, cut_page
-from .models import BillOut, DeletedOut, PublicBillOut
-from ..told import was_told, who_is_told
-from ..rows import Conn, Row
-from ..two_editors import ask_before_overwriting
-from ..words import in_sentence
+from ..answers.paging import Search, cut_page
+from ..answers import DeletedOut
+from .models import BillOut, PublicBillOut
+from ..messages.told import was_told, who_is_told
+from ..db.rows import Conn, Row
+from ..text.words import in_sentence, sentence_start
+from .answers import BillTransactionOut
 
 
 router = APIRouter()
@@ -100,10 +100,10 @@ def public_lookup_bills(
     open_types = public_bill_types()
     user = current_user(request)
     if not open_types and not user:
-        raise HTTPException(status_code=404, detail="Public billing lookup is disabled")
+        raise NotFound("Public billing lookup is disabled")
     term = q.strip()
     if len(term) < 3:
-        raise HTTPException(status_code=400, detail="Enter at least 3 characters")
+        raise Refusal("Enter at least 3 characters")
     rows = find_public_bills(term, verify, user, request)
     return [row_to_bill(r, include_private=False) for r in rows if may_open_online(user, r, open_types)]
 
@@ -135,7 +135,7 @@ def _lock_bill_for_edit(conn: Conn, bill_id: int, body: BillPatchIn, user: dict)
     lock_utility_accounts(conn, [body.account_number], bill_id=bill_id)
     existing = bill_queries.lock_bill(conn, bill_id)
     if not existing:
-        raise HTTPException(status_code=404, detail="Bill not found")
+        raise NotFound("Bill not found")
     require_bill_type_permission(user, existing["bill_type"])
     if body.bill_type is not None and body.bill_type != existing["bill_type"]:
         require_bill_type_permission(user, body.bill_type)
@@ -145,12 +145,11 @@ def _lock_bill_for_edit(conn: Conn, bill_id: int, body: BillPatchIn, user: dict)
     dropped = drops_paid_citation(existing, body.payment_status, _read_dispute_status(body.dispute_status))
     paying = () if may_be_paid else (body.amount_paid, None if dropped else body.payment_status)
     if cur_status in SETTLED_BILL_STATUSES and any(v is not None for v in (body.amount_due, body.line_items, body.bill_type, *paying)):
-        raise HTTPException(
-            status_code=409,
-            detail=f"The amount and payment status cannot be changed, because this bill is {in_sentence('bill_status', cur_status)}",
+        raise Conflict(
+            f"The amount and payment status cannot be changed, because this bill is {in_sentence('bill_status', cur_status)}",
         )
     if cur_status in GIVEN_UP_BILL_STATUSES and (body.amount_paid is not None or body.payment_status not in (None, cur_status)):
-        raise HTTPException(status_code=409, detail=f"This bill was {cur_status}. Reopen it first, with a reason.")
+        raise Conflict(f"This bill was {cur_status}. Reopen it first, with a reason.")
     return existing
 
 
@@ -254,11 +253,12 @@ def enter_bill(body: BillIn, user: dict) -> dict:
         "gl_account_code": body.gl_account_code.strip(),
         "line_items": line_items_json,
     }
-    email_now = body.bill_type != "utility" if body.send_email is None else body.send_email
-    if body.bill_type == "utility" and not email_now:
+    kind = kind_of(body.bill_type)
+    email_now = not kind.accounts if body.send_email is None else body.send_email
+    if kind.accounts and not email_now:
         values["notice_held"] = waits_for_release(values["payer_email"], values["amount_due_cents"])
-    if body.bill_type == "citation":
-        check_new_citation(values, city_today())
+    if kind.check_new:
+        kind.check_new(values, city_today())
     else:
         check_due_date(clean_due, city_today())
     check_line_items(body.line_items, due_cents)
@@ -274,17 +274,16 @@ def enter_bill(body: BillIn, user: dict) -> dict:
                     ref = row["reference_number"]
             else:
                 row = insert_bill(conn, values, _BILL_COLS)
-            if body.bill_type == "utility" and body.account_number.strip():
-                carry_charge_forward(conn, body.account_number.strip(), Decimal(due_cents) / 100)
+            carry_charge_forward(conn, row["utility_account_id"], due_cents)
             if email_now:
                 told = was_told(values["payer_email"], email_new_bill(
                     conn, email=values["payer_email"], name=values["payer_name"], bill_type=body.bill_type,
                     reference_number=ref, amount_cents=due_cents,
                     description=values["description"], due_date=clean_due,
                 ))
+            record_audit(user["username"], "bill.created", "municipal_bills", row["id"], f"Created {body.bill_type} bill {ref}", conn=conn)
     except UniqueViolation:
-        raise HTTPException(status_code=409, detail=f"Reference number '{ref}' already exists") from None
-    record_audit(user["username"], "bill.created", "municipal_bills", row["id"], f"Created {body.bill_type} bill {ref}")
+        raise Conflict(f"Reference number '{ref}' already exists") from None
     return {**row_to_bill(row, include_private=True), "told": told}
 
 
@@ -338,8 +337,7 @@ def _ask_before_closing(conn: Conn, before: Row, row: Row, paid_cents: int, *, d
 def _email_decision(row: Row, before: Row, notes: str, *, conn: Conn) -> str:
     """Tell whoever contested a bill what the city decided, any new amount and what staff wrote."""
     ref = row["reference_number"]
-    what = "Citation" if row["bill_type"] == "citation" else "Bill"
-    said = [f"The city has decided your contest. {what} {ref} {_DECISIONS[row['dispute_status']]}.", *filter(None, [paid_before_decision(row, to_staff=False)])]
+    said = [f"The city has decided your contest. {sentence_start(bill_name(row['bill_type'], ref))} {_DECISIONS[row['dispute_status']]}.", *filter(None, [paid_before_decision(row, to_staff=False)])]
     old, new = before["amount_due_cents"] or 0, row["amount_due_cents"] or 0
     if row["dispute_status"] == "upheld" and new != old:
         said.append(f"The amount was {'reduced' if new < old else 'changed'} from {format_cents(old)} to {format_cents(new)}.")
@@ -364,12 +362,13 @@ def edit_bill(bill_id: int, body: BillPatchIn, user: dict) -> dict:
     normalized_dispute = _read_dispute_status(body.dispute_status)
     with pool.connection() as conn, conn.transaction():
         existing = _lock_bill_for_edit(conn, bill_id, body, user)
-        ask_before_overwriting(conn, "municipal_bills", body.model_dump(exclude_none=True), {"id": bill_id}, shown=row_to_bill)
+        ask_about(conn, row_to_bill(existing), body.model_dump(exclude_none=True), ("municipal_bills", bill_id), row=f"municipal_bills {bill_id}")
         # An overdue bill keeps its date while something else about it is changed.
         if clean_due_date != existing["due_date"]:
             check_due_date(clean_due_date, city_today(conn))
-        if due_cents and (body.bill_type or existing["bill_type"]) == "citation":
-            check_citation_amount(due_cents)
+        kind = kind_of(body.bill_type or existing["bill_type"])
+        if due_cents and kind.check_amount:
+            kind.check_amount(due_cents)
         # Money only changes together with a ledger entry, so it can be refunded or voided later.
         prev_paid = existing["amount_paid_cents"] or 0
         new_paid = prev_paid if typed_paid is None else typed_paid
@@ -377,14 +376,13 @@ def edit_bill(bill_id: int, body: BillPatchIn, user: dict) -> dict:
         check_covers_paid(due_cents, min(prev_paid, new_paid))
         if body.payment_status == "paid":
             new_paid = max(new_paid, new_due)
-        # A utility statement's total also carries a balance that is not a line.
-        if (body.bill_type or existing["bill_type"]) != "utility":
+        if not kind.accounts:
             check_line_items(body.line_items, new_due)
         status = _status_after_edit(body.payment_status, existing["payment_status"], new_due, new_paid)
         changes = _bill_changes(body, due_cents, new_paid if new_paid != prev_paid else None, status, normalized_dispute)
         row = bill_queries.change_bill(conn, bill_id, changes)
         if not row:
-            raise HTTPException(status_code=404, detail="Bill not found")
+            raise NotFound("Bill not found")
         decided = existing["dispute_status"] == "contested" and normalized_dispute in _DECISIONS
         given_up = row["payment_status"] == "waived" and existing["payment_status"] in OPEN_BILL_STATUSES
         row, given_back = give_back(conn, row) if given_up else (row, "")
@@ -402,7 +400,7 @@ def edit_bill(bill_id: int, body: BillPatchIn, user: dict) -> dict:
         elif given_up:
             told = email_waived(conn, row, given_back)
         told = " ".join(said for said in (told, credit, given_back) if said)
-    record_audit(user["username"], "bill.updated", "municipal_bills", bill_id, f"Updated bill {row['reference_number']}")
+        record_audit(user["username"], "bill.updated", "municipal_bills", bill_id, f"Updated bill {row['reference_number']}", conn=conn)
     return {**row_to_bill(row, include_private=True), "told": told}
 
 
@@ -422,14 +420,15 @@ def delete_bill(bill_id: int, user: dict = Depends(require_billing_staff)):
         lock_utility_accounts(conn, bill_id=bill_id)
         existing = bill_queries.lock_bill_to_delete(conn, bill_id)
         if not existing:
-            raise HTTPException(status_code=404, detail="Bill not found")
+            raise NotFound("Bill not found")
         require_bill_type_permission(user, existing["bill_type"])
         if (existing["payment_status"] or "").lower() in SETTLED_BILL_STATUSES or is_partly_certified(existing):
-            raise HTTPException(status_code=409, detail="Cannot delete a bill that is paid, rolled over, or certified to property taxes in whole or in part")
+            raise Conflict(
+                "Cannot delete a bill that is paid, rolled over, or certified to property taxes in whole or in part",
+            )
         if (existing["payment_status"] or "").lower() != "unpaid" or existing["has_transactions"] or has_later_payment(existing) or (existing["amount_paid_cents"] or 0) > 0:
-            raise HTTPException(
-                status_code=409,
-                detail="This bill has payment history that must be kept. Waive it, or refund it and cancel the debt, instead of deleting it.",
+            raise Conflict(
+                "This bill has payment history that must be kept. Waive it, or refund it and cancel the debt, instead of deleting it.",
             )
         ask_to_delete(
             bill_name(existing["bill_type"], existing["reference_number"]),
@@ -437,7 +436,7 @@ def delete_bill(bill_id: int, user: dict = Depends(require_billing_staff)):
         )
         bill_queries.delete_bill(conn, bill_id)
         follow_bill(conn, existing, None)
-    record_audit(user["username"], "bill.deleted", "municipal_bills", bill_id, f"Deleted bill {existing['reference_number']}")
+        record_audit(user["username"], "bill.deleted", "municipal_bills", bill_id, f"Deleted bill {existing['reference_number']}", conn=conn)
     return {"deleted": True}
 
 
@@ -447,12 +446,14 @@ class RecordPaymentIn(BaseModel):
     payment_ref: str = Field(default="", max_length=128)
 
 
-@payment_router.get("/bills/{bill_id}/transactions")
+@payment_router.get(
+    "/bills/{bill_id}/transactions", response_model=list[BillTransactionOut], response_model_exclude_unset=True,
+)
 def list_bill_transactions(bill_id: int, user: dict = Depends(require_billing_staff)):
     with pool.connection() as conn:
         bill_type = bill_queries.bill_type_of(conn, bill_id)
         if bill_type is None:
-            raise HTTPException(status_code=404, detail="Bill not found")
+            raise NotFound("Bill not found")
         require_bill_type_permission(user, bill_type)
         rows = transactions_of(conn, bill_id)
     return [
@@ -499,10 +500,10 @@ def apply_bill_payment(
         return None
     cur_status = (r["payment_status"] or "").strip().lower()
     if not takes_payment(r):
-        raise HTTPException(status_code=409, detail=f"No payment can be recorded, because this bill is {in_sentence('bill_status', cur_status)}")
+        raise Conflict(f"No payment can be recorded, because this bill is {in_sentence('bill_status', cur_status)}")
     due_cents = r["amount_due_cents"] or 0
     prev_paid = r["amount_paid_cents"] or 0
-    if due_cents > 0 or r["bill_type"] == "utility":
+    if due_cents > 0 or kind_of(r["bill_type"]).accounts:
         ask_about_overpayment(r["reference_number"], pay_cents, owed_cents(r), where_the_rest_goes(conn, r, pay_cents - owed_cents(r)))
     new_paid = prev_paid + pay_cents
     next_status = open_status(due_cents, new_paid)
@@ -517,7 +518,7 @@ def apply_bill_payment(
     return row, told
 
 
-@payment_router.post("/bills/{bill_id}/record-payment")
+@payment_router.post("/bills/{bill_id}/record-payment", response_model=BillOut, response_model_exclude_unset=True)
 def record_partial_or_full_payment(
     bill_id: int,
     body: RecordPaymentIn,
@@ -530,12 +531,12 @@ def record_partial_or_full_payment(
     with pool.connection() as conn, conn.transaction():
         bill_type = bill_queries.bill_type_of(conn, bill_id)
         if bill_type is None:
-            raise HTTPException(status_code=404, detail="Bill not found")
+            raise NotFound("Bill not found")
         require_bill_type_permission(user, bill_type)
         done = apply_bill_payment(
             conn, bill_id, pay_cents, method, ref, user["username"]
         )
         if not done:
-            raise HTTPException(status_code=404, detail="Bill not found")
+            raise NotFound("Bill not found")
     row, told = done
     return {**row_to_bill(row, include_private=True), "told": told}

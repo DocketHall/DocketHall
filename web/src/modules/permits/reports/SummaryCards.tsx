@@ -18,9 +18,9 @@
 import DataTable from '../../../core/DataTable.jsx';
 import EmptyState from '../../../core/EmptyState.jsx';
 import { formatCents, formatMoney } from '../../../core/money.js';
-import type { ReportSummary } from './usePermitReports.js';
+import type { PermitReportSummaryOut } from '../../../core/apiTypes/index.js';
 
-export default function SummaryCards({ data, onNavigate }: { data: ReportSummary; onNavigate: (hash: string) => void }) {
+export default function SummaryCards({ data, onNavigate }: { data: PermitReportSummaryOut; onNavigate: (hash: string) => void }) {
   const { permits: p, revenue: rv, inspections: ins, contractors: ct, compliance_programs: cp, code_enforcement: ce } = data;
   const maxMonth = Math.max(1, ...(p.by_month || []).map((m) => m.count));
 

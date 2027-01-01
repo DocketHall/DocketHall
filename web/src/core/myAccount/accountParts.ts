@@ -19,10 +19,9 @@ import type { AccountPart } from '../componentTypes.js';
 import { hasPermission, type Holder } from '../roles.js';
 
 /**
- * What each module adds to My Account, from src/modules/<module id>/account.jsx. Each may export:
+ * What each module adds to My Account, from src/modules/<module id>/account.jsx: one part, or a list. Each may have:
  *   - order: its place on the page
  *   - feature: a switch of the module that all of this follows
- *   - needs: the module that must be on, when it is another one
  *   - permission: what a person needs for all of this
  *   - tiles(data): [{ label, value, detail, to | tab }]
  *   - tab: { id, label, list, Card }, a tab with the items of `list` in the summary. Card gets { user, items }.
@@ -33,8 +32,9 @@ import { hasPermission, type Holder } from '../roles.js';
  *   - page: { id, title, text, Page }, which fills My Account
  *   - forms: { list, Card }, above the alert subscriptions
  */
-const PARTS = Object.entries(import.meta.glob<Omit<AccountPart, 'moduleId'>>('../../modules/*/account.{jsx,tsx}', { eager: true, import: 'default' }))
-  .map(([path, part]) => ({ moduleId: path.split('/').at(-2)!, ...part }))  // the pattern puts a folder there
+type Part = Omit<AccountPart, 'moduleId'>;
+const PARTS = Object.entries(import.meta.glob<Part | Part[]>('../../modules/*/account.{jsx,tsx}', { eager: true, import: 'default' }))
+  .flatMap(([path, parts]) => [parts].flat().map((part) => ({ moduleId: path.split('/').at(-2)!, ...part })))  // the pattern puts a folder there
   .sort((a, b) => a.order - b.order);
 
 /** The parts whose switch is on, and which this person has the permission for. */
@@ -42,4 +42,4 @@ export const partsFor = (me: Holder, isOn: (moduleId: string, feature: string) =
   (!part.feature || isOn(part.moduleId, part.feature)) && (!part.permission || hasPermission(me, part.permission))
 ));
 
-export const isInstalled = (part: { needs?: string; moduleId: string }, enabledModules: string[]) => enabledModules.includes(part.needs || part.moduleId);
+export const isInstalled = (part: { moduleId: string }, enabledModules: string[]) => enabledModules.includes(part.moduleId);

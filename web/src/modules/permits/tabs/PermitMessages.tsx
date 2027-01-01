@@ -18,26 +18,38 @@
 import { withTold } from '../../../core/mailStatus.js';
 import RequiredMark from '../../../core/RequiredMark.jsx';
 import Tag from '../../../core/Tag.jsx';
-import React, { useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { api, formatDate, readableDates } from '../../../core/api.js';
 import EmptyState from '../../../core/EmptyState.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
-import FormError from '../../../core/FormError.jsx';
+import Form from '../../../core/Form.jsx';
+import { useAppForm } from '../../../core/form.js';
 import { useToast } from '../../../core/toast.jsx';
 import type { ActivityEntry, PermitDetail, PermitMessage } from '../detailTypes.js';
+import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
 type FeedEntry = { key: string; created_at: string | null } & (
   { kind: 'message'; item: PermitMessage } | { kind: 'log'; item: ActivityEntry }
 );
 
 /** Messages between the applicant and staff, and for staff the activity log too. */
-export default function PermitMessages({ permit, isManager, busy, setBusy, onUpdated }: {
-  permit: PermitDetail; isManager?: boolean; busy: boolean; setBusy: (busy: boolean) => void; onUpdated: (permit: PermitDetail) => void;
+export default function PermitMessages({ permit, isManager, onUpdated }: {
+  permit: PermitDetail; isManager?: boolean; onUpdated: (permit: PermitDetail) => void;
 }) {
   const showToast = useToast();
-  const [messageError, setMessageError] = useState<unknown>(null);
-  const [msgText, setMsgText] = useState('');
-  const [msgInternal, setMsgInternal] = useState(false);
+  const form = useAppForm({
+    values: { body: '', is_internal: false },
+    record: permit.id,
+    blankAfter: true,
+    send: ({ body, is_internal }) => api<PermitDetailOut>(`/api/permits/${permit.id}/messages`, {
+      method: 'POST',
+      body: JSON.stringify({ body: body.trim(), is_internal: isManager && is_internal }),
+    }),
+    done: (updated, { is_internal }) => {
+      showToast(withTold(isManager && is_internal ? 'Note saved' : 'Message saved on the permit', updated), 'ok');
+      onUpdated(updated);
+    },
+  });
   const [feedMode, setFeedMode] = useState('messages'); // 'messages' | 'all'
 
   const messages = useMemo(() => permit.messages || [], [permit.messages]);
@@ -118,44 +130,23 @@ export default function PermitMessages({ permit, isManager, busy, setBusy, onUpd
         })}
       </div>
 
-      <form
-        onSubmit={async (e) => {
-          e.preventDefault();
-          setMessageError(null);
-          setBusy(true);
-          try {
-            const updated = await api<PermitDetail>(`/api/permits/${permit.id}/messages`, {
-              method: 'POST',
-              body: JSON.stringify({ body: msgText.trim(), is_internal: isManager && msgInternal }),
-            });
-            showToast(withTold(isManager && msgInternal ? 'Note saved' : 'Message saved on the permit', updated), 'ok');
-            setMsgText('');
-            setMsgInternal(false);
-            onUpdated(updated);
-          } catch (err) {
-            setMessageError(err);
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        <FormError error={messageError} />
+      <Form of={form}>
         <div className="field">
           <label className="labelled-field">
             <span>Write a message<RequiredMark /></span>
-            <textarea rows={2} required placeholder="Write a message..." name="body" value={msgText} onChange={(e) => setMsgText(e.target.value)} />
+            <textarea rows={2} required placeholder="Write a message..." {...form.register('body')} />
           </label>
         </div>
         <div className="between">
           {isManager ? (
             <label className="check-label">
-              <input type="checkbox" checked={msgInternal} onChange={(e) => setMsgInternal(e.target.checked)} />
+              <input type="checkbox" {...form.register('is_internal')} />
               <span>Internal staff-only note (hidden from applicant)</span>
             </label>
           ) : <span />}
-          <BusyButton type="submit" className="btn sm primary" busy={busy}>Send Message</BusyButton>
+          <BusyButton type="submit" className="btn sm primary" busy={form.busy}>Send Message</BusyButton>
         </div>
-      </form>
+      </Form>
     </div>
   );
 }

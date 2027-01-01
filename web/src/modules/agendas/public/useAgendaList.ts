@@ -15,82 +15,64 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useMemo } from 'react';
 import { publicFetch } from '../../../core/publicFetch.js';
+import { listOf, useLoaded } from '../../../core/loaded.js';
+import { usePublicApi } from '../../../core/usePublicApi.js';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
-import type { AgendaSummary } from '../types.js';
 import { hasEveryWord } from '../../../core/searchWords.js';
+import type { AgendaOut, PublicCompanionsOut } from '../../../core/apiTypes/index.js';
 
-/** The published meetings, which have accessible versions, and the board, year and word filters over them. */
+const LIST_ERROR = 'Agendas could not be loaded.';
+const loadPublished = (address: string) => fetchAllPages<AgendaOut>(address, {
+  rowsOf: (answer: { items?: AgendaOut[] }) => answer.items || [],
+  load: (url) => publicFetch(url, { fallback: LIST_ERROR }),
+  firstPageBare: true,
+});
+
+const keyOf = (c: { source_type: string; source_id: number }) => `${c.source_type}:${c.source_id}`;
+
+/** Every published meeting. */
 export function useAgendaList() {
-  const [agendas, setAgendas] = useState<AgendaSummary[]>([]);
-  const [companionKeys, setCompanionKeys] = useState(() => new Set<string>());
-  const [updatingKeys, setUpdatingKeys] = useState(() => new Set<string>());
-  const [archivedEntries, setArchivedEntries] = useState(() => new Map<string, string>());
-  const [loading, setLoading] = useState(true);
-  const [loadErr, setLoadErr] = useState('');
-  const [q, setQ] = useState('');
-  const [bodyFilter, setBodyFilter] = useState('');
-  const [yearFilter, setYearFilter] = useState('');
+  const { data, loading, error, reload } = useLoaded<AgendaOut[]>('rows', '/api/agendas/public', loadPublished, { fallback: LIST_ERROR });
+  return { agendas: listOf(data), loading, error, reload };
+}
 
-  const loadAgendas = useCallback(async () => {
-    setLoading(true);
-    setLoadErr('');
-    try {
-      setAgendas(await fetchAllPages('/api/agendas/public', {
-        rowsOf: (answer: { items?: AgendaSummary[] }) => answer.items || [],
-        load: (url: string) => publicFetch(url, { fallback: 'Agendas could not be loaded.' }),
-        firstPageBare: true,
-      }));
-    } catch (e) {
-      // What a failed request or upload throws is an Error.
-      setLoadErr((e as Error).message || 'Agendas could not be loaded.');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+/** The accessible versions of packets and minutes, each by a key such as "agenda_packet:7". */
+export interface Companions {
+  ready: Set<string>;
+  updating: Set<string>;
+  /** The address of an archived document in the document archive. */
+  archived: Map<string, string>;
+}
 
-  useEffect(() => {
-    loadAgendas();
-    publicFetch('/api/pdf/public/companions?source_type=agenda_packet,agenda_minutes')
-      .then((d) => {
-        const keys = (list: { source_type: string; source_id: number }[] | undefined) => new Set((list || []).map((c) => `${c.source_type}:${c.source_id}`));
-        setCompanionKeys(keys(d.items));
-        setUpdatingKeys(keys(d.updating));
-        setArchivedEntries(new Map((d.archived || []).map(
-          (c: { source_type: string; source_id: number; url: string }) => [`${c.source_type}:${c.source_id}`, c.url],
-        )));
-      })
-      .catch(() => setCompanionKeys(new Set()));
-  }, [loadAgendas]);
+export function useCompanions(): Companions {
+  const { data } = usePublicApi<PublicCompanionsOut>('/api/pdf/public/companions?source_type=agenda_packet,agenda_minutes');
+  return useMemo(() => ({
+    ready: new Set(data?.items?.map(keyOf)),
+    updating: new Set(data?.updating?.map(keyOf)),
+    archived: new Map(data?.archived?.map((c) => [keyOf(c), c.url])),
+  }), [data]);
+}
 
-  const bodyOptions = useMemo(() => {
-    const set = new Set<string>();
-    for (const a of agendas) {
-      if (a.body) set.add(a.body);
-    }
-    return [...set].sort((a, b) => a.localeCompare(b));
-  }, [agendas]);
+export interface MeetingFilter {
+  q: string;
+  body: string;
+  year: string;
+}
 
-  const yearOptions = useMemo(() => {
-    const set = new Set<string>();
-    for (const a of agendas) {
-      const y = (a.meeting_date || '').slice(0, 4);
-      if (/^\d{4}$/.test(y)) set.add(y);
-    }
-    return [...set].sort((a, b) => b.localeCompare(a));
-  }, [agendas]);
+export const NO_FILTER: MeetingFilter = { q: '', body: '', year: '' };
 
-  const filtered = useMemo(() => {
-    return agendas.filter((a) => {
-      if (bodyFilter && a.body !== bodyFilter) return false;
-      if (yearFilter && !(a.meeting_date || '').startsWith(yearFilter)) return false;
-      return hasEveryWord(q, a.title, a.body, a.meeting_date);
-    });
-  }, [agendas, q, bodyFilter, yearFilter]);
+export const filterMeetings = (agendas: AgendaOut[], { q, body, year }: MeetingFilter) => agendas.filter((a) => (
+  (!body || a.body === body) && (a.meeting_date || '').startsWith(year) && hasEveryWord(q, a.title, a.body, a.meeting_date)
+));
 
+/** The boards and the years to choose from, the latest year first. */
+export function filterOptions(agendas: AgendaOut[]) {
+  const bodies = new Set(agendas.map((a) => a.body).filter((body): body is string => Boolean(body)));
+  const years = new Set(agendas.map((a) => (a.meeting_date || '').slice(0, 4)).filter((year) => /^\d{4}$/.test(year)));
   return {
-    companionKeys, updatingKeys, archivedEntries, loading, loadErr, loadAgendas, q, setQ, bodyFilter, setBodyFilter,
-    yearFilter, setYearFilter, bodyOptions, yearOptions, filtered,
+    bodies: [...bodies].sort((a, b) => a.localeCompare(b)),
+    years: [...years].sort((a, b) => b.localeCompare(a)),
   };
 }

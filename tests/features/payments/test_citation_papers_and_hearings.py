@@ -17,7 +17,7 @@ TWO_CHARGES = [{"label": "Overnight parking", "amount": "$60.00"}, {"label": "Po
 def sent(monkeypatch):
     mail = []
     monkeypatch.setattr(
-        "app.mail.send_direct_email",
+        "app.messages.mail.send_direct_email",
         lambda to, subject, body, **kw: mail.append({"to": to, "subject": subject, "body": body, **kw}),
     )
     return mail
@@ -151,7 +151,7 @@ def citation(admin, **over) -> dict:
 
 
 def test_a_citation_paper_says_who_what_when_and_how_to_pay_or_contest(admin_client, city):
-    from app.civic_time import city_today
+    from app.values.civic_time import city_today
 
     made = citation(admin_client, due_date="2031-02-03")
     text = paper(admin_client, made)
@@ -197,10 +197,10 @@ def test_a_contested_citation_points_to_city_hall(admin_client, city):
 
 def test_a_city_without_online_contests_or_online_lookup_does_not_offer_them(admin_client, city, monkeypatch):
     made = citation(admin_client)
-    monkeypatch.setattr("app.payments.bill_pdfs.is_feature_enabled", lambda *_: False)
+    monkeypatch.setattr("app.modules.citations.papers.is_feature_enabled", lambda *_: False)
     text = paper(admin_client, made)
     assert "Topayonline" in text and "selectContest" not in text and "contactCityHall" in text
-    monkeypatch.setattr("app.payments.bill_emails.is_public_card_enabled", lambda _: False)
+    monkeypatch.setattr("app.modules.citations.papers.is_public_card_enabled", lambda _: False)
     text = paper(admin_client, made)
     assert "Topayonline" not in text and "HowtoPay" in text
 

@@ -15,47 +15,43 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useCallback, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import { api } from '../../core/api.js';
 import { usePagination } from '../../core/Pagination.jsx';
-import { usePagedList } from '../../core/usePagedList.js';
+import { listOf, useLoadedPages, useSettled } from '../../core/loaded.js';
 import { PAGE_SIZE, withCategories } from './recordFields.js';
-import type { FoiaRequest, RepositoryRecord } from './types.js';
+import type { FoiaRequestOut, RecordPageOut } from '../../core/apiTypes/index.js';
+
+/** The server sends pages of its own size. */
+const RECORDS = { rowsOf: (page: RecordPageOut) => page.items, moreAfter: (page: RecordPageOut) => page.items.length >= PAGE_SIZE };
+const REQUESTS = { rowsOf: (rows: FoiaRequestOut[]) => rows, moreAfter: (rows: FoiaRequestOut[]) => rows.length >= PAGE_SIZE };
 
 /** The repository list with its filters and paging, and the FOIA list. */
 export function useRecordLists(tab: string) {
-  const [expiringCount, setExpiringCount] = useState(0);
-  const [usedCategories, setUsedCategories] = useState<string[]>([]);
-
   const [q, setQ] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
   const [expiringOnly, setExpiringOnly] = useState(false);
 
-  const loadPage = useCallback(async (offset: number): Promise<RepositoryRecord[]> => {
-    const params = new URLSearchParams();
-    if (q.trim()) params.set('q', q.trim());
-    if (categoryFilter) params.set('category', categoryFilter);
-    if (statusFilter) params.set('status', statusFilter);
-    if (expiringOnly) params.set('expiring_only', 'true');
-    if (offset) params.set('offset', String(offset));
-    const qs = params.toString();
-    const data = await api<{ expiring_count?: number; items?: RepositoryRecord[]; categories?: string[] }>(`/api/records${qs ? `?${qs}` : ''}`);
-    setExpiringCount(data.expiring_count || 0);
-    setUsedCategories(data.categories || []);
-    return data.items || [];
-  }, [q, categoryFilter, statusFilter, expiringOnly]);
-  const list = usePagedList(loadPage, { pageSize: PAGE_SIZE, delay: q ? 150 : 0 });
-  const { items } = list;
-  const pg = usePagination(items, 25);
+  const search = useSettled(q.trim(), 150);
+  const params = new URLSearchParams();
+  if (search) params.set('q', search);
+  if (categoryFilter) params.set('category', categoryFilter);
+  if (statusFilter) params.set('status', statusFilter);
+  if (expiringOnly) params.set('expiring_only', 'true');
+  const records = useLoadedPages(`/api/records${params.size ? `?${params}` : ''}`, RECORDS, (at) => api<RecordPageOut>(at), { keep: true });
+  const list = {
+    ...records, loading: records.asking, error: records.error || records.moreError, loaded: records.first !== undefined,
+    /** What is listed is what the server has now, not what it had when this page was last open. */
+    current: !records.asking && !records.error,
+  };
+  const pg = usePagination(list.items, 25);
 
-  const loadFoiaPage = useCallback(async (offset: number): Promise<FoiaRequest[]> => {
-    const rows = await api<FoiaRequest[]>(`/api/records/requests${offset ? `?offset=${offset}` : ''}`);
-    return Array.isArray(rows) ? rows : [];
-  }, []);
-  const foiaList = usePagedList(loadFoiaPage, { pageSize: PAGE_SIZE, enabled: tab === 'foia' });
-  const { items: foiaItems, setItems: setFoiaItems, reload: loadFoia } = foiaList;
+  const requests = useLoadedPages(tab === 'foia' ? '/api/records/requests' : null, REQUESTS, (at) => api<FoiaRequestOut[]>(at));
+  const foiaList = { ...requests, loading: requests.asking, error: requests.error || requests.moreError };
 
+  const expiringCount = records.first?.expiring_count || 0;
+  const usedCategories = listOf(records.first?.categories);
   const categories = useMemo(() => withCategories(usedCategories), [usedCategories]);
 
   return {
@@ -67,8 +63,5 @@ export function useRecordLists(tab: string) {
     list,
     pg,
     foiaList,
-    foiaItems,
-    setFoiaItems,
-    loadFoia,
   };
 }

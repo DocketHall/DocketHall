@@ -18,8 +18,8 @@
 import io
 import zipfile
 
-from app.tool_helpers import extract_document_text, extract_search_terms, find_cms_record, read_storage_object_limited
-from app.untrusted_text import storable
+from app.registry.tool_helpers import extract_document_text, extract_search_terms, find_cms_record, read_storage_object_limited
+from app.text.untrusted_text import storable
 
 from tests.support.assistant import sql
 

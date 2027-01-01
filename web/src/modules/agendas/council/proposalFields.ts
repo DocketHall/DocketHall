@@ -16,7 +16,7 @@
  */
 
 import { formatDateOnly } from '../../../core/format.js';
-import type { Submission, TargetAgenda } from '../types.js';
+import type { EditedSubmission, TargetAgenda } from '../types.js';
 
 /** A meeting in a list to choose from. The day comes first, because a narrow list cuts off the end. Two boards can hold a "Regular Meeting" on one day. */
 export const meetingChoice = ({ title, body, meeting_date }: Pick<TargetAgenda, 'title' | 'body' | 'meeting_date'>) => (
@@ -29,11 +29,11 @@ export const ANOTHER_DATE = 'other';
 export const BLANK_PROPOSAL = {
   title: '',
   section: '',
-  targetAgendaId: '',
-  targetDate: '',
-  targetNote: '',
-  motion: '',
-  fiscal: '',
+  target_agenda_id: '',
+  target_date: '',
+  target_note: '',
+  recommended_motion: '',
+  fiscal_impact: '',
   description: '',
 };
 
@@ -41,15 +41,15 @@ export const BLANK_PROPOSAL = {
 export type ProposalDraft = typeof BLANK_PROPOSAL;
 
 /** A saved submission as the form holds it. */
-export function toFields(s: Submission) {
+export function toFields(s: EditedSubmission): ProposalDraft {
   return {
     title: s.title || '',
     section: s.section || '',
-    targetAgendaId: s.target_agenda_id ? String(s.target_agenda_id) : (s.target_date || s.target_note ? ANOTHER_DATE : ''),
-    targetDate: s.target_date || '',
-    targetNote: s.target_note || '',
-    motion: s.recommended_motion || '',
-    fiscal: s.fiscal_impact || '',
+    target_agenda_id: s.target_agenda_id ? String(s.target_agenda_id) : (s.target_date || s.target_note ? ANOTHER_DATE : ''),
+    target_date: s.target_date || '',
+    target_note: s.target_note || '',
+    recommended_motion: s.recommended_motion || '',
+    fiscal_impact: s.fiscal_impact || '',
     description: s.description || '',
   };
 }
@@ -78,15 +78,6 @@ export function toPayload(s: {
 }
 
 /** What is typed in the form, in the form it is sent. */
-export function fieldsToPayload(fields: ProposalDraft) {
-  return toPayload({
-    title: fields.title,
-    description: fields.description,
-    section: fields.section,
-    recommended_motion: fields.motion,
-    fiscal_impact: fields.fiscal,
-    target_agenda_id: fields.targetAgendaId === ANOTHER_DATE ? null : fields.targetAgendaId,
-    target_date: fields.targetDate,
-    target_note: fields.targetNote,
-  });
-}
+export const fieldsToPayload = (fields: ProposalDraft) => toPayload({
+  ...fields, target_agenda_id: fields.target_agenda_id === ANOTHER_DATE ? null : fields.target_agenda_id,
+});

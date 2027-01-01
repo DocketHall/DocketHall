@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useEffect, useRef, useState, type FormEvent } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { scrollBehavior } from '../../core/a11y.js';
 import { MarkdownMessage } from '../../core/MarkdownMessage.jsx';
@@ -47,7 +47,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }: AiAssi
   const listRef = useRef<HTMLDivElement>(null);
   const position = usePanelPosition(asideRef);
   const { pos, dockSide } = position;
-  const { prompt, setPrompt, busy, thinking, messages, setMessages, runPrompt, handleConfirm, handleCancel } =
+  const { form, busy, thinking, messages, setMessages, runPrompt, handleConfirm, handleCancel } =
     useAssistantChat({ onNavigate, currentRoute, inputRef });
 
   // Deciding on a proposed change adds no text, so the list stays where the person is reading.
@@ -83,16 +83,11 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }: AiAssi
       const p = asked?.detail?.prompt;
       if (!p) return;
       setMinimized(false);
-      runPromptRef.current(p);
+      void runPromptRef.current(p);
     };
     window.addEventListener('dockethall:ai-ask', onAiAsk);
     return () => window.removeEventListener('dockethall:ai-ask', onAiAsk);
   }, []);
-
-  async function handleRun(e: FormEvent) {
-    e.preventDefault();
-    await runPrompt(prompt);
-  }
 
   if (status.loading) return null;
 
@@ -163,14 +158,7 @@ export default function AiAssistantBar({ onNavigate, currentRoute = '' }: AiAssi
         onNavigate={onNavigate}
       />
 
-      <PromptForm
-        configured={status.configured}
-        inputRef={inputRef}
-        prompt={prompt}
-        setPrompt={setPrompt}
-        busy={busy}
-        onSubmit={handleRun}
-      />
+      <PromptForm form={form} configured={status.configured} inputRef={inputRef} busy={busy} />
     </aside>,
     document.body,
   );

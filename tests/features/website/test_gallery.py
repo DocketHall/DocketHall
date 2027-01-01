@@ -165,7 +165,7 @@ def test_gallery_mime_and_private_cache_control(admin_client, anon_client):
 
 
 def test_a_network_can_like_a_photo_once(api_app, admin_client, monkeypatch):
-    from app import rate_limit
+    from app.limits import rate_limit
     from fastapi.testclient import TestClient
 
     album = admin_client.post("/api/gallery/albums", json={"title": "Parks", "is_public": True, "allow_likes": True}).json()

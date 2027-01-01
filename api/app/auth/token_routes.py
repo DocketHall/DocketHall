@@ -18,14 +18,15 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException, Request
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
 
 from .. import audit
-from ..ask_first import ask_first
-from ..bounded_types import RequiredText
+from ..refusals import NotAllowed, NotFound, Refusal
+from ..saving.ask_first import ask_first
+from ..values.bounded_types import RequiredText
 from ..db import pool
-from ..words import counted
+from ..text.words import counted
 from .config import require_not_demo_mode
 from .sessions import require_session_admin, require_session_authenticated, verify_recent_reauth_for_user
 from .tokens import (
@@ -47,6 +48,8 @@ from .tokens import (
     user_may_use_tokens,
     validate_token_scopes,
 )
+from ..answers import OkOut
+from .answers import NewAccessTokenOut, TokensRevokedOut, AdminTokensOut, MyTokensOut
 
 router = APIRouter(prefix="/api/my-account/tokens", tags=["personal-access-tokens"])
 admin_router = APIRouter(prefix="/api/admin/tokens", tags=["personal-access-tokens"])
@@ -54,12 +57,12 @@ admin_router = APIRouter(prefix="/api/admin/tokens", tags=["personal-access-toke
 
 def _require_tokens_enabled() -> None:
     if not tokens_enabled():
-        raise HTTPException(status_code=404, detail="Personal access tokens are disabled on this server.")
+        raise NotFound("Personal access tokens are disabled on this server.")
 
 
 def _own_local_account(user: dict) -> int:
     if user.get("is_platform_support"):
-        raise HTTPException(status_code=400, detail="Platform support sessions cannot manage personal access tokens.")
+        raise Refusal("Platform support sessions cannot manage personal access tokens.")
     return user["id"]
 
 
@@ -72,13 +75,10 @@ class TokenCreateIn(BaseModel):
 
 def _require_token_permission(user: dict) -> None:
     if not user_may_use_tokens(user):
-        raise HTTPException(
-            status_code=403,
-            detail="You do not have permission to create or use personal access tokens.",
-        )
+        raise NotAllowed("You do not have permission to create or use personal access tokens.")
 
 
-@router.get("")
+@router.get("", response_model=MyTokensOut, response_model_exclude_unset=True)
 def get_my_tokens(user: dict = Depends(require_session_authenticated)):
     _require_token_permission(user)
     _require_tokens_enabled()
@@ -94,7 +94,7 @@ def get_my_tokens(user: dict = Depends(require_session_authenticated)):
     }
 
 
-@router.post("", status_code=201)
+@router.post("", status_code=201, response_model=NewAccessTokenOut, response_model_exclude_unset=True)
 def create_my_token(body: TokenCreateIn, request: Request, user: dict = Depends(require_session_authenticated)):
     require_not_demo_mode("Creating personal access tokens")
     _require_token_permission(user)
@@ -125,7 +125,7 @@ def create_my_token(body: TokenCreateIn, request: Request, user: dict = Depends(
     }
 
 
-@router.delete("/{token_id}")
+@router.delete("/{token_id}", response_model=OkOut, response_model_exclude_unset=True)
 def revoke_my_token(token_id: int, user: dict = Depends(require_session_authenticated)):
     require_not_demo_mode("Revoking personal access tokens")
     _require_tokens_enabled()
@@ -133,7 +133,7 @@ def revoke_my_token(token_id: int, user: dict = Depends(require_session_authenti
     with pool.connection() as conn, conn.transaction():
         existing = find_active_token_for_user(conn, user_id, token_id)
         if not existing:
-            raise HTTPException(status_code=404, detail="Token not found")
+            raise NotFound("Token not found")
         if existing["revoked_at"] is None:
             ask_first(
                 "revoke_token",
@@ -158,7 +158,7 @@ def revoke_my_token(token_id: int, user: dict = Depends(require_session_authenti
     return {"ok": True}
 
 
-@router.post("/revoke-all")
+@router.post("/revoke-all", response_model=TokensRevokedOut, response_model_exclude_unset=True)
 def revoke_all_my_tokens(user: dict = Depends(require_session_authenticated)):
     require_not_demo_mode("Revoking personal access tokens")
     _require_tokens_enabled()
@@ -190,7 +190,7 @@ def revoke_all_my_tokens(user: dict = Depends(require_session_authenticated)):
     return {"ok": True, "revoked": revoked}
 
 
-@admin_router.get("")
+@admin_router.get("", response_model=AdminTokensOut, response_model_exclude_unset=True)
 def admin_list_tokens(user: dict = Depends(require_session_admin)):
     _ = user
     _require_tokens_enabled()
@@ -198,14 +198,14 @@ def admin_list_tokens(user: dict = Depends(require_session_admin)):
         return {"tokens": list_all_tokens(conn)}
 
 
-@admin_router.delete("/{token_id}")
+@admin_router.delete("/{token_id}", response_model=OkOut, response_model_exclude_unset=True)
 def admin_revoke_user_token(token_id: int, user: dict = Depends(require_session_admin)):
     require_not_demo_mode("Revoking personal access tokens")
     _require_tokens_enabled()
     with pool.connection() as conn, conn.transaction():
         existing = find_token_with_user(conn, token_id)
         if not existing:
-            raise HTTPException(status_code=404, detail="Token not found")
+            raise NotFound("Token not found")
         if existing["revoked_at"] is None:
             ask_first(
                 "admin_revoke_token",

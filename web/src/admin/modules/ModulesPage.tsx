@@ -15,43 +15,31 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React, { useCallback, useEffect, useState } from 'react';
-import { useAssistantChanges } from '../../core/assistantChanges.js';
+import { refresh } from '../../core/loaded.js';
+import React, { useState } from 'react';
 import { api } from '../../core/api.js';
 import { confirmAction } from '../../core/ConfirmDialog.jsx';
+import { listOf, together } from '../../core/loaded.js';
 import { useToast } from '../../core/toast.jsx';
+import { useApi } from '../../core/useApi.js';
 import FormError from '../../core/FormError.jsx';
 import LoadError from '../../core/LoadError.jsx';
 import ModuleRow from './ModuleRow.jsx';
 import ModulePresets from './ModulePresets.jsx';
 import type { AdminModule, ModuleFeature, ModulePreset } from './types.js';
+import type { AdminModuleOut, ModulePresetOut } from '../../core/apiTypes/index.js';
 
-export default function ModulesPage({ onModulesChanged }: { onModulesChanged?: () => unknown }) {
-  const [modules, setModules] = useState<AdminModule[]>([]);
-  const [presets, setPresets] = useState<ModulePreset[]>([]);
+export default function ModulesPage() {
+  const loadedModules = useApi<AdminModuleOut[]>('/api/modules/admin', { fallback: 'Could not load modules.' });
+  // Without the presets the modules can still be chosen one by one.
+  const loadedPresets = useApi<ModulePresetOut[]>('/api/modules/admin/presets');
+  const modules = listOf(loadedModules.data);
+  const presets = listOf(loadedPresets.data);
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
   const [busyIds, setBusyIds] = useState(() => new Set<string>());
-  const [loadError, setLoadError] = useState('');
   const [busyPreset, setBusyPreset] = useState('');
   const [saveError, setSaveError] = useState<Error | null>(null);
   const showToast = useToast();
-
-  const loadAll = useCallback(async () => {
-    const [list, presetList] = await Promise.all([
-      api<AdminModule[]>('/api/modules/admin'),
-      api<ModulePreset[]>('/api/modules/admin/presets').catch(() => []),
-    ]);
-    setModules(Array.isArray(list) ? list : []);
-    setLoadError('');
-    setPresets(Array.isArray(presetList) ? presetList : []);
-  }, []);
-
-  const reload = useCallback(
-    () => loadAll().catch((e) => setLoadError(e.message || 'Could not load modules.')),
-    [loadAll],
-  );
-
-  useEffect(() => { reload(); }, [reload]);
 
   const setBusy = (id: string, busy: boolean) => setBusyIds((prev) => {
     const next = new Set(prev);
@@ -60,11 +48,9 @@ export default function ModulesPage({ onModulesChanged }: { onModulesChanged?: (
     return next;
   });
 
-  useAssistantChanges(loadAll);
-
   const applyModule = (list: AdminModule[], id: string) => {
-    const fresh = (Array.isArray(list) ? list : []).find((m) => m.id === id);
-    if (fresh) setModules((prev) => prev.map((m) => (m.id === id ? { ...m, enabled: fresh.enabled } : m)));
+    const fresh = list.find((m) => m.id === id);
+    if (fresh) loadedModules.change((now) => now.map((m) => (m.id === id ? { ...m, enabled: fresh.enabled } : m)));
   };
 
   const handleToggle = async (mod: AdminModule) => {
@@ -77,13 +63,13 @@ export default function ModulesPage({ onModulesChanged }: { onModulesChanged?: (
     setBusy(mod.id, true);
     setSaveError(null);
     try {
-      const updated = await api<AdminModule[]>(`/api/modules/admin/${mod.id}`, {
+      const updated = await api<AdminModuleOut[]>(`/api/modules/admin/${mod.id}`, {
         method: 'PATCH',
         body: JSON.stringify({ enabled: !mod.enabled }),
       });
       applyModule(updated, mod.id);
       showToast(`${mod.name} ${!mod.enabled ? 'enabled' : 'disabled'}`, 'ok');
-      await onModulesChanged?.();
+      await refresh('/api/modules');
     } catch (err) {
       setSaveError(new Error(`${mod.name} was not changed. ${(err as Error).message}`));
     } finally {
@@ -102,19 +88,19 @@ export default function ModulesPage({ onModulesChanged }: { onModulesChanged?: (
     setBusy(key, true);
     setSaveError(null);
     try {
-      const updated = await api<AdminModule[]>(`/api/modules/admin/${mod.id}`, {
+      const updated = await api<AdminModuleOut[]>(`/api/modules/admin/${mod.id}`, {
         method: 'PATCH',
         body: JSON.stringify({ features: { [feat.key]: !feat.enabled } }),
       });
-      const fresh = (Array.isArray(updated) ? updated : []).find((m) => m.id === mod.id);
+      const fresh = updated.find((m) => m.id === mod.id);
       const enabled = fresh?.features?.find((f) => f.key === feat.key)?.enabled ?? !feat.enabled;
       // Only this feature: another toggle may still be saving, and its answer may arrive out of order.
-      setModules((prev) => prev.map((m) => (m.id !== mod.id ? m : {
+      loadedModules.change((now) => now.map((m) => (m.id !== mod.id ? m : {
         ...m,
         features: m.features.map((f) => (f.key === feat.key ? { ...f, enabled } : f)),
       })));
       showToast(`${feat.label} ${!feat.enabled ? 'enabled' : 'disabled'}`, 'ok');
-      await onModulesChanged?.();
+      await refresh('/api/modules');
     } catch (err) {
       setSaveError(new Error(`${feat.label} was not changed. ${(err as Error).message}`));
     } finally {
@@ -131,13 +117,13 @@ export default function ModulesPage({ onModulesChanged }: { onModulesChanged?: (
     setBusyPreset(preset.id);
     setSaveError(null);
     try {
-      const updated = await api<AdminModule[]>('/api/modules/admin/preset', {
+      const updated = await api<AdminModuleOut[]>('/api/modules/admin/preset', {
         method: 'POST',
         body: JSON.stringify({ preset: preset.id }),
       });
-      setModules(Array.isArray(updated) ? updated : []);
+      loadedModules.change(() => updated);
       showToast(`Applied "${preset.label}" profile`, 'ok');
-      await onModulesChanged?.();
+      await refresh('/api/modules');
     } catch (err) {
       setSaveError(new Error(`"${preset.label}" was not applied. ${(err as Error).message}`));
     } finally {
@@ -149,8 +135,8 @@ export default function ModulesPage({ onModulesChanged }: { onModulesChanged?: (
     <section id="section-modules">
       <h1>Manage Modules</h1>
       <FormError error={saveError} />
-      {loadError && (
-        <LoadError message={loadError} onRetry={reload} />
+      {loadedModules.error && (
+        <LoadError message={loadedModules.error} onRetry={together(loadedModules, loadedPresets).reload} />
       )}
 
       {presets.length > 0 && (

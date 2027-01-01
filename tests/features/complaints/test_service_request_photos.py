@@ -19,7 +19,7 @@ import io
 import pytest
 from PIL import Image
 
-from app import rate_limit
+from app.limits import rate_limit
 from tests.support.payments import ok, sql
 from tests.support.platform import picture, sign_up, stored
 from tests.support.questions import agree
@@ -116,7 +116,7 @@ def test_photos_are_limited_for_each_address():
 
 
 def test_a_photo_that_cannot_be_added_is_never_opened(anon_client, monkeypatch):
-    from app import picture_process
+    from app.processes import picture_process
 
     number = request_sent(anon_client)["work_order_number"]
     ok(send(anon_client, number), 201)
@@ -126,7 +126,7 @@ def test_a_photo_that_cannot_be_added_is_never_opened(anon_client, monkeypatch):
 
 
 def test_one_visitor_sends_only_so_many_photos_a_day(anon_client, monkeypatch):
-    from app import rate_limit
+    from app.limits import rate_limit
     from app.modules.complaints import work_orders
 
     monkeypatch.setenv("RATE_LIMIT_ENABLED", "true")

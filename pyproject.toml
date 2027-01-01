@@ -1,6 +1,6 @@
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = [".", "api", "scripts"]
+pythonpath = [".", "api", "scripts", "e2e/a11y/tools"]
 addopts = ["--import-mode=importlib", "--strict-markers", "-ra"]
 markers = [
     "db: needs PostgreSQL. Added automatically to any test that uses the app or a client fixture.",
@@ -11,9 +11,9 @@ target-version = "py312"
 line-length = 120
 
 [tool.ruff.lint]
-# DTZ005/DTZ011: a naive now() or today() is the server's date; use app/civic_time.py.
+# DTZ005/DTZ011: a naive now() or today() is the server's date; use app/values/civic_time.py.
 # C901, PLR0912, PLR0915: existing offenders carry a noqa on their def line. Remove those; never add one.
-select = ["E", "F", "B", "W", "S", "DTZ005", "DTZ011", "C901", "PLR0912", "PLR0915", "UP", "SIM", "ARG"]
+select = ["E", "F", "B", "W", "S", "DTZ005", "DTZ011", "C901", "PLR0912", "PLR0915", "UP", "SIM", "ARG", "TID251"]
 ignore = [
     "B008",   # FastAPI Depends()/Query()/File() in function defaults
     "E402",   # module level import not at top of file
@@ -24,10 +24,17 @@ ignore = [
     "S608",   # psycopg.sql.SQL(f"...") composition using sql.Identifier/static fragments
 ]
 
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"fastapi.HTTPException".msg = "Raise a Refusal from app/refusals.py. answers/refused.py turns it into the answer."
+
 [tool.ruff.lint.per-file-ignores]
+# FastAPI reads the body through it, and lets only its own exception through.
+"api/app/middleware/body_guard.py" = ["TID251"]
+"tests/platform/test_request_bodies.py" = ["TID251"]
 "api/app/**/__init__.py" = ["F401"]
 "api/app/sign_in/account_writes.py" = ["S105"]
 "api/app/pdf/ocr.py" = ["S603", "S607"]
+"e2e/a11y/tools/**" = ["S603", "S607", "DTZ005", "DTZ011"]
 "scripts/**" = ["S603", "S607", "DTZ005", "DTZ011"]
 # Starts viewers and a screen inside a throwaway container
 "e2e/pdf-keys/**" = ["S603", "S607", "S108"]
@@ -35,6 +42,48 @@ ignore = [
 "scripts/security_guard.py" = ["SIM102"]
 # Stand-ins must take the real signature (ARG); nested or one-line forms read better in tests.
 "tests/**" = ["ARG", "S110", "S112", "SIM117", "SIM905", "DTZ005", "DTZ011", "S101", "S102", "S104", "S105", "S106", "S108", "S113", "S311", "S314", "S603", "S607"]
+
+# lint-imports checks these; docs/ARCHITECTURE.md says what belongs in each layer. Imports inside functions count.
+[tool.importlinter]
+root_package = "app"
+exclude_type_checking_imports = true
+
+[[tool.importlinter.contracts]]
+name = "A package imports only its own layer and those below it"
+type = "layers"
+containers = ["app"]
+exhaustive = true
+layers = [
+    # App
+    "accounts : ai_assistant : background : backup : city_modules : main : main_models : mcp : middleware : migrations : modules : search : setup : sign_in : upgrade_check : worker",
+    # Features
+    "branding : docs : payments : sla",
+    # Services
+    "auth : integrations : limits : messages : pdf : pdf_accessibility : people : registry : site_settings : subscriptions",
+    # Core
+    "answers : audit : credentials : db : env : monitoring : other_sites : processes : refusals : saving : schema_changes : storage : tenancy : text : values",
+]
+
+[[tool.importlinter.contracts]]
+name = "No imports in a loop"
+type = "acyclic_siblings"
+ancestors = ["app"]
+# Their parts still lead back to each other, though no two files do (tests/rules/test_import_boundaries.py).
+skip_descendants = ["app.modules.agendas", "app.modules.permits"]
+
+[[tool.importlinter.contracts]]
+name = "The modules of a city know nothing of each other"
+type = "independence"
+modules = ["app.modules.*"]
+# Two files of one module, which has no folder.
+ignore_imports = ["app.modules.ai_assistant_module -> app.modules.ai_assistant_tools"]
+
+[[tool.importlinter.contracts]]
+name = "Nothing imports from a module, so that it can be taken out"
+type = "protected"
+protected_modules = ["app.modules.*"]
+allowed_importers = ["app.modules.*"]
+as_packages = true
 
 [tool.mypy]
 python_version = "3.15"
@@ -52,9 +101,11 @@ ignore_missing_imports = true
 
 [tool.coverage.run]
 source = ["api/app"]
+# Also whether both ways of each `if` were taken.
+branch = true
 
 [tool.coverage.report]
-# The floor, checked whenever --cov is used (CI). 95.88% on 2026-12-30; raise it, never lower it.
+# The floor, checked whenever --cov is used (CI). 95.17% on 2026-12-31, branches included; raise it, never lower it.
 fail_under = 95
 # tests/platform/test_row_reads.py runs code under this made-up name, so there is no source to report.
 omit = ["*/api/app/example.py"]

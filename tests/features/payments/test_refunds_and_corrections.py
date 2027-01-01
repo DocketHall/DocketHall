@@ -25,7 +25,7 @@ import uuid
 from datetime import date, timedelta
 
 import pytest
-from app import stripe_api
+from app.payments import stripe_api
 from app.db import pool
 from tests.support.questions import agree, question as asked
 from tests.support.payments import post_bill, sql
@@ -52,9 +52,7 @@ def _create_account(client, number: str, **over) -> dict:
 
 def _balance(number: str) -> float:
     with pool.connection() as conn:
-        return float(
-            conn.execute("SELECT previous_balance FROM utility_accounts WHERE account_number = %s", (number,)).fetchone()[0]
-        )
+        return conn.execute("SELECT previous_balance_cents FROM utility_accounts WHERE account_number = %s", (number,)).fetchone()[0] / 100
 
 WEBHOOK_SECRET = "whsec_test_billing"
 
@@ -84,7 +82,7 @@ def _send_webhook(client, item_type: str, item_id: int, cents: int, session_id: 
 
 def test_partial_payments_refunds_transactions_and_auto_late_fees(admin_client):
     """Test partial payment status, transaction ledger, refunds, and automated late-fee runner."""
-    from app import payments
+    from app.payments import late_fees
 
     past_due = (date.today() - timedelta(days=10)).isoformat()
     bill = admin_client.post(
@@ -124,7 +122,7 @@ def test_partial_payments_refunds_transactions_and_auto_late_fees(admin_client):
         },
     )
     assert cfg.status_code == 200
-    run_res = payments.run_daily_late_fees_and_delinquency()
+    run_res = late_fees.run_daily_late_fees_and_delinquency()
     assert run_res["enabled"] is True
     assert run_res["late_fees_applied"] >= 1
 

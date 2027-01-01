@@ -8,11 +8,12 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ModalDialog from '../ModalDialog.jsx';
 import RichTextEditor from '../RichTextEditor.jsx';
+import { pressEscape } from '../../test/rowMenu.js';
 
 const mockApi = vi.fn();
 vi.mock('../api.js', async (importOriginal) => ({
   ...(await importOriginal()),
-  api: (...args) => mockApi(...args),
+  api: (await import('../../test/checkAnswer.js')).checked((...args) => mockApi(...args)),
   formatDate: (d) => d || '—',
 }));
 
@@ -35,12 +36,13 @@ describe('toolbar, links and languages', () => {
     expect(document.activeElement).toBe(buttons[0]);
   });
 
-  it('requires a link label', () => {
+  it('requires a link label', async () => {
     render(<Editor />);
     fireEvent.click(screen.getByRole('button', { name: 'Link' }));
     fireEvent.change(screen.getByLabelText(/Link URL/), { target: { value: 'https://example.org' } });
     fireEvent.submit(screen.getByLabelText(/Link URL/).closest('form'));
-    expect(screen.getByRole('dialog', { name: 'Insert Link' }).textContent).toMatch(/Enter link text/);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Enter link text');
+    expect(screen.getByRole('dialog', { name: 'Insert Link' })).toBeInTheDocument();
   });
 
   it('marks the selection with a language', () => {
@@ -77,7 +79,7 @@ describe('editing', () => {
     const onClose = vi.fn();
     render(<Editor initial="x" onOuterClose={onClose} />);
     fireEvent.click(screen.getByRole('button', { name: 'A — Text Color' }));
-    fireEvent.keyDown(document.activeElement, { key: 'Escape' });
+    pressEscape();
     expect(screen.queryByRole('dialog', { name: 'Choose text color' })).toBeNull();
     expect(onClose).not.toHaveBeenCalled();
   });
@@ -142,12 +144,40 @@ describe('gallery photo picker', () => {
     for (const refused of ['https://example.com/a.png', '/api/backup/export']) {
       fireEvent.change(address, { target: { value: refused } });
       fireEvent.submit(address.closest('form'));
-      expect(screen.getByRole('alert')).toHaveTextContent('stored on this site');
+      expect(await screen.findByRole('alert')).toHaveTextContent('stored on this site');
     }
     expect(onChange).not.toHaveBeenCalled();
     fireEvent.change(address, { target: { value: '/api/gallery/public/photos/4/image' } });
     fireEvent.submit(address.closest('form'));
-    expect(onChange).toHaveBeenCalledWith(expect.stringContaining('![Map](/api/gallery/public/photos/4/image)'));
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith(expect.stringContaining('![Map](/api/gallery/public/photos/4/image)')));
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('uploads a photo and inserts it, and keeps what was typed when it is refused', async () => {
+    const uploads = [];
+    mockApi.mockImplementation(async (path, opts) => {
+      if (path === '/api/gallery/albums') return [{ id: 7, title: 'Parks' }];
+      if (path !== '/api/gallery/albums/7/photos') return [];
+      uploads.push(Object.fromEntries(opts.body));
+      if (uploads.length === 1) throw new Error('The picture is too large.');
+      return { id: 9, image_url: '/api/gallery/public/photos/9/image', alt_text: 'Pond', caption: '' };
+    });
+    const onChange = vi.fn();
+    render(<RichTextEditor id="blog-body" label="Body" value="" onChange={onChange} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Photo' }));
+    const upload = await screen.findByRole('button', { name: 'Upload & Insert' });
+    fireEvent.submit(upload.closest('form'));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Select an album and an image file.');
+    fireEvent.change(screen.getByLabelText('Image File'), { target: { files: [new File(['x'], 'pond.png', { type: 'image/png' })] } });
+    fireEvent.change(screen.getByLabelText(/Alternative/), { target: { value: ' Pond ' } });
+    fireEvent.submit(upload.closest('form'));
+    expect(await screen.findByText('The picture is too large.')).toBeInTheDocument();
+    expect(screen.getByLabelText(/Alternative/)).toHaveValue(' Pond ');
+    fireEvent.submit(upload.closest('form'));
+    await waitFor(() => expect(onChange).toHaveBeenCalledWith(expect.stringContaining('![Pond](/api/gallery/public/photos/9/image)')));
+    expect(uploads[1]).toMatchObject({ alt_text: 'Pond', title: 'Pond' });
+    expect(uploads[1].file.name).toBe('pond.png');
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('inserts a gallery photo into RichTextEditor markdown', async () => {

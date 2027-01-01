@@ -20,9 +20,10 @@ import re
 
 import security_guard
 
-from app import body_guard
+from app.middleware import body_guard
 from app.storage import file_types
 from tests.support.paths import REPO
+from tests.support.payments import ok
 from tests.support.uploads import ROUTES, limit_size
 
 APP = REPO / "api" / "app"
@@ -53,11 +54,11 @@ def test_every_route_that_takes_a_file_says_what_kind():
 def test_only_these_look_at_the_first_bytes_of_a_file():
     looks = re.compile(r"""startswith\(\(?b["'](?:%PDF|PK|\\x89PNG|\\xff\\xd8|GIF8)|\bdetect_safe_image_type\(""")
     assert {name for name, text in _python().items() if looks.search(text)} == {
-        "storage/file_types.py", "images.py",
+        "storage/file_types.py", "storage/images.py",
         # Reading what is stored, made or downloaded, or a file that nothing keeps.
         "modules/codification/import_reading.py", "modules/codification/url_discovery.py", "modules/communications/blog/public.py",
         "modules/gallery/public_routes.py", "pdf/check.py", "pdf/typesetting.py", "pdf_accessibility/remediate.py",
-        "document_privacy_worker.py",
+        "storage/document_privacy_worker.py",
     }, "Use validate_document_upload or clean_picture."
 
 
@@ -68,7 +69,7 @@ def test_an_upload_is_read_by_its_kind():
         "storage/reading.py",
         "backup/archive.py",  # written to disk in pieces
         "modules/codification/bulk_import.py",  # many files at once, with a limit for all of them
-    }, "Use read_upload or read_upload_now with a kind of storage/file_types.py."
+    }, "Use read_upload or read_upload with a kind of storage/file_types.py."
 
 
 def test_a_size_limit_for_uploads_is_only_in_the_list():
@@ -152,6 +153,12 @@ def test_the_code_import_box_says_both_limits(monkeypatch):
 def test_a_box_lets_through_the_files_the_server_explains():
     """The server says of these what to send instead, which is more use than "send a PDF"."""
     assert file_types.kinds_for_the_browser()["complaint_evidence"]["not_offered"] == ".heic,.doc,.xls"
+
+
+def test_the_browser_is_sent_everything_that_is_said_about_a_box(anon_client):
+    """What the model of the answer does not name is not sent: a wrong file then got no message."""
+    sent = ok(anon_client.get("/api/branding"))["upload_kinds"]
+    assert sent == file_types.kinds_for_the_browser()
 
 
 def test_several_files_are_sent_by_one_function():

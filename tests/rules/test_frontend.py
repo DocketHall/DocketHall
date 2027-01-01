@@ -84,6 +84,9 @@ class FrontendTests(unittest.TestCase):
             for m in _REL_IMPORT_RE.finditer(txt):
                 rel = m.group(1) or m.group(2)
                 target = os.path.normpath(os.path.join(os.path.dirname(path), rel))
+                # Not in git, so not there when only the backend is tested. tsc checks what is imported from them.
+                if "/node_modules/" in target or target == os.path.join(WEB_SRC, "core", "apiTypes", "index.js"):
+                    continue
                 # A converted file keeps the name its importers use: ./x.js or ./x.jsx finds x.ts or x.tsx.
                 stem, extension = os.path.splitext(target)
                 if extension not in (".js", ".jsx"):
@@ -120,23 +123,6 @@ class FrontendTests(unittest.TestCase):
             if diff:
                 missing.append((os.path.relpath(path, WEB_SRC), diff))
         self.assertEqual(missing, [], f"Unimported JSX components found: {missing}")
-
-    def test_detail_pages_with_initial_id_sync_url(self):
-        """Pages accepting an initial item ID prop must update the URL when opening/closing items."""
-        files = [str(p) for p in source_files(Path(WEB_SRC) / "modules", MARKUP) if p.stem.endswith("Page")]
-        unsynced = []
-        id_prop_re = re.compile(r"\binitial(?:Id|FormId|NoticeId|SectionId|ItemId)\b")
-        sync_re = re.compile(r"\b(?:useUrlItemId|pushAppUrl|history\.pushState|onNavigate)\b")
-        for path in sorted(files):
-            with open(path, encoding="utf-8") as f:
-                txt = f.read()
-            if id_prop_re.search(txt) and not sync_re.search(txt):
-                unsynced.append(os.path.relpath(path, WEB_SRC))
-        self.assertEqual(
-            unsynced,
-            [],
-            f"Pages accept an initial item ID but never push item URLs: {unsynced}",
-        )
 
     def test_input_values_are_read_before_state_updaters(self):
         """React may restore a controlled input before a queued updater runs, losing the change."""

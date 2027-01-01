@@ -23,7 +23,7 @@ from collections.abc import Iterable
 from importlib import import_module
 import pkgutil
 
-from .. import module_checks
+from ..registry import module_checks
 from ..registry import CivicModule, register_module
 
 _SUFFIX = "_module"
