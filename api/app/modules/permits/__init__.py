@@ -19,11 +19,11 @@ from ...registry.module_parts import (
     StoredPdfKind, StoredPdfTable,
 )
 from ...registry import CivicModule
+from ...schema_changes.migration import Folded
 from . import all_routes, licensing_tools, pages, schema, tools
 from .review import ai_review_routes
 from .parcels.address_records import ADDRESS_RECORDS
 from .reports.operational import run_daily_compliance_digest
-from .migrations import MIGRATIONS
 from .fees.online_payments import PERMIT_PAYMENTS
 from .fees.reconciliation import PERMIT_FEE_LINES
 from .renewals.renewing import run_recurring_renewals
@@ -228,9 +228,9 @@ MODULE = CivicModule(
     },
     routers=[all_routes.router, ai_review_routes.router],
     tables=schema.TABLES,
-    migrations=MIGRATIONS,
     add_defaults=schema.add_defaults,
     add_demo_data=schema.add_demo_data,
+    folded=(Folded(("0001", "0002", "0003", "0004", "0005", "0006", "0007"), None),),
     backup_tables=BACKUP_TABLES,
     permissions=[
         {"key": "permits.manage", "label": "Review Permits & Manage Permit Catalog"},

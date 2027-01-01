@@ -69,7 +69,8 @@ describe('choosing and submitting', () => {
     const shown = async (required_fields) => {
       serve({ 'GET /api/permits/catalog': { ...catalog, types: [{ ...catalog.types[0], required_fields }] } });
       const { unmount } = render(<PermitApplyPage onNavigate={vi.fn()} />, { at: '/app/permits-apply?type=1&use=11' });
-      await screen.findByRole('option', { name: 'Building' });
+      // The link chooses the permit a moment after the list arrives, and the permit says what is needed.
+      await waitFor(() => expect(screen.getByLabelText('Permit Type (required)')).toHaveValue('1'));
       const inside = screen.getByLabelText(/^Building Name/).closest('details');
       const project = screen.getByLabelText(/^Project Name/).closest('details');
       expect(project.open).toBe(false);
@@ -399,7 +400,7 @@ describe('filling in an application', () => {
     it('shows every answer and file on a page of its own before anything is sent', async () => {
       await start();
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Check Your Answers');
-      expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+      await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveFocus());
       expect(screen.getByText('4. Check & Submit').closest('li')).toHaveAttribute('aria-current', 'step');
       expect(screen.getAllByText('Done')).toHaveLength(2);
       expect(screen.getByText('Documents missing')).toBeInTheDocument();

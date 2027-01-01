@@ -153,7 +153,7 @@ Site settings and the starting schema get much harder to change once there is li
 
 - [x] Move the site settings out of `agenda_preferences` into a table of their own. Time, backups and settings all read a table that the agendas feature creates.
 - [x] Finish the move to migrations. Every city is made from one description of each feature's tables, and then the same migrations as an existing city. The old startup SQL, the first 14 migrations and the repairs at each start are gone. Default rows are added once. A database or backup from before is refused, and left as it is.
-- [x] Store dates as dates. The 15 columns that held a date as text are DATE columns, changed by `TextToDates` migrations (`api/app/schema_changes/text_to_dates.py`). `scripts/deploy.sh` names text that is no date before anything changes, and an older backup still restores.
+- [x] Store dates as dates. The 15 columns that held a date as text are DATE columns.
 - [x] Keep rules out of route files. A route file gives away only its router, which `tests/rules/test_import_boundaries.py` checks. What the assistant and a screen both do is in a module that both call.
 - [x] Break up `ai_assistant/routes.py` (about 1,000 lines): settings, the conversation, confirmations and permit reviews, which belong to Permits. The permit reviews table is no longer made while answering a request.
 - [ ] Share the assistant's reads with the screens. In the modules this is done: every `list_*`, `search_*` and `get_*` tool uses a query its feature owns, so one place decides what is hidden or private. Two parts are left. Some tools that change data still look up a record with SQL of their own first, such as `create_code_section`, `push_permit_to_agenda` and `create_facility_reservation`. So do the assistant's shared tools in `ai_assistant/`: `list_users`, `list_audit_log` and the bill lookups.
@@ -205,7 +205,7 @@ Site settings and the starting schema get much harder to change once there is li
 - [x] Use real migrations for every new schema change.
 - [x] Freeze the starting tables, and test a later migration on an existing city as well as a new install. Tested by `tests/platform/test_schema_upgrades.py`.
 - [x] Read rows by name. The backend tests fail when app code reads a row of several columns by position (`tests/support/row_reads.py`). A row of one value, such as a count, may still be read with `[0]`.
-- [x] Store money as whole cents. Done for every amount: bills, late fees, permits, rentals, programs, bonds, estimated costs, records fees, and utility balances and charges. A city's stored texts are changed by `TextToCents` migrations. Rates for each unit stay decimals.
+- [x] Store money as whole cents. Done for every amount: bills, late fees, permits, rentals, programs, bonds, estimated costs, records fees, and utility balances and charges. Rates for each unit stay decimals.
 - [x] Store `percent_fee` as an exact number instead of `DOUBLE PRECISION` (`payments/schema.py:106`).
 - [ ] Compare the foreign keys and indexes with the slowest real queries, and add what is missing. The starting tables have the indexes that the queries in the code call for, and one for each foreign key. Still to do: measure on a city with real data.
 

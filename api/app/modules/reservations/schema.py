@@ -27,7 +27,9 @@ CREATE TABLE reservable_facilities (
     rules          TEXT NOT NULL DEFAULT '',
     is_active      BOOLEAN NOT NULL DEFAULT TRUE,
     sort_order     INTEGER NOT NULL DEFAULT 0,
-    created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    hour_rounding  TEXT NOT NULL DEFAULT 'exact'
+        CONSTRAINT reservable_facilities_hour_rounding_allowed CHECK (hour_rounding IN ('exact', 'up'))
 );
 CREATE UNIQUE INDEX reservable_facilities_name_any_case_uniq ON reservable_facilities (LOWER(name)) WHERE name <> '';
 
@@ -46,7 +48,11 @@ CREATE TABLE facility_reservations (
     requester_email    TEXT NOT NULL DEFAULT '',
     requester_phone    TEXT NOT NULL DEFAULT '',
     notes              TEXT NOT NULL DEFAULT '',
-    fee_amount         TEXT NOT NULL DEFAULT '',
+    fee_cents          INTEGER NOT NULL DEFAULT 0
+        CONSTRAINT facility_reservations_fee_cents_not_negative CHECK (fee_cents >= 0),
+    deposit_cents      INTEGER NOT NULL DEFAULT 0
+        CONSTRAINT facility_reservations_deposit_cents_not_negative CHECK (deposit_cents >= 0),
+    fee_note           TEXT NOT NULL DEFAULT '',
     payment_status     TEXT NOT NULL DEFAULT 'unpaid'
         CONSTRAINT facility_reservations_payment_status_allowed CHECK (payment_status IN ('unpaid', 'paid', 'waived')),
     status             TEXT NOT NULL DEFAULT 'pending'
@@ -86,7 +92,8 @@ CREATE TABLE recreation_programs (
     status                TEXT NOT NULL DEFAULT 'open'
         CONSTRAINT recreation_programs_status_allowed CHECK (status IN ('open', 'closed', 'cancelled')),
     created_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
-    updated_at            TIMESTAMPTZ NOT NULL DEFAULT now()
+    updated_at            TIMESTAMPTZ NOT NULL DEFAULT now(),
+    fee_note              TEXT NOT NULL DEFAULT ''
 );
 
 CREATE TABLE program_registrations (
@@ -104,7 +111,9 @@ CREATE TABLE program_registrations (
         CONSTRAINT program_registrations_status_allowed CHECK (status IN (
             'confirmed', 'waitlisted', 'cancelled', 'declined'
         )),
-    fee_amount          TEXT NOT NULL DEFAULT '$0.00',
+    fee_cents           INTEGER NOT NULL DEFAULT 0
+        CONSTRAINT program_registrations_fee_cents_not_negative CHECK (fee_cents >= 0),
+    fee_note            TEXT NOT NULL DEFAULT '',
     payment_status      TEXT NOT NULL DEFAULT 'unpaid'
         CONSTRAINT program_registrations_payment_status_allowed CHECK (payment_status IN ('unpaid', 'paid', 'waived')),
     staff_notes         TEXT NOT NULL DEFAULT '',

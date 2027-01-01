@@ -12,15 +12,15 @@
   "evidence": "0ae42ce1f5675adc"
  },
  "voiceover": {
-  "code": "cb4f9c2c977dc474",
-  "commit": "8861af2d",
-  "date": "2026-12-29",
-  "evidence": "be60d3d5a1f82c35"
+  "code": "81e3ebd77d5218d1",
+  "commit": "bccaddc6",
+  "date": "2027-01-01",
+  "evidence": "d323dbe90f22fe31"
  },
  "web": {
-  "code": "f83808bc0f3c67f4",
-  "commit": "8861af2d",
-  "date": "2026-12-29",
-  "evidence": "0fc2f07192190fc9"
+  "code": "e77fbe3e0cef6b3b",
+  "commit": "bccaddc6",
+  "date": "2027-01-01",
+  "evidence": "40ecbdcc5c299efc"
  }
 }

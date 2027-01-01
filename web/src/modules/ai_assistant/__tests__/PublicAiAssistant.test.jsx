@@ -46,7 +46,7 @@ describe('PublicAiAssistant drawer', () => {
     await waitFor(() => {
       expect(screen.queryByTestId('public-ai-panel')).not.toBeInTheDocument();
     });
-    expect(screen.getByTestId('public-ai-launcher')).toHaveFocus();
+    await waitFor(() => expect(screen.getByTestId('public-ai-launcher')).toHaveFocus());
 
     vi.unstubAllGlobals();
   });

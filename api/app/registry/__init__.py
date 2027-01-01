@@ -85,8 +85,9 @@ class CivicModule:
     add_defaults: Callable[[Conn], None] | None = None
     # Adds sample records to a demo site, at each start, where there are none.
     add_demo_data: Callable[[Conn], None] | None = None
-    # Changes to the module's own tables, numbered from "0001". They run in every city, whether or not it has the
-    # module, after those in migrations.py. Never change one that has been released: add another.
+    # Changes to the module's own tables, numbered from "0001", or after those in ``folded``. They run in every
+    # city, whether or not it has the module, after those in migrations.py. Never change one that has been released: add
+    # another.
     migrations: tuple[migration.Migration, ...] = ()
     # Those that are now part of ``tables`` instead. See docs/RELEASE_PROCESS.md.
     folded: tuple[Folded, ...] = ()

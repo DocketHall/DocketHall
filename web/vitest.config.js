@@ -19,8 +19,8 @@ export default defineConfig({
       include: ['src/**/*.{js,jsx,ts,tsx}'],
       exclude: ['src/**/*.test.{js,jsx,ts,tsx}', 'src/**/*.d.ts', 'src/test/**'],
       reporter: ['text-summary'],
-      // The floor: just under the numbers on 2026-12-24. Raise it as coverage grows; never lower it.
-      thresholds: { statements: 78.5, branches: 71, functions: 72, lines: 82 },
+      // The floor: just under the numbers on 2027-01-01. Raise it as coverage grows; never lower it.
+      thresholds: { statements: 86.5, branches: 77.5, functions: 87, lines: 93 },
     },
   },
 });

@@ -60,7 +60,8 @@ class Folded:
 
     versions: tuple[str, ...]
     # The last release that still had them as migrations: what an older city installs first, such as "v2.9.0".
-    last_release: str
+    # None if they were folded before the first release. No release can help a city that lacks those.
+    last_release: str | None
 
 
 def version_of(module_id: str, version: str) -> str:

@@ -17,6 +17,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { ToastProvider } from '../../../core/toast.jsx';
 import LateFeesPage from '../LateFeesPage.jsx';
 
 const mockApi = vi.fn();
@@ -108,4 +109,44 @@ it('keeps what was typed when saving is refused', async () => {
   expect(screen.getByLabelText(/^Late Fee \(\$\)/)).toHaveValue('ten');
   fireEvent.input(screen.getByLabelText(/^Late Fee \(\$\)/), { target: { value: '12' } });
   expect(screen.queryByText('Enter an amount')).not.toBeInTheDocument();
+});
+
+it('does not charge a percentage as well when the city changes to a flat fee', async () => {
+  saved = { ...SAVED, flat_fee: '$0.00', percent_fee: 5 };
+  await show();
+  type('Kind of Fee', 'flat');
+  type(/^Late Fee \(\$\)/, '15');
+  fireEvent.click(button('Save Late Fees'));
+  await waitFor(() => expect(sent('PUT')[0]).toMatchObject({ flat_fee: '15', percent_fee: 0 }));
+});
+
+it.each([['$15.00', 5], ['$0.00', 0]])('opens on the flat fee when it is %s and the percentage is %s', async (flat_fee, percent_fee) => {
+  saved = { ...SAVED, flat_fee, percent_fee };
+  await show();
+  expect(screen.getByLabelText('Kind of Fee')).toHaveValue('flat');
+});
+
+it('shows why the settings did not load, and no form to save over them', async () => {
+  let fail = true;
+  mockApi.mockImplementation(async (path) => {
+    if (path !== '/api/payments/automation-settings') return {};
+    if (fail) throw new Error('Database is busy');
+    return SAVED;
+  });
+  render(<main><LateFeesPage /></main>);
+  expect(screen.getByText('Loading…')).toBeInTheDocument();
+  expect(await screen.findByRole('alert')).toHaveTextContent('Database is busy');
+  expect(screen.queryByRole('button', { name: 'Save Late Fees' })).toBeNull();
+  expect(screen.queryByText('Loading…')).toBeNull();
+  fail = false;
+  fireEvent.click(button('Try Again'));
+  expect(await screen.findByRole('button', { name: 'Save Late Fees' })).toBeEnabled();
+  expect(screen.queryByRole('alert')).toBeNull();
+});
+
+it.each([[true, 'Saved. Late fees are charged automatically.'], [false, 'Saved. Automatic late fees are off.']])('says after a save whether fees are charged automatically: %s', async (auto_late_fees_enabled, said) => {
+  saved = { ...SAVED, auto_late_fees_enabled };
+  render(<ToastProvider><LateFeesPage /></ToastProvider>);
+  fireEvent.click(await screen.findByRole('button', { name: 'Save Late Fees' }));
+  expect(await screen.findByText(said)).toBeInTheDocument();
 });

@@ -167,7 +167,7 @@ describe('an emailed records link', () => {
     render(<RecordsPublicTab initialItemId="PRR-2031-0004-ABCDEF123456" />);
     await waitFor(() => expect(calls.some((c) => c.key.includes('/api/records/requests/public-lookup')
       && c.key.includes('PRR-2031-0004-ABCDEF123456'))).toBe(true));
-    expect(screen.getByRole('heading', { name: 'Check on a request' })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Check on a request' })).toHaveFocus());
   });
 
   it('searches for the record it names', async () => {

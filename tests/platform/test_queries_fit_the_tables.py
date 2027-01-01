@@ -38,22 +38,12 @@ APP = REPO / "api" / "app"
 
 # Queries that cannot be read against the finished tables, by file and function, and why.
 EXEMPT = {
-    ("payments/migrations.py", "_split_bills"): "part of a migration, which every new city runs",
     ("db/__init__.py", "_prepare_app_role_once"): "makes the login; the commands come from PostgreSQL itself, and every start runs them",
     ("schema_changes/migration.py", "apply"): "a migration is for the tables as they were then; every new city runs all of them",
-    ("modules/permits/migrations.py", "_add_references"): "part of a migration, which every new city runs",
     ("setup/new_city.py", "bring_up_to_date"): "makes the tables, which every new city does",
     ("db/__init__.py", "inside_schema"): "names the tables of one city; an update of a city runs it",
-    ("schema_changes/text_to_cents.py", "filled_in"): "part of a migration: the columns are text until it has run",
-    ("schema_changes/text_to_cents.py", "_change"): "part of a migration: the columns are text until it has run",
-    ("schema_changes/text_to_cents.py", "make_way"): "part of a migration: the columns are text until it has run",
-    ("schema_changes/text_to_dates.py", "_filled_in"): "part of a migration: the columns are text until it has run",
-    ("schema_changes/text_to_dates.py", "_change"): "part of a migration: the columns are text until it has run",
-    ("schema_changes/text_to_dates.py", "make_way"): "part of a migration: the columns are text until it has run",
     ("schema_changes/unique_names.py", "_keep_one_of_each"): "part of a migration, for names that a later version makes unique",
     ("schema_changes/unique_names.py", "make_way"): "part of a migration, for names that a later version makes unique",
-    ("modules/reservations/migrations.py", "_booked_fees"): "part of a migration: it takes away the columns it reads",
-    ("modules/reservations/migrations.py", "apply"): "part of a migration: it takes away the columns it reads",
 }
 
 

@@ -40,7 +40,6 @@ A rule is written once, on the server where that is possible, and everything els
 | How to pay at city hall, for whoever has no other way | `pay_at_city_hall` in `api/app/site_settings/contact.py` |
 | Why something was not done, and the HTTP status of each kind | `api/app/refusals.py`, with `field_error` in `api/app/values/field_errors.py` to mark the fields; `api/app/answers/refused.py` makes the answer |
 | That a form needs an email address or a phone number, and the length of each | `require_contact` in `api/app/values/field_errors.py`, `Email` and `Phone` in `api/app/values/bounded_types.py`; the browser has the sentence and lengths in `web/src/core/contactLimits.ts` |
-| Changing a column of text into a date | a `TextToDates` migration (`api/app/schema_changes/text_to_dates.py`), which names what it cannot read and a restore of an older backup repeats |
 | Names and numbers of which a city has only one, whatever the capitals | an index made by a `OneOfEach` migration (`api/app/schema_changes/unique_names.py`), which a restore of an older backup repeats |
 | Whether a meeting may have this day or time: a day that has passed or is far ahead is asked about, and a time must be one | `ask_about_meeting_day` and `require_clock_time` in `api/app/modules/agendas/services.py`; a year such as 0026 is refused by `TypedDay` in `api/app/values/bounded_types.py` |
 | Reading a typed date or time, and an end that is before its start | `api/app/values/dates.py`; `require_day_on_show` in `api/app/values/civic_time.py` for what is shown until a day |
@@ -86,7 +85,6 @@ A rule is written once, on the server where that is possible, and everything els
 | What a permit, a renewal or a renewal bill costs today | `catalog_price` in `api/app/modules/permits/fees/value_fees.py`; one bill or one application asks for it, `renewal_bills.py` |
 | What a permit item lists as its fee | `ListedFee` in `api/app/modules/permits/fees/totals.py`: cents, and whether it is for a year. Words have a field of their own, `fee_note` |
 | Rounding a rate or a percentage to whole cents | `to_cents` and `percent_of` in `api/app/values/money.py` |
-| Changing a stored text into whole cents | `TextToCents` in `api/app/schema_changes/text_to_cents.py` |
 | What applying for a permit item costs, on every screen | `fee_to_apply` in `api/app/modules/permits/fees/catalog_fees.py`, sent with the catalog; `catalog_price` charges by the same rules |
 | The state surcharge on a project's value | `surcharge_at_rate` in `api/app/modules/permits/reports/doli_ledger.py`. The least amount differs: the category's when charging, the report's own setting for a permit with no surcharge on its ledger |
 | What an overdue bill is charged | `LateFeeRule.fee_on` in `api/app/registry/payable.py`; `late_fee_rule_of` in `utilities/rates.py` gives the city's rule for utility bills |
@@ -140,7 +138,8 @@ A rule is written once, on the server where that is possible, and everything els
 | The form for a new to-do of the clerk | `web/src/modules/agendas/backlog/TodoFields.tsx` and `useTodoForm.ts` |
 | Filling a public form when the server says who is signed in | `useLateContact` in `web/src/core/contactPrefill.ts` |
 | Whether a caller is acting directly as an administrator (not via a personal access token) | `is_full_admin` in `api/app/auth/sessions.py` |
-| What a caller may do because of who they are, which a personal access token may not | `in_person` in `api/app/auth/sessions.py`; for complaints and their files, `follows_own_cases` and `adds_files_as` in `api/app/modules/complaints/case_view.py` |
+| What a caller may do because of who they are, which a personal access token may not | `in_person` in `api/app/auth/sessions.py`; for complaints and their files, `follows_own_cases` and `adds_files_as` in `api/app/modules/complaints/case_view.py`. `tests/rules/test_tokens.py` finds code that looks at who is signed in without asking |
+| Which routes a personal access token may use | `tests/platform/route_access.txt`, where each route, or its whole section, says `+token` or `+no-token`; `tests/platform/test_route_access.py` asks them all |
 | Ending all sign-ins and personal access tokens for a user | `end_sessions` in `api/app/auth/user_queries.py` |
 | Reading a visitor's IP address behind the proxy | `get_client_ip` in `api/app/limits/rate_limit.py` |
 | Making sure every publicly cacheable response varies by `Host` | `_add_cache_headers` in `api/app/middleware/request_log.py` |

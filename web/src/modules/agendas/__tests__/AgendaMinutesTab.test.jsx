@@ -344,7 +344,7 @@ describe('votes and unsaved notes', () => {
       await pause();
       expect(await screen.findByRole('alert')).toHaveTextContent('Too long');
       await pause();
-      expect(field()).toHaveFocus();
+      expect(document.activeElement).toBe(field());
     });
 
     it.each([/Save Attendance/, 'Auto-Generate Draft Minutes'])('leaves the clerk at the refusal of a press on %s, and does not send it again', async (name) => {
@@ -355,7 +355,7 @@ describe('votes and unsaved notes', () => {
       await waitFor(() => expect(screen.getByRole('alert')).toHaveFocus());
       await pause();
       await pause();
-      expect(screen.getByRole('alert')).toHaveFocus();
+      expect(document.activeElement).toBe(screen.getByRole('alert'));
       expect(sent('PATCH')).toHaveLength(1);
     });
 
@@ -367,11 +367,11 @@ describe('votes and unsaved notes', () => {
       fireEvent.change(field, { target: { value: 'Present: Lee' } });
       await pause();
       await pause();
-      expect(field).toHaveFocus();
+      expect(document.activeElement).toBe(field);
       fireEvent.click(screen.getByRole('button', { name: /Save Attendance/ }));
       await pause();
       await pause();
-      expect(screen.getByRole('alert')).toHaveFocus();
+      await waitFor(() => expect(screen.getByRole('alert')).toHaveFocus());
       expect(field).toHaveValue('Present: Lee');
     });
 

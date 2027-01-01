@@ -15,10 +15,6 @@
 
 """The tables of Utility Billing."""
 
-from ...migrations import Migration
-from ...payments.bill_queries import give_bills_their_account, remember_where_carried_from
-from ...schema_changes.text_to_cents import OldAmount, TextToCents, amount_or_credit, one_amount
-from ...schema_changes.text_to_dates import TextToDates
 from ...db.rows import Conn
 
 TABLES = """
@@ -41,19 +37,24 @@ CREATE TABLE utility_billing_settings (
             'percent', 'flat', 'both'
         )),
     late_penalty_pct       NUMERIC(6, 2) NOT NULL DEFAULT 5.00,
-    late_fee_flat          NUMERIC(12, 2) NOT NULL DEFAULT 0,
+    late_fee_flat_cents    BIGINT NOT NULL DEFAULT 0
+        CONSTRAINT utility_billing_settings_late_fee_flat_cents_check CHECK (late_fee_flat_cents >= 0),
     late_fee_grace_days    INTEGER NOT NULL DEFAULT 0,
-    tax_cert_min_balance   NUMERIC(12, 2) NOT NULL DEFAULT 0,
+    tax_cert_min_balance_cents BIGINT NOT NULL DEFAULT 0
+        CONSTRAINT utility_billing_settings_tax_cert_min_balance_cents_check CHECK (tax_cert_min_balance_cents >= 0),
     tax_cert_cutoff_month  INTEGER NOT NULL DEFAULT 11,
-    tax_cert_admin_fee     NUMERIC(12, 2) NOT NULL DEFAULT 0,
+    tax_cert_admin_fee_cents BIGINT NOT NULL DEFAULT 0
+        CONSTRAINT utility_billing_settings_tax_cert_admin_fee_cents_check CHECK (tax_cert_admin_fee_cents >= 0),
     tax_cert_county_name   TEXT NOT NULL DEFAULT '',
     water_rate_per_unit    NUMERIC(12, 6) NOT NULL DEFAULT 0,
     water_unit_divisor     NUMERIC(12, 4) NOT NULL DEFAULT 1000,
-    water_min_charge       NUMERIC(12, 2) NOT NULL DEFAULT 0,
+    water_min_charge_cents BIGINT NOT NULL DEFAULT 0
+        CONSTRAINT utility_billing_settings_water_min_charge_cents_check CHECK (water_min_charge_cents >= 0),
     water_tiers            JSONB NOT NULL DEFAULT '[]'::jsonb,
     sewer_rate_per_unit    NUMERIC(12, 6) NOT NULL DEFAULT 0,
     sewer_unit_divisor     NUMERIC(12, 4) NOT NULL DEFAULT 1000,
-    sewer_min_charge       NUMERIC(12, 2) NOT NULL DEFAULT 0,
+    sewer_min_charge_cents BIGINT NOT NULL DEFAULT 0
+        CONSTRAINT utility_billing_settings_sewer_min_charge_cents_check CHECK (sewer_min_charge_cents >= 0),
     fixed_charges          JSONB NOT NULL DEFAULT '[]'::jsonb,
     gl_account_code        TEXT NOT NULL DEFAULT '4000-UTIL',
     outside_rates          JSONB,
@@ -76,9 +77,10 @@ CREATE TABLE utility_accounts (
     service_address             TEXT NOT NULL DEFAULT '',
     billing_cycle               TEXT NOT NULL DEFAULT '1',
     meter_id                    TEXT NOT NULL DEFAULT '',
-    last_read_date              TEXT NOT NULL DEFAULT '',
+    last_read_date              DATE,
     last_read_value             NUMERIC(14, 2) NOT NULL DEFAULT 0,
-    previous_balance            NUMERIC(12, 2) NOT NULL DEFAULT 0,
+    -- Below zero for a credit.
+    previous_balance_cents      BIGINT NOT NULL DEFAULT 0,
     gl_account_code             TEXT NOT NULL DEFAULT '',
     notes                       TEXT NOT NULL DEFAULT '',
     status                      TEXT NOT NULL DEFAULT 'active'
@@ -118,38 +120,6 @@ CREATE TABLE utility_tax_certifications (
 CREATE UNIQUE INDEX utility_tax_certifications_year_acct_idx ON utility_tax_certifications (tax_year, account_id);
 CREATE INDEX utility_tax_certifications_account_idx ON utility_tax_certifications (account_id);
 """
-
-def _find_accounts_of_bills(conn: Conn) -> None:
-    accounts = {row["id"]: row["account_number"] for row in conn.execute("SELECT id, account_number FROM utility_accounts").fetchall()}
-    give_bills_their_account(conn, accounts)
-    remember_where_carried_from(conn)
-
-
-MIGRATIONS: tuple[Migration, ...] = (
-    TextToDates(
-        version="0001",
-        name="last_read_date",
-        columns=(
-            ("utility_accounts", "last_read_date"),
-        ),
-    ),
-    TextToCents(version="0002", name="utility_amounts_in_cents", amounts=(
-        # Below zero for a credit.
-        OldAmount(
-            "utility_accounts", "previous_balance", (("previous_balance_cents", "BIGINT NOT NULL DEFAULT 0"),),
-            amount_or_credit("previous_balance_cents"),
-        ),
-        *(
-            OldAmount(
-                "utility_billing_settings", name, ((f"{name}_cents", f"BIGINT NOT NULL DEFAULT 0 CHECK ({name}_cents >= 0)"),),
-                one_amount(f"{name}_cents"),
-            )
-            for name in ("late_fee_flat", "tax_cert_min_balance", "tax_cert_admin_fee", "water_min_charge", "sewer_min_charge")
-        ),
-    )),
-    # A bill used to belong to an account only by the text of its number.
-    Migration(version="0003", name="bills_know_their_account", up=_find_accounts_of_bills, repeat_on_restore=True),
-)
 
 
 def add_defaults(conn: Conn) -> None:

@@ -9,7 +9,7 @@ export default defineConfig({
   testDir: './specs',
   fullyParallel: false,
   forbidOnly: !!process.env.CI,
-  retries: process.env.CI ? 1 : 0,
+  retries: process.env.CI ? 1 : 0,  // the summary of the job names the tests that needed it
   workers: 1,
   timeout: 30_000,
   expect: {
@@ -18,6 +18,7 @@ export default defineConfig({
   reporter: [
     ['list'],
     ['html', { open: 'never', outputFolder: 'playwright-report' }],
+    ['./retried-tests-reporter.js'],
   ],
   use: {
     baseURL,
