@@ -47,7 +47,7 @@ export const AREAS = {
       'src/modules/utilities/billing/**', 'src/admin/lateFees/**',
     ],
     tests: [
-      'src/core/__tests__/{Bill,bill,money,My,pay,Pay,Unapplied,feesPage}*', 'src/public/__tests__/{Bill,Pay,pay,use}*',
+      'src/core/__tests__/{account,Bill,bill,money,My,pay,Pay,Unapplied,feesPage}*', 'src/public/__tests__/{Bill,Pay,pay,use}*',
       'src/modules/{utilities,citations}/**/__tests__/*', 'src/admin/lateFees/__tests__/*', 'src/modules/permits/__tests__/*{Fee,Money}*',
     ],
   },
@@ -60,7 +60,7 @@ export const AREAS = {
       'src/core/myAccount/{TwoFactorCard,PersonalAccessTokensCard}.tsx',
     ],
     tests: [
-      'src/core/__tests__/{Account,api,CoreShell,contact,feesPage,fieldWork,firstPassword,My,Personal,publicFetch,Reauth,serverQ,session,shared,useLate,workspace}*',
+      'src/core/__tests__/{Account,api,CoreShell,contact,feesPage,fieldWork,firstPassword,menuAccess,My,Password,Personal,publicFetch,Reauth,serverQ,session,shared,useLate,workspace}*',
       'src/public/__tests__/{Auth,auth,home}*', 'src/admin/users/__tests__/*',
     ],
   },

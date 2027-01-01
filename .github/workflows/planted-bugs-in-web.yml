@@ -49,7 +49,7 @@ jobs:
         env:
           AREA: ${{ matrix.area }}
           WEEK: ${{ inputs.week }}
-          MINUTES: ${{ inputs.minutes || (github.event_name == 'pull_request' && '30' || '30') }}
+          MINUTES: ${{ inputs.minutes || (github.event_name == 'pull_request' && '8' || '30') }}
         run: >-
           node scripts/plantBugs.mjs --area "$AREA" ${WEEK:+--week "$WEEK"} --minutes "$MINUTES" --workers 4
           --save "planted/$AREA.json"
