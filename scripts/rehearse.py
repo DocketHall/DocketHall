@@ -55,6 +55,8 @@ FILE_TEXT = "Made up for a deployment rehearsal.\n"
 
 # A running site writes these by itself or at every sign-in, so they differ a moment after a backup.
 WRITTEN_ALL_THE_TIME: dict[str, str] = {}
+# Which modules are switched on. When a new version makes one module of two, one row goes (licensing went into permits).
+MERGED_BY_UPGRADES = {"core_modules"}
 
 
 def totp_code(secret: str, step: int) -> str:
@@ -229,8 +231,9 @@ def what_is_stored() -> dict[str, dict]:
 def differences(before: dict[str, dict], now: dict[str, dict], upgraded: bool) -> list[str]:
     """After a restore everything must be the same. An upgrade may change rows and add some, but lose none."""
     found = []
+    left_out = {*WRITTEN_ALL_THE_TIME, *(MERGED_BY_UPGRADES if upgraded else ())}
     for name, was in before["tables"].items():
-        if name.partition(".")[2] in WRITTEN_ALL_THE_TIME:
+        if name.partition(".")[2] in left_out:
             continue
         table = now["tables"].get(name)
         if table is None:
