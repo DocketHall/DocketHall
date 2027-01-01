@@ -27,6 +27,7 @@ from urllib.parse import quote
 
 import pytest
 
+from tests.support.days import some_day_ahead
 from tests.support.payments import ok, sql
 from tests.support.waiting import wait_until
 
@@ -161,7 +162,7 @@ def _text_for(name):
     if "email" in name:
         return "pat@example.com"
     if name.endswith(("date", "_on", "_at")):
-        return "2027-03-01"
+        return some_day_ahead()
     if "url" in name or "website" in name:
         return "https://example.com/"
     return "1"

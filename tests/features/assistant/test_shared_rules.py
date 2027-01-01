@@ -23,6 +23,7 @@ import pytest
 
 from app.saving.ask_first import AskFirst
 from tests.support.assistant import agreed
+from tests.support.days import day
 
 
 @pytest.fixture()
@@ -52,7 +53,7 @@ def _permit(admin, fee=""):
 def _agenda(admin):
     prefs = _ok(admin.get("/api/agendas/preferences"))
     return _ok(admin.post("/api/agendas", json={
-        "title": f"Meeting {uuid.uuid4().hex[:6]}", "body": prefs["bodies"][0], "meeting_date": "2027-03-02", "meeting_time": "6:30 PM",
+        "title": f"Meeting {uuid.uuid4().hex[:6]}", "body": prefs["bodies"][0], "meeting_date": day(), "meeting_time": "6:30 PM",
     }), 201)
 
 
@@ -151,7 +152,7 @@ def test_assistant_finalize_notifies_subscribers_once(admin_client, run, monkeyp
 
 def test_assistant_keeps_recurring_todos_in_the_backlog(admin_client, run):
     title = f"Monthly report {uuid.uuid4().hex[:6]}"
-    listed = _ok(admin_client.post("/api/agendas/backlog", json={"title": title, "recurrence": "monthly", "target_date": "2027-03-01"}), 201)
+    listed = _ok(admin_client.post("/api/agendas/backlog", json={"title": title, "recurrence": "monthly", "target_date": day()}), 201)
     todo = next(i for i in listed if i["title"] == title)
     res, _ = run("assign_todo_to_agenda", todo_id=todo["id"], agenda_id=_agenda(admin_client)["id"])
     assert res["ok"], res

@@ -314,8 +314,8 @@ def test_two_records_with_one_title_need_an_id(run):
 def test_a_reservation_needs_the_exact_facility(propose, run):
     tag = uuid.uuid4().hex[:8]
     assert run("create_facility", name=f"North Pavilion {tag}")["ok"]
-    assert run("create_facility_reservation", facility_name=f"Pavilion {tag}", event_date="2027-06-01")["ok"] is False
-    told, pending = propose("create_facility_reservation", facility_name=f"Pavilion {tag}", event_date="2027-06-01")
+    assert run("create_facility_reservation", facility_name=f"Pavilion {tag}", event_date=day())["ok"] is False
+    told, pending = propose("create_facility_reservation", facility_name=f"Pavilion {tag}", event_date=day())
     assert pending == [] and f"North Pavilion {tag}" in told["error"]
 
 
@@ -467,7 +467,7 @@ def test_applicant_text_in_lists_is_marked_untrusted(admin_client, run):
 
 
 def test_only_an_administrator_changes_items_once_minutes_are_approved(run):
-    agenda = run("create_agenda", title="Minutes", meeting_date="2027-03-02")["agenda_id"]
+    agenda = run("create_agenda", title="Minutes", meeting_date=day())["agenda_id"]
     first, second = (run("add_agenda_item", agenda_id=agenda, title=t)["item_id"] for t in ("One", "Two"))
     _sql("UPDATE agendas SET minutes_status = 'approved' WHERE id = %s", (agenda,))
     clerk = _staff("agendas.manage")
