@@ -29,6 +29,7 @@ from unittest import mock
 from unittest.mock import MagicMock, patch
 
 import pytest
+from app import migrations
 from app.backup import archive, export, offsite, restore, tables
 from app.db import pool
 from tests.support.accounts import choose_own_password
@@ -827,12 +828,14 @@ class ExportAndRestoreTests(unittest.TestCase):
             "project_id": "", "config": {"s3_endpoint": "http://169.254.169.254"},
             "validated_at": None, "last_status": "", "updated_by": "admin", "updated_at": "2026-01-01T00:00:00Z",
         }]
+        recorded = [{"version": version, "name": "part of the tables"} for folded in migrations.FOLDED for version in folded.versions]
+        archived = {"outbound_webhooks": wh_rows, "core_integrations": int_rows, "schema_migrations": recorded}
         table_checksums: dict[str, str] = {}
         with zipfile.ZipFile(buf, "w") as zf:
             for tname, _, _, _ in tables._CORE_TABLES:
                 if tname == "users":
                     continue
-                rows = wh_rows if tname == "outbound_webhooks" else (int_rows if tname == "core_integrations" else [])
+                rows = archived.get(tname, [])
                 payload = json.dumps(rows).encode()
                 path = f"data/{tname}.json"
                 zf.writestr(path, payload)

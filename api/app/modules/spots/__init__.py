@@ -20,9 +20,9 @@ A module made for one city. ``docs/SPOT_RESERVATIONS_DESIGN.md`` describes it, a
 """
 from ...registry.module_parts import Account, AccountList, BackupTable, Billing, Files, Jobs, PublicSite, SoldPermits, StoredFiles, TableLink
 from ...registry import CivicModule
+from ...schema_changes.migration import Folded
 from ...text.search_words import SERVICE
 from . import account, orders, routes, schema, search, tools
-from .migrations import MIGRATIONS
 from .online_payments import SPOT_PAYMENTS
 from .reconciliation import SPOT_FEE_LINES
 
@@ -79,10 +79,10 @@ MODULE = CivicModule(
     city_only=True,
     routers=[routes.router],
     tables=schema.TABLES,
-    migrations=MIGRATIONS,
     table_links=(
         TableLink("spot_maps", "permit_type_id", "permit_types"), TableLink("spot_bookings", "permit_id", "permits"),
     ),
+    folded=(Folded(("0001",), None),),
     backup_tables=BACKUP_TABLES,
     nav_groups=[
         {

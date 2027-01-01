@@ -16,11 +16,11 @@
 """Reservations & Rentals module definition: facilities and programs."""
 from ...registry.module_parts import Account, AccountList, Alerts, BackupTable, BellItems, Billing, PublicCard, PublicSite
 from ...registry import CivicModule
+from ...schema_changes.migration import Folded
 from ...text.search_words import SERVICE
 from . import pages, routes, schema, search, tools
 from .bookings import PUBLIC_BOOKINGS
 from .city_use import FACILITY_RENTALS
-from .migrations import MIGRATIONS
 from .online_payments import CALENDAR_PAYMENTS
 from .reconciliation import RESERVATION_FEE_LINES
 
@@ -80,7 +80,7 @@ MODULE = CivicModule(
     },
     routers=[routes.router],
     tables=schema.TABLES,
-    migrations=MIGRATIONS,
+    folded=(Folded(("0001",), None),),
     backup_tables=BACKUP_TABLES,
     features=[
         {"key": "reservations", "label": "Municipal Facility Reservations", "description": "Allow residents to book pavilions/halls online with optional fee collection.", "default": True, "routes": [r"^/api/calendar/(reservations|facilities)(/|$)"]},

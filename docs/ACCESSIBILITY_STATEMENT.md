@@ -56,12 +56,12 @@ A criterion passes only when every page is clean and the tests caught every faul
 - They are DocketHall's own automated tests, on sample data. They are not an independent audit.
 - They do not cover what a city adds, such as documents, photos, page text and colors, or outside services such as payments, maps and video.
 - Windows screen readers, such as NVDA and JAWS, and physical phones were not tested.
-- The VoiceOver tests checked the status messages of only 22 tasks. Residents' tasks were signing in, a records request, a request for an accessible version, a 311 request, a code complaint and a records search. The others were staff and council tasks, such as reviewing a permit and saving a meeting. Other status messages were checked in the browser only.
+- The VoiceOver tests checked the status messages of only 29 tasks. Residents' tasks were signing in, a records request, a request for an accessible version, a 311 request, a code complaint, a records search, reserving a spot and a directory that did not load. The others were staff and council tasks, such as reviewing a permit and saving a meeting. Other status messages were checked in the browser only.
 
 Do not edit the tables by hand. `e2e/a11y/tools/generate_a11y_evidence.py --publish` writes them, together with the results that DocketHall shows on a city's accessibility statement.
 
 <!-- test results: written by e2e/a11y/tools/generate_a11y_evidence.py --publish -->
-Tested on 2026-12-30 (UTC), at commit `8861af2da`.
+Tested on 2027-01-01 (UTC), at commit `bccaddc6f`.
 
 | Level A and AA criteria | Passed | Did not pass | Does not apply | Not tested | Total |
 |---|---|---|---|---|---|
@@ -70,61 +70,61 @@ Tested on 2026-12-30 (UTC), at commit `8861af2da`.
 
 | Criterion | Level | Result | How it was tested | Pages and tasks | Notes |
 |---|---|---|---|---|---|
-| 1.1.1 Non-text Content | A | Passed | in a browser, by reading it (AI judge) | 118 |  |
+| 1.1.1 Non-text Content | A | Passed | in a browser, by reading it (AI judge) | 136 |  |
 | 1.2.1 Audio-only and Video-only (Prerecorded) | A | Passed | in a browser | 1 |  |
 | 1.2.2 Captions (Prerecorded) | A | Passed | in a browser | 1 |  |
 | 1.2.3 Audio Description or Media Alternative (Prerecorded) | A | Passed | in a browser | 1 |  |
 | 1.2.4 Captions (Live) | AA | Does not apply |  |  | DocketHall does not broadcast live. A live stream on another service, such as YouTube, needs captions there. |
 | 1.2.5 Audio Description (Prerecorded) | AA | Does not apply |  |  | DocketHall has no video of its own. A city's recording needs a described version when it shows something that nobody says aloud. |
-| 1.3.1 Info and Relationships | A | Passed | in a browser, by reading it (AI judge) | 118 |  |
-| 1.3.2 Meaningful Sequence | A | Passed | in a browser | 233 |  |
-| 1.3.3 Sensory Characteristics | A | Passed | by reading it (AI judge) | 118 |  |
-| 1.3.4 Orientation | AA | Passed | in a browser | 118 |  |
-| 1.3.5 Identify Input Purpose | AA | Passed | in a browser | 233 |  |
-| 1.4.1 Use of Color | A | Passed | in a browser | 233 |  |
-| 1.4.2 Audio Control | A | Passed | in a browser | 118 |  |
-| 1.4.3 Contrast (Minimum) | AA | Passed | in a browser | 233 |  |
-| 1.4.4 Resize Text | AA | Passed | in a browser | 118 |  |
-| 1.4.5 Images of Text | AA | Passed | by reading it (AI judge) | 118 |  |
-| 1.4.10 Reflow | AA | Passed | in a browser | 118 |  |
-| 1.4.11 Non-text Contrast | AA | Passed | in a browser | 118 |  |
-| 1.4.12 Text Spacing | AA | Passed | in a browser | 118 |  |
-| 1.4.13 Content on Hover or Focus | AA | Passed | in a browser | 115 |  |
-| 2.1.1 Keyboard | A | Passed | in a browser | 119 |  |
-| 2.1.2 No Keyboard Trap | A | Passed | in a browser | 118 |  |
-| 2.1.4 Character Key Shortcuts | A | Passed | in a browser | 118 |  |
+| 1.3.1 Info and Relationships | A | Passed | in a browser, by reading it (AI judge) | 136 |  |
+| 1.3.2 Meaningful Sequence | A | Passed | in a browser | 259 |  |
+| 1.3.3 Sensory Characteristics | A | Passed | by reading it (AI judge) | 136 |  |
+| 1.3.4 Orientation | AA | Passed | in a browser | 136 |  |
+| 1.3.5 Identify Input Purpose | AA | Passed | in a browser | 259 |  |
+| 1.4.1 Use of Color | A | Passed | in a browser | 259 |  |
+| 1.4.2 Audio Control | A | Passed | in a browser | 136 |  |
+| 1.4.3 Contrast (Minimum) | AA | Passed | in a browser | 259 |  |
+| 1.4.4 Resize Text | AA | Passed | in a browser | 136 |  |
+| 1.4.5 Images of Text | AA | Passed | by reading it (AI judge) | 136 |  |
+| 1.4.10 Reflow | AA | Passed | in a browser | 136 |  |
+| 1.4.11 Non-text Contrast | AA | Passed | in a browser | 136 |  |
+| 1.4.12 Text Spacing | AA | Passed | in a browser | 136 |  |
+| 1.4.13 Content on Hover or Focus | AA | Passed | in a browser | 123 |  |
+| 2.1.1 Keyboard | A | Passed | in a browser | 139 |  |
+| 2.1.2 No Keyboard Trap | A | Passed | in a browser | 136 |  |
+| 2.1.4 Character Key Shortcuts | A | Passed | in a browser | 136 |  |
 | 2.2.1 Timing Adjustable | A | Passed | in a browser | 1 |  |
-| 2.2.2 Pause, Stop, Hide | A | Passed | in a browser | 115 |  |
-| 2.3.1 Three Flashes or Below Threshold | A | Passed | in a browser | 115 |  |
-| 2.4.1 Bypass Blocks | A | Passed | in a browser, with VoiceOver | 123 |  |
-| 2.4.2 Page Titled | A | Passed | in a browser, by reading it (AI judge) | 120 |  |
-| 2.4.3 Focus Order | A | Passed | in a browser | 234 |  |
-| 2.4.4 Link Purpose (In Context) | A | Passed | by reading it (AI judge) | 118 |  |
+| 2.2.2 Pause, Stop, Hide | A | Passed | in a browser | 123 |  |
+| 2.3.1 Three Flashes or Below Threshold | A | Passed | in a browser | 123 |  |
+| 2.4.1 Bypass Blocks | A | Passed | in a browser, with VoiceOver | 141 |  |
+| 2.4.2 Page Titled | A | Passed | in a browser, by reading it (AI judge) | 138 |  |
+| 2.4.3 Focus Order | A | Passed | in a browser | 262 |  |
+| 2.4.4 Link Purpose (In Context) | A | Passed | by reading it (AI judge) | 136 |  |
 | 2.4.5 Multiple Ways | AA | Passed | in a browser | 2 |  |
-| 2.4.6 Headings and Labels | AA | Passed | by reading it (AI judge) | 118 |  |
-| 2.4.7 Focus Visible | AA | Passed | in a browser | 118 |  |
-| 2.4.11 Focus Not Obscured (Minimum) (new in 2.2) | AA | Passed | in a browser | 118 |  |
-| 2.5.1 Pointer Gestures | A | Passed | in a browser | 115 |  |
-| 2.5.2 Pointer Cancellation | A | Passed | in a browser | 115 |  |
-| 2.5.3 Label in Name | A | Passed | in a browser | 233 |  |
-| 2.5.4 Motion Actuation | A | Passed | in a browser | 118 |  |
-| 2.5.7 Dragging Movements (new in 2.2) | AA | Passed | in a browser | 116 |  |
-| 2.5.8 Target Size (Minimum) (new in 2.2) | AA | Passed | in a browser | 118 |  |
-| 3.1.1 Language of Page | A | Passed | in a browser | 118 |  |
-| 3.1.2 Language of Parts | AA | Passed | in a browser | 233 |  |
-| 3.2.1 On Focus | A | Passed | in a browser | 118 |  |
-| 3.2.2 On Input | A | Passed | in a browser | 115 |  |
+| 2.4.6 Headings and Labels | AA | Passed | by reading it (AI judge) | 136 |  |
+| 2.4.7 Focus Visible | AA | Passed | in a browser | 136 |  |
+| 2.4.11 Focus Not Obscured (Minimum) (new in 2.2) | AA | Passed | in a browser | 136 |  |
+| 2.5.1 Pointer Gestures | A | Passed | in a browser | 123 |  |
+| 2.5.2 Pointer Cancellation | A | Passed | in a browser | 123 |  |
+| 2.5.3 Label in Name | A | Passed | in a browser | 259 |  |
+| 2.5.4 Motion Actuation | A | Passed | in a browser | 136 |  |
+| 2.5.7 Dragging Movements (new in 2.2) | AA | Passed | in a browser | 124 |  |
+| 2.5.8 Target Size (Minimum) (new in 2.2) | AA | Passed | in a browser | 136 |  |
+| 3.1.1 Language of Page | A | Passed | in a browser | 136 |  |
+| 3.1.2 Language of Parts | AA | Passed | in a browser | 259 |  |
+| 3.2.1 On Focus | A | Passed | in a browser | 136 |  |
+| 3.2.2 On Input | A | Passed | in a browser | 123 |  |
 | 3.2.3 Consistent Navigation | AA | Passed | in a browser | 2 |  |
 | 3.2.4 Consistent Identification | AA | Passed | in a browser | 2 |  |
 | 3.2.6 Consistent Help (new in 2.2) | A | Passed | in a browser | 2 |  |
-| 3.3.1 Error Identification | A | Passed | in a browser | 115 |  |
-| 3.3.2 Labels or Instructions | A | Passed | in a browser | 233 |  |
-| 3.3.3 Error Suggestion | AA | Passed | in a browser, by reading it (AI judge) | 233 |  |
-| 3.3.4 Error Prevention (Legal, Financial, Data) | AA | Passed | in a browser | 116 |  |
+| 3.3.1 Error Identification | A | Passed | in a browser | 124 |  |
+| 3.3.2 Labels or Instructions | A | Passed | in a browser | 259 |  |
+| 3.3.3 Error Suggestion | AA | Passed | in a browser, by reading it (AI judge) | 259 |  |
+| 3.3.4 Error Prevention (Legal, Financial, Data) | AA | Passed | in a browser | 126 |  |
 | 3.3.7 Redundant Entry (new in 2.2) | A | Passed | in a browser | 1 |  |
 | 3.3.8 Accessible Authentication (Minimum) (new in 2.2) | AA | Passed | in a browser | 1 |  |
-| 4.1.2 Name, Role, Value | A | Passed | in a browser, with VoiceOver | 251 |  |
-| 4.1.3 Status Messages | AA | Passed | in a browser, with VoiceOver | 138 |  |
+| 4.1.2 Name, Role, Value | A | Passed | in a browser, with VoiceOver | 284 |  |
+| 4.1.3 Status Messages | AA | Passed | in a browser, with VoiceOver | 155 |  |
 <!-- end of test results -->
 
 ### PDF Files That DocketHall Makes
