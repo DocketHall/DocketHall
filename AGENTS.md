@@ -18,7 +18,7 @@ cd web && npm test && npm run build
 
 Read `tests/README.md` before adding a test.
 
-The `planted-bugs-in-changes` check makes small mistakes in the lines of `api/app` that a pull request changes, and fails if the tests miss one in the code for money, sign-in or who sees what. Elsewhere it only warns. Add a test that fails with that mistake. Only where the mistake would make no difference to anyone, mark the line `# harmless: <reason>`. See "Planted bugs" in `tests/README.md`.
+The `planted-bugs-in-changes` check makes small mistakes in the lines of `api/app` that a pull request changes, and fails if the tests miss one in the code for money, sign-in or who sees what, or a query anywhere that loses its `id = %s`. Elsewhere it only warns. Add a test that fails with that mistake. Only where the mistake would make no difference to anyone, mark the line `# harmless: <reason>`. See "Planted bugs" in `tests/README.md`.
 
 ## Size and review
 

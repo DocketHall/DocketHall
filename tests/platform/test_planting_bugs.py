@@ -335,11 +335,30 @@ def test_the_summary_of_a_change_says_what_got_past_what_was_not_tried_and_what_
     ("api/app/payments/late_fees.py", True), ("api/app/values/money.py", True), ("api/app/sign_in/sso.py", True), ("api/app/storage/routes.py", True),
     ("api/app/modules/agendas/queries.py", False), ("api/app/payments_report.py", False),
 ])
-def test_only_money_sign_in_and_who_sees_what_stop_a_merge(monkeypatch, capsys, path, stops):
+def test_any_bug_stops_a_merge_only_in_money_sign_in_and_who_sees_what(monkeypatch, capsys, path, stops):
     bug = plant_bugs.bugs_in(path, b"x = a < b\n")[0]
     monkeypatch.setattr(plant_bugs, "run", lambda bugs, *_: (plant_bugs.Tests({}, []), [plant_bugs.Result(bug, "missed")]))
     assert plant_bugs._try_changes(plant_bugs.Changes([bug]), "HEAD", None, 1, 1) == (1 if stops else 0)
     assert f"::{'error' if stops else 'warning'} file={path}" in capsys.readouterr().out
+
+
+def dropped(condition, path="api/app/modules/agendas/queries.py"):
+    """The bug that drops this condition from a query."""
+    (bug,) = plant_bugs.bugs_in(path, f'q = "DELETE FROM a WHERE {condition}"\n'.encode())
+    assert bug.what == f"dropped the condition “{condition}” from the query"
+    return bug
+
+
+@pytest.mark.parametrize(("condition", "stops"), [
+    ("id = %s", True), ("i.agenda_id = %s", True), ("token_hash = %s", True), ("permit_id = %(permit)s", True),
+    ("status = %s", False), ("a.agenda_id = b.id", False), ("item_id IS NULL", False), ("paid = %s", False),
+])
+def test_a_query_that_loses_the_one_record_it_was_given_stops_a_merge_everywhere(monkeypatch, capsys, condition, stops):
+    bug = dropped(condition)
+    monkeypatch.setattr(plant_bugs, "run", lambda *_: (plant_bugs.Tests({}, []), [plant_bugs.Result(bug, "missed")]))
+    assert plant_bugs._try_changes(plant_bugs.Changes([bug]), "HEAD", None, 1, 1) == (1 if stops else 0)
+    said = capsys.readouterr().out
+    assert f"::{'error' if stops else 'warning'} file={bug.path}" in said and f"which fails the check: {int(stops)}." in said
 
 
 def test_running_out_of_time_stops_a_merge_only_where_a_bug_would(monkeypatch, capsys):
@@ -363,6 +382,15 @@ def test_bugs_that_can_stop_the_merge_come_first_and_each_is_in_one_share(tmp_pa
     shares = [plant_bugs.share_of(changes, f"{n}/2").bugs for n in (1, 2)]
     assert sorted(b.key for share in shares for b in share) == sorted(b.key for b in changes.bugs)
     assert all(shares)
+
+
+def test_a_query_that_loses_its_record_is_tried_before_what_cannot_stop_the_merge(tmp_path, monkeypatch):
+    path = "api/app/modules/agendas/queries.py"
+    (tmp_path / path).parent.mkdir(parents=True)
+    (tmp_path / path).write_text("\n".join(["x = a < b"] * 9 + ['q = "DELETE FROM a WHERE id = %s"']) + "\n")
+    monkeypatch.setattr(plant_bugs, "changed_lines", lambda *_: {path: set(range(1, 11))})
+    bugs = plant_bugs.changed_bugs("main", tmp_path).bugs
+    assert [plant_bugs.blocks(bug) for bug in bugs] == [True] + [False] * 9
 
 
 CHANGES = yaml.safe_load((plant_bugs.ROOT / ".github/workflows/planted-bugs-on-changes.yml").read_text(encoding="utf-8"))

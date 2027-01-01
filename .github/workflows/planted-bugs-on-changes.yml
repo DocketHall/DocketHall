@@ -1,12 +1,12 @@
 name: Planted bugs in changes
 
 # Plants small bugs only in the lines of api/app that a pull request changes. Fails if one gets past the tests, or could
-# not be tried in time, in the code for money, sign-in or who sees what (BLOCKING_AREAS in scripts/plant_bugs.py), and
-# only reports the others.
+# not be tried in time, in the code for money, sign-in or who sees what, or in a query for one record (blocks() in
+# scripts/plant_bugs.py), and only reports the others.
 # See "Planted bugs" in tests/README.md. A pull request that changes no app code is done after the first job.
 # Otherwise three jobs run the whole backend suite to learn which tests run which lines, and three plant the bugs.
 # ci.yml calls this once its own tests have passed: a bug says nothing about tests that fail already. It calls it a
-# second time, with only-report, for a change that touches none of that code, so that the merge need not wait for it.
+# second time, with only-report, for a change that touches none of these, so that the merge need not wait for it.
 on:
   workflow_call:
     inputs:
