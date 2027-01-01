@@ -15,7 +15,7 @@
 """The time at which the app thinks it is."""
 """Days counted from today, so that a test means the same whenever it runs."""
 
-from datetime import timedelta
+from datetime import date, timedelta
 
 
 def day(offset: int = 30) -> str:
@@ -23,3 +23,8 @@ def day(offset: int = 30) -> str:
     from app.values.civic_time import city_today
 
     return (city_today() + timedelta(days=offset)).isoformat()
+
+
+def some_day_ahead() -> str:
+    """A day next month, where no city is known, so none has a date: before the tests start, or between two cities."""
+    return (date.today() + timedelta(days=30)).isoformat()

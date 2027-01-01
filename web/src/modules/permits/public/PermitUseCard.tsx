@@ -28,7 +28,8 @@ const REQUIRED_DOCS: ['requires_plans' | 'requires_survey' | 'requires_coi', str
 export default function PermitUseCard({ u, type: t, onApply: handleApply }: {
   u: PermitUse; type?: PermitType; onApply: (typeId: number, useId: number) => void;
 }) {
-  const reqDocs = REQUIRED_DOCS.filter(([key]) => u[key]).map(([, label]) => label)
+  const ifContractor = t?.kind === 'annual_license' ? '' : ' (if a contractor does the work)';
+  const reqDocs = REQUIRED_DOCS.filter(([key]) => u[key]).map(([key, label]) => (key === 'requires_coi' ? label + ifContractor : label))
     .concat((u.extra_documents || []).map((d) => (d.required ? d.name : `${d.name} (optional)`)));
 
   return (

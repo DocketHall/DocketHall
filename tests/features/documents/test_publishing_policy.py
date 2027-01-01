@@ -39,6 +39,7 @@ from app.pdf_accessibility.companions import (
 )
 from app.pdf.ua import render_pdf_ua
 
+from tests.support.days import day
 from tests.support.questions import agree
 from tests.support.rows import row
 
@@ -47,7 +48,7 @@ VIDEO = "https://www.youtube.com/watch?v=abcdef12345"
 VTT = b"WEBVTT\n\n00:00.000 --> 00:02.000\nCall to order.\n"
 
 def _agenda(client, **media):
-    body = {"title": f"Meeting {uuid.uuid4().hex[:6]}", "body": "City Council", "meeting_date": "2027-03-01"}
+    body = {"title": f"Meeting {uuid.uuid4().hex[:6]}", "body": "City Council", "meeting_date": day()}
     res = client.post("/api/agendas", json=body)
     assert res.status_code == 201, res.text
     agenda_id = res.json()["id"]

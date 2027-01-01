@@ -136,6 +136,27 @@ describe('recording an entry', () => {
     }]);
   });
 
+  it.each([
+    ['payment', { balance_due_cents: 20000, escrow_due_cents: 4000 }, '200.00'],
+    ['escrow_deposit', { balance_due_cents: 20000, escrow_due_cents: 4000 }, '40.00'],
+    ['payment', { balance_due_cents: 0 }, ''],
+    ['refund', { balance_due_cents: 20000, escrow_due_cents: 4000 }, ''],
+    ['waiver', { balance_due_cents: 20000, escrow_due_cents: 4000 }, ''],
+  ])('starts a %s at what is owed for it, if anything is', async (entry, fee_summary, amount) => {
+    await show({}, { ...permit, fee_summary });
+    type('Amount ($) (required)', '1');
+    type('Entry Type', entry);
+    expect(screen.getByLabelText('Amount ($) (required)')).toHaveValue(amount);
+  });
+
+  it.each([['refund', true], ['escrow_refund', true], ['payment', false], ['waiver', false]])(
+    'says whether money goes back by itself: %s', async (entry, warned) => {
+      await show();
+      type('Entry Type', entry);
+      expect(Boolean(screen.queryByText(/No money is sent back to a card/))).toBe(warned);
+      expect(Boolean(screen.queryByLabelText('Payment Method'))).toBe(entry !== 'waiver');
+    });
+
   it('keeps what was typed when it is refused', async () => {
     await show({ [`POST ${FEES}`]: new Error('Refund is more than the $50.00 received') });
     type('Entry Type', 'refund');

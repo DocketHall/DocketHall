@@ -273,7 +273,8 @@ class SlidingWindowLimiter:
                 )
                 rows = conn.execute(
                     "SELECT hit_at FROM public.rate_limit_hits "
-                    "WHERE rule_key = %s AND client_ip = %s AND hit_at > %s ORDER BY hit_at ASC",
+                    "WHERE rule_key = %s AND client_ip = %s "
+                    "AND hit_at > %s ORDER BY hit_at ASC",  # harmless: the older ones were just deleted
                     (rule_key, client_ip, cutoff),
                 ).fetchall()
                 if len(rows) >= limit:

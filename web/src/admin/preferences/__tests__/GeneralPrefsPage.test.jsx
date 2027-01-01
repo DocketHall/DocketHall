@@ -62,6 +62,23 @@ describe('GeneralPrefsPage', () => {
     expect(hasUnsavedChanges()).toBe(true);
   });
 
+  it('keeps and saves what was typed before the saved settings came', async () => {
+    let arrive;
+    serve({
+      '/api/branding': () => new Promise((resolve) => { arrive = () => resolve({ city_title: 'Millbrook', office_address: '', office_phone: '' }); }),
+      'PUT /api/branding': { city_title: 'Millbrook', office_address: '1 Main St' },
+    });
+    render(<GeneralPrefsPage />);
+    const address = await screen.findByLabelText('Office Address');
+    fireEvent.change(address, { target: { value: '1 Main St' } });
+    await act(async () => arrive());
+    expect(await screen.findByDisplayValue('Millbrook')).toBeInTheDocument();
+    expect(address).toHaveValue('1 Main St');
+    fireEvent.submit(address.closest('form'));
+    await waitFor(() => expect(calls('PUT', '/api/branding')).toHaveLength(1));
+    expect(sentBody('PUT', '/api/branding')).toEqual({ office_address: '1 Main St' });
+  });
+
   it('cannot be saved when the current settings did not load', async () => {
     serve({ '/api/branding': new Error('Offline') });
     render(<GeneralPrefsPage />);

@@ -63,7 +63,7 @@ it('approves an address with the proof that staff saw', async () => {
   fireEvent.click(button('Approve Pat Lee'));
   expect(await screen.findByText('Nobody is waiting for an answer.')).toBeInTheDocument();
   expect(writes()).toEqual([['POST', '/api/residency/requests/4/approve', { proof_kind: 'photo_id' }]]);
-  expect(screen.getByRole('heading', { name: 'Addresses to check' })).toHaveFocus();
+  await waitFor(() => expect(screen.getByRole('heading', { name: 'Addresses to check' })).toHaveFocus());
 });
 
 it('declines an address with a reason', async () => {

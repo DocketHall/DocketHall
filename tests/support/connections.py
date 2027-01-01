@@ -13,7 +13,8 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
-"""Notices code that asks for a second database connection while it holds one. See ``db.pool.reading``."""
+"""Notices code that asks for a second database connection while it holds one (see ``db.pool.reading``), and a test that
+uses the database without asking for it."""
 
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -21,12 +22,22 @@ import asyncio
 import sys
 import threading
 
+from psycopg_pool import PoolClosed
+
 from tests.support.paths import REPO
 
 APP = str(REPO / "api" / "app")
 nested: list[str] = []
 on_the_event_loop: list[str] = []
+# The test that is running, when it does not ask for the running app. Nothing it does may reach the database.
+_without_database: str | None = None
 _mine = threading.local()
+
+
+def refuse_connections(test: str | None) -> None:
+    """From now on no connection is given, on behalf of this test. None ends it."""
+    global _without_database
+    _without_database = test
 
 
 def holds_a_connection() -> bool:
@@ -59,6 +70,9 @@ def watch_connections() -> None:
 
     @contextmanager
     def watched(timeout: float | None = None) -> Iterator:
+        if _without_database:
+            # The error of a pool that is not open, which is what the test would get on its own.
+            raise PoolClosed(f"Ask for `api_client`: {_without_database} uses the database")
         holding = _mine.__dict__.setdefault("lines", [])
         line = _app_line()
         if line and _runs_the_event_loop():

@@ -73,6 +73,16 @@ def test_with_shared_limits_each_request_is_swept_after_its_own_time(shared_cloc
     assert _held("short") == 0
 
 
+def test_with_shared_limits_a_visitor_deletes_only_their_own_requests(shared_clock):
+    """Nobody waits for the rows of another visitor, whom the lock does not hold back."""
+    limiter = rate_limit.SlidingWindowLimiter()
+    for visitor in ("one", "other"):
+        limiter.check("short", visitor, 5, 60)
+    shared_clock.now += 61
+    limiter.check("short", "one", 5, 60)
+    assert _held("short") == 2
+
+
 def test_with_shared_limits_a_request_with_no_expiry_is_kept_for_a_day(shared_clock):
     sql(
         "INSERT INTO public.rate_limit_hits (rule_key, client_ip, hit_at) VALUES ('undated', 'visitor', %s)",

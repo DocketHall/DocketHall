@@ -35,8 +35,25 @@ Tests run in random order. The seed is printed first; repeat an order with `-p r
 - Name the file for the behavior (`test_late_fees.py`) and the test for what should happen. Never name a file after a review, audit or ticket.
 - Test what the app does: send a request or call the function, then check the result. Do not check that some text appears in the source.
 - The database and stored files return to their just-installed state before every test, so create what you need and do not clean up.
+- Ask for `api_client`, or a fixture that uses it, in every test that reaches the database, also when it only calls a function. Without it the test is refused a connection.
 - Put a permission or security test beside the feature it protects.
-- Count a day that must be in the future from today, with `day` in `support/days.py`: a meeting on a fixed day becomes short notice, and then a meeting in the past. A day that has passed can be fixed. `TEST_DAYS_AHEAD` finds what would stop working. It does not change the age of files, so the two tests that look at one fail under it: `test_purging_unused_files.py` and the interrupted upgrade in `test_shared_rules.py`.
+- Count a day that must be in the future from today, with `day` in `support/days.py`: a meeting on a fixed day becomes short notice, and then a meeting in the past. A day that has passed can be fixed.
+
+### On other dates
+
+Every night [`other-dates.yml`](../.github/workflows/other-dates.yml) runs the backend and web tests as they will run in 1, 35
+and 400 days, and at 11 p.m. in `America/Chicago`, when UTC is already on tomorrow. When a test fails there, it opens the issue
+"Tests fail on another date", which names the test. The issue closes itself once every test passes.
+
+To try a backend test yourself, give the days, or the seconds for another time of day:
+
+```bash
+TEST_DAYS_AHEAD=35 ./scripts/test-docker.sh tests/features/agendas
+TEST_SECONDS_AHEAD=5400 ./scripts/test-docker.sh tests/features/agendas   # in an hour and a half
+```
+
+Count the day from today with `day`, or fix the app if it is the one that is wrong. A new file still gets the computer's own
+time, so a test that looks at the age of one sets it with `os.utime`.
 
 ## Queries
 
@@ -60,6 +77,8 @@ to the wrong person. The areas are at the top of
 [`plant_bugs.py`](../scripts/plant_bugs.py), which works the mistakes out from the code. Each week takes a quarter
 of them, with the files taking turns. What time does not allow is counted in the summary, and comes earlier in a later round.
 
+The web app has [a weekly run of its own](../web/src/test/README.md#planted-bugs).
+
 To try one file while you work on it (a Python file under `api/app`), with the quickest tests that cover it:
 
 ```bash
@@ -68,6 +87,7 @@ To try one file while you work on it (a Python file under `api/app`), with the q
 ```
 
 `--tests tests/features/payments/test_late_fees.py` uses those tests instead of the whole area's, which starts much sooner.
+`--only "dropped the condition"` tries only the mistakes described with those words.
 
 Each mistake is tried with the tests that run the line themselves, and then, as far as the time goes, with those whose fixtures
 ran it. A constant is set before any test starts, so it is tried with the tests that run the lines that use it. Every area is also tried with `test_demo_restrictions.py`, which asks every route.
@@ -87,13 +107,18 @@ finished and nothing got past.
 
 [`planted-bugs-on-changes.yml`](../.github/workflows/planted-bugs-on-changes.yml) plants the same mistakes, but only in the lines
 under `api/app` that the pull request changes, compared with its base branch. The check, `planted-bugs-in-changes`, **fails when
-one gets past in the code for money, sign-in or who sees what**: no test noticed it, or no test runs the line. It also
-fails when time ran out before every mistake there was tried: split the pull request. Add a test that
-fails with that change. That code is what `BLOCKING_AREAS` in `scripts/plant_bugs.py` names. Elsewhere a mistake that gets past is
-a warning on the pull request and does not stop the merge. The check starts once the other required checks of `ci.yml` have
-passed. While one of them fails, it fails too, without planting anything.
+one gets past in the code for money, sign-in or who sees what**: no test noticed it, or no test runs the line. That code is
+what `BLOCKING_AREAS` in `scripts/plant_bugs.py` names. In all other code it fails only when a query loses the one record it
+was given (`id = %s`, `permit_id = %s`, `token_hash = %s`) and no test notices, because that changes or shows somebody else's record.
+Any other mistake that gets past there is a warning on the pull request and does not stop the merge.
 
-A pull request that touches none of that code passes the check within a minute, and `planted-bugs-report` then plants its
+Add a test that fails with that change. For a query that lost its record, make two alike, act on the second, and check
+that the first stayed as it was, as in `features/permits/test_changes_reach_only_one_permit.py`.
+
+The check also fails when time ran out before every mistake that can fail it was tried: split the pull request. It starts
+once the other required checks of `ci.yml` have passed. While one of them fails, it fails too, without planting anything.
+
+A pull request in which no mistake could fail the check passes it within a minute, and `planted-bugs-report` then plants its
 mistakes. You need not wait for it.
 
 Some changes make no difference that anyone could see. Say why in a comment on the line, or in the comment lines just above the

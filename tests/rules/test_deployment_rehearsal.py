@@ -65,7 +65,7 @@ def test_the_installer_refuses_a_processor_without_images(tmp_path):
         assert run(tmp_path / "bin", ["bash", "-c", check], **settings | changed).returncode == code, (machine, changed)
 
 
-def deploy_services(tmp_path: Path, on_deploy: str, running: bool = True) -> list[str]:
+def deploy_services(tmp_path: Path, on_deploy: str, running: bool = True, on_update: str = "", code: int = 0) -> list[str]:
     """The services that deploy.sh updates once more after "docker stack deploy"."""
     text = (SCRIPTS / "deploy.sh").read_text(encoding="utf-8")
     steps = "service_spec() {" + text.split("service_spec() {", 1)[1].split("\necho\necho", 1)[0]
@@ -75,10 +75,11 @@ def deploy_services(tmp_path: Path, on_deploy: str, running: bool = True) -> lis
 case "$1 $2" in
   "service inspect") cat "{tmp_path}/spec" ;;
   "stack deploy") {on_deploy} ;;
-  "service update") echo "${{@: -1}}" >> "{tmp_path}/calls" ;;
+  "service update") echo "${{@: -1}}" >> "{tmp_path}/calls"; {on_update or "true"} ;;
 esac""")
+    stub(tmp_path / "bin", "sleep", "true")
     proc = run(tmp_path / "bin", ["bash", "-c", "set -euo pipefail\nSTACK_NAME=s; DEPLOY_FLAGS=(--detach=true); STACK_FILES=(-c x); IMAGE_api=a; IMAGE_web=w\n" + steps])
-    assert proc.returncode == 0, proc.stderr
+    assert proc.returncode == code, proc.stderr
     return calls(tmp_path).split()
 
 
@@ -90,8 +91,19 @@ def test_a_rebuilt_image_of_the_same_name_is_still_put_into_service(tmp_path):
     assert deploy_services(tmp_path, "true") == ["s_api", "s_worker", "s_web"]
 
 
-def test_a_first_install_does_not_update_the_services_it_has_just_created(tmp_path):
+def test_services_that_were_just_created_are_not_updated_at_once(tmp_path):
+    """Docker is still working on them, and may refuse with "update out of sequence"."""
     assert deploy_services(tmp_path, f'echo new > "{tmp_path}/spec"', running=False) == []
+
+
+def test_an_update_that_docker_refuses_for_the_moment_is_tried_again(tmp_path):
+    busy = f'[ "$(wc -l < "{tmp_path}/calls")" -gt 2 ] || {{ echo "rpc error: desc = update out of sequence" >&2; exit 1; }}'
+    assert deploy_services(tmp_path, "true", on_update=busy) == ["s_api", "s_api", "s_api", "s_worker", "s_web"]
+
+
+@pytest.mark.parametrize(("error", "tries"), [("update out of sequence", 5), ("no such image", 1)])
+def test_an_update_that_keeps_failing_stops_the_deployment(tmp_path, error, tries):
+    assert deploy_services(tmp_path, "true", on_update=f'echo "{error}" >&2; exit 1', code=1) == ["s_api"] * tries
 
 
 def put_back(tmp_path: Path, rollback: str) -> subprocess.CompletedProcess:

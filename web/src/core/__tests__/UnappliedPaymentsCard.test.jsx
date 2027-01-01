@@ -19,6 +19,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { serveApi, sentBody } from '../../test/api.js';
+import { ToastProvider } from '../toast.jsx';
 import UnappliedPaymentsCard from '../UnappliedPaymentsCard.jsx';
 
 const mockApi = vi.fn();
@@ -44,5 +45,51 @@ describe('UnappliedPaymentsCard', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByText('bill is waived')).toBeNull());
     expect(calls(path)).toEqual([{ action: 'apply_to_bill', note: '', reference_number: 'UTIL-2' }]);
+  });
+
+  const ROW = { id: 7, item_type: 'bill', item_id: 1, reference_number: 'UTIL-1', amount: '$50.00', currency: 'usd', reason: 'bill is waived', session_id: 'cs_1' };
+  const resolve = async () => {
+    render(<ToastProvider><UnappliedPaymentsCard /></ToastProvider>);
+    fireEvent.click(await screen.findByRole('button', { name: /^Resolve payment of/ }));
+  };
+
+  it('shows nothing when no payment waits, and says when that is not known', async () => {
+    let fail = true;
+    serve({ '/api/payments/unapplied': () => { if (fail) throw new Error('Database is busy'); return []; } });
+    const { container } = render(<UnappliedPaymentsCard />);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Database is busy');
+    fail = false;
+    fireEvent.click(screen.getByRole('button', { name: 'Try Again' }));
+    await waitFor(() => expect(container).toBeEmptyDOMElement());
+  });
+
+  it.each([['usd', '$50.00'], ['cad', '$50.00 CAD'], ['', '$50.00']])('names a currency other than dollars: %j', async (currency, amount) => {
+    serve({ '/api/payments/unapplied': [{ ...ROW, currency }] });
+    render(<UnappliedPaymentsCard />);
+    await screen.findByRole('table');
+    expect(screen.getAllByRole('cell')[2].textContent).toBe(amount);
+  });
+
+  it.each([['refunded', false], ['other', true]])('asks for no bill when the payment was %s, and for a note: %s', async (action, noteNeeded) => {
+    serve({ '/api/payments/unapplied': [ROW], 'POST /api/payments/unapplied/7/resolve': {} });
+    await resolve();
+    fireEvent.change(screen.getByLabelText(/^Bill reference #/), { target: { value: 'UTIL-2' } });
+    fireEvent.change(screen.getByLabelText('What was done?'), { target: { value: action } });
+    expect(screen.queryByLabelText(/^Bill reference #/)).toBeNull();
+    const note = screen.getByLabelText(noteNeeded ? 'Note (required)' : 'Note (optional)');
+    expect(note.required).toBe(noteNeeded);
+    fireEvent.change(note, { target: { value: ' Called the payer ' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Payment resolved')).toBeInTheDocument();
+    expect(calls('/api/payments/unapplied/7/resolve')).toEqual([{ action, note: 'Called the payer' }]);
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+  });
+
+  it('closes the form without saving', async () => {
+    serve({ '/api/payments/unapplied': [ROW] });
+    await resolve();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(screen.queryByLabelText('What was done?')).toBeNull();
+    expect(calls('/api/payments/unapplied/7/resolve')).toEqual([]);
   });
 });

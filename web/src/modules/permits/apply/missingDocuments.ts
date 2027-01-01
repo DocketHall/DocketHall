@@ -16,12 +16,23 @@
  */
 
 import type { PermitUse, ChecklistItem } from '../detailTypes.js';
+import type { Application } from './application.js';
 
 const BUILT_IN: ['requires_plans' | 'requires_coi' | 'requires_survey', string, string][] = [
   ['requires_plans', 'Design Plans', 'plan'],
   ['requires_coi', 'Certificate of Insurance', 'insurance'],
   ['requires_survey', 'Land Survey / Photos', 'survey'],
 ];
+
+/**
+ * The item without its certificate of insurance when the owner does the work, as the server leaves it out too.
+ * An annual license asks for it from whoever applies.
+ */
+export function askedOfApplicant<Use extends { requires_coi?: boolean }>(
+  use: Use | null, isAnnualLicense: boolean, performedBy: Application['performed_by'],
+): Use | null {
+  return use && !isAnnualLicense && performedBy === 'owner' ? { ...use, requires_coi: false } : use;
+}
 
 /**
  * The documents a permit item asks for, each marked done or not.

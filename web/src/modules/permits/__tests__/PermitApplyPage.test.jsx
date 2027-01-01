@@ -400,7 +400,7 @@ describe('filling in an application', () => {
     it('shows every answer and file on a page of its own before anything is sent', async () => {
       await start();
       expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent('Check Your Answers');
-      expect(screen.getByRole('heading', { level: 1 })).toHaveFocus();
+      await waitFor(() => expect(screen.getByRole('heading', { level: 1 })).toHaveFocus());
       expect(screen.getByText('4. Check & Submit').closest('li')).toHaveAttribute('aria-current', 'step');
       expect(screen.getAllByText('Done')).toHaveLength(2);
       expect(screen.getByText('Documents missing')).toBeInTheDocument();
@@ -692,6 +692,38 @@ describe('filling in an application', () => {
       click('Save Draft');
       await waitFor(() => expect(sent()).toEqual([expect.objectContaining({ owner_name: 'Pat', contractor_id: null, contractor_name: '', contractor_license: '' })]));
       await message('saved');
+    });
+
+    const insuredDeck = (kind = 'construction') => ({
+      'GET /api/permits/catalog': { ...catalog, types: [{ ...catalog.types[0], kind }], uses: [{ ...catalog.uses[0], requires_coi: true }] },
+    });
+    const asked = () => within(screen.getByRole('complementary', { name: 'Application Summary' })).queryByText('Certificate of Insurance') !== null;
+
+    it('asks for insurance only when a contractor does it', async () => {
+      await show(insuredDeck());
+      await waitFor(() => expect(asked()).toBe(true));
+      click('Owner / Self-Performed');
+      expect(asked()).toBe(false);
+      expect(screen.getByText(/Checklist for this permit/).parentElement).toHaveTextContent(/: Design Plans$/);
+      click('Performed by Contractor');
+      expect(asked()).toBe(true);
+    });
+
+    it('wants the contractor named where insurance is needed', async () => {
+      await show(insuredDeck());
+      await waitFor(() => expect(asked()).toBe(true));
+      fireEvent.submit(document.querySelector('form'));
+      expect(screen.getByRole('alert')).toHaveTextContent('Name the contractor, or choose Owner / Self-Performed');
+      type(/^Contractor Name/, 'Elm Co');
+      fireEvent.submit(document.querySelector('form'));
+      expect(screen.getByRole('heading', { name: 'Check Your Answers' })).toBeInTheDocument();
+    });
+
+    it('asks every applicant for an annual license for insurance', async () => {
+      await show(insuredDeck('annual_license'));
+      await waitFor(() => expect(asked()).toBe(true));
+      fireEvent.submit(document.querySelector('form'));
+      expect(screen.getByRole('heading', { name: 'Check Your Answers' })).toBeInTheDocument();
     });
 
     it('warns about a contractor who is not compliant', async () => {

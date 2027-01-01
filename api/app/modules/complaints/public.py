@@ -40,7 +40,7 @@ from .answers import (
     WorkOrderOut,
     WorkOrderStatusOut,
 )
-from .case_view import load_staff_case
+from .case_view import follows_own_cases, load_staff_case
 from .filing import create_complaint_row
 from .models import ComplaintCreateIn, ComplaintSettingsIn, PublicWorkOrderIn, WorkOrderIn, WorkOrderPatch
 from .schema import load_complaint_settings
@@ -122,6 +122,9 @@ def my_complaints(
     user: dict = Depends(require_permission("complaints.submit", "complaints.manage")),
 ):
     """Complaints filed by the current logged-in user, and the 311 requests sent with their verified email."""
+    # A token that may not track its owner's reports lists none: working on complaints does not show who complained.
+    if not follows_own_cases(user):
+        return {"items": [], "service_requests": []}
     return {
         "items": cut_page(response, listings.filed_by(user, limit + 1, offset), limit, offset),
         "service_requests": listings.service_requests_of(user, limit),

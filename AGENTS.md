@@ -4,7 +4,7 @@
 
 ## Testing: GitHub runs it
 
-Run `./scripts/install-hooks.sh` once. The hook runs the quick checks (security guard, Ruff, `mypy`, web lint and types) before each commit, and no tests. CI runs the full lint, type checks, tests and build on every pull request.
+Run `./scripts/install-hooks.sh` once. Before each commit, a hook runs the quick checks (security guard, Ruff, `mypy`, web lint and types). Before a push that changes `api/`, `web/` or `tests/`, another runs the quick rules tests on the commits being pushed; fix what it refuses. CI runs the full lint, type checks, tests and build on every pull request.
 
 After pushing, check the pull request's checks and fix what fails. A branch with no pull request is not tested.
 
@@ -18,7 +18,11 @@ cd web && npm test && npm run build
 
 Read `tests/README.md` before adding a test.
 
-The `planted-bugs-in-changes` check makes small mistakes in the lines of `api/app` that a pull request changes, and fails if the tests miss one in the code for money, sign-in or who sees what. Elsewhere it only warns. Add a test that fails with that mistake. Only where the mistake would make no difference to anyone, mark the line `# harmless: <reason>`. See "Planted bugs" in `tests/README.md`.
+The `planted-bugs-in-changes` check makes small mistakes in the lines of `api/app` that a pull request changes, and fails if the tests miss one in the code for money, sign-in or who sees what, or a query anywhere that loses its `id = %s`. Elsewhere it only warns. Add a test that fails with that mistake. Only where the mistake would make no difference to anyone, mark the line `# harmless: <reason>`. See "Planted bugs" in `tests/README.md`.
+
+## Size and review
+
+Keep a pull request under 1,000 changed lines, and move code in a different one from changing what it does. A change to sign-in, payments, tenancy, storage or uploads, or a new way to let somebody in, needs a review by a person or a new session that did not write it. Never say that your own session's check was one. See "Size and review" in `CONTRIBUTING.md`.
 
 ## Key Conventions
 

@@ -25,9 +25,10 @@ The bugs are worked out from the code, so new code gets them too. Each belongs t
 Each area of a weekly run saves what got past (``--save``), and ``--issue`` puts them together for one GitHub issue.
 
 A pull request is checked in the same way, but only in the lines it changes (``--changed-since``). It fails when a bug
-gets past in the code of ``BLOCKING_AREAS``, or could not be tried there; elsewhere that is only reported. ``--plan`` says
-whether there is anything to try, ``--measure`` runs one share of the tests to learn which of them run those lines, and
-``--measured`` plants the bugs once every share is done. ``PLANT_SHARE=2/3`` plants only the second of three shares.
+gets past in the code of ``BLOCKING_AREAS``, or in any query that loses the one record it was given (``id = %s``), or when
+one of these could not be tried; the others are only reported. ``--plan`` says whether there is anything to try,
+``--measure`` runs one share of the tests to learn which of them run those lines, and ``--measured`` plants the bugs once
+every share is done. ``PLANT_SHARE=2/3`` plants only the second of three shares.
 """
 
 from __future__ import annotations
@@ -223,8 +224,9 @@ AREAS: dict[str, tuple[list[str], list[str]]] = {
 # Tests that ask every route, whatever part of the app it belongs to, so every area is tried with them too.
 TESTS_OF_EVERY_ROUTE = ["platform/test_demo_restrictions.py"]
 
-# Where a bug that gets past stops a pull request. Elsewhere it is only reported.
+# Where any bug that gets past stops a pull request. Elsewhere only a query that loses its one record does (see blocks).
 BLOCKING_AREAS = ("money", "sign-in", "who sees what")
+WHAT_STOPS_A_MERGE = "code for money, sign-in or who sees what, or in a query for one record"
 
 # The function that starts the app.
 STARTS_THE_APP = ("api/app/main.py", "lifespan")
@@ -251,6 +253,7 @@ class Bug:
     new: str
     lines: range  # the statement it is in, to find the tests that ran it
     key: str = ""  # stays the same while the function around it does not change
+    any_record: bool = False  # the query no longer asks for the one record it was given
 
     def applied(self, source: bytes) -> bytes:
         return source[: self.start] + self.new.encode() + source[self.end :]
@@ -267,6 +270,8 @@ _SQL_CONDITION = re.compile(
 _WHOLE_CONDITION = re.compile(r"(<>|<=|>=|=|<|>|\bIS\b|\bIN\b|\bLIKE\b|\bILIKE\b)\s*[^\s<>=].*$|^(NOT )?\w[\w.]*$")
 # Not with now(): no test, and no person, meets that very microsecond.
 _SQL_BOUNDARY = re.compile(r"(?<=\s)(<=|>=|<|>)(?=\s(?!now\(\)))")
+# What names one record: without it, the query reads or changes everybody's.
+_ONE_RECORD = re.compile(r"^(\w+\.)?(id|\w+_id|token_hash) = %(\(\w+\))?s$")
 _ONLY_ROW = re.compile(r"^(\w+\.)?id = 1$")  # a table with a single row, so the condition never matters
 _A_CHECK = re.compile(r"^_?(check|enforce|ensure|forget|refuse|require|validate|verify)_")  # the name of a function that refuses, or counts tries
 _NAMES_A_LIMIT = re.compile(r"^_?[A-Z][A-Z0-9_]*$")
@@ -289,8 +294,8 @@ class _Finder(ast.NodeVisitor):
     def _span(self, node) -> tuple[int, int]:
         return self._at(node.lineno, node.col_offset), self._at(node.end_lineno, node.end_col_offset)
 
-    def _add(self, line: int, what: str, start: int, end: int, new: str) -> None:
-        self.found.append(Bug(self.path, line, what, start, end, new, self._lines, self._function))
+    def _add(self, line: int, what: str, start: int, end: int, new: str, *, any_record: bool = False) -> None:
+        self.found.append(Bug(self.path, line, what, start, end, new, self._lines, self._function, any_record))
 
     def _text(self, node) -> str:
         start, end = self._span(node)
@@ -412,7 +417,7 @@ class _Finder(ast.NodeVisitor):
                     continue
                 # “OR TRUE” keeps the query's parameters, so it still runs.
                 self._add(line, f"dropped the condition “{condition}” from the query", at + len(text[: found.start(1)].encode()),
-                          at + len(text[: found.end(1)].encode()), f"({condition} OR TRUE)")
+                          at + len(text[: found.end(1)].encode()), f"({condition} OR TRUE)", any_record=bool(_ONE_RECORD.match(condition)))
             for found in _SQL_BOUNDARY.finditer(text):
                 new = {"<": "<=", "<=": "<", ">": ">=", ">=": ">"}[found[1]]
                 near = " ".join(text[max(0, found.start() - 40) : found.end() + 25].split())
@@ -571,7 +576,7 @@ def changed_bugs(base: str, root: Path = ROOT) -> Changes:
                 changes.unexplained.append(bug)
             changes.bugs.append(bug)
     # Those that can stop the merge come first, so that time runs out on the others.
-    changes.bugs = sorted(choose(changes.bugs, None), key=lambda bug: not blocks(bug.path))
+    changes.bugs = sorted(choose(changes.bugs, None), key=lambda bug: not blocks(bug))
     return changes
 
 
@@ -1010,8 +1015,8 @@ def changes_report(changes: Changes, tests: Tests | None, results: list[Result])
     tried = {r.bug.key for r in results}
     untried = [(bug, "") for bug in changes.bugs if bug.key not in tried] if tests else []
     got_past = of[MISSED] + of[NOT_RUN]
-    past, stopping = len(got_past), sum(blocks(r.bug.path) for r in got_past)
-    must_try = [found for found in untried if blocks(found[0].path)]
+    past, stopping = len(got_past), sum(blocks(r.bug) for r in got_past)
+    must_try = [found for found in untried if blocks(found[0])]
     lines = ["## Planted bugs in the lines this change touches", ""]
     if not changes.bugs:
         lines += ["**Passed.** The changed lines under api/app give nothing to try.", ""]
@@ -1019,10 +1024,10 @@ def changes_report(changes: Changes, tests: Tests | None, results: list[Result])
         verdict = "**Passed. No bug got past the tests.**"
         if past:
             verdict = f"**{'Failed' if stopping else 'Passed'}. {past} of {len(changes.bugs)} bugs got past the tests.** "
-            verdict += f"In code for money, sign-in or who sees what, which fails the check: {stopping}."
+            verdict += f"In {WHAT_STOPS_A_MERGE}, which fails the check: {stopping}."
         if must_try:
             verdict = verdict.replace("**Passed.", "**Failed.", 1) + (
-                f" **Time ran out before {len(must_try)} in code for money, sign-in or who sees what could be tried.** "
+                f" **Time ran out before {len(must_try)} in {WHAT_STOPS_A_MERGE}, could be tried.** "
                 "Split the pull request into smaller ones.")
         lines += [verdict, "", f"Noticed: {len(of[NOTICED])}. Not settled: {len(of[UNSETTLED])}. Not tried: {len(untried)}. "
                   f"Broke the app: {len(of[BROKE])}.", ""]
@@ -1075,7 +1080,7 @@ def _plan(changes: Changes) -> None:
     print(f"{len(changes.bugs)} bugs to try, {len(changes.harmless)} marked harmless")
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as output:
-            output.write(f"bugs={len(changes.bugs)}\nblocking={sum(blocks(bug.path) for bug in changes.bugs)}\n")
+            output.write(f"bugs={len(changes.bugs)}\nblocking={sum(blocks(bug) for bug in changes.bugs)}\n")
     if not changes.bugs:
         _write_summary(changes_report(changes, None, []))
 
@@ -1104,14 +1109,14 @@ def _try_changes(changes: Changes, base: str, folder: Path | None, processes: in
     past = [r for r in results if r.verdict in (MISSED, NOT_RUN)]
     for result in past:
         said = "No test noticed this" if result.verdict == MISSED else "No test runs this line"
-        level = "error" if blocks(result.bug.path) else "warning"
+        level = "error" if blocks(result.bug) else "warning"
         print(f"::{level} file={result.bug.path},line={result.bug.line},title=Planted bug got past::{said}: {_command_text(result.bug.what)}")
     tried = {r.bug.key for r in results}
-    untried = [bug for bug in changes.bugs if blocks(bug.path) and bug.key not in tried]
+    untried = [bug for bug in changes.bugs if blocks(bug) and bug.key not in tried]
     if untried:
-        print(f"::error title=Planted bugs not tried::Time ran out before {len(untried)} in code for money, sign-in or who sees what "
+        print(f"::error title=Planted bugs not tried::Time ran out before {len(untried)} in {WHAT_STOPS_A_MERGE}, "
               "could be tried. Split the pull request into smaller ones.")
-    return 1 if untried or any(blocks(r.bug.path) for r in past) else 0
+    return 1 if untried or any(blocks(r.bug) for r in past) else 0
 
 
 def check_changes(given: argparse.Namespace) -> int:
@@ -1128,10 +1133,12 @@ def check_changes(given: argparse.Namespace) -> int:
     return 0
 
 
-def blocks(path: str) -> bool:
-    """Whether a bug that gets past in this file of a pull request stops the merge."""
+def blocks(bug: Bug) -> bool:
+    """Whether this bug stops the merge of a pull request when it gets past."""
+    if bug.any_record:  # wherever it is, it changes or shows somebody else's record
+        return True
     targets = [f"api/app/{target}" for area in BLOCKING_AREAS for target in AREAS[area][0]]
-    return any(path == target or path.startswith(f"{target}/") for target in targets)
+    return any(bug.path == target or bug.path.startswith(f"{target}/") for target in targets)
 
 
 def tests_of(area: str) -> list[str]:
@@ -1170,6 +1177,7 @@ def _options() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(description=(__doc__ or "").splitlines()[0])
     parser.add_argument("--area", choices=AREAS, help="which part of the app; not needed with --file")
     parser.add_argument("--file", help="plant bugs only in this file, all of them unless --week is given")
+    parser.add_argument("--only", metavar="TEXT", help="plant only the bugs whose description has this text, such as “dropped the condition”")
     parser.add_argument("--tests", nargs="+", help="run these tests instead of the area's")
     parser.add_argument("--week", type=int, help="the week to do, as a number; this week when only --area is given")
     parser.add_argument("--minutes", type=float, default=30, help="start no more bugs after this long, counting the first run of the tests (default 30)")
@@ -1178,7 +1186,7 @@ def _options() -> argparse.ArgumentParser:
     parser.add_argument("--save", type=Path, help="also write what got past to this file, for --issue")
     parser.add_argument("--issue", type=Path, help="plant nothing: write the issue for the areas saved in this folder")
     parser.add_argument("--body", type=Path, help="where --issue writes the issue's text")
-    parser.add_argument("--changed-since", metavar="REF", help="plant bugs only in the lines of api/app changed since REF; fail if one gets past, or is not tried, in BLOCKING_AREAS")
+    parser.add_argument("--changed-since", metavar="REF", help="plant bugs only in the lines of api/app changed since REF; fail if one that stops a merge gets past, or is not tried")
     parser.add_argument("--plan", action="store_true", help="with --changed-since: only say how many bugs there are")
     parser.add_argument("--measure", type=Path, help="with --changed-since: only run the tests (the share TEST_SHARD names) and save them here")
     parser.add_argument("--measured", type=Path, help="with --changed-since: use the tests saved in this folder")
@@ -1188,7 +1196,7 @@ def _options() -> argparse.ArgumentParser:
 def _refuse_mixed_options(parser: argparse.ArgumentParser, given: argparse.Namespace) -> None:
     if not given.changed_since:
         parser.error("--plan, --measure and --measured need --changed-since")
-    if given.area or given.file or given.tests or given.week is not None:
+    if given.area or given.file or given.only or given.tests or given.week is not None:
         parser.error("--changed-since works out the files and tests itself")
 
 
@@ -1214,7 +1222,7 @@ def main() -> None:
         parser.error("Give --area or --file")
     week = given.week if given.week is not None or given.file else this_week()
     files = [given.file] if given.file else area_files(area)
-    bugs = choose([bug for f in files for bug in bugs_in(f, (ROOT / f).read_bytes())], week)
+    bugs = choose([bug for f in files for bug in bugs_in(f, (ROOT / f).read_bytes()) if (given.only or "") in bug.what], week)
     if given.list:
         for bug in bugs:
             print(f"{bug.path}:{bug.line} {bug.what}")

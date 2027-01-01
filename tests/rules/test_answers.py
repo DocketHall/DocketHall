@@ -45,7 +45,7 @@ def _listed(text: str) -> set[str]:
 
 def _open_to_everyone() -> set[str]:
     table = (REPO / "tests" / "platform" / "route_access.txt").read_text()
-    return _listed(table.split("[everyone]")[1].split("\n[")[0])
+    return _listed(table.split("[everyone] +token\n")[1].split("\n[")[0])
 
 
 def _routes() -> dict:

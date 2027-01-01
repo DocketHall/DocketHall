@@ -384,7 +384,7 @@ def open_utility_cents(conn: Conn, account_ids: Iterable[int]) -> dict[int, int]
     """What is still owed on the open utility bills of each of these accounts."""
     rows = conn.execute(
         "SELECT utility_account_id AS account, SUM(GREATEST(0, amount_due_cents - COALESCE(amount_paid_cents, 0)))::bigint AS cents "
-        "FROM municipal_bills WHERE bill_type = 'utility' AND " + IS_OPEN + " "
+        "FROM municipal_bills WHERE bill_type = 'utility' AND " + IS_OPEN + " "  # harmless: no other type of bill has an account
         "AND utility_account_id = ANY(%s) GROUP BY utility_account_id",
         (sorted(account_ids),),
     ).fetchall()

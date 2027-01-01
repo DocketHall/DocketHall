@@ -21,6 +21,7 @@ import pytest
 from app.values.dates import in_words
 from tests.support.agendas import finalize, get_agenda, make_agenda, patch_agenda
 from tests.support.complaints import audits, staff, stored
+from tests.support.days import day
 from tests.support.payments import ok, sql
 from tests.support.questions import agree
 
@@ -84,7 +85,7 @@ def test_meetings_are_not_deleted_in_the_demo(admin_client, monkeypatch):
 
 def test_a_new_meeting_needs_a_title_a_known_body_and_a_real_template(admin_client):
     def refused(**fields):
-        res = admin_client.post("/api/agendas", json={"title": "June", "body": "City Council", "meeting_date": "2027-06-01", **fields})
+        res = admin_client.post("/api/agendas", json={"title": "June", "body": "City Council", "meeting_date": day(), **fields})
         return res.status_code, res.json()["detail"]
 
     status, problems = refused(title=" ", body=" ")
