@@ -40,6 +40,7 @@ const SERVICE_STYLES: Record<string, IconStyle> = {
   sla: { color: 'var(--cd-amber-700)', bg: 'var(--cd-amber-50)', border: 'var(--cd-amber-200)' },
   pdf_a11y: { color: 'var(--cd-emerald-600)', bg: 'var(--cd-emerald-50)', border: 'var(--cd-emerald-200)' },
   backup: { color: 'var(--cd-slate-700)', bg: 'var(--cd-slate-100)', border: 'var(--cd-slate-300)' },
+  help: { color: 'var(--cd-slate-600)', bg: 'var(--cd-slate-100)', border: 'var(--cd-slate-300)' },
 };
 
 const SECTION_TO_ICON: Record<string, string> = {
@@ -175,6 +176,14 @@ function renderGlyph(id: string, size: number) {
           <rect x="14" y="3" width="7" height="5" rx="1" />
           <rect x="14" y="12" width="7" height="9" rx="1" />
           <rect x="3" y="16" width="7" height="5" rx="1" />
+        </svg>
+      );
+    case 'help':
+      return (
+        <svg {...props}>
+          <circle cx="12" cy="12" r="10" />
+          <path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3" />
+          <path d="M12 17h.01" />
         </svg>
       );
     default:
