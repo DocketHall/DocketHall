@@ -179,6 +179,7 @@ describe('live clerk console', () => {
     render(<Harness>{(props) => <LiveMeetingTab {...props} />}</Harness>);
     expect(await screen.findByRole('button', { name: 'Lee: vote aye' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ruiz: vote aye' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 4, name: 'Roll-Call Vote' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Patel: vote nay' })).toHaveAttribute('aria-pressed', 'true');
   });
 

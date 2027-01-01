@@ -37,7 +37,7 @@ Staff with permission to manage agendas. Agendas must be turned on.
 ## What happens next
 
 - Your boards appear when you create an agenda, and your sections are suggested when you add items.
-- **Start With**, in **New Agenda**, lists the meeting templates of the chosen board. A template keeps the items and their wording, not their attached files. It does not replace a time that you typed.
+- **Start the Agenda With**, in **New Agenda**, lists the meeting templates of the chosen board. A template keeps the items and their wording, not their attached files. It does not replace a time that you typed.
 - Packets made after this use the new cover sheet and footer settings.
 
 ## How to undo it

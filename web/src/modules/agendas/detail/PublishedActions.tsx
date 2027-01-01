@@ -15,7 +15,7 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
+import React, { useId } from 'react';
 import { api } from '../../../core/api.js';
 import { announce } from '../../../core/announce.js';
 import { isAdministrator } from '../../../core/roles.js';
@@ -35,6 +35,7 @@ export interface PublishedActionsProps {
 
 /** For an agenda that residents can see: cancel its meeting, or take it off the website. The server asks before each. */
 export default function PublishedActions({ me, agenda, configuredCategories, setAgenda, runOnce, closeMenu }: PublishedActionsProps) {
+  const nameId = useId();
   if (!isAgendaFinalized(agenda, configuredCategories)) return null;
   const change = (path: string, options: object, done: string) => {
     closeMenu();
@@ -45,8 +46,8 @@ export default function PublishedActions({ me, agenda, configuredCategories, set
   };
   const draftCategory = configuredCategories.find((c) => !isFinalCategory(c.name, configuredCategories))?.name;
   return (
-    <>
-      <div className="kicker">Published Meeting</div>
+    <div role="group" aria-labelledby={nameId} className="stack-sm">
+      <div id={nameId} className="kicker">Published Meeting</div>
       {!meetingIsOver(agenda) && (agenda.cancelled_at ? (
         <button type="button" className="btn sm align-start" onClick={() => change('/uncancel', { method: 'POST' }, 'The meeting will be held')}>Hold the Meeting After All</button>
       ) : (
@@ -62,6 +63,6 @@ export default function PublishedActions({ me, agenda, configuredCategories, set
         </button>
       )}
       <div className="ruled" />
-    </>
+    </div>
   );
 }

@@ -33,7 +33,7 @@ export default function RollCallVotes({ rollCall, values, setValues, attendance 
       {rollCall.length > 0 && (
         <div className="gap-below">
           <div className="between gap-below-sm">
-            <div className="strong small-text">Roll-Call Vote</div>
+            <div className="small-text"><h4 className="plain-heading">Roll-Call Vote</h4></div>
             <button type="button" className="btn sm" onClick={() => setValues(allAyes(values, rollCall, attendance))}>All Ayes</button>
           </div>
           <div className="stack-sm">

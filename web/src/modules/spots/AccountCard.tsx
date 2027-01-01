@@ -70,7 +70,11 @@ export default function AccountCard({ user, items: orders }: { user: { email?: s
                     <td>{formatCents(o.total_cents)}</td>
                     <td>
                       {href ? (
-                        <a className={o.status === 'awaiting_payment' ? 'btn sm primary' : 'btn sm'} href={href}>
+                        <a
+                          className={o.status === 'awaiting_payment' ? 'btn sm primary' : 'btn sm'}
+                          href={href}
+                          aria-label={`${o.status === 'awaiting_payment' ? 'View / Pay' : 'View'} ${o.name}, ${o.order_number}`}
+                        >
                           {o.status === 'awaiting_payment' ? 'View / Pay →' : 'View →'}
                         </a>
                       ) : (

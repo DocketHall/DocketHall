@@ -57,6 +57,7 @@ export default function ItemHeading({
     method: 'PATCH', body: JSON.stringify({ [field]: next }), opened: { [field]: was },
   }));
 
+  const Heading = item.section ? 'h3' : 'h2'; // a section has a heading of its own
   const missing = DETAILS.filter(({ field }) => !item[field]);
   const showsTimestamp = Boolean(item.video_timestamp || agenda.media_url);
   const detail = ({ field, label }: typeof DETAILS[number]) => (
@@ -151,14 +152,15 @@ export default function ItemHeading({
               )}{' '}
             </>
           )}
-          <span className="strong">{item.position}. </span>
-          <InlineEditable
-            value={item.title}
-            required
-            title={`Click to edit item title ${item.position}`}
-            className="strong"
-            onSave={save('title')}
-          />
+          <Heading className="plain-heading inline" aria-label={`${item.position}. ${item.title}`}>
+            {item.position}.{' '}
+            <InlineEditable
+              value={item.title}
+              required
+              title={`Click to edit item title ${item.position}`}
+              onSave={save('title')}
+            />
+          </Heading>
           {item.revision_status && (
             <>{' '}<Tag tone="warn">{item.revision_status}</Tag></>
           )}

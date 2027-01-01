@@ -63,6 +63,22 @@ export const test = base.extend({
     await testInfo.attach('speech.json', { body: JSON.stringify(screenReader.raw.slice(from), null, 1), contentType: 'application/json' });
   }, { auto: true }],
 
+  // About one page in 300 never finishes loading in the virtual machine, though the server sent all of it. Load it once
+  // more then. Only the loading is tried again, never what VoiceOver says.
+  page: async ({ page }, use) => {
+    const goto = page.goto.bind(page);
+    page.goto = async (address, options) => {
+      try {
+        return await goto(address, { timeout: 45_000, ...options });
+      } catch (error) {
+        if (error.name !== 'TimeoutError') throw error;
+        console.log(`${address} did not finish loading. Trying again.`);
+        return goto(address, { timeout: 45_000, ...options });
+      }
+    };
+    await use(page);
+  },
+
   voiceOver: async ({ speech, page, browser, browserName }, use, testInfo) => {
     // Finish hearing the page itself, so that the next thing said is about what the test does.
     voiceOver.navigateToWebContent = (options = {}) => speech.during(() => navigateVoiceOverToWebContent({
