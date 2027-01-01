@@ -69,7 +69,8 @@ describe('choosing and submitting', () => {
     const shown = async (required_fields) => {
       serve({ 'GET /api/permits/catalog': { ...catalog, types: [{ ...catalog.types[0], required_fields }] } });
       const { unmount } = render(<PermitApplyPage onNavigate={vi.fn()} />, { at: '/app/permits-apply?type=1&use=11' });
-      await screen.findByRole('option', { name: 'Building' });
+      // The link chooses the permit a moment after the list arrives, and the permit says what is needed.
+      await waitFor(() => expect(screen.getByLabelText('Permit Type (required)')).toHaveValue('1'));
       const inside = screen.getByLabelText(/^Building Name/).closest('details');
       const project = screen.getByLabelText(/^Project Name/).closest('details');
       expect(project.open).toBe(false);
