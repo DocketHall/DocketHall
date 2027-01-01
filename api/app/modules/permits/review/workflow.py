@@ -20,6 +20,7 @@ from ....refusals import NotAllowed
 from ....text.stand_ins import SYSTEM
 from ..activity import log_activity
 from ..schema import DEFAULT_WORKFLOW_TEMPLATE
+from ....auth.sessions import in_person
 from ....auth.staff import staff_who_may
 from ....db.rows import Conn, returned_row
 
@@ -112,8 +113,9 @@ def clear_answered_request(conn: Conn, permit_id: int, actor_username: str) -> N
 
 
 def require_as_built_approver(permit: dict, user: dict) -> None:
-    """Only the permit type's as-built approver, or an administrator, may decide on the drawing."""
-    if user["username"] not in permit["as_built_deciders"]:
+    """Only the permit type's as-built approver, or an administrator, may decide on the drawing. A token is neither."""
+    person = in_person(user)
+    if not person or person["username"] not in permit["as_built_deciders"]:
         raise NotAllowed(
             f"As-built drawings for this permit type are reviewed by the {permit['as_built_approver_job']} or an administrator",
         )
