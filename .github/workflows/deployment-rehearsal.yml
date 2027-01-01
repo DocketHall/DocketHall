@@ -168,6 +168,7 @@ jobs:
           for service in api web db; do docker service logs --tail 80 "dockethall_${service}"; done
           sudo tail -n 200 /var/log/dockethall/*.log
           sudo cat /var/lib/dockethall-upgrade/status.json
+          sudo journalctl --no-pager -n 60 -u caddy -u dockethall-upgrade
 
       - name: Pack what goes to the second server
         run: |
