@@ -73,7 +73,6 @@ MODULE = CivicModule(
     position=100,
     routers=[routes.router],
     tables=schema.TABLES,
-    migrations=schema.MIGRATIONS,
     add_defaults=schema.add_defaults,
     backup_tables=BACKUP_TABLES,
     permissions=[

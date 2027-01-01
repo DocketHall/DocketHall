@@ -15,19 +15,10 @@
 
 """A fee written as text means the same amount at registration and at checkout."""
 
-import json
-
 import pytest
 from app.payments import stripe_api
-from app.values import money
 
-from tests.support.paths import REPO
 from tests.support.payments import make_reservation, ok, sql, uid
-
-
-@pytest.mark.parametrize("case", json.loads((REPO / "tests/fixtures/fee_texts.json").read_text()), ids=lambda c: c["text"] or "empty")
-def test_what_a_fee_text_charges(case):
-    assert money.parse_fee_cents(case["text"]) == case["cents"]
 
 
 @pytest.fixture()

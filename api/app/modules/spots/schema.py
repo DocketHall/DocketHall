@@ -25,8 +25,10 @@ CREATE TABLE spot_maps (
     permit_type_id BIGINT,
     is_active      BOOLEAN NOT NULL DEFAULT TRUE,
     sort_order     INTEGER NOT NULL DEFAULT 0,
-    scene_above    TEXT NOT NULL DEFAULT '',
-    scene_below    TEXT NOT NULL DEFAULT '',
+    scene_above    TEXT NOT NULL DEFAULT ''
+        CONSTRAINT spot_maps_scene_above_allowed CHECK (scene_above IN ('', 'lake', 'road')),
+    scene_below    TEXT NOT NULL DEFAULT ''
+        CONSTRAINT spot_maps_scene_below_allowed CHECK (scene_below IN ('', 'lake', 'road')),
     group_style    TEXT NOT NULL DEFAULT ''
         CONSTRAINT spot_maps_group_style_allowed CHECK (group_style IN ('', 'rack')),
     created_at     TIMESTAMPTZ NOT NULL DEFAULT now()

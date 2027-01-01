@@ -30,7 +30,7 @@ CREATE TABLE municipal_bills (
     description       TEXT NOT NULL DEFAULT '',
     amount_due_cents  BIGINT
         CONSTRAINT municipal_bills_amount_due_cents_not_negative CHECK (amount_due_cents >= 0),
-    due_date          TEXT NOT NULL DEFAULT '',
+    due_date          DATE,
     payment_status    TEXT NOT NULL DEFAULT 'unpaid'
         CONSTRAINT municipal_bills_payment_status_allowed CHECK (payment_status IN (
             'unpaid', 'partial', 'paid', 'waived', 'refunded', 'rolled_over', 'certified_to_tax'
@@ -46,26 +46,53 @@ CREATE TABLE municipal_bills (
     amount_paid_cents BIGINT
         CONSTRAINT municipal_bills_amount_paid_cents_not_negative CHECK (amount_paid_cents >= 0),
     late_fee_applied  BOOLEAN NOT NULL DEFAULT FALSE,
-    dispute_status    TEXT NOT NULL DEFAULT ''
-        CONSTRAINT municipal_bills_dispute_status_allowed CHECK (dispute_status IN (
-            '', 'contested', 'upheld', 'dismissed', 'waived'
-        )),
-    dispute_notes     TEXT NOT NULL DEFAULT '',
     gl_account_code   TEXT NOT NULL DEFAULT '',
-    statement_meta    JSONB NOT NULL DEFAULT '{}'::jsonb,
-    mail_provider     TEXT NOT NULL DEFAULT '',
-    mail_job_id           TEXT NOT NULL DEFAULT '',
-    mail_status           TEXT NOT NULL DEFAULT '',
-    mailed_at             TIMESTAMPTZ,
-    dispute_contact_email TEXT NOT NULL DEFAULT '',
-    dispute_contact_phone TEXT NOT NULL DEFAULT '',
-    notice_held           BOOLEAN NOT NULL DEFAULT FALSE
+    notice_held          BOOLEAN NOT NULL DEFAULT FALSE,
+    utility_account_id   BIGINT,
+    last_notice_on       DATE,
+    waived_on_revocation BOOLEAN NOT NULL DEFAULT FALSE
 );
 CREATE INDEX municipal_bills_acct_idx ON municipal_bills (account_number);
 CREATE INDEX municipal_bills_email_idx ON municipal_bills (LOWER(payer_email));
 -- Numbers are looked up ignoring case.
 CREATE INDEX municipal_bills_ref_upper_idx ON municipal_bills (UPPER(reference_number));
 CREATE INDEX municipal_bills_acct_upper_idx ON municipal_bills (UPPER(account_number));
+CREATE INDEX municipal_bills_utility_account_idx ON municipal_bills (utility_account_id);
+
+-- What only citations and utility statements have.
+CREATE TABLE citation_bills (
+    bill_id               BIGINT PRIMARY KEY REFERENCES municipal_bills(id) ON DELETE CASCADE,
+    citation_fine_cents   BIGINT,
+    dispute_status        TEXT NOT NULL DEFAULT ''
+        CONSTRAINT citation_bills_dispute_status_allowed CHECK (dispute_status IN (
+            '', 'contested', 'upheld', 'dismissed', 'waived'
+        )),
+    dispute_notes         TEXT NOT NULL DEFAULT '',
+    dispute_contact_email TEXT NOT NULL DEFAULT '',
+    dispute_contact_phone TEXT NOT NULL DEFAULT ''
+);
+
+CREATE TABLE utility_statements (
+    bill_id              BIGINT PRIMARY KEY REFERENCES municipal_bills(id) ON DELETE CASCADE,
+    statement_meta       JSONB NOT NULL DEFAULT '{}'::jsonb,
+    batch_id             TEXT NOT NULL DEFAULT '',
+    -- The later statement that carries what was unpaid of this one.
+    rolled_into          BIGINT REFERENCES municipal_bills(id) ON DELETE SET NULL,
+    -- What this statement took over from the account. NULL on one from before that was kept.
+    carried_from         BIGINT,
+    carried_debt_cents   BIGINT,
+    carried_credit_cents BIGINT,
+    carried_off_cents    BIGINT,
+    credit_given_cents   BIGINT NOT NULL DEFAULT 0,
+    mail_provider        TEXT NOT NULL DEFAULT '',
+    mail_job_id          TEXT NOT NULL DEFAULT '',
+    mail_status          TEXT NOT NULL DEFAULT '',
+    mailed_at            TIMESTAMPTZ
+);
+CREATE INDEX utility_statements_batch_idx ON utility_statements (batch_id) WHERE batch_id <> '';
+CREATE INDEX utility_statements_rolled_into_idx ON utility_statements (rolled_into);
+CREATE INDEX utility_statements_carried_from_idx ON utility_statements (carried_from);
+CREATE INDEX utility_statements_mail_job_idx ON utility_statements (mail_job_id) WHERE mail_job_id <> '';
 
 CREATE TABLE bill_transactions (
     id             BIGSERIAL PRIMARY KEY,

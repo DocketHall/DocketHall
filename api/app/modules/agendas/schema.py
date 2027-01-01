@@ -86,7 +86,8 @@ CREATE TABLE agendas (
             title || ' ' || body || ' ' || uploaded_packet_text || ' ' ||
             CASE WHEN minutes_status = 'approved' THEN uploaded_minutes_text ELSE '' END
         )
-    ) STORED
+    ) STORED,
+    cancelled_at              TIMESTAMPTZ
 );
 CREATE INDEX agendas_pdf_fts_idx ON agendas USING GIN (
     to_tsvector(
@@ -147,7 +148,8 @@ CREATE TABLE agenda_items (
     video_timestamp    TEXT NOT NULL DEFAULT '',
     minutes_roll_call  JSONB NOT NULL DEFAULT '[]'::jsonb,
     ordinance_number   TEXT NOT NULL DEFAULT '',
-    created_at         TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+    added_late_at      TIMESTAMPTZ
 );
 CREATE INDEX agenda_items_agenda_idx ON agenda_items (agenda_id, position);
 CREATE INDEX agenda_items_source_item_idx ON agenda_items (source_item_id) WHERE source_item_id IS NOT NULL;
@@ -230,7 +232,8 @@ CREATE UNIQUE INDEX agenda_templates_name_any_case_uniq ON agenda_templates (LOW
 CREATE TABLE document_templates (
     id            BIGSERIAL PRIMARY KEY,
     name          TEXT NOT NULL,
-    doc_kind      TEXT NOT NULL DEFAULT 'resolution',
+    doc_kind      TEXT NOT NULL DEFAULT 'resolution'
+        CONSTRAINT document_templates_doc_kind_allowed CHECK (doc_kind IN ('resolution', 'ordinance', 'proclamation', 'memo')),
     description   TEXT NOT NULL DEFAULT '',
     body_template TEXT NOT NULL DEFAULT '',
     is_system     BOOLEAN NOT NULL DEFAULT FALSE,
@@ -252,15 +255,17 @@ CREATE TABLE agenda_documents (
     uploaded_by    BIGINT REFERENCES users(id) ON DELETE SET NULL,
     alt_text       TEXT NOT NULL DEFAULT '',
     file_stored_at TIMESTAMPTZ,
-    created_at     TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    accessibility_ok BOOLEAN
 );
 CREATE INDEX agenda_docs_item_idx ON agenda_documents (agenda_item_id, position);
 CREATE INDEX agenda_documents_uploaded_by_idx ON agenda_documents (uploaded_by) WHERE uploaded_by IS NOT NULL;
 CREATE FUNCTION agenda_documents_file_stored_at() RETURNS trigger LANGUAGE plpgsql AS $$
-BEGIN
-    NEW.file_stored_at := now();
-    RETURN NEW;
-END $$;
+        BEGIN
+            NEW.file_stored_at := now();
+            NEW.accessibility_ok := NULL;
+            RETURN NEW;
+        END $$;
 CREATE TRIGGER agenda_documents_file_stored_at BEFORE UPDATE OF object_key ON agenda_documents
     FOR EACH ROW WHEN (NEW.object_key IS DISTINCT FROM OLD.object_key) EXECUTE FUNCTION agenda_documents_file_stored_at();
 

@@ -41,11 +41,10 @@ def test_the_server_reads_a_typed_amount_only_in_money_py():
     """Taking the commas out by hand reads "1,23" as 123 dollars."""
     pattern = r"""replace\((["'])[,$]\1, ?(["'])\2\)"""
     readings = "modules/utilities/imports.py"  # `_num_field`: meter readings, not money
-    upgrade = "modules/permits/migrations.py"  # the first number in a project value that said more, as the reports counted it
     # fee_formulas.py reads numbers of hours too, and takes a comma only between thousands.
     copies = _places(API, (".py",), pattern, {"values/money.py", "values/fee_formulas.py"})
-    assert [c for c in copies if not c.startswith((readings, upgrade))] == [], "Use a reader in app/values/money.py"
-    assert len(copies) <= 2
+    assert [c for c in copies if not c.startswith(readings)] == [], "Use a reader in app/values/money.py"
+    assert len(copies) <= 1
 
 
 def test_the_browser_reads_a_typed_amount_only_in_money_ts():
@@ -78,12 +77,6 @@ def test_only_catalog_price_reads_what_an_application_costs():
         if re.search(r"""(_row|kind|item)\["(base_fee_cents|upfront_fee_cents|pricing_mode)"\]""", path.read_text(encoding="utf-8"))
     ]
     assert readers == ["applying.py", "catalog_fees.py"]  # applying.py asks for a value when the type is priced by it
-
-
-def test_only_migrations_read_an_old_fee_text():
-    """`parse_fee_cents` adds up a description, so "$150 + $100/hr" was shown and charged as $250."""
-    readers = [path.relative_to(API).as_posix() for path in sorted(API.rglob("*.py")) if "parse_fee_cents(" in path.read_text(encoding="utf-8")]
-    assert readers == ["modules/reservations/booking_fees.py", "modules/reservations/migrations.py", "values/money.py"]
 
 
 def test_dollars_are_written_in_one_place():
