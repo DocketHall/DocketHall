@@ -35,6 +35,7 @@ Tests run in random order. The seed is printed first; repeat an order with `-p r
 - Name the file for the behavior (`test_late_fees.py`) and the test for what should happen. Never name a file after a review, audit or ticket.
 - Test what the app does: send a request or call the function, then check the result. Do not check that some text appears in the source.
 - The database and stored files return to their just-installed state before every test, so create what you need and do not clean up.
+- Ask for `api_client`, or a fixture that uses it, in every test that reaches the database, also when it only calls a function. Without it the test is refused a connection.
 - Put a permission or security test beside the feature it protects.
 - Count a day that must be in the future from today, with `day` in `support/days.py`: a meeting on a fixed day becomes short notice, and then a meeting in the past. A day that has passed can be fixed. `TEST_DAYS_AHEAD` finds what would stop working. It does not change the age of files, so the two tests that look at one fail under it: `test_purging_unused_files.py` and the interrupted upgrade in `test_shared_rules.py`.
 
