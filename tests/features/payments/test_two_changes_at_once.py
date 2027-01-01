@@ -22,7 +22,7 @@ from concurrent.futures import ThreadPoolExecutor
 import pytest
 from app.payments import stripe_api
 
-from tests.support.payments import deliver, event, held, make_bill, make_permit, meanwhile, ok, sql
+from tests.support.payments import deliver, event, held, make_bill, make_permit, make_registration, make_reservation, meanwhile, ok, sql
 from tests.support.questions import agree
 from tests.support.waiting import blocked_sessions, wait_until
 
@@ -80,3 +80,18 @@ def test_a_permit_paid_a_moment_earlier_keeps_the_second_payment_for_staff(admin
     assert res.status_code == 200
     assert [p["amount_cents"] for p in held(admin_client, body["data"]["object"]["id"])] == [10000]
     assert sql("SELECT count(*) FROM permit_fee_entries WHERE permit_id = %s AND entry_type = 'payment'", permit["id"])[0] == 0
+
+
+@pytest.mark.parametrize("change", ["payment_status = 'paid'", "status = 'cancelled'"])
+@pytest.mark.parametrize("kind", ["reservation", "program_registration"])
+def test_a_booking_paid_or_cancelled_a_moment_earlier_keeps_the_payment_for_staff(admin_client, anon_client, monkeypatch, kind, change):
+    monkeypatch.setattr(stripe_api, "get_active_stripe_secrets", lambda: ("sk_test_1", "whsec_test", "usd"))
+    booked, table = (
+        (make_reservation(fee_cents=5000), "facility_reservations") if kind == "reservation"
+        else (make_registration(admin_client, anon_client, fee="$50.00"), "program_registrations")
+    )
+    body = event(kind, booked["id"], 5000)
+    assert meanwhile(f"UPDATE {table} SET {change} WHERE id = %s", (booked["id"],), lambda: deliver(anon_client, body)).status_code == 200
+    assert [p["amount_cents"] for p in held(admin_client, body["data"]["object"]["id"])] == [5000]
+    state = sql(f"SELECT status, payment_status FROM {table} WHERE id = %s", booked["id"])
+    assert ("cancelled" in state, "paid" in state) == ("cancelled" in change, "paid" in change)

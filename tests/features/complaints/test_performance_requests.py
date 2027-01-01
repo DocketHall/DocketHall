@@ -52,3 +52,13 @@ def test_each_category_offered_keeps_its_name(admin_client, anon_client, categor
     _request(anon_client, category)
 
     assert _figures(anon_client)[0] == {category: (1, 0, None)}
+
+
+def test_the_download_has_only_what_the_page_may_show(anon_client, monkeypatch):
+    from app import search
+
+    whole = search._build_performance_metrics
+    monkeypatch.setattr(search, "_build_performance_metrics", lambda: whole() | {"staff_notes": "private"})
+    shown, saved = (ok(anon_client.get("/api/public/performance", params={"download": n})) for n in (0, 1))
+    assert "staff_notes" not in saved
+    assert {**saved, "generated_at": ""} == {**shown, "generated_at": ""}

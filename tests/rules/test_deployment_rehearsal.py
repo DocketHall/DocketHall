@@ -140,6 +140,20 @@ def test_storage_does_not_reserve_space_it_does_not_use():
     assert "-master.volumePreallocate=false" in (REPO / "docker-stack.yml").read_text(encoding="utf-8")
 
 
+# What a stand-in for curl does to read the address it was given in a file.
+ADDRESS = 'while [ "$1" ]; do [ "$1" != --config ] || cat "$2"; shift; done'
+
+
+def test_an_address_that_must_stay_private_is_not_in_the_list_of_processes(tmp_path):
+    stub(tmp_path / "bin", "curl", f"""echo "$*" >> "{tmp_path}/seen"; {ADDRESS} >> "{tmp_path}/calls"; cat >> "{tmp_path}/calls" """)
+    script = f'. "{SCRIPTS}/alert.sh"; echo body | call_address \'https://hooks.example.org/se"cr\\et\' --max-time 5 --data-binary @-'
+    proc = run(tmp_path / "bin", ["bash", "-c", script])
+    assert proc.returncode == 0, proc.stderr
+    seen = (tmp_path / "seen").read_text(encoding="utf-8")
+    assert "hooks.example.org" not in seen and "--max-time 5 --data-binary @-" in seen
+    assert calls(tmp_path) == 'url = "https://hooks.example.org/se\\"cr\\\\et"\nbody\n'
+
+
 @pytest.mark.parametrize(("ready", "code", "pinged"), [("echo ready", 0, True), ("echo degraded; exit 1", 1, False)])
 def test_the_health_check_asks_for_the_database_and_calls_only_when_all_is_well(tmp_path, ready, code, pinged):
     stub(tmp_path / "bin", "docker", f"""
@@ -148,11 +162,11 @@ case "$1 $2" in
   "ps -q") echo cid ;;
   "exec cid") {ready} ;;
 esac""")
-    stub(tmp_path / "bin", "curl", f"""echo "$*" >> "{tmp_path}/calls"; echo '{{"status":"ok"}}'""")
+    stub(tmp_path / "bin", "curl", f"""echo "$* $({ADDRESS})" >> "{tmp_path}/calls"; echo '{{"status":"ok"}}'""")
     (tmp_path / "health.env").write_text("HEALTH_PING_URL=https://ping.example.org/x\n", encoding="utf-8")
     proc = run(tmp_path / "bin", ["bash", SCRIPTS / "health-check.sh"], HEALTH_ENV_FILE=str(tmp_path / "health.env"), HEALTH_STATE_FILE=str(tmp_path / "failures"), DISK_WARN_PCT="101")
     assert proc.returncode == code, proc.stderr
-    assert calls(tmp_path).split().count("https://ping.example.org/x") == int(pinged)
+    assert calls(tmp_path).count('url = "https://ping.example.org/x"') == int(pinged)
     assert ("database" in proc.stderr) == bool(code)
 
 
@@ -165,8 +179,8 @@ case "$1 $2" in
   "exec -i") echo "$7: $(cat)" >> "{tmp_path}/calls" ;;
   "exec cid") cat "{tmp_path}/ready"; ! grep -q closed "{tmp_path}/ready" ;;
 esac""")
-    stub(tmp_path / "bin", "curl", """
-case "$*" in *hooks*) cat >> "$HOOKS" ;; *) echo '{"status":"ok"}' ;; esac""")
+    stub(tmp_path / "bin", "curl", f"""
+case "$({ADDRESS})" in *hooks*) cat >> "$HOOKS" ;; *) echo '{{"status":"ok"}}' ;; esac""")
     (tmp_path / "health.env").write_text("ALERT_WEBHOOK_URL=https://hooks.example.org/x\n", encoding="utf-8")
     told = []
     for ready in ("ready", "closed", "closed", "closed", "ready", "closed", "ready"):
@@ -191,7 +205,7 @@ case "$1 $2" in
   "ps -q") echo cid ;;
   "exec -i") echo "$7: $(cat)" >> "{tmp_path}/calls" ;;
 esac""")
-    stub(tmp_path / "bin", "curl", f'echo "$*" >> "{tmp_path}/calls"')
+    stub(tmp_path / "bin", "curl", f'echo "$({ADDRESS})" >> "{tmp_path}/calls"')
     proc = run(
         tmp_path / "bin", ["bash", tmp_path / "backup-all.sh"], STACKS_DIR=str(tmp_path / "none"), STACK_NAME="oak",
         BACKUP_PING_URL="https://ping.example.org/b", ALERT_ENV_FILE=str(tmp_path / "none"),

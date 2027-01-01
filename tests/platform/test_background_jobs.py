@@ -58,3 +58,20 @@ def test_no_daily_summary_is_sent_in_the_demo(admin_client, monkeypatch):
     monkeypatch.setenv("DEMO_MODE", "false")
     assert operational_report.run_daily_compliance_digest()["sent"] is True
     assert len(sent) == 1
+
+
+def test_no_late_cases_are_reported_in_the_demo(admin_client, monkeypatch):
+    from app import sla
+
+    rule = sql("SELECT rule_key FROM core_sla_rules ORDER BY rule_key LIMIT 1")[0]
+    sql("UPDATE core_sla_rules SET enabled = TRUE, auto_escalate = TRUE, escalation_email = 'chief@example.com' WHERE rule_key = %s", rule)
+    late = {"rule_key": rule, "severity": "overdue", "reference": "P-1", "title": "Deck", "due_date": "2020-01-01", "days_remaining": -5}
+    monkeypatch.setattr(sla, "evaluate_sla_alerts", lambda _conn: {"alerts": [late], "summary": {"overdue": 1, "warning": 0}})
+    sent = []
+    monkeypatch.setattr(sla, "send_notification_email", lambda *_a, **_k: sent.append(1) or 1)
+    monkeypatch.setenv("DEMO_MODE", "true")
+    sla.run_sla_escalation_digest()
+    assert sent == []
+    monkeypatch.setenv("DEMO_MODE", "false")
+    sla.run_sla_escalation_digest()
+    assert sent == [1]

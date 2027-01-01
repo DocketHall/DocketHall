@@ -43,7 +43,7 @@ from . import queries
 from .booking_fees import fee_text, rental_price
 from .models import PublicReservationIn
 from .reservation_mail import CONFIRM_LINK_HOURS, ask_to_confirm, say_received, tell_staff
-from .reservation_rules import read_hours, require_bookable_hours, require_slot_available
+from .reservation_rules import read_hours, require_bookable_hours, require_long_enough, require_slot_available
 from .reservations import reservation_dict
 
 CONFIRM_ADDRESS = "/api/calendar/reservations/public/confirm"
@@ -146,7 +146,10 @@ def _require_offered(facility: Row | None, rental_mode: str) -> Row:
 
 def quote(facility_id: int, rental_mode: str, start_time: str, end_time: str) -> dict:
     """What a rental would cost, to show before the request is sent."""
-    start, end = read_hours(start_time, end_time) if rental_mode == "hourly" else (0, 0)
+    start = end = 0
+    if rental_mode == "hourly":
+        start, end = read_hours(start_time, end_time)
+        require_long_enough(start, end)
     with pool.connection() as conn:
         facility = _require_offered(queries.active_facility(conn, facility_id), rental_mode)
     price = rental_price(facility, rental_mode, end - start)

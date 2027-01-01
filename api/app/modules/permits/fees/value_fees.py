@@ -91,7 +91,7 @@ def _value_fee(conn: Conn, value_cents: int | None, item: Row) -> ValueFee | Non
     if formula:
         try:
             return ValueFee(formula.cents(value=Fraction(value_cents, 100)), 0, 0.0, f"{formula.text}, {basis}")
-        except FormulaError:  # more than can be charged at once: staff set the fee
+        except FormulaError:  # below zero, or more than can be charged at once: staff set the fee
             return None
     base_cents = compute_valuation_fee(value_cents, load_settings(conn)["valuation_brackets"])
     percent = PLAN_REVIEW_PCT if item["requires_plans"] else 0.0

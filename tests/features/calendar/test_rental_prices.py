@@ -68,6 +68,16 @@ def test_a_price_that_names_no_hour_is_refused():
     assert "per hour" in refused.value.detail[0]["msg"]
 
 
+@pytest.mark.parametrize(("typed", "says"), [
+    ("max($20 - $10 per hour, $10 × (hours - 3))", "less than nothing for 2 hours 1 minute"),
+    ("max($20 - $20 per hour, $10 × (hours - 23.99))", "less than nothing"),
+])
+def test_a_price_that_fails_for_some_length_of_time_is_refused(typed, says):
+    with pytest.raises(Refusal) as refused:
+        _hall(hourly=typed)
+    assert says in refused.value.detail[0]["msg"]
+
+
 @pytest.mark.parametrize(("fee", "end", "cents", "how"), [
     ("$25", None, 2500, ""),
     ("$12 per week", None, 1200, "$12.00 per week for 1 week"),
@@ -114,6 +124,8 @@ def test_the_form_asks_what_the_request_would_cost(admin_client, anon_client):
     }), 201)
     assert booked["total_cents"] == quoted["total_cents"]
     assert ask(**{**hours, "end_time": "09:00"}).status_code == 400
+    assert ask(**{**hours, "end_time": "10:29"}).status_code == 400
+    assert ask(**{**hours, "end_time": "10:30"}).status_code == 200
     assert ask(rental_mode="hourly").status_code == 400
     assert ask(rental_mode="weekly").status_code == 422
     sql("UPDATE reservable_facilities SET hourly_fee = ''")

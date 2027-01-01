@@ -58,5 +58,5 @@ if [ -n "$FAILED" ]; then
 fi
 
 if [ -n "${BACKUP_PING_URL:-}" ]; then
-  curl -fsS --max-time 10 --retry 2 -o /dev/null "$BACKUP_PING_URL" || echo "WARNING: BACKUP_PING_URL could not be reached" >&2
+  call_address "$BACKUP_PING_URL" --max-time 10 || echo "WARNING: BACKUP_PING_URL could not be reached" >&2
 fi

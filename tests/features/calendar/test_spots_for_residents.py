@@ -19,7 +19,7 @@ import pytest
 
 from app.payments import stripe_api
 from tests.support.accounts import make_user, sign_in, token_browser
-from tests.support.payments import deliver, event, held as held_money, ok, sql
+from tests.support.payments import deliver, event, held as held_money, meanwhile, ok, sql
 from tests.support.questions import agree
 
 SPOTS = "/api/calendar/spots"
@@ -169,6 +169,18 @@ def test_a_late_payment_cannot_take_a_household_past_its_limit(admin_client, ano
     assert pays(admin_client, anon_client, late) == ("expired", 1)  # the money waits for staff
     ok(one.delete(f"{SPOTS}/public/orders/{second['order_number']}"))
     assert pays(admin_client, anon_client, late) == ("confirmed", 0)
+
+
+def test_a_hold_that_runs_out_during_its_payment_counts_as_run_out(admin_client, anon_client, sale):
+    """Releasing holds does not wait for the household, so the payment must see what became of its order."""
+    period, spots = sale(household_limit=1)
+    one = neighbor(admin_client)
+    late = ok(hold(one, period, spots[:1]), 201)
+    sql("UPDATE spot_orders SET hold_expires_at = now() - interval '1 minute' WHERE id = %s", late["id"])
+    ok(hold(one, period, spots[1:2]), 201)
+    sql("UPDATE spot_orders SET status = 'held' WHERE id = %s", late["id"])
+    runs_out = "UPDATE spot_orders SET status = 'expired' WHERE id = %s"
+    assert meanwhile(runs_out, (late["id"],), lambda: pays(admin_client, anon_client, late)) == ("expired", 1)
 
 
 def test_a_late_payment_does_not_count_the_spots_of_other_households(admin_client, anon_client, sale):

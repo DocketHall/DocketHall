@@ -64,7 +64,8 @@ A city can upgrade directly to a new release from any release of the **two years
 ### Making a release
 
 The release workflow publishes nothing for a `v*` tag that is not listed, or whose commit has no passing CI run other
-than a pull request's (pull requests skip the WCAG check). A newer push cancels a branch's run; if the commit to be
+than a pull request's (pull requests skip the WCAG check). It also repeats `pip-audit` and `npm audit`, since a hole in
+a dependency may have become known after that run. A newer push cancels a branch's run; if the commit to be
 tagged has none, run `gh workflow run ci.yml --ref <branch or tag>` while it is the tip. Before tagging:
 
 1. Download the `saved-release` artifact from the CI run of the commit to be released: `gh run download <run-id> -n saved-release -D /tmp/saved-release`. It holds a small city with made-up records.

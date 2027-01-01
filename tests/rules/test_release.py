@@ -343,6 +343,15 @@ class ReleaseNeedsFullCiTests(unittest.TestCase):
         self.assertNotEqual(refused.returncode, 0)
         self.assertIn("gh workflow run ci.yml --ref v1.1.0", refused.stdout)
 
+    def test_a_release_repeats_the_audits_of_ci(self) -> None:
+        python = [workflow_step(name, job, "Audit Python dependencies")["run"] for name, job in (("ci.yml", "backend-static-checks"), ("release.yml", "verify"))]
+        self.assertEqual(python[0], python[1])
+        web = workflow_step("release.yml", "verify", "Audit web dependencies")
+        self.assertEqual((web["run"], web["working-directory"]), ("npm audit --audit-level=high", "web"))
+        self.assertIn(web["run"], workflow_step("ci.yml", "frontend-tests-and-build", "Install dependencies, lint, typecheck, audit, test & build")["run"])
+        for step in ("Audit Python dependencies", "Audit web dependencies"):
+            self.assertNotIn("if", workflow_step("release.yml", "verify", step))
+
     def wait(self, run: str, result: int = 0) -> subprocess.CompletedProcess:
         with tempfile.TemporaryDirectory() as tmp:
             write_exec(Path(tmp) / "gh", f'#!/bin/sh\n[ "$2" = watch ] && {{ [ "$3" = "{run}" ] || exit 9; exit {result}; }}\necho {run}\n')

@@ -193,15 +193,16 @@ def readiness(request: Request):
     peer = client.host if client and client.host else ""
     xff = (request.headers.get("x-forwarded-for") or "").strip()
     is_local_probe = peer in ("127.0.0.1", "::1", "testclient") and not xff
-    show_checks = is_local_probe
+    show_checks = names_cities = is_local_probe
     if not is_local_probe:
         user = auth_sessions.current_user(request)
         if not user:
             return JSONResponse(status_code=401, content={"detail": "Not authenticated"})
-        show_checks = auth_roles.has_permission(user, "settings.manage")
+        show_checks, names_cities = auth_roles.has_permission(user, "settings.manage"), auth_sessions.can_manage_infra(user)
     ok, checks = observability.check_readiness(pool, storage.get_storage_client, storage.document_bucket)
     if closed := tenant_state.cities_set_aside():
-        ok, checks["cities"] = False, {"ok": False, "not_brought_up_to_date": closed}
+        # Which cities these are is for whoever runs the server, not for the staff of another city.
+        ok, checks["cities"] = False, {"ok": False, **({"not_brought_up_to_date": closed} if names_cities else {})}
     if not ok:
         payload = {"status": "degraded", "checks": checks} if show_checks else {"status": "degraded"}
         return JSONResponse(status_code=503, content=payload)

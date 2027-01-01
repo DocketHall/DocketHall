@@ -28,7 +28,7 @@ from fastapi.concurrency import run_in_threadpool
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, Field
 
-from ..refusals import Conflict, NotAllowed, Refusal, TooLarge, Unprocessable
+from ..refusals import Busy, Conflict, NotAllowed, Refusal, TooLarge, Unprocessable
 from ..text.stand_ins import STRIPE
 from ..values.web_addresses import web_address
 from ..values.money import format_cents
@@ -42,7 +42,7 @@ from ..db import pool
 from ..integrations.queries import save_provider
 from ..saving.writes import NOW
 from ..messages.mail import get_app_base_url
-from ..tenancy import get_current_tenant_slug, is_multi_tenant, resolve_active_tenant_by_slug, tenant_context
+from ..tenancy import get_current_tenant_slug, is_multi_tenant, is_set_aside, resolve_active_tenant_by_slug, tenant_context
 
 
 from . import stripe_api
@@ -445,11 +445,15 @@ def _webhook_city(meta: dict) -> tuple[str, str]:
     """The city the event's checkout was started in, as its slug and schema."""
     raw_slug = str(meta.get("tenant_slug") or get_current_tenant_slug()).strip()
     if not is_multi_tenant() or raw_slug.lower() == "default":
-        return "default", "public"
-    resolved = resolve_active_tenant_by_slug(raw_slug)
-    if not resolved:
+        city: tuple[str, str] | None = ("default", "public")
+    else:
+        city = resolve_active_tenant_by_slug(raw_slug)
+    if not city:
         raise Refusal("Invalid Stripe webhook request")
-    return resolved
+    # Its tables may not fit the code. Stripe sends the event again until the city is open.
+    if is_set_aside(city[0]):
+        raise Busy("This site is being updated. Please try again later.", headers={"Retry-After": "600"})
+    return city
 
 
 def _verified_webhook_secrets(raw: bytes, signature: str) -> tuple[str, str]:

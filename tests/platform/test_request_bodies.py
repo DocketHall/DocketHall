@@ -26,6 +26,7 @@ from fastapi.testclient import TestClient
 
 from app import registry
 from app.middleware import body_guard
+from app.refusals import NotAllowed
 
 MIB = 1024 * 1024
 RESIDENT = {"id": 1, "role": "applicant", "permissions": ["permits.submit"]}
@@ -68,6 +69,20 @@ def test_a_large_json_body_is_refused_signed_in_or_not(visit, user):
     assert client.post("/api/permits", content=_json(2 * MIB), headers=JSON).status_code == 413
     assert client.post("/api/permits", content=iter([_json(2 * MIB)]), headers=JSON).status_code == 413
     assert client.post("/api/permits", content=_json(MIB // 2), headers=JSON).status_code == 200
+
+
+@pytest.mark.parametrize("in_parts", [False, True])
+def test_someone_who_may_not_send_it_is_told_why(visit, monkeypatch, in_parts):
+    """Such as a token that only reads, or an account that must choose a password first."""
+    client = visit(None)
+
+    def refuse(_request):
+        raise NotAllowed("This personal access token is read-only.")
+
+    monkeypatch.setattr(body_guard.auth_sessions, "current_user", refuse)
+    body = _json(2 * MIB)
+    refused = client.post("/api/permits", content=iter([body]) if in_parts else body, headers=JSON)
+    assert (refused.status_code, refused.json()) == (403, {"detail": "This personal access token is read-only."})
 
 
 def test_staff_can_save_a_long_web_version_and_residents_cannot(visit):

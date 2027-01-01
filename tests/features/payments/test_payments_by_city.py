@@ -45,3 +45,21 @@ def test_a_payment_for_an_unknown_city_is_refused(cities):
     _, states = cities
     assert deliver(browser(**{"X-Tenant-Slug": "default"}), event("bill", 900, 1000, tenant="nowhere")).status_code == 400
     assert states() == ["unpaid", "unpaid"]
+
+
+@pytest.mark.parametrize("closed", ["default", "the other"])
+def test_a_payment_for_a_city_that_is_being_updated_is_sent_again_later(cities, closed):
+    from app.db import tenant_state
+
+    slug, states = cities
+    slug = "default" if closed == "default" else slug
+    visitor = browser(**{"X-Tenant-Slug": cities[0] if closed == "default" else "default"})
+    paid = event("bill", 900, 1000, tenant=slug)
+    tenant_state.set_aside(slug)
+    try:
+        refused = deliver(visitor, paid)
+    finally:
+        tenant_state.open_all_again()
+    assert (refused.status_code, refused.headers["retry-after"], states()) == (503, "600", ["unpaid", "unpaid"])
+    ok(deliver(visitor, paid))
+    assert states() == (["paid", "unpaid"] if closed == "default" else ["unpaid", "paid"])
