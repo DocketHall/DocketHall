@@ -22,7 +22,7 @@ from app.refusals import Conflict
 from tests.support.payments import make_bill, make_permit, ok, sql, uid
 from tests.support.permits import make_contractor, set_status
 from tests.support.questions import agree
-from tests.support.rows import add_row
+from tests.support.rows import add_row, column
 
 
 @pytest.fixture()
@@ -293,3 +293,34 @@ def test_the_least_surcharge_is_due_only_for_work_with_a_value_or_a_fee():
 
     cfg = {"surcharge_rate": 0.0005, "min_surcharge": 1.0}
     assert [_surcharge(cfg, _Sorted(), value, charged) for value, charged in ((0, 0), (1, 0), (0, 1))] == [0, 100, 100]
+
+
+# ------------------------------------------------------------------ contractors
+
+
+def test_each_contractor_and_document_is_found_by_its_own_number(admin_client):
+    from app.modules.permits.contractors import queries
+
+    contractors = [make_contractor(admin_client, business_name=f"Builder {n}") for n in range(2)]
+    ids, numbers = [c["id"] for c in contractors], [c["license_number"] for c in contractors]
+    files = [add_row("contractor_documents", contractor_id=contractor, filename=f"{n}.pdf", object_key=f"key-{n}", doc_category="License")
+             for n, contractor in enumerate((*ids, ids[1]))]
+    with pool.connection() as conn:
+        for find in (queries.contractor, queries.license_of_contractor, queries.lock_contractor_to_delete):
+            assert [find(conn, n)["license_number"] for n in ids] == numbers
+        assert not queries.lock_contractor(conn, max(ids) + 1)
+        assert [queries.lock_contractor_insurance(conn, n)["business_name"] for n in ids] == ["Builder 0", "Builder 1"]
+        assert [queries.count_documents(conn, n) for n in ids] == [1, 2]
+        assert [queries.lock_document_keys(conn, n) for n in ids] == [["key-0"], ["key-1", "key-2"]]
+        for find in (queries.document_to_download, queries.document_to_check):
+            assert [find(conn, ids[1], n)["filename"] for n in files[1:]] == ["1.pdf", "2.pdf"]
+            assert find(conn, ids[0], files[1]) is None
+        assert queries.toggle_superseded(conn, ids[0], files[1]) is None
+        assert queries.toggle_superseded(conn, ids[1], files[1])["filename"] == "1.pdf"
+    assert column("contractor_documents", "is_superseded") == [False, True, False]
+    with pool.connection() as conn:
+        assert queries.delete_document(conn, ids[0], files[1]) is None
+        assert queries.delete_document(conn, ids[1], files[1])["filename"] == "1.pdf"
+        queries.delete_documents_of_file(conn, ids[1], "key-0")
+        assert queries.delete_contractor(conn, ids[1])["license_number"] == numbers[1]
+    assert (column("contractor_licenses", "id"), column("contractor_documents", "id")) == (ids[:1], files[:1])
