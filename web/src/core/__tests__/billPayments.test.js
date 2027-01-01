@@ -16,12 +16,22 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { amountToCents, remainingCents, takesPayment } from '../billPayments.js';
+import { amountToCents, billDocumentTitle, billPagePath, billPdfLabel, remainingCents, takesPayment } from '../billPayments.js';
 
 const BILL = {
   id: 1, bill_type: 'utility', reference_number: 'UTIL-1', amount_due: '$1,100.00', balance_due: '$1,060.00', amount_paid: '$40.00',
   payment_status: 'partial', due_date: '2026-12-01', payer_name: 'Pat', dispute_status: '',
 };
+
+it.each([['unpaid', false], ['partial', false], ['waived', false], ['paid', true], ['refunded', true]])('calls the PDF of a bill that is %s a receipt: %s', (status, receipt) => {
+  expect(billPdfLabel(status, 'UTIL-1')).toBe(`PDF ${receipt ? 'receipt for' : 'of'} bill UTIL-1 (opens in new tab)`);
+  expect(billDocumentTitle(status, 'UTIL-1')).toBe(`${receipt ? 'Receipt for bill' : 'Bill'} UTIL-1`);
+});
+
+it('links to the page where a bill is paid', () => {
+  expect(billPagePath('CIT 1&2')).toBe('/pay?ref=CIT%201%262');
+  expect(billPagePath('')).toBe('/pay');
+});
 
 describe('bill amounts', () => {
   it('reads stored amounts as whole cents', () => {

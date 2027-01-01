@@ -87,6 +87,7 @@ test('staff write a notice, and the public sees it only while it is published', 
 
 test('staff enter the office address and phone, and the city keeps them', async ({ staff, tag }) => {
   await staff.goto('/app/preferences-general');
+  // At once, as a quick clerk would: the page must keep what is typed while it still asks for the saved settings.
   await staff.getByLabel('Office Address').fill(`1 Main St ${tag}`);
   await staff.getByLabel('Office Phone').fill('555-010-0199');
   const saved = staff.waitForResponse((res) => res.request().method() === 'PUT' && res.url().endsWith('/api/branding'));

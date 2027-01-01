@@ -30,9 +30,7 @@ import logging
 from psycopg.errors import UndefinedColumn, UndefinedTable
 
 from .schema_changes.migration import TABLES_VERSION, Folded, Migration, folded_of_module as folded_of_module, of_module as of_module, version_of as version_of
-from .payments.migrations import BillParts
 from .db.rows import Conn, returned_row
-from .schema_changes.text_to_dates import TextToDates
 
 logger = logging.getLogger(__name__)
 
@@ -52,69 +50,26 @@ CREATE TABLE storage_removals (
 );
 """
 
-FROM_EARLIER_VERSION = (
-    "This database was made by an earlier version of DocketHall that this version cannot update. Nothing was changed. "
-    "Set the city up again with an empty database, or keep using the earlier version."
-)
+FROM_EARLIER_VERSION = {
+    "database": (
+        "This database was made by an earlier version of DocketHall that this version cannot update. Nothing was changed. "
+        "Set the city up again with an empty database, or keep using the earlier version."
+    ),
+    "archive": "This archive was made by an earlier version of DocketHall that this version cannot restore. Nothing was changed.",
+}
 
-TOO_OLD = (
+_TOO_OLD = (
     "This {what} is too old for this version of DocketHall to use directly. Nothing was changed. "
     "{first} release {release} first, then upgrade to this version."
 )
 
 
-# Changes to the shared tables, numbered from "0001". Never change one that has been released: add another.
-MIGRATIONS: tuple[Migration, ...] = (
-    Migration(
-        version="0001",
-        name="personal_access_tokens",
-        up="""
-        CREATE TABLE IF NOT EXISTS personal_access_tokens (
-            id           BIGSERIAL PRIMARY KEY,
-            user_id      BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-            name         TEXT NOT NULL,
-            token_prefix TEXT NOT NULL,
-            token_hash   TEXT NOT NULL UNIQUE,
-            scopes       JSONB NOT NULL DEFAULT '[]'::jsonb,
-            access_mode  TEXT NOT NULL DEFAULT 'read'
-                CONSTRAINT personal_access_tokens_access_mode_allowed CHECK (access_mode IN ('read', 'read_write')),
-            expires_at   TIMESTAMPTZ NOT NULL,
-            last_used_at TIMESTAMPTZ,
-            last_used_ip TEXT NOT NULL DEFAULT '',
-            created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
-            revoked_at   TIMESTAMPTZ
-        );
-        CREATE INDEX IF NOT EXISTS personal_access_tokens_user_id_idx ON personal_access_tokens (user_id);
-        """,
-    ),
-    TextToDates(
-        version="0002",
-        name="bill_due_dates",
-        columns=(("municipal_bills", "due_date"),),
-    ),
-    BillParts(version="0003", name="bills_by_type"),
-    Migration(
-        version="0004",
-        name="proofs_of_residency",
-        up="""
-        ALTER TABLE address_verifications
-            ADD CONSTRAINT address_verifications_proof_kind_allowed CHECK (proof_kind IN ('utility_bill', 'lease', 'tax_statement', 'photo_id', 'other'));
-        """,
-    ),
-    Migration(
-        version="0005",
-        name="daily_jobs_by_date",
-        # A job that ran today, before the upgrade, does not run again today.
-        up="""
-        ALTER TABLE core_job_runs ADD COLUMN run_on DATE, ADD COLUMN tries INTEGER NOT NULL DEFAULT 0;
-        UPDATE core_job_runs SET run_on = last_run_at::date, tries = 1;
-        """,
-    ),
-)
+# Changes to the shared tables. Never change one that has been released: add another, numbered after those in ``FOLDED``.
+MIGRATIONS: tuple[Migration, ...] = ()
 
 
 # Folded migrations of the shared tables, oldest first. Never take one out.
-FOLDED: tuple[Folded, ...] = ()
+FOLDED: tuple[Folded, ...] = (Folded(("0001", "0002", "0003", "0004", "0005"), None),)
 
 
 def _tables_version(version: str) -> str:
@@ -123,8 +78,8 @@ def _tables_version(version: str) -> str:
     return f"{module_id}{colon}{TABLES_VERSION}"
 
 
-def release_to_install_first(recorded: set[str], folded_of_modules: Iterable[Folded] = ()) -> str | None:
-    """The release that must come before this one where only these versions are recorded, or None.
+def why_too_old(what: str, recorded: set[str], folded_of_modules: Iterable[Folded] = ()) -> str | None:
+    """Why this version cannot use a "database" or an "archive" where only these versions are recorded, or None.
 
     Tables that are not there yet are made as they are now, so nothing is missing from those.
     """
@@ -133,8 +88,14 @@ def release_to_install_first(recorded: set[str], folded_of_modules: Iterable[Fol
         for folded in (*FOLDED, *folded_of_modules)
         if any(v not in recorded and _tables_version(v) in recorded for v in folded.versions)
     ]
+    if not needed:
+        return None
+    releases = [release for release in needed if release]
+    if len(releases) < len(needed):
+        return FROM_EARLIER_VERSION[what]
     # A later one may itself refuse what lacks the oldest.
-    return min(needed, key=lambda release: [int(part) for part in release.removeprefix("v").split(".")], default=None)
+    first = min(releases, key=lambda release: [int(part) for part in release.removeprefix("v").split(".")])
+    return _TOO_OLD.format(what=what, first="Install" if what == "database" else "Restore it into", release=first)
 
 
 def recorded_versions(conn: Conn) -> set[str]:
@@ -165,10 +126,8 @@ def is_from_earlier_version(conn: Conn) -> bool:
 def refusal(conn: Conn, folded_of_modules: Iterable[Folded] = ()) -> str | None:
     """Why this version cannot update the current city's database, or None if it can."""
     if is_from_earlier_version(conn):
-        return FROM_EARLIER_VERSION
-    if release := release_to_install_first(recorded_versions(conn), folded_of_modules):
-        return TOO_OLD.format(what="database", first="Install", release=release)
-    return None
+        return FROM_EARLIER_VERSION["database"]
+    return why_too_old("database", recorded_versions(conn), folded_of_modules)
 
 
 def apply_migrations(conn: Conn, of_modules: Iterable[Migration] = ()) -> list[str]:

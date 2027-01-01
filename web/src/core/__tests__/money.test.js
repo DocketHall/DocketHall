@@ -16,7 +16,8 @@
  */
 import { describe, expect, it } from 'vitest';
 import amounts from '../../../../tests/fixtures/amount_texts.json';
-import { dayPrice, feeWithTotal, isOneAmount, moneyText, readCents } from '../money.js';
+import { amountError } from '../amountFields.js';
+import { dayPrice, feeWithTotal, formatCents, isOneAmount, moneyText, readCents } from '../money.js';
 
 describe('isOneAmount', () => {
   it.each(amounts)('reads "$text" as the server does', ({ text, one }) => {
@@ -34,6 +35,10 @@ describe('readCents', () => {
   });
 });
 
+it.each([[123450, '$1,234.50'], [-500, '-$5.00'], ['250', '$2.50'], [0, '$0.00'], [null, '$0.00']])('shows %j cents as %s', (cents, shown) => {
+  expect(formatCents(cents)).toBe(shown);
+});
+
 describe('moneyText', () => {
   it.each([['12000', '$12,000.00'], [' $1,234.5 ', '$1,234.50'], ['0', '$0.00'], ['', ''], [undefined, ''], ['$50 per hour', '$50 per hour']])(
     'shows %j as %j', (typed, shown) => { expect(moneyText(typed)).toBe(shown); },
@@ -47,12 +52,32 @@ describe('what a resident is told a rental costs', () => {
     expect(feeWithTotal({ fee_text: 'ages 6+', total_cents: 0 })).toBe('ages 6+');
   });
 
-  it.each(['', '$0.00', undefined])('calls a daily price of %j free', (fee) => {
+  it.each(['', '$0.00', '$0', '00', ' free ', 'Free', undefined])('calls a daily price of %j free', (fee) => {
     expect(dayPrice(fee, ' per day')).toBe('Free');
   });
 
   it('keeps any other price as written', () => {
     expect(dayPrice('$50.00', '/day')).toBe('$50.00/day');
     expect(dayPrice('$0.50', '/day')).toBe('$0.50/day');
+  });
+});
+
+describe('amountError', () => {
+  const said = (...args) => amountError(...args)?.detail.map(({ loc, msg }) => [loc.at(-1), msg]) ?? null;
+
+  it.each([[{ fee: '$1,500' }], [{ fee: '0' }], [{ fee: '' }], [{ fee: null, bond: '12.50' }]])('takes one amount, or nothing: %j', (fields) => {
+    expect(amountError(fields)).toBeNull();
+  });
+
+  it('names each field that holds no single amount', () => {
+    const wrong = 'Enter one amount, such as $1,500, or leave it empty';
+    expect(said({ fee: '10 or 20', bond: '5', tax: 'free' })).toEqual([['fee', wrong], ['tax', wrong]]);
+  });
+
+  it('does not let a needed amount be left empty', () => {
+    const wrong = 'Enter one amount, such as $1,500';
+    expect(said({ fee: ' ', bond: '' }, ['fee'])).toEqual([['fee', wrong]]);
+    expect(said({ fee: 'ten' }, ['fee'])).toEqual([['fee', wrong]]);
+    expect(said({ fee: '0' }, ['fee'])).toBeNull();
   });
 });

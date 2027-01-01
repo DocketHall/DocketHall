@@ -102,14 +102,6 @@ def insert_numbered_bill(conn: Conn, values: dict, number_for: Callable[[int], s
     return require_row(update_row(conn, "municipal_bills", {"reference_number": number_for(bill_id)}, {"id": bill_id}, returning))
 
 
-def remember_where_carried_from(conn: Conn) -> None:
-    """Statements from before kept what they carried by the number of the account."""
-    conn.execute(
-        "UPDATE utility_statements s SET carried_from = b.utility_account_id FROM municipal_bills b "
-        "WHERE b.id = s.bill_id AND s.carried_debt_cents IS NOT NULL AND s.carried_from IS NULL"
-    )
-
-
 def insert_bill_if_new(conn: Conn, values: dict) -> Row | None:
     """Insert unless a bill already has this reference number; then None."""
     return insert_row_if_new(conn, "municipal_bills", "reference_number", _with_account(conn, _paid_if_nothing_is_due(values)))

@@ -27,7 +27,7 @@ import re
 
 from ...values.fee_formulas import Formula, FormulaError, Measure, read_formula
 from ...values.field_errors import field_error
-from ...values.money import cents_or_zero, format_cents, parse_fee_cents, parse_plain_cents
+from ...values.money import cents_or_zero, format_cents, parse_plain_cents
 from ...db.rows import Row
 from ...text.words import counted
 from .reservation_rules import SHORTEST_RENTAL_MINUTES
@@ -194,27 +194,3 @@ def place_fee(registration: Row) -> dict:
     """The fee of a program registration as answers carry it."""
     cents, note = registration["fee_cents"], registration["fee_note"]
     return {"total_cents": cents, "fee_note": note, "fee_text": fee_text(cents, note=note)}
-
-
-# ------------------------------------------------------------------ fees from before they were amounts
-
-_AMOUNT_ALONE_RE = re.compile(r"\$?\s*[0-9.,]+(\s*deposit)?|free|no charge|", re.IGNORECASE)
-
-
-@dataclass(frozen=True)
-class OldFee:
-    """A fee that was kept as text, as it was charged."""
-
-    fee_cents: int
-    deposit_cents: int
-    # The whole text when it said more than the amounts do.
-    words: str
-
-
-def read_old_fee(text: str) -> OldFee:
-    parts = [part.strip() for part in text.split("+")]
-    total = parse_fee_cents(text)
-    held = sum(parse_fee_cents(f"0 + {part}") for part in parts if "deposit" in part.lower())
-    deposit_cents = min(held, total)
-    plain = all(_AMOUNT_ALONE_RE.fullmatch(part) for part in parts)
-    return OldFee(total - deposit_cents, deposit_cents, "" if plain else text.strip())

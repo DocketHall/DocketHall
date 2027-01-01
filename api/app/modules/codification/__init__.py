@@ -16,10 +16,10 @@
 """Municipal Codification module definition."""
 from ...registry.module_parts import AlertTopic, Alerts, BackupTable, EmbeddedFiles, Files, PublicCard, PublicSite, SavedCopies, StoredFiles
 from ...registry import CivicModule
+from ...schema_changes.migration import Folded
 from ...text.search_words import REFERENCE
 from . import parts, routes, schema, tools
 from .adoption import CODE_ADOPTION
-from .migrations import MIGRATIONS
 from .queries import CODE_CITATIONS
 from .sample import add_sample
 from .stored_pdfs import STORED_PDFS
@@ -60,8 +60,8 @@ MODULE = CivicModule(
     routers=[routes.router],
     tables=schema.TABLES,
     add_defaults=schema.add_defaults,
+    folded=(Folded(("0001",), None),),
     backup_tables=BACKUP_TABLES,
-    migrations=MIGRATIONS,
     permissions=[
         {"key": "codification.manage", "label": "Manage City Code Chapters, Sections & Amendments"},
     ],

@@ -1,0 +1,38 @@
+name: Pull request size
+
+# Warns when a pull request is too large to review well. It never fails. See "Size and review" in CONTRIBUTING.md.
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pull-request-size-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  size:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2 # the merge of the pull request, and the tip of its base to compare with
+      - name: Count the changed lines, without the files that a program writes
+        run: |
+          lines="$(git diff --numstat HEAD^1 HEAD -- . \
+            ':(exclude)web/openapi.json' \
+            ':(exclude,glob)**/package-lock.json' \
+            ':(exclude,glob)api/requirements*.txt' \
+            ':(exclude)tests/releases' \
+            ':(exclude,glob)e2e/a11y/**/*answers.json' \
+            ':(exclude,glob)e2e/a11y/**/results.json' \
+            ':(exclude,glob)e2e/voiceover/**/heard/**' \
+            ':(exclude,glob)e2e/voiceover/**/results.json' \
+            | awk '{ lines += $1 + $2 } END { print lines + 0 }')"
+          echo "Changed lines: $lines"
+          if [ "$lines" -gt 1000 ]; then
+            echo "::warning title=Large pull request::This changes $lines lines. Over 1,000 is hard to review well: split it if you can. See Size and review in CONTRIBUTING.md."
+          fi

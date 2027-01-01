@@ -5,6 +5,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import tseslint from 'typescript-eslint';
 import apiAnswer from './eslint-rules/apiAnswer.js';
 import moduleFolders from './eslint-rules/moduleFolders.js';
+import waitForFocus from './eslint-rules/waitForFocus.js';
 
 const unused = { argsIgnorePattern: '^_', varsIgnorePattern: '^_', caughtErrorsIgnorePattern: '^_' };
 
@@ -261,6 +262,11 @@ export default [
     rules: {
       'local/module-folders': ['error', { allowed: { reservations: ['calendar'] } }],
     },
+  },
+  {
+    files: ['src/**/*.test.{js,jsx,ts,tsx}'],
+    plugins: { tests: { rules: { 'wait-for-focus': waitForFocus } } },
+    rules: { 'tests/wait-for-focus': 'error' },
   },
   {
     // Size and complexity limits for production code. Existing offenders are counted

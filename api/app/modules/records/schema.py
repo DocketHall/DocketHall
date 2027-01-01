@@ -22,8 +22,8 @@ CREATE TABLE repository_documents (
     category                 TEXT NOT NULL DEFAULT 'Resolution',
     title                    TEXT NOT NULL,
     counterparty             TEXT NOT NULL DEFAULT '',
-    effective_date           TEXT NOT NULL DEFAULT '',
-    expiration_date          TEXT NOT NULL DEFAULT '',
+    effective_date           DATE,
+    expiration_date          DATE,
     renewal_notice_days      INTEGER NOT NULL DEFAULT 30,
     status                   TEXT NOT NULL DEFAULT 'active'
         CONSTRAINT repository_documents_status_allowed CHECK (status IN (
@@ -75,9 +75,10 @@ CREATE TABLE public_records_requests (
         CONSTRAINT public_records_requests_status_allowed CHECK (status IN (
             'submitted', 'in_review', 'ready', 'fulfilled', 'denied'
         )),
-    due_date               TEXT NOT NULL DEFAULT '',
+    due_date               DATE,
     assigned_to            TEXT NOT NULL DEFAULT '',
-    fee_estimate           TEXT NOT NULL DEFAULT '',
+    fee_estimate_cents     BIGINT
+        CONSTRAINT public_records_requests_fee_estimate_cents_check CHECK (fee_estimate_cents >= 0),
     response_notes         TEXT NOT NULL DEFAULT '',
     fulfillment_object_key TEXT NOT NULL DEFAULT '',
     fulfillment_filename   TEXT NOT NULL DEFAULT '',

@@ -32,7 +32,9 @@ TABLES = """
 CREATE TABLE core_job_runs (
     job_key     TEXT PRIMARY KEY,
     last_run_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-    last_error  TEXT NOT NULL DEFAULT ''
+    last_error  TEXT NOT NULL DEFAULT '',
+    run_on      DATE,
+    tries       INTEGER NOT NULL DEFAULT 0
 );
 """
 

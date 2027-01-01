@@ -365,24 +365,6 @@ def test_the_report_counts_the_days_of_each_type(admin_client, applicant_client)
     assert counts() == (before[0] + 1, before[1] + 1)
 
 
-# ------------------------------------------------------------------ cities from before
-
-
-def test_a_clock_that_runs_keeps_its_days_when_the_city_is_upgraded(admin_client, applicant_client):
-    from app.modules.permits.migrations import MIGRATIONS
-
-    kind = a_type(admin_client, None, None)
-    running, never, own = (a_permit(admin_client, applicant_client, kind) for _ in range(3))
-    for permit, planning in ((running, {"complete_date": "2026-03-01", "extended_60_days": True}), (never, {"zoning_district": "R-1"}),
-                             (own, {"complete_date": "2026-03-01", "decision_days": 45})):
-        sql("UPDATE permits SET planning_data = %s::jsonb WHERE id = %s RETURNING id", json.dumps(planning), permit["id"])
-    for _ in range(2):  # a restored backup runs it again
-        sql(MIGRATIONS[0].up + "SELECT 1")
-    assert clock(admin_client, running)["deadline_date"] == "2026-06-29"
-    assert clock(admin_client, never)["applies"] is False
-    assert clock(admin_client, own)["deadline_date"] == "2026-04-15"
-
-
 @pytest.mark.parametrize(("theirs", "mine"), [
     ({"base_fee_cents": 5000}, {"base_fee_cents": None}), ({"decision_days": 90}, {"decision_days": None, "decision_days_extended": None}),
 ])

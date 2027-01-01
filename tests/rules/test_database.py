@@ -96,14 +96,17 @@ class DatabaseTests(unittest.TestCase):
             self.assertEqual(versions, [f"{n:04}" for n in range(1, len(versions) + 1)])
 
     def test_the_oldest_release_that_is_needed_comes_first(self):
-        from app.migrations import Folded, release_to_install_first
+        from app.migrations import Folded, why_too_old
 
         folded = [Folded(("plots:0003",), "v10.0.0"), Folded(("plots:0001", "plots:0002"), "v9.10.0")]
-        self.assertIsNone(release_to_install_first({"0000"}, folded), "Tables that are not there yet lack nothing")
+        self.assertIsNone(why_too_old("database", set(), folded), "Tables that are not there yet lack nothing")
         everything = {"plots:0000", "plots:0001", "plots:0002", "plots:0003"}
-        self.assertIsNone(release_to_install_first(everything, folded))
-        self.assertEqual(release_to_install_first(everything - {"plots:0003"}, folded), "v10.0.0")
-        self.assertEqual(release_to_install_first({"plots:0000", "plots:0001"}, folded), "v9.10.0")
+        self.assertIsNone(why_too_old("database", everything, folded))
+        self.assertIn("Install release v10.0.0 first", why_too_old("database", everything - {"plots:0003"}, folded))
+        self.assertIn("Restore it into release v9.10.0 first", why_too_old("archive", {"plots:0000", "plots:0001"}, folded))
+        # No release helps with what was folded before the first one.
+        folded.append(Folded(("plots:0004",), None))
+        self.assertIn("made by an earlier version", why_too_old("archive", {"plots:0000"}, folded))
 
     def test_each_migration_is_applied_once(self):
         from app.migrations import MIGRATIONS, Migration, apply_migrations, of_module

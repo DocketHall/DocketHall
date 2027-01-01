@@ -376,17 +376,6 @@ def test_a_new_account_leaves_a_bill_that_has_one(api_client):
     assert [stored_bill(bill)["utility_account_id"] for bill in (taken, free)] == [old, new]
 
 
-def test_a_statement_learns_where_it_carried_from_only_if_it_carried_and_does_not_know(api_client):
-    from app.db import pool
-    from app.payments.bill_queries import remember_where_carried_from
-
-    old, new = (sql("INSERT INTO utility_accounts (account_number, customer_name) VALUES (%s, 'Pat') RETURNING id", n)[0] for n in ("W-1", "W-2"))
-    bills = [add_bill("W-2", new, carried_debt_cents=0), add_bill("W-2", new, batch_id="B-1"), add_bill("W-2", new, carried_debt_cents=5, carried_from=old)]
-    with pool.connection() as conn:
-        remember_where_carried_from(conn)
-    assert [stored_bill(bill)["carried_from"] for bill in bills] == [new, None, old]
-
-
 def test_only_a_bill_that_residents_can_look_up_says_where_to_pay_online(api_client, monkeypatch):
     from app.db import pool
     from app.payments import bill_pdfs

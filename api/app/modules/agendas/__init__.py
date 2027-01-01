@@ -18,11 +18,11 @@ from ...registry.module_parts import (
     AlertTopic, Alerts, BackupTable, BellItems, Files, Jobs, PublicCard, PublicSite, SavedCopies, StoredFiles,
 )
 from ...registry import CivicModule
+from ...schema_changes.migration import Folded
 from ...text.search_words import RECORD
 from .preferences import MEETING_DEFAULTS
 from .queries import CITY_GATHERINGS, PUBLIC_MEETINGS
 from .services import AGENDA_BACKLOG, MEETING_ITEMS
-from .migrations import MIGRATIONS
 from .stored_pdfs import STORED_PDFS
 from .readable_copy import READABLE_COPY
 from .sample import add_sample
@@ -159,8 +159,8 @@ MODULE = CivicModule(
     },
     routers=[router],
     tables=schema.TABLES,
-    migrations=MIGRATIONS,
     add_defaults=schema.add_defaults,
+    folded=(Folded(("0001", "0002", "0003"), None),),
     backup_tables=BACKUP_TABLES,
     readable_copy=READABLE_COPY,
     permissions=[

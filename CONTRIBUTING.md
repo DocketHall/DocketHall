@@ -18,15 +18,36 @@ Run `./scripts/deploy.sh` again to redeploy; it keeps your data.
 ## Sending a change
 
 1. Work on a branch.
-2. Commit. The hook described below runs the quick checks first.
-3. Push and open a pull request.
-4. Let CI run the lint, type checks, tests and build, then fix what fails. A branch with no pull request is not tested.
+2. Commit, push and open a pull request. The hooks described below run the quick checks first.
+3. Let CI run the lint, type checks, tests and build, then fix what fails. A branch with no pull request is not tested.
 
 One check, `planted-bugs-in-changes`, makes small mistakes in the lines of `api/app` that you changed and fails if no test notices one in the code for money, sign-in or who sees what, or a query anywhere that loses its `id = %s`. Elsewhere it only warns. Add a test that does, or, where the mistake would make no difference to anyone, mark the line `# harmless: <reason>`. [`tests/README.md`](tests/README.md#planted-bugs) says more.
 
-Run `./scripts/install-hooks.sh` once to turn on the pre-commit hook. It runs the security guard, Ruff, `mypy`, and the web app's lint and type check. It runs no tests: CI does, on every pull request.
+Run `./scripts/install-hooks.sh` once to turn on two hooks, in this folder and in all its git worktrees:
 
-Keep a refactor in its own pull request, separate from fixes.
+- **Before a commit:** the security guard, Ruff, `mypy`, and the web app's lint and type check.
+- **Before a push that changes `api/`, `web/` or `tests/`:** a few quick files of `tests/rules`, about half a minute. They run on the commits being pushed, not on your working files. If one fails, nothing is pushed.
+
+Both use `.venv`, or Docker where the computer's Python is too old. With neither, they say that CI will run the checks, and go on. Every other test runs in CI, on every pull request.
+
+## Size and review
+
+Keep a pull request under 1,000 changed lines, not counting files that a program writes. Over that, CI warns but does not fail.
+
+- Move or rename code in one pull request, and change what it does in another.
+- Split a large refactor by package.
+
+Some changes need an independent review before they are merged:
+
+- `api/app/auth`, `api/app/sign_in`, `api/app/payments`, `api/app/tenancy` and `api/app/storage`
+- uploading files, and who may open them
+- anything new that lets somebody in, such as another kind of token
+
+Independent means another person, or a new AI session that did not write the change and is given only the diff, for example with `/code-review` or `/security-review`. Say in the pull request who or what reviewed it, and what was found.
+
+When a review finds a fault, look for the same fault elsewhere, and add a test or a rule in `tests/rules` that catches every case of it, not only the one found.
+
+GitHub does not require an approval. While there is one maintainer, it cannot: nobody can approve their own pull request, and no one may bypass the [rulesets](docs/RELEASE_PROCESS.md#github-rulesets), so nothing could be merged. Require one once there is a second maintainer.
 
 ## Running checks
 
