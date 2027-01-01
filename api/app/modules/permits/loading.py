@@ -42,6 +42,12 @@ from ...registry import is_feature_enabled, permits_sold_by_modules
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
 
+def _owner_does_the_work(r: Row) -> bool:
+    """Only a construction permit asks who does the work, and the form requires a contractor's name where insurance is needed."""
+    named = r["contractor_id"] or r["contractor_name"].strip() or r["contractor_license"].strip()
+    return r["permit_kind"] != "annual_license" and not named
+
+
 def _document_checklist(r: Row, documents: list[dict], wanted: list[dict], insured: set) -> list[dict]:
     """What the permit is asked for, and which of it has arrived."""
     current = [d for d in documents if not d["is_superseded"]]
@@ -50,6 +56,8 @@ def _document_checklist(r: Row, documents: list[dict], wanted: list[dict], insur
     if r["contractor_id"] in insured:
         on_file += " insurance"
     answered = {d["checklist_item"].lower() for d in current}
+    if _owner_does_the_work(r):
+        wanted = [item for item in wanted if item["word"] != "insurance"]
     return [
         {
             "name": item["name"],

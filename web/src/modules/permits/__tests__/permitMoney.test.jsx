@@ -58,6 +58,11 @@ describe('the fees on an open permit', () => {
   });
 });
 
+it.each([['construction', ' (if a contractor does the work)'], ['annual_license', '']])('the card of a %s item says who brings insurance', (kind, who) => {
+  render(<PermitUseCard u={{ id: 1, name: 'Deck', requires_plans: true, requires_coi: true }} type={{ kind }} />);
+  expect(screen.getByText('Bring:').parentElement.textContent).toBe(`Bring: Plans, Certificate of insurance${who}`);
+});
+
 it('the card of a permit item says what applying costs, as the server words it', () => {
   // The card once named the listed fee while the application charged the category's.
   render(<PermitUseCard u={{ id: 1, name: 'Deck', fee_text: '$75.00', apply_fee_text: '$120.00' }} type={{ pricing_mode: 'fixed_instant', base_fee_cents: 12000 }} />);
