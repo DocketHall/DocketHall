@@ -396,7 +396,7 @@ class ReleaseLagIssueTests(unittest.TestCase):
 
 
 class Release3Tests(unittest.TestCase):
-    def deploy(self, good_signature: bool = True, **env: str) -> tuple[subprocess.CompletedProcess, str]:
+    def deploy(self, good_signature: bool = True, running: bool = True, **env: str) -> tuple[subprocess.CompletedProcess, str]:
         deploy = read(SCRIPTS / "deploy.sh")
         images = deploy[deploy.index("# 3. Images"):deploy.index("# 4. Stop here")]
         rollout = deploy[deploy.index('echo "==> Deploying stack'):]
@@ -407,6 +407,7 @@ case "$*" in
   "pull "*api*) echo "Digest: {DIGESTS['api']}" ;;
   "pull "*web*) echo "Digest: {DIGESTS['web']}" ;;
   "stack deploy --help") echo "--detach" ;;
+  "service inspect "*) echo "{'the running version' if running else ''}" ;;
   "stack deploy "*) f=(${{@:1}}); for x in "${{f[@]}}"; do case "$x" in /*) cat "$x" >> "{tmp}/calls" ;; esac; done ;;
 esac
 """)
@@ -427,6 +428,11 @@ esac
             self.assertIn(f'image: "{image}"', calls)
             self.assertIn(f"--image {image} dockethall_{name}", calls)
         self.assertIn(f"--certificate-github-workflow-sha {COMMIT}", calls)
+        # The services of a new city are created from the checked images, and not updated at once.
+        _, calls = self.deploy(running=False)
+        for name, digest in DIGESTS.items():
+            self.assertIn(f'image: "ghcr.io/dockethall/dockethall-{name}:sha-{COMMIT}@{digest}"', calls)
+        self.assertNotIn("service update", calls)
         # upgrade.sh recognises the new containers by this part of the image name.
         self.assertIn('*":sha-${FULL_COMMIT}"*', read(SCRIPTS / "upgrade.sh"))
 
