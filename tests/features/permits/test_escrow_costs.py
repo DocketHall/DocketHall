@@ -159,6 +159,23 @@ def test_a_cost_within_the_escrow_is_reported_and_not_billed(admin_client, appli
         assert part in mail["body"]
 
 
+def test_a_covered_cost_is_not_billed_because_a_fee_is_unpaid(admin_client, applicant, permit, sent):
+    add(admin_client, permit, DEPOSIT, 100)
+    add(admin_client, permit, FEE, 40)
+    sent.clear()
+    add(admin_client, permit, COST, 60)
+    mail, = to(sent, applicant.user["email"])
+    assert "Consultant Cost Charged" in mail["subject"] and "Balance due now: $40.00." in mail["body"]
+
+
+def test_waiving_every_fee_does_not_mark_it_paid(admin_client, applicant):
+    permit = make_permit(admin_client, applicant)
+    add(admin_client, permit, COST, 20)
+    after = add(admin_client, permit, WAIVER, 120)
+    assert after["payment_status"] == "waived"
+    assert [e["status"] for e in after["fee_entries"] if e["entry_type"] == FEE] == ["unpaid"]
+
+
 def test_a_cost_above_the_escrow_is_asked_about_and_billed_once(admin_client, applicant, permit, sent):
     add(admin_client, permit, DEPOSIT, 100)
     sent.clear()
