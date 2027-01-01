@@ -33,8 +33,10 @@ NOT_TWICE = {
 }
 # The permission to manage permits opens everybody's, so the list of one's own shows nothing more. The other says whose token it is.
 MAY_DIFFER = {"GET /api/permits/mine", "GET /api/me"}
-# The keys that somebody gets for what they sent in
-KEYS = re.compile(r'"\w+_token":"[^"]+"')
+# The keys that somebody gets for what they sent in, and the time of day
+CHANGING = re.compile(r'"\w+_token":"[^"]+"|\d\d:\d\d:\d\d')
+# Checking a PDF takes seconds, and says nothing about who asks.
+CHECKS_A_PDF = re.compile(r"^/api/pdf/audit|/(accessibility|compliance)$")
 
 
 @pytest.fixture()
@@ -61,7 +63,9 @@ def _answer(send, client):
         res = send(client)
     except Exception as exc:  # the test client passes on what a visitor would see as a server error
         return 500, repr(exc)[:200]
-    return res.status_code, NUMBERS.sub("#", KEYS.sub("", res.text))
+    if res.headers.get("content-type") == "application/pdf":  # holds the moment it was made
+        return res.status_code, "a PDF"
+    return res.status_code, NUMBERS.sub("#", CHANGING.sub("", res.text))
 
 
 def _heard_differently(asked, one, other):
@@ -82,7 +86,8 @@ def test_a_token_hears_what_a_visitor_hears(api_app, city):
 def test_two_tokens_with_the_same_permissions_hear_the_same(api_app, city):
     """They have every permission but those to send in and follow one's own."""
     permissions = {p for p in _all_permissions() if not p.endswith(".submit")}
-    asked = list(_asked(api_app, city.made, lambda op: op.method == "GET" and "+token" in MARKS.get(op.name, ())))
+    asked = list(_asked(api_app, city.made, lambda op: (
+        op.method == "GET" and "+token" in MARKS.get(op.name, ()) and not CHECKS_A_PDF.search(op.template))))
     for person, role in ((city.owner, "applicant"), (city.member, "council_member")):
         stranger = token_browser(city.person(role).user, *permissions)
         different = _heard_differently(asked, token_browser(person.user, *permissions), stranger)
