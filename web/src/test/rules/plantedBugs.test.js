@@ -113,11 +113,11 @@ describe('the issue', () => {
   const PAST = [{ path: 'src/a.ts', line: 3, what: 'changed “`a`” to “<b>”', run: true }];
 
   it('lists what got past, and names an area that did not finish', () => {
-    const { body, open } = issue({ money: result('money', { past: PAST, untriedBugs: 2, untriedFiles: ['b.ts'] }) }, 'https://run');
+    const { body, open } = issue({ money: result('money', { past: [...PAST, { ...PAST[0], what: 'x' }], untriedBugs: 2, untriedFiles: ['b.ts'] }) }, 'https://run');
     expect(open).toBe(true);
     expect(body).toContain('**Did not finish: sign-in, permits.**');
-    expect(body).toContain('- money: 1 of 3 got past (33%). Time ran out before 2 mistakes and 1 file could be tried.');
-    expect(body).toContain('- `web/src/a.ts`, line 3: ``changed “`a`” to “<b>”``');
+    expect(body).toContain('- money: 2 of 3 got past (67%). Time ran out before 2 mistakes and 1 file could be tried.');
+    expect(body).toContain('- `web/src/a.ts`, line 3: ``changed “`a`” to “<b>”``, and 1 more');
   });
 
   it('is opened only when there is something to say', () => {
@@ -128,9 +128,9 @@ describe('the issue', () => {
   });
 
   it('fits in what GitHub takes', () => {
-    const { body } = issue({ money: result('money', { past: Array(2000).fill(PAST[0]) }) }, '');
+    const { body } = issue({ money: result('money', { past: Array.from({ length: 2000 }, (_, line) => ({ ...PAST[0], line })) }) }, '');
     expect(body.length).toBeLessThan(65_000);
-    expect(body).toMatch(/\d+ more are not listed here/);
+    expect(body).toMatch(/\d+ more lines are not listed here/);
   });
 
   it('is put together from what the areas saved', () => {

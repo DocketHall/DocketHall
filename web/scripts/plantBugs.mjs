@@ -138,7 +138,14 @@ const code = (text) => {
   return `${fence}${space}${text}${space}${fence}`;
 };
 
-const listed = ({ path, line, what, run }) => `- ${code(`web/${path}`)}, line ${line}: ${code(what)}${run ? '' : ' (no test of this area runs the line)'}`;
+/** One entry for each line of code, with the first of its mistakes: a condition gives up to five, which one test often settles. */
+function listed(past) {
+  const lines = Map.groupBy(past, ({ path, line }) => `${path}:${line}`);
+  return [...lines.values()].map(([{ path, line, what, run }, ...more]) => {
+    const notes = [run ? '' : ' (no test of this area runs the line)', more.length ? `, and ${more.length} more` : ''];
+    return `- ${code(`web/${path}`)}, line ${line}: ${code(what)}${notes.join('')}`;
+  });
+}
 
 const many = (number, what) => number && `${number} ${what}${number === 1 ? '' : 's'}`;
 
@@ -161,13 +168,13 @@ export function issue(areas, runUrl) {
   const lines = [`The web app's tests let these planted bugs past. [The run](${runUrl}) has each area's log.`, ''];
   if (missing.length) lines.push(`**Did not finish: ${missing.join(', ')}.** Nothing is known about what got past there.`, '');
   lines.push(...there.map(counted), '', 'See “Planted bugs” in web/src/test/README.md for what to do with them.');
-  const list = there.filter(({ past }) => past.length).flatMap(({ area, past }) => [`\n### ${area}\n`, ...past.map(listed)]);
+  const list = there.filter(({ past }) => past.length).flatMap(({ area, past }) => [`\n### ${area}\n`, ...listed(past)]);
   let room = MOST_ISSUE_CHARACTERS - 200 - lines.join('\n').length;
   const shown = list.findIndex((line) => { room -= line.length + 1; return room < 0; });
   if (shown < 0) lines.push(...list);
   else {
     const left = list.slice(shown).filter((line) => line.startsWith('- ')).length;
-    lines.push(...list.slice(0, shown), '', `${left} more are not listed here, to fit GitHub's limit. The job summaries have them all.`);
+    lines.push(...list.slice(0, shown), '', `${left} more lines are not listed here, to fit GitHub's limit. The job summaries have them all.`);
   }
   const open = missing.length > 0 || there.some((found) => found.past.length || found.failed.length || nothingTried(found));
   return { body: `${lines.join('\n')}\n`, open };
@@ -190,11 +197,18 @@ function copyRepository() {
 function tryFiles(web, files, tests, { workers, seconds }) {
   const notesFile = join(web, 'plant-bugs-notes.jsonl');
   rmSync(notesFile, { force: true });
+  // The tests are named here and not in Stryker's own `testFiles`: with that it turns a mistake in a constant on too late, and
+  // says that no test noticed it (10.2.0).
+  writeFileSync(join(web, 'plant-bugs.vitest.js'), `import { mergeConfig } from 'vitest/config';
+import config from './vitest.config.js';
+
+export default mergeConfig(config, { test: { include: ${JSON.stringify(tests)} } });
+`);
   writeFileSync(join(web, 'plant-bugs.json'), JSON.stringify({
     testRunner: 'vitest',
     plugins: ['@stryker-mutator/vitest-runner', './scripts/plantBugsStryker.mjs'],
     mutate: files,
-    testFiles: tests,
+    vitest: { configFile: 'plant-bugs.vitest.js' },
     mutator: { excludedMutations: LEFT_OUT },
     ignorers: ['left-out'],
     reporters: ['notes'],
@@ -291,7 +305,7 @@ async function main() {
     mkdirSync(dirname(resolve(given.save)), { recursive: true });
     writeFileSync(given.save, JSON.stringify(found));
   }
-  const summary = [`## Planted bugs: ${found.area}`, '', counted(found), '', ...found.past.map(listed), ''].join('\n');
+  const summary = [`## Planted bugs: ${found.area}`, '', counted(found), '', ...listed(found.past), ''].join('\n');
   console.log(summary);
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, summary);
   if (nothingTried(found) && files.length) process.exitCode = 1; // the tool itself is broken
