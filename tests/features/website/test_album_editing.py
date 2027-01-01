@@ -18,7 +18,7 @@
 
 import pytest
 
-from tests.support.payments import clerk, ok
+from tests.support.payments import clerk, ok, sql
 from tests.support.website import picture, stored
 
 
@@ -96,3 +96,29 @@ def test_only_gallery_staff_add_photos_to_an_album(album, permission, status):
     res = clerk(permission).post(f"/api/gallery/albums/{album}/photos", data={"alt_text": "A park"},
                                  files={"file": ("park.png", picture(), "image/png")})
     assert res.status_code == status
+
+
+def test_a_cover_or_a_deletion_reaches_only_the_album_named(api_client):
+    from app.db import pool
+    from app.modules.gallery import queries
+
+    other, named = (sql("INSERT INTO photo_albums (slug, title) VALUES (%s, %s) RETURNING id", name, name)[0] for name in ("lakes", "parks"))
+
+    cover, another = (sql("INSERT INTO photo_items (album_id, title, alt_text, object_key) VALUES (%s, %s, %s, %s) RETURNING id", other, *[name] * 3)[0]
+                      for name in ("lake", "pier"))
+
+    def covers():
+        return [sql("SELECT cover_photo_id FROM photo_albums WHERE id = %s", album)[0] for album in (other, named)]
+
+    with pool.connection() as conn:
+        queries.set_cover(conn, named, cover)
+    assert covers() == [None, cover]
+    sql("UPDATE photo_albums SET cover_photo_id = %s", cover)
+    with pool.connection() as conn:
+        queries.clear_cover(conn, named, another)  # not its cover
+        assert conn.execute("SELECT count(cover_photo_id) FROM photo_albums").fetchone()[0] == 2
+        queries.clear_cover(conn, named, cover)
+    assert covers() == [cover, None]
+    with pool.connection() as conn:
+        assert queries.delete_album(conn, named)["title"] == "parks"
+    assert sql("SELECT array_agg(id) FROM photo_albums")[0] == [other]
