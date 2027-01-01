@@ -183,7 +183,7 @@ Already done: `in_person()` in `api/app/auth/sessions.py`, `tests/platform/test_
 
 **Done when:** one release has a recorded rehearsal with every step passed, and the workflow has passed once on `main`.
 
-**State:** the guide and workflow are in #929, which also fixed a restart in `deploy.sh` that could stop a first install. No rehearsal on real servers yet.
+**State:** the guide and workflow are in #929. They found that `deploy.sh` could stop a first install, which is fixed (`e4d763f2c`). No rehearsal on real servers yet.
 
 ## 9. Flaky tests
 
