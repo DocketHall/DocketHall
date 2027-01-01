@@ -56,7 +56,7 @@ describe('spots My Account part', () => {
       />,
     );
     expect(screen.getByText('SPOT-100')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: /View \/ Pay/ })).toHaveAttribute('href', '/reserve/canoe-rack?order=SPOT-100');
+    expect(screen.getByRole('link', { name: 'View / Pay 2027 Canoe Rack, SPOT-100' })).toHaveAttribute('href', '/reserve/canoe-rack?order=SPOT-100');
   });
 
   it.each([
@@ -75,7 +75,7 @@ describe('spots My Account part', () => {
 
   it('offers to pay only while a payment is awaited', () => {
     showOrder({});
-    expect(screen.getByRole('link', { name: 'View →' })).toHaveAttribute('href', '/reserve/kayak?order=SPOT-200');
+    expect(screen.getByRole('link', { name: 'View Kayak Rack, SPOT-200' })).toHaveAttribute('href', '/reserve/kayak?order=SPOT-200');
     expect(screen.getByText('$1,250.50')).toBeInTheDocument();
     expect(screen.queryByText(/Open the link we emailed you/)).toBeNull();
   });

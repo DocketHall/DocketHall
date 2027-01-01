@@ -110,7 +110,7 @@ export const STATES = [
     open: async (page) => {
       await page.getByRole('button', { name: 'New Agenda', exact: true }).click();
       await dialog(page);
-      await page.getByRole('dialog').getByLabel('Start With').waitFor();
+      await page.getByRole('dialog').getByLabel('Start the Agenda With').waitFor();
     },
   },
   showing('staff', '/app/agendas/{unready}/contents', 'Set the meeting date.'),

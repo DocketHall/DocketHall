@@ -98,7 +98,7 @@ test.describe('agenda from start to end', evidenceFor('4.1.2', '4.1.3'), () => {
     await open(page, voiceOver, '/app/agendas');
     const opener = page.getByRole('button', { name: 'New Agenda', exact: true });
     report(missing('4.1.2', await speech.during(press(page, opener)), /New Agenda/i, /dialog/i));
-    report(await hearControl(page, speech, page.getByRole('dialog').getByLabel('Start With'), /Start With/i, /button|menu/i));
+    report(await hearControl(page, speech, page.getByRole('dialog').getByLabel('Start the Agenda With'), /Start the Agenda With/i, /button|menu/i));
     report(missingTogether('4.1.2', await speech.during(() => page.keyboard.press('Escape')), /New Agenda/i, /button/i));
   });
 
