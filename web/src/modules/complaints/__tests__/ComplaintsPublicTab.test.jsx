@@ -196,7 +196,7 @@ describe('a link to a service request', () => {
     expect(await screen.findByText(/In Progress/i)).toBeInTheDocument();
     expect(screen.getByLabelText(/Track 311 Work Order #/)).toHaveValue('WO-2026-0001-AB');
     // The status is below an empty form, so the page goes there.
-    expect(screen.getByRole('heading', { name: 'Check on a 311 request' })).toHaveFocus();
+    await waitFor(() => expect(screen.getByRole('heading', { name: 'Check on a 311 request' })).toHaveFocus());
     expect(screen.getByRole('button', { name: 'Request a City Service (311)' })).toHaveAttribute('aria-pressed', 'true');
   });
 });
