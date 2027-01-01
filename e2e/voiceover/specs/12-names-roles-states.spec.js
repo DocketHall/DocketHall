@@ -13,8 +13,9 @@ test.describe('names, roles and states', evidenceFor('4.1.2'), () => {
     await open(page, voiceOver, '/');
     const search = page.locator('header button[aria-expanded]').first();
     report(await hearControl(page, speech, search, /Search city services/i, /collapsed/i, /button/i));
-    await speech.during(press(page, search));
-    report(await hearControl(page, speech, search, /Close search/i, /expanded/i, /button/i));
+    // The search keeps the focus while it is open, so the button is heard as it is pressed and once the search is closed.
+    report(missingTogether('4.1.2', await speech.during(press(page, search)), /Close search/i, /expanded/i, /button/i));
+    report(missingTogether('4.1.2', await speech.during(() => page.keyboard.press('Escape')), /Search city services/i, /collapsed/i, /button/i));
   });
 
   test('complaints page: the chosen form and a checkbox', async ({ page, voiceOver, speech, report }) => {

@@ -40,12 +40,13 @@ export async function hearSkipLink(page, voiceOver, speech) {
   const begins = await page.locator('main').evaluate((main) => /** @type {HTMLElement} */ (main).innerText
     .split('\n').find((line) => /\p{L}{3}/u.test(line))?.trim() || '');
   const landed = await speech.during(press(page, link));
-  // One step on and back again, so that VoiceOver reads the place where it landed.
-  await speech.during(() => voiceOver.next({ capture: false }));
+  // VoiceOver lands on the main part itself or on the first thing in it. One step on reads that thing in the first
+  // case, and one step back again reads it in the second.
+  const next = await speech.during(() => voiceOver.next({ capture: false }));
   const here = await speech.during(() => voiceOver.previous({ capture: false }));
   const start = plain(begins).slice(0, 15);
-  if (!start || !landed.some((phrase) => /\bmain\b(?! content)/i.test(phrase)) || !plain(here.join(' ')).includes(start)) {
-    problems.push({ criterion: '2.4.1', what: `After the skip link, VoiceOver was not at “${begins}”, where the main content begins. It said ${quote(landed)}, and then ${quote(here)}` });
+  if (!start || !landed.some((phrase) => /\bmain\b(?! content)/i.test(phrase)) || ![next, here].some((said) => plain(said.join(' ')).includes(start))) {
+    problems.push({ criterion: '2.4.1', what: `After the skip link, VoiceOver was not at “${begins}”, where the main content begins. It said ${quote(landed)}, then ${quote(next)}, and then ${quote(here)}` });
   }
   return problems;
 }

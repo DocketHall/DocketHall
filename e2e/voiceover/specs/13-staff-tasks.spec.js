@@ -41,6 +41,9 @@ test.describe('staff tasks', evidenceFor('4.1.2', '4.1.3'), () => {
     report(missing('4.1.2', await speech.during(press(page, send), FOR_A_MESSAGE), /What must the applicant change/i));
     await speech.during(press(page, page.getByRole('button', { name: 'Cancel' }).first()));
 
+    const more = page.locator('summary', { hasText: 'More details (status, fee, dates)' });
+    report(await hearControl(page, speech, more, /More details/i, /collapsed/i));
+    await speech.during(press(page, more));
     const status = page.getByRole('combobox', { name: 'Status', exact: true });
     report(await hearControl(page, speech, status, /Status/i, /Submitted/i, /button|menu/i));
     await status.selectOption('under_review');
