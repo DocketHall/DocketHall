@@ -52,8 +52,6 @@ STATUS = Path("/var/lib/dockethall-upgrade/status.json")
 FIRST_PASSWORD = Path("/etc/dockethall/initial-admin-password")
 FILE_TEXT = "Made up for a deployment rehearsal.\n"
 
-# Which modules are switched on. When a new version makes one module of two, one row goes (licensing went into permits).
-MERGED_BY_UPGRADES = {"core_modules"}
 
 
 def totp_code(secret: str, step: int) -> str:
@@ -237,8 +235,7 @@ def differences(before: dict[str, dict], now: dict[str, dict], upgraded: bool) -
     """After a restore everything must be the same; an upgrade may only add to it."""
     found = []
     for name, was in before["tables"].items():
-        merged = upgraded and name.partition(".")[2] in MERGED_BY_UPGRADES
-        if not merged and (change := _table_change(was, now["tables"].get(name), upgraded)):
+        if change := _table_change(was, now["tables"].get(name), upgraded):
             found.append(f"{name} {change}")
     for path, checksum in before["files"].items():
         if now["files"].get(path) != checksum:

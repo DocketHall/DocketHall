@@ -344,12 +344,13 @@ for svc in $UPDATE_SVCS; do printf -v "BEFORE_${svc}" '%s' "$(service_spec "$svc
 docker stack deploy "${DEPLOY_FLAGS[@]}" "${STACK_FILES[@]}" "$STACK_NAME"
 
 # A freshly built image can have the name of the running one, so "stack deploy" sees no change: force those services.
+# Not one that was only now created: Docker may still be changing it, and would refuse ("update out of sequence").
 # Never update a service twice: Docker remembers one earlier version, and could then only roll back to this new one.
 # shellcheck disable=SC2034  # read below through ${!IMAGE_VAR}
 IMAGE_worker="$IMAGE_api"
 for svc in $UPDATE_SVCS; do
   BEFORE_VAR="BEFORE_${svc}"
-  if [ -n "${!BEFORE_VAR}" ] && [ "${!BEFORE_VAR}" != "$(service_spec "$svc")" ]; then continue; fi
+  if [ "${!BEFORE_VAR}" != "$(service_spec "$svc")" ]; then continue; fi
   IMAGE_VAR="IMAGE_${svc}"
   docker service update --detach=true --force --quiet \
     --image "${!IMAGE_VAR}" \

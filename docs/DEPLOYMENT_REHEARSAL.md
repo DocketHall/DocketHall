@@ -34,7 +34,7 @@ You need:
 
 Choose two commits of `main` whose images the release workflow has published:
 
-- `OLD`: the previous release. Until there is one, an earlier commit of `main`, not older than `8185899a4`.
+- `OLD`: the previous release. Until there is one, an earlier commit of `main`, not older than `02d66280c`, because 1.0 refuses databases from before it.
 - `NEW`: the commit to be released.
 
 On **both** servers, become root with `sudo -i` and stay root for every step. Each server gets its own copy of the repository, because a server installs the tip of `main` and that must first be `OLD`:

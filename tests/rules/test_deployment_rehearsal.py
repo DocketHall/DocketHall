@@ -90,6 +90,10 @@ def test_a_rebuilt_image_of_the_same_name_is_still_put_into_service(tmp_path):
     assert deploy_services(tmp_path, "true") == ["s_api", "s_worker", "s_web"]
 
 
+def test_a_first_install_does_not_update_the_services_it_has_just_created(tmp_path):
+    assert deploy_services(tmp_path, f'echo new > "{tmp_path}/spec"', running=False) == []
+
+
 def put_back(tmp_path: Path, rollback: str) -> subprocess.CompletedProcess:
     """The updater's step after the api went back to "old" by itself and the web stayed on the new version."""
     text = (SCRIPTS / "upgrade.sh").read_text(encoding="utf-8")

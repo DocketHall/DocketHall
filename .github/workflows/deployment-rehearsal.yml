@@ -62,8 +62,8 @@ jobs:
       - name: Choose the version to start from, and make one that cannot start
         env:
           FROM: ${{ inputs.from }}
-          # Servers installed before the rename cannot be upgraded in place (docs/SELF_HOSTING.md).
-          OLDEST: 8185899a4
+          # The last version before the tables of 1.0. An older one may lack a migration that 1.0 asks for.
+          OLDEST: 02d66280c
           GIT_AUTHOR_NAME: Rehearsal
           GIT_AUTHOR_EMAIL: rehearsal@example.com
           GIT_COMMITTER_NAME: Rehearsal
