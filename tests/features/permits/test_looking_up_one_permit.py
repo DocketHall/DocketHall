@@ -99,10 +99,10 @@ def test_a_parcel_or_contractor_is_found_by_what_was_typed(admin_client):
     from app.modules.permits.queries import contractors_in_order, parcel_exists
 
     add_row("permit_parcels", parcel_id="AB-1")
-    _, second = (make_contractor(admin_client, business_name=name) for name in ("Oak", "Elm"))
+    _, second = (make_contractor(admin_client, business_name=name) for name in ("Oakwood", "Elmwood"))
     with pool.connection() as conn:
         assert [parcel_exists(conn, number) for number in ("ab-1", "ab-2")] == [True, False]
-        assert [row["id"] for row in contractors_in_order(conn, "elm", "", limit=10, offset=0)] == [second["id"]]
+        assert [row["id"] for row in contractors_in_order(conn, "elmwood", "", limit=10, offset=0)] == [second["id"]]
 
 
 # ------------------------------------------------------------------ applying

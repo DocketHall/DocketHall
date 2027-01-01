@@ -330,12 +330,12 @@ def test_an_account_is_offered_only_a_registration_that_no_account_has(admin_cli
     from app.modules.permits.contractors import queries
     from tests.support.accounts import make_user
 
-    _, free = (make_contractor(admin_client, email="Pat@example.com", business_name=f"Builder {n}") for n in range(2))
+    _, free = (make_contractor(admin_client, email="Pat@example.com", business_name=name) for name in ("Oakwood", "Elmwood"))
     with pool.connection() as conn:
         conn.execute("UPDATE contractor_licenses SET user_id = %s WHERE id <> %s", (make_user("applicant")["id"], free["id"]))
         for look in (queries.unclaimed_contractor, queries.lock_unclaimed_contractor):
             assert look(conn, "pat@example.com")["id"] == free["id"]
-        found = queries.active_contractors(conn, "Builder 1", limit=10, offset=0)
+        found = queries.active_contractors(conn, "elmwood", limit=10, offset=0)
     assert [row["id"] for row in found] == [free["id"]]
 
 
