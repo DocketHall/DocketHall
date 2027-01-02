@@ -32,7 +32,7 @@ def who_is_told(conn: Conn, emails: Sequence[str | None], what: str = "about it"
     if not emails:
         return ""
     if not given:
-        return "No email address was given, so tell them yourself."
+        return "No email address was given or confirmed, so tell them yourself."
     if not is_set_up(conn):
         return "Outgoing email is not set up, so tell them yourself."
     who = (who or given[0]) if len(emails) == 1 else "1 person" if len(given) == 1 else f"{len(given)} people"
@@ -46,5 +46,5 @@ def was_told(email: str | None, sent: object, *, who: str = "") -> str:
     if sent:
         return f"{who or email} was emailed."
     if not email:
-        return "No email address was given, so tell them yourself."
+        return "No email address was given or confirmed, so tell them yourself."
     return "No email was sent, because outgoing email is not set up. Tell them yourself."

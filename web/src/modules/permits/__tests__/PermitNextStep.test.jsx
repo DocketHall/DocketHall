@@ -25,12 +25,15 @@ const panel = () => screen.getByRole('region', { name: 'Next step' });
 
 describe('staff next step', () => {
   it('says whether the applicant hears of it by email', async () => {
+    // As the server says it: the address on the permit may be one that nobody confirmed.
+    answer.told = 'No email address was given or confirmed, so tell them yourself.';
     show({ status: 'approved', applicant_email: 'pat@example.com' });
-    await waitFor(() => expect(panel()).toHaveTextContent('The applicant is emailed when you go on.'));
+    await waitFor(() => expect(panel()).toHaveTextContent(answer.told));
     cleanup();
-    show({ status: 'approved', applicant_email: '' });
-    await waitFor(() => expect(panel()).toHaveTextContent('No email address was given, so tell the applicant yourself.'));
-    expect(panel()).not.toHaveTextContent('is emailed');
+    answer = { ...answer, target: 'closed', left: [{ text: 'The lawn is not seeded.', tab: 'approvals' }] };
+    show({ id: 6, status: 'issued', applicant_email: 'pat@example.com' });
+    await waitFor(() => expect(panel()).toHaveTextContent('The lawn is not seeded.'));
+    expect(panel()).not.toHaveTextContent(answer.told);
   });
 
   it('follows a permit from review to issuance', () => {

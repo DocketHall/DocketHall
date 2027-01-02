@@ -160,7 +160,7 @@ def test_only_replacing_an_answer_asks_because_the_earlier_file_is_gone(admin_cl
     def send(name):
         return admin_client.post(f"{url}/fulfillment-file", files={"file": (name, b"Safe", "text/plain")})
 
-    assert ok(send("one.txt"))["told"] == "No email address was given, so tell them yourself."
+    assert ok(send("one.txt"))["told"] == "No email address was given or confirmed, so tell them yourself."
     assert question(send("two.txt"))["title"] == "Replace one.txt with two.txt?"
     assert sql("SELECT fulfillment_filename FROM public_records_requests") == ("one.txt",)
 

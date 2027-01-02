@@ -217,7 +217,7 @@ def test_a_failed_inspection_says_why_and_the_agent_is_told(admin_client, monkey
 
 
 def test_staff_learn_that_a_failed_inspection_reached_nobody(admin_client):
-    assert inspect(admin_client, program(admin_client), "failed")["told"] == "No email address was given, so tell them yourself."
+    assert inspect(admin_client, program(admin_client), "failed")["told"] == "No email address was given or confirmed, so tell them yourself."
 
 
 def test_a_certificate_number_from_before_is_kept(admin_client):

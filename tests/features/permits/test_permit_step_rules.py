@@ -191,9 +191,9 @@ def test_the_sender_learns_that_nobody_was_emailed(admin_client, api_app, sent):
     without = entered_by_staff(admin_client, "")
     set_address = "UPDATE permits SET applicant_email = '', applicant_phone = '555-010-0100' WHERE id = %s"
     sql(set_address, without["id"])
-    assert ok(admin_client.post(f"/api/permits/{without['id']}/messages", json={"body": "Hello"}), 201)["told"] == "No email address was given, so tell them yourself."
+    assert ok(admin_client.post(f"/api/permits/{without['id']}/messages", json={"body": "Hello"}), 201)["told"] == "No email address was given or confirmed, so tell them yourself."
     told, _ = act("send_permit_message", {"permit_number": without["permit_number"], "body": "Hello"}, ADMIN)
-    assert told["note"] == "No email address was given, so tell them yourself."
+    assert told["note"] == "No email address was given or confirmed, so tell them yourself."
     # Staff who apply for themselves are not emailed their own words.
     clerk = sign_up(api_app, "non_admin_staff", "permits.manage", "permits.submit")
     own = entered_by_staff(clerk, clerk.user["email"].upper())

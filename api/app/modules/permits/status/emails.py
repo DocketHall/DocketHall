@@ -89,9 +89,20 @@ def _once_approved(permit: dict) -> str:
     return " ".join([*steps, "The city then issues your permit."]) if steps else _NEWS["approved"][2]
 
 
+def _pay_costs(permit: dict) -> str:
+    """Consultant costs above the escrow are billed after the permit is issued, so the applicant is not waiting for them."""
+    summary = permit["fee_summary"]
+    return f"Pay the {format_cents(summary['balance_due_cents'])} that is due." if summary["escrow_shortfall_due_cents"] > 0 else ""
+
+
 def _once_issued(permit: dict, inspections_on: bool) -> str:
+    pay = _pay_costs(permit)
     if permit["permit_kind"] == "annual_license":
-        return "You do not need to do anything now."
+        return pay or "You do not need to do anything now."
+    return f"{pay} {_work_left(permit, inspections_on)}".strip()
+
+
+def _work_left(permit: dict, inspections_on: bool) -> str:
     if permit["requires_as_built"] and permit["as_built_status"] in ("pending_submission", "revision_requested"):
         return "When the work is done, add your as-built drawing on the Documents tab. The city needs it to close the permit."
     if not inspections_on:
@@ -102,7 +113,7 @@ def _once_issued(permit: dict, inspections_on: bool) -> str:
     if any(visit["result"] == "scheduled" for visit in latest):
         return "An inspection is still to be made. Its day is on the Inspections tab."
     if permit["certificate_of_occupancy"] == "costs_unpaid":
-        return f"Pay the {format_cents(permit['fee_summary']['balance_due_cents'])} that is due. The city then closes the permit."
+        return "The city then closes the permit."  # follows what there is to pay
     if latest and permit["certificate_of_occupancy"] == "passed":
         return "Every inspection has passed. The city closes the permit."
     return "Do the work, and ask for its inspections on the Inspections tab."

@@ -282,6 +282,29 @@ def test_unpaid_costs_hold_the_certificate_until_they_are_paid(admin_client, app
     assert applicant.get(paper).status_code == 200
 
 
+def test_the_applicant_is_told_to_pay_the_costs_whatever_else_is_left(admin_client, applicant, permit):
+    def told():
+        return ok(applicant.get(url(permit)))["what_next"]
+
+    work = "Do the work, and ask for its inspections on the Inspections tab."
+    add(admin_client, permit, DEPOSIT, 50)
+    add(admin_client, permit, COST, 50)
+    assert told() == work
+    add(admin_client, permit, COST, 75)
+    assert told() == f"Pay the $75.00 that is due. {work}"
+    sql("UPDATE permit_types SET requires_as_built = TRUE WHERE id = (SELECT permit_type_id FROM permits WHERE id = %s) RETURNING id", permit["id"])
+    sql("UPDATE permits SET as_built_status = 'pending_submission' WHERE id = %s RETURNING id", permit["id"])
+    assert told().startswith("Pay the $75.00 that is due. When the work is done, add your as-built drawing")
+    add(admin_client, permit, PAID, 75)
+    assert told().startswith("When the work is done")
+
+
+def test_a_license_holder_is_told_to_pay_the_costs(admin_client, applicant, permit):
+    sql("UPDATE permits SET permit_kind = 'annual_license' WHERE id = %s RETURNING id", permit["id"])
+    add(admin_client, permit, COST, 0.01)
+    assert ok(applicant.get(url(permit)))["what_next"] == "Pay the $0.01 that is due."
+
+
 def test_an_unpaid_fee_alone_does_not_hold_the_certificate(admin_client, permit):
     ok(admin_client.post(f"{url(permit)}/inspections", json={"inspection_type": "Final", "result": "passed"}), 201)
     add(admin_client, permit, FEE, 75)

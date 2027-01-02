@@ -623,6 +623,7 @@ class NextStepOut(Answer):
 class NextStepsOut(Answer):
     target: str
     left: list[NextStepOut]
+    told: str
 
 
 class LedgerRowOut(Answer):

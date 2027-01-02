@@ -34,6 +34,7 @@ from ....auth.sessions import require_permission
 from ....db import pool
 from ....env import settings as env_settings
 from ....messages.mail import own_address, send_direct_email
+from ....messages.told import who_is_told
 from ....db.rows import Conn
 from ....storage import (
     PERMIT_DOCUMENT,
@@ -51,6 +52,7 @@ from ..parcels import queries as parcel_queries, surveys
 from .file_downloads import send_private_file
 from ..status.holds import what_is_left
 from ..access import check_permit_access, basic_permit_for
+from ..applications.whose_permit import resolve_applicant_email
 from ..loading import get_permit_or_404
 from ..notices import notify_permit_staff
 from ..parcels.property_links import find_or_create_parcel_for_permit
@@ -87,9 +89,10 @@ def get_permit(
 
 @router.get("/{permit_id}/next", response_model=NextStepsOut, response_model_exclude_unset=True)
 def get_what_is_left(permit_id: int, _: dict = Depends(require_permission("permits.manage"))):
-    """What stands before the permit's next status, all at once."""
+    """What stands before the permit's next status, all at once, and whether the applicant hears of it by email."""
     with pool.connection() as conn:
-        return what_is_left(conn, get_permit_or_404(conn, permit_id))
+        permit = get_permit_or_404(conn, permit_id)
+        return {**what_is_left(conn, permit), "told": who_is_told(conn, [resolve_applicant_email(conn, permit)], "when you go on")}
 
 
 def document_category(given: str) -> str:

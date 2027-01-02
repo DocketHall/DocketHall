@@ -112,7 +112,7 @@ If the contractor is not registered, you can do this beside the contractor, unti
 
 ## What happens next
 
-- The applicant is emailed when the status changes. If the permit has no email address, the **Next step** box says so: tell the applicant yourself. A request for changes or a denial includes your notes. An approval includes them too, unless they are a request for changes that has been answered.
+- The applicant is emailed when the status changes. If nobody can be emailed, the **Next step** box says so: tell the applicant yourself. An address that an applicant typed is used only once they have confirmed the email address of their account. A request for changes or a denial includes your notes. An approval includes them too, unless they are a request for changes that has been answered.
 - Once the application is sent back or moves on from **Needs Info**, the request for changes is taken off the permit. Its words stay in the permit's activity log.
 - The permit PDF shows the expiration date, if there is one. An approval includes how to pay, when a fee is due.
 - A colleague you send it to is emailed a link. A **Submitted** permit moves to **Under Review**.

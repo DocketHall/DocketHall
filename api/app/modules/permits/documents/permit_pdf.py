@@ -109,6 +109,21 @@ def _custom_data_parts(permit: dict) -> list[str]:
     return parts
 
 
+def _approval_parts(permit: dict) -> list[str]:
+    """The approvals of other agencies, with what each one sent."""
+    lines = []
+    for a in permit["agency_approvals"]:
+        details = [words_for("agency_approval", a["state"])]
+        if a["received_on"]:
+            details = [f"{words_for('agency_approval', 'received')} {in_words(a['received_on'])}"]
+        if a["approval_number"]:
+            details.append(f"permit number {esc(a['approval_number'])}")
+        if a["expires_on"]:
+            details.append(f"{'expired' if a['state'] == 'expired' else 'expires'} {in_words(a['expires_on'])}")
+        lines.append(f"<li>{esc(a['agency'])} ({', '.join(details)})</li>")
+    return [f"<h2>Approvals of Other Agencies</h2><ul>{''.join(lines)}</ul>"] if lines else []
+
+
 def _condition_parts(permit: dict) -> list[str]:
     """The conditions, and the documents to record, with what came of each."""
     lines = []
@@ -169,6 +184,7 @@ def get_permit_pdf(
     if permit["project_description"]:
         parts.append(f"<h2>Project Description</h2>{typed_html(permit['project_description'])}")
     parts.extend(_custom_data_parts(permit))
+    parts.extend(_approval_parts(permit))
     parts.extend(_condition_parts(permit))
     parts.extend(_history_parts(permit))
     if check_url:
