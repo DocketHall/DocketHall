@@ -111,6 +111,13 @@ def test_the_pdf_prints_the_questions_of_both(admin_client, applicant_client, fe
     assert "6" in printed().split("Lotsize:1acre")[1]
 
 
+def test_the_pdf_asks_what_its_own_item_asks(admin_client, applicant_client, kind, fence):
+    joists = add_item(admin_client, kind, {"key": "joists", "label": "Joist spacing", "type": "text"})
+    for item, answers, printed in ((fence, {"height": "6"}, "Fenceheight:6"), (joists, {"joists": "16"}, "Joistspacing:16")):
+        permit = ok(apply(applicant_client, item, {"lot": "1 acre", **answers}), 201)
+        assert printed in pdf_text(applicant_client.get(f"{URL}/{permit['id']}/pdf").content)
+
+
 def test_the_public_catalog_lists_them_by_item(anon_client, fence, deck):
     uses = {use["id"]: use for use in ok(anon_client.get(f"{URL}/public/catalog"))["uses"]}
     assert (keys(uses[fence["id"]]), keys(uses[deck["id"]])) == (["height"], [])
