@@ -253,6 +253,7 @@ POST /api/agendas/{agenda_id}/packet-pdf
 GET /api/agendas/{agenda_id}/readiness
 POST /api/agendas/{agenda_id}/save-template
 POST /api/agendas/{agenda_id}/sections/move
+POST /api/agendas/{agenda_id}/shared-vote
 GET /api/agendas/{agenda_id}/speakers
 POST /api/agendas/{agenda_id}/speakers
 DELETE /api/agendas/{agenda_id}/speakers/{speaker_id}
