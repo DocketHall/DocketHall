@@ -59,7 +59,7 @@ export default function OrdinanceCard({ ordinance, onEdit, onDeleted, onNavigate
     }
   };
   const openNotice = (kind: 'hearing' | 'adoption', heading: string) => act(kind, async () => {
-    const { text } = await api<OrdinanceNoticeOut>(`/api/agendas/ordinances/${id}/notices/${kind}`);
+    const { text } = await api<OrdinanceNoticeOut>(`/api/agendas/ordinances/${id}/notice?kind=${kind}`);
     setNotice({ heading: `${heading}: Ordinance ${number}`, text });
   });
   const remove = () => act('delete', async () => {
