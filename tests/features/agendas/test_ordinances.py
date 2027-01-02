@@ -106,6 +106,48 @@ def test_a_vote_that_failed_or_only_passed_a_reading_is_no_adoption(admin_client
     assert ok(admin_client.patch(f"{URL}/{ordinance['id']}", json={"first_reading_on": "2026-06-20"}))["problems"] == []
 
 
+ADOPTED = dict.fromkeys(("first_reading_on", "hearing_on", "hearing_notice_on", "hearing_proof_on", "summary_approved_on", "published_on",
+                         "publication_proof_on", "code_updated_on", "effective_on")) | {
+    "adopted_on": JUNE_20, "publish_as": "full", "code_section": "302.055", "outcome": ""}
+
+
+def test_the_city_code_is_due_some_days_after_the_adoption():
+    def code(today, days, **fields):
+        return steps(ADOPTED | fields, 10, today, days)[-1]
+
+    assert (code(date(2026, 7, 10), 20)["due_on"], code(date(2026, 7, 10), 20)["late"]) == ("2026-07-10", False)
+    assert code(date(2026, 7, 11), 20)["late"] and not code(date(2026, 7, 11), 20, code_updated_on=date(2026, 7, 1))["late"]
+    assert code(date(2027, 7, 11), 0)["due_on"] == "" and code(date(2026, 7, 11), 20, adopted_on=None)["due_on"] == ""
+
+
+def test_an_ordinance_takes_effect_on_its_day_and_must_be_published_by_then():
+    july = ADOPTED | {"effective_on": date(2026, 7, 1)}
+
+    def effect(today):
+        return next(step for step in steps(july, 10, today) if step["label"] == "Take effect")
+
+    assert (effect(date(2026, 6, 30))["done_on"], effect(date(2026, 6, 30))["due_on"]) == ("", "2026-07-01")
+    assert effect(date(2026, 7, 1))["done_on"] == "2026-07-01"
+    assert "Take effect" not in [step["label"] for step in steps(ADOPTED, 10, JUNE_20)]
+
+    def said(today, **fields):
+        return problems(july | fields, [], 10, today)
+
+    assert said(date(2026, 6, 30)) == [] and said(date(2026, 7, 1), published_on=date(2026, 7, 1)) == []
+    assert said(date(2026, 7, 1)) == ["It was to take effect on 1 Jul 2026, but no publication is recorded."]
+    assert said(date(2026, 7, 9), published_on=date(2026, 7, 2)) == [
+        "It was published on 2 Jul 2026, after the day it was to take effect, 1 Jul 2026."]
+    assert said(date(2026, 7, 9), adopted_on=None) == []
+
+
+def test_the_days_for_the_city_code_are_a_setting(admin_client):
+    ordinance = add(admin_client, adopted_on="2026-06-20", code_section="302.055", effective_on="2026-07-01")
+    assert ordinance["effective_on"] == "2026-07-01" and ordinance["steps"][-1]["due_on"] == ""
+    ok(admin_client.put("/api/agendas/preferences", json={"code_update_days": 20}))
+    assert ok(admin_client.get(URL))[0]["steps"][-1]["due_on"] == "2026-07-10"
+    refused(admin_client.patch(f"{URL}/{ordinance['id']}", json={"effective_on": "2026-06-19"}), "effective_on", "after it is adopted")
+
+
 def test_nothing_is_asked_of_an_ordinance_that_was_withdrawn():
     o = {"outcome": "withdrawn", "first_reading_on": None, "hearing_on": JUNE_20, "hearing_notice_on": None, "adopted_on": None}
     assert problems(o, [JUNE_20], 10, JUNE_20) == []

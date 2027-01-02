@@ -17,7 +17,7 @@ Staff with permission to manage agendas.
 
 ## Before you start
 
-On **Cover Sheet & Timing** in [**Agenda Preferences**](/app/preferences-agenda), fill in **Official Newspaper**, **Hearing Notice (days before the hearing, 0 disables)** and **Closing Words of Ordinance Notices**. Ask your city attorney how many days your city must give and what a notice must say. The app starts with 10 days and no closing words.
+On **Cover Sheet & Timing** in [**Agenda Preferences**](/app/preferences-agenda), fill in **Official Newspaper**, **Hearing Notice (days before the hearing, 0 disables)** and **Closing Words of Ordinance Notices**. Ask your city attorney how many days your city must give and what a notice must say. The app starts with 10 days and no closing words. If your rules say how soon the city code must follow an adoption, enter it in **City Code Updated Within (days after adoption, 0 disables)**.
 
 ## Steps
 
@@ -33,6 +33,7 @@ On **Cover Sheet & Timing** in [**Agenda Preferences**](/app/preferences-agenda)
 
 - A hearing notice shows the last day it can be published, and is marked late after that.
 - A warning shows when the notice was published too late, or when the day it was adopted differs from the vote in the minutes.
+- If the ordinance names the day it takes effect, enter it in **Takes Effect**. A warning shows when it was not published by then.
 - The same warning about a hearing notice shows on the agenda of the hearing before you publish it. It does not stop you.
 - When you adopt the agenda item into the city code, that step is filled in.
 - An ordinance leaves **Under Way** when every step after the hearing is done, or when its **Outcome** is withdrawn or not adopted. **All** shows every one.

@@ -29,7 +29,7 @@ const URL = '/api/agendas/ordinances';
 const step = (label, fields = {}) => ({ label, done_on: '', due_on: '', late: false, ...fields });
 const ordinance = (id, fields = {}) => ({
   id, number: `2026-0${id}`, title: 'Bare ground', code_section: '', summary: '', first_reading_on: '', hearing_on: '', hearing_notice_on: '',
-  hearing_proof_on: '', adopted_on: '', publish_as: 'full', summary_approved_on: '', published_on: '', publication_proof_on: '', code_updated_on: '',
+  hearing_proof_on: '', adopted_on: '', publish_as: 'full', summary_approved_on: '', published_on: '', publication_proof_on: '', code_updated_on: '', effective_on: '',
   outcome: '', notes: '', steps: [step('Adopt the ordinance')], problems: [], meetings: [], ...fields,
 });
 

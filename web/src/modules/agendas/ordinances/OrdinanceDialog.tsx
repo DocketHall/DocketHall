@@ -31,7 +31,7 @@ import type { OrdinanceOut } from '../../../core/apiTypes/index.js';
 const BLANK = {
   number: '', title: '', code_section: '', summary: '', first_reading_on: '', hearing_on: '', hearing_notice_on: '', hearing_proof_on: '',
   adopted_on: '', publish_as: 'full' as OrdinanceOut['publish_as'], summary_approved_on: '', published_on: '', publication_proof_on: '',
-  code_updated_on: '', outcome: '' as OrdinanceOut['outcome'], notes: '',
+  code_updated_on: '', effective_on: '', outcome: '' as OrdinanceOut['outcome'], notes: '',
 };
 
 const DAYS = [
@@ -43,6 +43,7 @@ const DAYS = [
   ['summary_approved_on', 'Summary Publication Approved'],
   ['published_on', 'Published'],
   ['publication_proof_on', 'Proof of Publication Received'],
+  ['effective_on', 'Takes Effect'],
   ['code_updated_on', 'City Code Updated'],
 ] as const;
 

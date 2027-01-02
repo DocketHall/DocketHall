@@ -60,6 +60,7 @@ class _OrdinanceFields(BaseModel):
     published_on: Day = ""
     publication_proof_on: Day = ""
     code_updated_on: Day = ""
+    effective_on: Day = ""
     outcome: OrdinanceOutcome = ""
     notes: str = Field(default="", max_length=20000)
 
@@ -88,6 +89,7 @@ def _require_possible(values: dict) -> None:
     for first, last, message in (
         ("adopted_on", "published_on", "An ordinance is published after it is adopted"),
         ("published_on", "publication_proof_on", "The proof comes after the publication"),
+        ("adopted_on", "effective_on", "An ordinance takes effect after it is adopted"),
         ("hearing_notice_on", "hearing_proof_on", "The proof comes after the notice"),
     ):
         require_order(values.get(first), values.get(last), message, last)
@@ -97,21 +99,22 @@ def _require_possible(values: dict) -> None:
 
 def _shown(conn: Conn, rows: list[dict]) -> list[dict]:
     """The ordinances with their meetings, steps and problems."""
-    today, days = city_today(conn), load_preferences(conn)["hearing_notice_days"]
+    today, settings = city_today(conn), load_preferences(conn)
     about: dict[str, list[Row]] = {}
     for meeting in ordinance_queries.meetings_about(conn, [row["number"] for row in rows]):
         about.setdefault(meeting["number"], []).append(meeting)
-    return [_answer(row, about.get(row["number"].lower(), []), days, today) for row in rows]
+    return [_answer(row, about.get(row["number"].lower(), []), settings, today) for row in rows]
 
 
-def _answer(row: dict, meetings: list[Row], notice_days: int, today: date) -> dict:
+def _answer(row: dict, meetings: list[Row], settings: dict, today: date) -> dict:
+    notice_days = settings["hearing_notice_days"]
     passed = [
         m["meeting_date"] for m in meetings
         if m["meeting_date"] and not why_not_adopted(m["minutes_action"], m["minutes_roll_call"], m["minutes_vote"])
     ]
     return {
         **row, **{name: day_text(row[name]) for name in ordinance_queries.DAYS},
-        "steps": steps(row, notice_days, today), "problems": problems(row, passed, notice_days, today),
+        "steps": steps(row, notice_days, today, settings["code_update_days"]), "problems": problems(row, passed, notice_days, today),
         "meetings": [
             {
                 "agenda_id": m["agenda_id"], "item_id": m["item_id"], "agenda_title": m["agenda_title"], "body": m["body"],
