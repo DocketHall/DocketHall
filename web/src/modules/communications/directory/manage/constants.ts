@@ -24,7 +24,7 @@ type Draft<T> = Omit<T, 'id' | 'created_at' | 'sort_order'> & { sort_order: numb
 type ContactDraft = Draft<DirectoryContact>;
 export type FaqDraft = Draft<Faq>;
 export type ResourceDraft = Draft<CommunityResource>;
-type BoardDraft = Draft<BoardSeat>;
+type BoardDraft = Omit<Draft<BoardSeat>, 'term_state'>;
 type LocationDraft = Omit<Draft<CityLocation>, 'latitude' | 'longitude'> & {
   latitude: number | string | null;
   longitude: number | string | null;
