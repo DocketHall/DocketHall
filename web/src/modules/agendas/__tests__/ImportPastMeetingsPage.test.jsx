@@ -69,7 +69,7 @@ it('sends each file with what its name said and a person corrected', async () =>
     { file: 'a.pdf', meeting_date: '2012-05-08', body: 'City Council', file_kind: 'packet', special: 'false', reason: '' },
     { file: 'b.pdf', meeting_date: '2012-06-12', body: 'Parks Committee', file_kind: 'minutes', special: 'true', reason: '' },
   ]);
-  expect(hasUnsavedChanges()).toBe(false);
+  await waitFor(() => expect(hasUnsavedChanges()).toBe(false));
   fireEvent.click(within(row('a.pdf')).getByRole('button', { name: 'Regular Meeting' }));
   expect(onNavigate).toHaveBeenCalledWith('#agendas/7');
 });
