@@ -46,6 +46,8 @@ export interface UserPayload {
   is_active?: boolean;
   managed_hosting?: boolean;
   does_staff_work?: boolean;
+  /** Staff, and council members whom the city gave it. */
+  uses_staff_assistant?: boolean;
   has_workspace?: boolean;
   is_platform_support?: boolean;
   first_name?: string;

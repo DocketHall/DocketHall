@@ -59,6 +59,14 @@ def does_staff_work(user: dict) -> bool:
     return role != "non_admin_staff" or not set(user.get("permissions") or []) <= set(ROLE_PRESET_PERMISSIONS[role])
 
 
+def uses_staff_assistant(user: dict) -> bool:
+    """Whether this person gets the staff assistant. A council member does when the city gives them the permission.
+
+    It can do only what their other permissions allow.
+    """
+    return does_staff_work(user) or (has_workspace(user) and has_permission(user, "assistant.use"))
+
+
 def has_workspace(user: dict) -> bool:
     """Whether the account is of someone at the city, who works in the staff workspace and needs a longer password."""
     return user.get("role") in CITY_ROLES

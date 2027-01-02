@@ -28,7 +28,8 @@ vi.mock('../../../core/ActionItemsPage.jsx', () => ({ default: () => <div>Start 
 import CoreShell from '../../../core/CoreShell.jsx';
 
 it.each([
-  ['staff work', { does_staff_work: true }, 'staff'], ['the tools for residents', { browses_as_resident: true }, 'public'], ['neither', {}, 'no'],
+  ['staff work', { does_staff_work: true, uses_staff_assistant: true }, 'staff'],
+  ['a seat on the council and the permission', { browses_as_resident: true, uses_staff_assistant: true }, 'staff'], ['the tools for residents', { browses_as_resident: true }, 'public'], ['neither', {}, 'no'],
 ])('an account with %s gets its assistant', async (_, facts, offered) => {
   window.history.replaceState(null, '', '/app');
   mockApi.mockImplementation(async (url) => ({

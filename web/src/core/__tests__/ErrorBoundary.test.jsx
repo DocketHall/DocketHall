@@ -26,7 +26,7 @@ vi.mock('../registry.js', () => ({
 beforeEach(() => {
   vi.spyOn(console, 'error').mockImplementation(() => {});
   serveApi(mockApi, {
-    '/api/me': { id: 1, username: 'pat', role: 'admin', permissions: ['*'], does_staff_work: true, has_workspace: true },
+    '/api/me': { id: 1, username: 'pat', role: 'admin', permissions: ['*'], does_staff_work: true, uses_staff_assistant: true, has_workspace: true },
     '/api/branding': { city_title: 'Oakridge' },
     '/api/backup/status': { overdue: false },
     '/api/modules': {
