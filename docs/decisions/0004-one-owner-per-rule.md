@@ -78,6 +78,7 @@ A rule is written once, on the server where that is possible, and everything els
 | When a certificate needs a reason or waits for unpaid consultant costs, and asking for it | `api/app/modules/permits/inspections/certificate_rule.py` |
 | The question before a bill or fee is marked paid or waived | `ask_to_mark_paid` and `ask_to_waive` in `api/app/payments/payment_receipts.py`; for late fees `_ask_to_charge` in `api/app/payments/late_fees.py` |
 | What a permit charges, received, holds in escrow and still asks for, and which consultant costs the escrow does not cover | `permit_fee_totals` in `api/app/modules/permits/fees/totals.py` |
+| What is spent and left of a spending approval, when it is near or over its limit, and the question before going past it | `api/app/modules/spending/totals.py`; the browser shows the server's amounts and adds up none |
 | What a bill still asks for, and which statuses are open | `api/app/payments/bill_status.py`; in a query, its `IS_OPEN` |
 | What only citations or only utility statements have | `api/app/payments/bill_parts.py`: tables of their own, read with the bill through `BILL_COLS` and written by `save_parts` |
 | Which utility account a bill belongs to | `_with_account` in `api/app/payments/bill_queries.py`, when the bill is written, and `give_bills_their_account`, when an account is made |

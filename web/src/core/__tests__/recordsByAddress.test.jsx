@@ -51,7 +51,7 @@ beforeEach(() => {
 
 /** The page the workspace draws for an address, with its details. */
 async function staffPage(address) {
-  const modules = await loadEnabledFrontendModules(['permits', 'complaints', 'records', 'communications', 'gallery']);
+  const modules = await loadEnabledFrontendModules(['permits', 'complaints', 'records', 'communications', 'gallery', 'spending']);
   const { component, props } = resolveRoute(address.split('?')[0], Object.values(modules).flatMap((mod) => mod.routes || []), admin);
   return [component, props];
 }
@@ -69,7 +69,7 @@ describe('a record that is not there', () => {
     ['permits-review/999', 'permit'], ['my-permits/999', 'permit'], ['field-inspector/today/999', 'inspection'],
     ['properties?parcel=nope', 'property'], ['my-complaints/999', 'report'], ['complaints-log/999', 'complaint'],
     ['complaints-manage/999', 'complaint'], ['records-repo/999', 'record'], ['notices-manage/999', 'post'],
-    ['gallery-manage/999', 'album'], ['blog-manage/posts/999', 'post'], ['blog-manage/categories/999', 'category'],
+    ['spending/999', 'approval'], ['gallery-manage/999', 'album'], ['blog-manage/posts/999', 'post'], ['blog-manage/categories/999', 'category'],
   ])('/app/%s', async (address, what) => {
     const [Page, props] = await staffPage(address);
     expect(await found(Page, { ...props, address: `/app/${address}` })).toBe(`That ${what} was not found.`);

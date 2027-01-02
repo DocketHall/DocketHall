@@ -148,7 +148,7 @@ def _baseline(api_client):
 
     # A new city starts with the optional programs off and no city's own modules; the tests start with everything on.
     with pool.connection() as conn:
-        conn.execute("UPDATE core_modules SET features = '{}'::jsonb")
+        conn.execute("UPDATE core_modules SET enabled = TRUE, features = '{}'::jsonb")
         for module in registry.get_all_registered_modules():
             if module.city_only:
                 registry.give_module(conn, module.id)
