@@ -41,7 +41,7 @@ router = APIRouter()
 
 
 class SharedVoteIn(VotePatch):
-    item_ids: list[int] = Field(..., min_length=2, max_length=500)
+    item_ids: list[int] = Field(..., min_length=1, max_length=500)
     # Without a result nothing was decided.
     minutes_action: RequiredText = Field(..., max_length=1000)
 
