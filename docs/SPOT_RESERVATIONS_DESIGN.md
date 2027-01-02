@@ -19,6 +19,7 @@ and concert seats. What differs between cities is data, not code.
 | `spots` | One bookable thing | Label, row and column in its group, blocked flag |
 | `spot_periods` | What is on sale | Sales open and close, use starts, use ends, price, hold minutes, application fields, waiver text, attachment required |
 | `spot_orders` | One checkout | Contact details, total, payment status, hold expiry |
+| `spot_waitlist` | One person who waits for a spot on a map | Contact details, the day they joined, the spot offered to them |
 | `spot_bookings` | One spot for one period | Order, answers to the application fields, sticker or ticket number, status, permit (optional) |
 
 - A period attaches to one or more maps.
@@ -90,6 +91,13 @@ A period may name an earlier one whose holders can have the same spots again (`r
 signed in with the confirmed email address of that order can reserve it. Spots nobody had are on sale to everyone
 meanwhile. Staff can sell a kept spot to anyone. With `renewals_most_seasons`, nothing is kept for somebody who had the
 spot that many seasons in a row, counted back through the periods by email address. See `renewals.py`.
+
+## Waiting lists
+
+A map may have a waiting list (`spot_maps.waitlist` says who can join, `spot_waitlist` holds the people). It belongs to
+the map and not to a season, because people wait for years. While anybody waits, every free spot of the map is kept from
+online buyers. Staff offer a spot to a person, which keeps it for their email address until a day, in the same way as a
+renewal (`renewals.kept_spots`). A confirmed order takes its buyer off the list. See `waitlist.py`.
 
 ## Staff
 

@@ -22,6 +22,7 @@ from __future__ import annotations
 
 from psycopg.errors import ExclusionViolation
 
+from ...audit import record_audit
 from ...registry.file_use import remove_unused_files
 from ...values.civic_time import city_timezone
 from ...values.dates import long_date
@@ -31,7 +32,7 @@ from ...messages import mail
 from ...registry.offers import PermitSales, SoldPermit
 from ...db import pool
 from ...db.rows import Conn
-from . import queries
+from . import queries, waitlist_queries
 from .links import spot_order_page
 
 # An order in one of these states has not been paid for but still keeps its spots until its hold runs out.
@@ -155,6 +156,8 @@ def confirm_order(conn: Conn, order_id: int, *, method: str, reference: str, act
     )
     for booking_id in sorted(booking_ids):
         _issue_permit(conn, booking_id, actor)
+    for entry_id, name, since in waitlist_queries.delete_placed(conn, order_id):
+        record_audit(actor, "spot_waitlist.placed", "spot_waitlist", entry_id, f"{name}, waiting since {long_date(since)}", conn=conn)
     return True
 
 

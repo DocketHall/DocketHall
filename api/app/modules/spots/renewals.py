@@ -27,7 +27,7 @@ from ...saving.ask_first import ask_first
 from ...text.words import counted
 from ...values.civic_time import city_timezone
 from ...values.dates import date_and_time
-from . import queries
+from . import queries, waitlist_queries
 from .links import period_link_name
 from .periods import are_renewals_open, get_period
 
@@ -37,11 +37,15 @@ def own_email(user: dict | None) -> str:
     return ((user or {}).get("email") or "").strip().lower() if user and user.get("email_verified") else ""
 
 
-def kept_spots(conn: Conn, period: Row) -> dict[int, str]:
-    """The spots that nobody but last season's holder can reserve now, each with that holder's address in lower case."""
-    if not are_renewals_open(period, datetime.now(UTC)):
-        return {}
-    return {r["spot_id"]: r["buyer_email"].strip().lower() for r in queries.renewable_spots(conn, period)}
+def kept_spots(conn: Conn, period: Row, *, with_list: bool = True) -> dict[int, str]:
+    """The spots that only one person can reserve now, each with their address in lower case, or "" when nobody can.
+
+    Last season's holder comes before the waiting list. ``with_list`` also holds back the free spots that the list waits for.
+    """
+    kept = dict.fromkeys(waitlist_queries.spots_for_the_list(conn, period["id"]), "") if with_list else {}
+    if are_renewals_open(period, datetime.now(UTC)):
+        kept |= {r["spot_id"]: r["buyer_email"].strip().lower() for r in queries.renewable_spots(conn, period)}
+    return kept | waitlist_queries.open_offers(conn, period["id"])
 
 
 def is_kept_from(kept: dict[int, str], spot_id: int, email: str) -> bool:
@@ -52,10 +56,9 @@ def is_kept_from(kept: dict[int, str], spot_id: int, email: str) -> bool:
 def refuse_kept(conn: Conn, period: Row, spot_ids: list[int], user: dict | None) -> None:
     kept, email = kept_spots(conn, period), own_email(user)
     if any(is_kept_from(kept, spot_id, email) for spot_id in spot_ids):
-        until = date_and_time(period["renewals_until"].astimezone(city_timezone(conn)))
         raise Conflict(
-            f"One of those spots is kept until {until} for whoever had it last season. "
-            "If that is you, sign in with the email address you reserved it with, or contact city hall.",
+            "One of those spots is kept for whoever had it last season, or for the waiting list. If it is kept for you, "
+            "sign in with the email address that the city has for you, or contact city hall.",
         )
 
 

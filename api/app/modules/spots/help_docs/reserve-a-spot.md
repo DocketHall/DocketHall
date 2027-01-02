@@ -31,6 +31,8 @@ Have your email, any details the city asks for, and any required document. The p
 
 To keep the spot you had last season, sign in first, with the email address you reserved it with. While the city keeps it for you, the diagram marks it "yours".
 
+If the place has a waiting list, free spots go to the people on it. Sign in, enter your name under "Waiting list" and select **Join the waiting list**. The page then shows your place. When the city offers you a spot, you get an email with the last day to take it, and the diagram marks the spot "yours". Reserve it as above. To give up your place, select **Leave the list**.
+
 ## What happens next
 
 A card payment confirms your spot. If you pay later, the screen shows the due date and a reference number. If the city takes payments on another site, the screen has a button to pay online, and the same link is emailed to you. It opens in a new tab. Check that the amount and reference number are filled in there, and enter your own name and address. Either way, the spot goes back on sale if you do not pay by then. If you gave an email address, you may also get email. If you gave only a phone number, keep your reference number.
@@ -55,7 +57,7 @@ Before you pay, select **Release these spots** or **Cancel this reservation**, i
 - "Sales open" with a date: come back then, and reload the page.
 - "Sales closed" with a date: contact city hall.
 - A spot you picked is taken: choose another.
-- "One of those spots is kept until" a day, for whoever had it last season: if that is you, sign in with the email address you used then, and confirm it under [**My Account**](/app/my-account). Otherwise choose another spot, or come back after that day.
+- "One of those spots is kept for whoever had it last season, or for the waiting list": if it is kept for you, sign in with the email address the city has for you, and confirm it under [**My Account**](/app/my-account). Otherwise choose another spot, or join the waiting list.
 - "Online payment is not available. Please contact city hall to reserve.": call or visit City Hall.
 
 ## Related

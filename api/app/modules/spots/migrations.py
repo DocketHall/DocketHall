@@ -29,4 +29,34 @@ ALTER TABLE spot_periods ADD COLUMN renewals_most_seasons INTEGER NOT NULL DEFAU
 CREATE INDEX spot_periods_renewals_from_idx ON spot_periods (renewals_from_id) WHERE renewals_from_id IS NOT NULL;
 """,
     ),
+    Migration(
+        "0002",
+        "waiting_list",
+        """
+-- Who may put themselves on the waiting list of a map. '' is no list, and 'staff' is a list that only staff add people to.
+ALTER TABLE spot_maps ADD COLUMN waitlist TEXT NOT NULL DEFAULT ''
+    CONSTRAINT spot_maps_waitlist_allowed CHECK (waitlist IN ('', 'staff', 'residents', 'everyone'));
+
+-- People who wait for a spot on a map. A row goes once they have one.
+CREATE TABLE spot_waitlist (
+    id                BIGSERIAL PRIMARY KEY,
+    map_id            BIGINT NOT NULL REFERENCES spot_maps(id) ON DELETE RESTRICT,
+    name              TEXT NOT NULL,
+    email             TEXT NOT NULL DEFAULT '',
+    phone             TEXT NOT NULL DEFAULT '',
+    note              TEXT NOT NULL DEFAULT '',
+    staff_note        TEXT NOT NULL DEFAULT '',
+    joined_on         DATE NOT NULL,
+    -- The spot that is kept for them, in which season and until when.
+    offered_period_id BIGINT REFERENCES spot_periods(id) ON DELETE SET NULL,
+    offered_spot_id   BIGINT REFERENCES spots(id) ON DELETE SET NULL,
+    offered_until     TIMESTAMPTZ,
+    created_at        TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX spot_waitlist_map_idx ON spot_waitlist (map_id, joined_on, id);
+CREATE UNIQUE INDEX spot_waitlist_email_uniq ON spot_waitlist (map_id, LOWER(email)) WHERE email <> '';
+CREATE INDEX spot_waitlist_offered_period_idx ON spot_waitlist (offered_period_id) WHERE offered_period_id IS NOT NULL;
+CREATE INDEX spot_waitlist_offered_spot_idx ON spot_waitlist (offered_spot_id) WHERE offered_spot_id IS NOT NULL;
+""",
+    ),
 )

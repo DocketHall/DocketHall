@@ -53,7 +53,7 @@ def map_ids(conn: Conn) -> list[int]:
 
 def map_row(conn: Conn, map_id: int) -> Row | None:
     return conn.execute(
-        "SELECT id, name, description, permit_type_id, is_active, sort_order, scene_above, scene_below, group_style "
+        "SELECT id, name, description, permit_type_id, is_active, sort_order, scene_above, scene_below, group_style, waitlist "
         "FROM spot_maps WHERE id = %s",
         (map_id,),
     ).fetchone()

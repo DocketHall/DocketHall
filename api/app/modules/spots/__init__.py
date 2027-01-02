@@ -29,7 +29,7 @@ from .reconciliation import SPOT_FEE_LINES
 BACKUP_TABLES: list[BackupTable] = [
     (
         "spot_maps",
-        ["id", "name", "description", "permit_type_id", "is_active", "sort_order", "created_at", "scene_above", "scene_below", "group_style"],
+        ["id", "name", "description", "permit_type_id", "is_active", "sort_order", "created_at", "scene_above", "scene_below", "group_style", "waitlist"],
         set(),
         True,
     ),
@@ -67,6 +67,12 @@ BACKUP_TABLES: list[BackupTable] = [
         "spot_bookings",
         ["id", "order_id", "spot_id", "starts_at", "ends_at", "answers", "price_cents", "refunded_cents", "status", "tag_number", "permit_id", "created_at"],
         {"answers"},
+        True,
+    ),
+    (
+        "spot_waitlist",
+        ["id", "map_id", "name", "email", "phone", "note", "staff_note", "joined_on", "offered_period_id", "offered_spot_id", "offered_until", "created_at"],
+        set(),
         True,
     ),
 ]

@@ -41,7 +41,7 @@ NAMED = [
     ("/api/ai/permits", {"permit_id": "permits"}),
     ("/api/blog", {"category_id": "blog_categories", "post_id": "blog_posts", "slug_or_id": "blog_posts", "comment_id": "blog_comments"}),
     ("/api/calendar/spots", {"booking_id": "spot_bookings", "group_id": "spot_groups", "map_id": "spot_maps", "order_id": "spot_orders",
-                             "order_number": "spot_orders.order_number", "period_id": "spot_periods", "spot_id": "spots"}),
+                             "order_number": "spot_orders.order_number", "period_id": "spot_periods", "spot_id": "spots", "entry_id": "spot_waitlist"}),
     ("/api/calendar", {"ev_id": "calendar_events", "fac_id": "reservable_facilities", "program_id": "recreation_programs",
                        "reg_id": "program_registrations", "res_id": "facility_reservations"}),
     ("/api/codification", {"chapter_id": "code_chapters", "section_id": "code_sections", "filename": "code_pictures"}),
@@ -122,6 +122,7 @@ def requests_that_say_enough(made) -> dict[str, dict]:
         "PATCH /api/calendar/events/{ev_id}": {"title": "Fair"},
         "POST /api/calendar/programs/{program_id}/register": {"participant_name": "Pat Doe", "contact_email": contact["email"]},
         "POST /api/calendar/spots/orders/{order_id}/payment": {"payment_method": "cash"},
+        "POST /api/calendar/spots/waitlist/{entry_id}/offer": {"period_id": made["spot_periods"], "spot_id": made["spots"], "until": "2040-01-01T00:00"},
         "POST /api/notices/public/{notice_id}/respond": {"applicant_name": "Pat Doe", "applicant_email": contact["email"]},
         "POST /api/blog/public/posts/{post_id}/comments": {"author_name": "Pat Doe", "author_email": contact["email"], "body": "Thank you."},
         "PATCH /api/utilities/accounts/{account_id}": {"notes": "Gate code"},
@@ -295,6 +296,7 @@ def one_of_each(owner, member) -> dict[str, object]:  # noqa: PLR0915
     order = numbered("spot_orders", "order_number", f"S-{uid()}", period_id=season, buyer_email=owner["email"], attachment_key=_file(),
                      attachment_name="plan.pdf", hold_expires_at="2040-01-01", status="awaiting_payment")
     new("spot_bookings", order_id=order, spot_id=spot, ends_at="2040-07-01")
+    new("spot_waitlist", map_id=marina, joined_on="2026-01-01")
 
     # city code
     new("code_revisions", section_id=(section := new("code_sections", chapter_id=new("code_chapters", is_published=False), is_published=False, body="Text.", object_key=_file())))

@@ -23,7 +23,12 @@ OrderStatus = Literal["held", "awaiting_payment", "confirmed", "cancelled", "exp
 OrderPaymentStatus = Literal["unpaid", "paid", "partial_refund", "refunded"]
 Scene = Literal["", "lake", "road"]
 
+# Who may put themselves on the waiting list of a map.
+Waitlist = Literal["", "staff", "residents", "everyone"]
+
 # No column holds these.
 SpotFieldType = Literal["text", "select"]
-# "kept" is for whoever had it last season, and "yours" is open to the person who is looking because they had it.
+# "kept" is for somebody else: whoever had it last season, or the waiting list. "yours" is kept for the person looking.
 SpotState = Literal["open", "taken", "unavailable", "kept", "yours"]
+# Whether the person looking can join the waiting list, or what they must do first. "no" when only staff add people.
+MayJoin = Literal["yes", "sign_in", "confirm_email", "verify_address", "spots_free", "no"]

@@ -32,7 +32,7 @@ from ...refusals import NotFound, Refusal
 from ...values.money import format_cents
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
-from ...auth.sessions import current_user, in_person, require_permission
+from ...auth.sessions import current_user, in_person, require_permission, require_session_authenticated
 from ...messages.confirm_pages import email_link_page
 from ...values.dates import shown_date
 from ...db import pool
@@ -41,14 +41,16 @@ from ...registry.offers import PermitSales
 from ...answers.paging import Limit, Offset, Search, cut_page
 from ...registry import find_offer, get_hidden_home_cards
 from ...storage import SPOT_APPLICATION, read_upload, validate_document_upload
-from . import buying, layout, periods, renewals, staff_orders
-from .answers import PublicSpotMapOut, PublicSpotOrderOut, ReleasedOut, SpotPeriodsOut
+from . import buying, layout, periods, renewals, staff_orders, waitlist
+from .answers import PublicSpotMapOut, PublicSpotOrderOut, PublicWaitlistOut, ReleasedOut, SpotPeriodsOut
 from .models import (
-    BookingPatch, CancelIn, GroupIn, GroupPatch, HoldIn, MapIn, MapPatch, PaymentIn, PeriodIn, SpotPatch, StaffOrderIn,
+    BookingPatch, CancelIn, GroupIn, GroupPatch, HoldIn, MapIn, MapPatch, OfferIn, PaymentIn, PeriodIn, SpotPatch, StaffOrderIn,
+    WaitlistEntryIn, WaitlistEntryPatch, WaitlistJoinIn,
 )
 from ...answers import DeletedOut
 from .staff_answers import (
     PermitTypeChoiceOut, RenewalsRemindedOut, SavedTagOut, SpotMapOut, SpotOrderOut, SpotRenewalOut, SpotsReleasedOut, StaffSpotPeriodOut,
+    WaitlistEntryOut,
 )
 
 router = APIRouter(prefix="/api/calendar/spots", tags=["spots"])
@@ -213,6 +215,72 @@ def confirm_order(token: str = Query("", max_length=128)):
         link=order["payment_url"],
         link_text=f"Pay {format_cents(order['total_cents'])} Online",
     )
+
+
+@router.get("/public/maps/{map_id}/waitlist", dependencies=_PUBLIC, response_model=PublicWaitlistOut, response_model_exclude_unset=True)
+def public_waitlist(map_id: int, request: Request):
+    """How many people wait for a spot on a map, and the place of whoever is signed in."""
+    return waitlist.public_waitlist(map_id, in_person(current_user(request)))
+
+
+@router.post(
+    "/public/maps/{map_id}/waitlist", status_code=201, dependencies=_PUBLIC,
+    response_model=PublicWaitlistOut, response_model_exclude_unset=True,
+)
+def join_waitlist(map_id: int, body: WaitlistJoinIn, user: dict = Depends(require_session_authenticated)):
+    require_not_demo_mode("Joining a waiting list")
+    # audit-exempt: join calls record_audit()
+    return waitlist.join(map_id, body, user)
+
+
+@router.delete("/public/maps/{map_id}/waitlist", dependencies=_PUBLIC, response_model=PublicWaitlistOut, response_model_exclude_unset=True)
+def leave_waitlist(map_id: int, user: dict = Depends(require_session_authenticated)):
+    require_not_demo_mode("Leaving a waiting list")
+    # audit-exempt: leave calls record_audit()
+    return waitlist.leave(map_id, user)
+
+
+# ------------------------------------------------------------------ staff: waiting lists
+
+
+@router.get("/maps/{map_id}/waitlist", response_model=list[WaitlistEntryOut], response_model_exclude_unset=True)
+def list_waiting(map_id: int, _: dict = Depends(require_permission("spots.manage"))):
+    return waitlist.list_waiting(map_id)
+
+
+@router.post("/maps/{map_id}/waitlist", status_code=201, response_model=WaitlistEntryOut, response_model_exclude_unset=True)
+def add_waiting(map_id: int, body: WaitlistEntryIn, user: dict = Depends(require_permission("spots.manage"))):
+    # audit-exempt: add calls record_audit()
+    return waitlist.add(map_id, body, user["username"])
+
+
+@router.patch("/waitlist/{entry_id}", response_model=WaitlistEntryOut, response_model_exclude_unset=True)
+def change_waiting(entry_id: int, body: WaitlistEntryPatch, user: dict = Depends(require_permission("spots.manage"))):
+    # audit-exempt: change calls record_audit()
+    return waitlist.change(entry_id, body, user["username"])
+
+
+@router.delete("/waitlist/{entry_id}", response_model=DeletedOut, response_model_exclude_unset=True)
+def remove_waiting(entry_id: int, user: dict = Depends(require_permission("spots.manage"))):
+    require_not_demo_mode("Changing a waiting list")
+    # audit-exempt: remove calls record_audit()
+    waitlist.remove(entry_id, user["username"])
+    return {"deleted": True}
+
+
+@router.post("/waitlist/{entry_id}/offer", response_model=WaitlistEntryOut, response_model_exclude_unset=True)
+def offer_spot(entry_id: int, body: OfferIn, user: dict = Depends(require_permission("spots.manage"))):
+    """Keep a free spot for somebody on the list, and email them."""
+    require_not_demo_mode("Sending email")
+    # audit-exempt: offer calls record_audit()
+    return waitlist.offer(entry_id, body, user["username"])
+
+
+@router.delete("/waitlist/{entry_id}/offer", response_model=WaitlistEntryOut, response_model_exclude_unset=True)
+def take_back_offer(entry_id: int, user: dict = Depends(require_permission("spots.manage"))):
+    require_not_demo_mode("Changing a waiting list")
+    # audit-exempt: take_back calls record_audit()
+    return waitlist.take_back(entry_id, user["username"])
 
 
 # ------------------------------------------------------------------ staff: layout
