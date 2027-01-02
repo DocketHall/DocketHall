@@ -50,6 +50,7 @@ def test_nobody_accepts_words_they_did_not_see(anon_client, hall):
 
 
 def test_the_words_are_kept_as_they_were_accepted(admin_client, anon_client, hall):
+    ok(_ask(anon_client, hall, agreement=WORDS, event_date=day(40), requester_name="Lee"), 201)
     made = ok(_ask(anon_client, hall, agreement=WORDS), 201)
     ok(admin_client.patch(f"{URL}/facilities/{hall['id']}", json={"agreement": "New words"}))
     kept = ok(admin_client.get(f"{URL}/reservations/{made['id']}/agreement"))
