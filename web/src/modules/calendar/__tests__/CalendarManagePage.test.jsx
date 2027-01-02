@@ -126,6 +126,29 @@ describe('events and lists', () => {
     expect(within(dialog).getByLabelText('Staff Notes')).toHaveValue('Called');
   });
 
+  it('adds an event that repeats until a day', async () => {
+    const answer = mockApi.getMockImplementation();
+    mockApi.mockImplementation(async (path, opts) => (opts?.method === 'POST' ? event(5, { in_series: true, how_many_added: 12 }) : answer(path, opts)));
+    show('events');
+    fireEvent.change(await screen.findByLabelText(/^Event Title/), { target: { value: 'Market' } });
+    fireEvent.change(screen.getByLabelText(/^Date/), { target: { value: '2099-06-02' } });
+    expect(screen.queryByLabelText(/^Repeats Until/)).toBeNull();
+    fireEvent.change(screen.getByLabelText('Repeats'), { target: { value: 'monthly' } });
+    fireEvent.change(screen.getByLabelText(/^Repeats Until/), { target: { value: '2100-05-31' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add Calendar Event' }));
+    await waitFor(() => expect(calls('POST')).toHaveLength(1));
+    expect(JSON.parse(calls('POST')[0][1].body)).toMatchObject({ title: 'Market', repeats: 'monthly', repeats_until: '2100-05-31' });
+    expect(await screen.findByText('12 calendar events added')).toBeInTheDocument();
+  });
+
+  it('deletes an event that repeats together with the later ones', async () => {
+    events = [event(1, { in_series: true })];
+    show('events');
+    fireEvent.click(await findRowAction(/^Delete event Event 1 on .* and later ones$/));
+    await waitFor(() => expect(calls('DELETE')).toHaveLength(1));
+    expect(calls('DELETE')[0][0]).toBe('/api/calendar/events/1?and_later=true');
+  });
+
   it('deletes an event, which the server asks about', async () => {
     show('events');
     fireEvent.click(await findRowAction('Delete event Event 1'));

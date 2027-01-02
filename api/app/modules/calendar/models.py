@@ -19,6 +19,7 @@ from __future__ import annotations
 from pydantic import BaseModel, Field
 
 from ...values.bounded_types import RequiredText
+from .values import Repeats
 
 
 class CalendarEventIn(BaseModel):
@@ -30,6 +31,8 @@ class CalendarEventIn(BaseModel):
     category: str = Field("Community Event", max_length=100)
     description: str = Field("", max_length=5000)
     is_public: bool = True
+    repeats: Repeats = ""
+    repeats_until: str = Field("", max_length=20)
 
 
 class CalendarEventPatch(BaseModel):

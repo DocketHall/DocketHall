@@ -94,8 +94,8 @@ def update_calendar_event(ev_id: int, body: CalendarEventPatch, user: dict = Dep
 
 
 @router.delete("/events/{ev_id}", response_model=DeletedOut, response_model_exclude_unset=True)
-def delete_calendar_event(ev_id: int, user: dict = Depends(require_permission("calendar.manage"))):
+def delete_calendar_event(ev_id: int, and_later: bool = False, user: dict = Depends(require_permission("calendar.manage"))):
     # audit-exempt: editing.delete_event calls record_audit()
     with pool.connection() as conn:
-        editing.delete_event(conn, ev_id, user["username"])
+        editing.delete_event(conn, ev_id, user["username"], and_later=and_later)
     return {"deleted": True, "id": ev_id}

@@ -21,8 +21,9 @@ from ...auth.config import require_not_demo_mode
 from ...refusals import NotFound, Refusal
 from ...saving.ask_first import ask_to_delete
 from ...audit import record_audit
+from ...text.words import counted
 from ...values.civic_time import parse_clock
-from ...values.dates import parse_date
+from ...values.dates import in_words, parse_date, parse_optional_date
 from ...db import pool
 from ...values.field_errors import field_error
 from ...registry.offers import FacilityRentals
@@ -30,6 +31,7 @@ from ...registry import find_offer
 from ...db.rows import Conn, Row
 from . import queries
 from .models import CalendarEventIn, CalendarEventPatch
+from .repeating import days_until
 
 EVENT_CATEGORIES = ("Community Event", "Holiday / Closure", "Public Works", "Public Hearing", "Other")
 _TEXTS = {"title", "start_time", "end_time", "location", "category", "description"}
@@ -47,6 +49,7 @@ def _event_dict(r: Row) -> dict:
         "category": r["category"],
         "description": r["description"],
         "is_public": bool(r["is_public"]),
+        "in_series": r["series_id"] is not None,
         "created_by": r["created_by"],
         "created_at": r["created_at"].isoformat() if r["created_at"] else None,
     }
@@ -81,17 +84,23 @@ def create_event(body: CalendarEventIn, username: str) -> dict:
     require_not_demo_mode("Creating calendar events")
     values = {name: text.strip() for name, text in body.model_dump(include=_TEXTS).items()}
     _check_times(values["start_time"], values["end_time"])
+    days = days_until(parse_date(body.event_date, _BAD_DATE), body.repeats, parse_optional_date(body.repeats_until, field="repeats_until"))
     values |= {
-        "event_date": parse_date(body.event_date, _BAD_DATE),
         "category": _known_category(values["category"]),
         "is_public": body.is_public,
         "created_by": username,
     }
     with pool.connection() as conn:
-        row = queries.insert_event(conn, values)
-        record_audit(username, "calendar.event_created", "calendar_events", row["id"], f"Created event '{row['title']}'", conn=conn)
-        warning = rental_warning(conn, row)
-    return {**_event_dict(row), "rental_warning": warning}
+        row = queries.insert_event(conn, {**values, "event_date": days[0]})
+        if body.repeats:
+            row = queries.start_series(conn, row["id"])
+        later = [queries.insert_event(conn, {**values, "event_date": day, "series_id": row["id"]}) for day in days[1:]]
+        said = f"Created event '{row['title']}'" + (f", {len(days)} times until {in_words(days[-1])}" if later else "")
+        record_audit(username, "calendar.event_created", "calendar_events", row["id"], said, conn=conn)
+        warning = rental_warning(conn, row) if not later else "; ".join(
+            f"on {in_words(event['event_date'])} {found}" for event in (row, *later) if (found := rental_warning(conn, event))
+        )
+    return {**_event_dict(row), "rental_warning": warning, **({"how_many_added": len(days)} if later else {})}
 
 
 def _read_changes(body: CalendarEventPatch) -> dict:
@@ -121,12 +130,18 @@ def update_event(event_id: int, body: CalendarEventPatch, username: str) -> dict
     return {**_event_dict(row), "rental_warning": warning}
 
 
-def delete_event(conn: Conn, event_id: int, username: str) -> str:
-    """Returns the title of the event that is gone."""
+def delete_event(conn: Conn, event_id: int, username: str, *, and_later: bool = False) -> str:
+    """Returns the title of the event that is gone. With ``and_later``, those that repeat it after that day go too."""
     require_not_demo_mode("Deleting calendar events")
-    title = queries.delete_event(conn, event_id)
+    title = queries.lock_event(conn, event_id)
     if title is None:
         raise NotFound("Event not found")
-    ask_to_delete(f"“{title}” from the calendar")
-    record_audit(username, "calendar.event_deleted", "calendar_events", event_id, f"Deleted event '{title}'", conn=conn)
+    gone = queries.this_and_later(conn, event_id) if and_later else [event_id]
+    ask_to_delete(
+        f"“{title}” from the calendar",
+        because=[f"It and {counted(len(gone) - 1, 'later event')} are deleted, also those that were changed since."] if len(gone) > 1 else (),
+    )
+    queries.delete_events(conn, gone)
+    said = f"Deleted event '{title}'" + (f" and {counted(len(gone) - 1, 'later event')}" if len(gone) > 1 else "")
+    record_audit(username, "calendar.event_deleted", "calendar_events", event_id, said, conn=conn)
     return title
