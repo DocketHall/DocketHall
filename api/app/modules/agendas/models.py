@@ -238,3 +238,6 @@ class AgendaPreferencesIn(BaseModel):
     categories: list[AgendaCategoryIn] = Field(default_factory=lambda: [AgendaCategoryIn.model_validate(c) for c in DEFAULT_CATEGORIES], max_length=100)
     posting_notice_hours: int = Field(default=72, ge=0, le=720)
 
+
+class PastFileNamesIn(BaseModel):
+    names: list[Annotated[str, Field(min_length=1, max_length=500)]] = Field(..., min_length=1, max_length=200)

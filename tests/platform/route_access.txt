@@ -200,6 +200,8 @@ PATCH /api/agendas/doc-templates/{tpl_id}
 GET /api/agendas/next-meeting
 POST /api/agendas/next-meeting
 GET /api/agendas/ordinance-history
+POST /api/agendas/past-meetings/files
+POST /api/agendas/past-meetings/read-names
 GET /api/agendas/preferences
 PUT /api/agendas/preferences
 GET /api/agendas/templates

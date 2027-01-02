@@ -28,6 +28,7 @@ from .captions import router as captions_router
 from .comments import router as comments_router
 from .live_meeting import router as live_meeting_router
 from .minutes import router as minutes_router
+from .past_meetings import router as past_meetings_router
 from .packets import document_router as document_compliance_router, router as packets_router
 from .public_agenda import router as public_agenda_router
 from .preferences import router as preferences_router
@@ -46,7 +47,7 @@ router.include_router(backlog_router, prefix="/api/agendas", tags=["agendas"])
 for _part in (council_submissions_router, submission_documents_router, submission_review_router):
     router.include_router(_part, prefix="/api/agendas", tags=["agendas"])
 # Before the routes with an agenda's number, which would take "next-meeting" for one.
-for _part in (next_meeting_router, readiness_router, late_items_router, cancelling_router):
+for _part in (next_meeting_router, past_meetings_router, readiness_router, late_items_router, cancelling_router):
     router.include_router(_part, prefix="/api/agendas", tags=["agendas"])
 router.include_router(core_router, prefix="/api/agendas", tags=["agendas"])
 router.include_router(items_router, prefix="/api/agendas", tags=["agendas"])

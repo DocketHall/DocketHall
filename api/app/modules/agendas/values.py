@@ -33,3 +33,5 @@ TemplateKind = Literal["resolution", "ordinance", "proclamation", "memo"]
 # No column holds these.
 DocumentType = Literal["PDF", "DOCX", "XLSX", "PPTX", "CSV", "TEXT", "JPG", "PNG"]
 ReadinessFix = Literal["date", "item", "recording"]
+# What a file from before DocketHall is to its meeting.
+PastFileKind = Literal["packet", "minutes", "attachment"]

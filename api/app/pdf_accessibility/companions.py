@@ -316,10 +316,11 @@ def enforce_document_upload_policy(
     raw: bytes,
     *,
     filename: str,
+    reason: str | None = None,
 ) -> dict[str, Any] | None:
     """Apply the publishing policy to a Word, Excel or PowerPoint upload. Other file types pass.
 
-    When the file is saved, pass the answer to `record_override`.
+    When the file is saved, pass the answer to `record_override`. ``reason`` is as in `enforce_pdf_upload_policy`.
     """
 
     ext = filename[filename.rfind("."):].lower() if "." in filename else ""
@@ -337,7 +338,9 @@ def enforce_document_upload_policy(
     )
     override = ""
     if not res["allowed"]:
-        override = _go_past_the_checks(user, filename, report, None)
+        override = _go_past_the_checks(user, filename, report, reason)
+        if not override:
+            raise Unprocessable(_upload_refusal(report, user))
         res["reason"] = "admin_override"
     return {"policy": res["policy"], "reason": res["reason"], "override": override, "compliant": bool(report["compliant"])}
 

@@ -123,6 +123,8 @@ _GENERAL = (".pdf", *_PICTURES, ".heic", ".doc", ".docx", ".xls", ".xlsx", ".csv
 ADDRESS_PROOF = UploadKind(".pdf", ".jpg", ".jpeg", ".png", ".webp", ".heic", max_bytes=8 * _MIB)
 AGENDA_FILE = UploadKind(".pdf", ".docx", ".xlsx", ".pptx", ".csv", ".png", ".jpg", ".jpeg", ".txt", ".md", max_bytes=100 * _MIB)
 AGENDA_PDF = UploadKind(".pdf", max_bytes=100 * _MIB)
+# Of meetings from before DocketHall. The old Word files among them are taken only to say what to do with them.
+AGENDA_ARCHIVE = UploadKind(".pdf", ".docx", ".doc", max_bytes=100 * _MIB, not_offered=(".doc",))
 BACKUP_ARCHIVE = UploadKind(".zip", ".enc", max_bytes=512 * _MIB)
 CAPTIONS = UploadKind(".vtt", max_bytes=2 * _MIB)
 CODE_PDF = UploadKind(".pdf", max_bytes=env_settings.max_code_pdf_bytes)

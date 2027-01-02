@@ -36,6 +36,7 @@ A rule is written once, on the server where that is possible, and everything els
 | What a phone number and an email address look like | `Phone`, `ListedPhone` (one the city publishes) and `Email` in `api/app/values/bounded_types.py` |
 | Text that must be there is not only spaces | `RequiredText` in `api/app/values/bounded_types.py`; `REQUIRED` in `api/app/values/field_errors.py` where the need depends on something else |
 | Which files an upload takes, how large they may be, and what is said about others | the kinds in `api/app/storage/file_types.py`, read by `read_upload`. They reach the browser with `/api/branding`, and `FileInput`, `FileButton` and `useFileCheck` use them |
+| What the name of an old meeting file says: its day, board and kind | `api/app/modules/agendas/file_names.py` |
 | Sending several files: a refused one is named with the reason, and the others still go | `web/src/core/sendEach.ts` |
 | How to pay at city hall, for whoever has no other way | `pay_at_city_hall` in `api/app/site_settings/contact.py` |
 | Why something was not done, and the HTTP status of each kind | `api/app/refusals.py`, with `field_error` in `api/app/values/field_errors.py` to mark the fields; `api/app/answers/refused.py` makes the answer |

@@ -26,6 +26,7 @@ from ..refusals import NotFound
 from . import removals
 from .file_types import (
     ADDRESS_PROOF,
+    AGENDA_ARCHIVE,
     AGENDA_FILE,
     AGENDA_PDF,
     BACKUP_ARCHIVE,
@@ -177,6 +178,7 @@ def staged_object(
 
 __all__ = [
     "ADDRESS_PROOF",
+    "AGENDA_ARCHIVE",
     "AGENDA_FILE",
     "AGENDA_PDF",
     "BACKUP_ARCHIVE",

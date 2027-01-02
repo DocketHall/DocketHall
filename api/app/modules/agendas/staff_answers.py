@@ -20,7 +20,7 @@ from __future__ import annotations
 from ...answers import LEFT_OUT, Answer
 from .answers import RollCallVoteOut
 from ...site_settings.values import HomeBlogPosition, HomeBlogStyle
-from .values import (AgendaCommentStatus, DocumentApproval, DocumentType, MediaType, MinutesStatus, ReadinessFix, Recurrence, RevisionStatus, SpeakerStance, SpeakerStatus, SubmissionStatus, TemplateKind, TodoStatus)
+from .values import (AgendaCommentStatus, DocumentApproval, DocumentType, MediaType, MinutesStatus, PastFileKind, ReadinessFix, Recurrence, RevisionStatus, SpeakerStance, SpeakerStatus, SubmissionStatus, TemplateKind, TodoStatus)
 
 
 class UploadCheckOut(Answer):
@@ -506,3 +506,26 @@ class MinutesUploadedOut(Answer):
 class UploadedMinutesRemovedOut(Answer):
     has_uploaded_minutes: bool
     uploaded_minutes_name: str
+
+
+class PastFileGuessOut(Answer):
+    """What the name of an old file says. Empty where it does not say."""
+
+    name: str
+    meeting_date: str
+    body: str
+    file_kind: PastFileKind | None
+    special: bool
+    notes: list[str]
+    problem: str
+
+
+class PastFileGuessesOut(Answer):
+    files: list[PastFileGuessOut]
+
+
+class PastFileImportedOut(Answer):
+    agenda_id: int
+    agenda_title: str
+    added: bool
+    notes: list[str]
