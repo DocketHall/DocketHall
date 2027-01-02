@@ -41,6 +41,7 @@ describe('further motions on an item', () => {
     render(<Item />);
     fireEvent.click(screen.getByRole('button', { name: '+ Another Motion: item 4' }));
     const form = screen.getByRole('group', { name: 'new motion 2 on item 4' });
+    expect(within(form).getByLabelText(/^Motion \(required\)|^Motion$/)).toHaveFocus();
     fill(form, /^Motion \(required\)|^Motion$/, ' Publish a summary ');
     fill(form, 'Vote Needed', 'four_fifths_members');
     fireEvent.click(within(form).getByRole('button', { name: 'Lee: vote aye, new motion 2 on item 4' }));
