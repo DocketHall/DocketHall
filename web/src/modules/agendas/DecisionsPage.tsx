@@ -27,7 +27,9 @@ import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import PageHeader from '../../core/PageHeader.jsx';
 import SearchForm from '../../core/SearchForm.jsx';
 import { SEARCH_LENGTH } from '../../core/searchWords.js';
+import Tag from '../../core/Tag.jsx';
 import { useRows } from '../../core/useApi.js';
+import { inWords } from '../../core/words.js';
 import type { DecisionOut } from '../../core/apiTypes/index.js';
 
 function DecisionRow({ decision: d }: { decision: DecisionOut }) {
@@ -41,7 +43,19 @@ function DecisionRow({ decision: d }: { decision: DecisionOut }) {
           {d.minutes_approved ? 'Minutes' : 'Minutes (Draft)'}<span className="sr-only"> of {meeting} (opens in new tab)</span>
         </a>
       </td>
-      <td>{d.number && <strong>{d.number} </strong>}{d.title}</td>
+      <td>
+        {d.number && <strong>{d.number} </strong>}{d.title}
+        {d.follow_ups.length > 0 && (
+          <ul className="small-text" aria-label={`Follow-ups of ${d.title}`}>
+            {d.follow_ups.map((f, index) => (
+              <li key={index}>
+                {f.title} <Tag tone={f.todo_status === 'done' ? 'ok' : 'warn'}>{inWords('todo_status', f.todo_status)}</Tag>{' '}
+                <span className="muted">{[f.assigned_to, f.target_date && `due ${formatDateOnly(f.target_date)}`].filter(Boolean).join(', ')}</span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </td>
       <td>{d.motion || '—'}</td>
       <td>
         {d.minutes_action}{d.minutes_vote && ` (${d.minutes_vote})`}
@@ -61,7 +75,8 @@ export default function DecisionsPage() {
   const [words, setWords] = useState('');
   const [body, setBody] = useState('');
   const [unnamed, setUnnamed] = useState(false);
-  const filters = new URLSearchParams({ q: useDeferredValue(words.trim()), body, unnamed: String(unnamed) }).toString();
+  const [unfinished, setUnfinished] = useState(false);
+  const filters = new URLSearchParams({ q: useDeferredValue(words.trim()), body, unnamed: String(unnamed), unfinished: String(unfinished) }).toString();
   const { data, error, reload } = useRows<DecisionOut>(`/api/agendas/decisions?${filters}`, { fallback: 'The decisions could not be loaded.' });
   const decisions = listOf(data);
   // The boards seen so far, so that the choice does not shrink to the one that is chosen.
@@ -97,6 +112,10 @@ export default function DecisionsPage() {
         <label className="check-option gap-below">
           <input type="checkbox" className="fit-width" checked={unnamed} onChange={(e) => setUnnamed(e.target.checked)} />
           <span>Only where the vote of each member is not recorded</span>
+        </label>
+        <label className="check-option gap-below">
+          <input type="checkbox" className="fit-width" checked={unfinished} onChange={(e) => setUnfinished(e.target.checked)} />
+          <span>Only with a follow-up that is not done</span>
         </label>
         {error && <LoadError message={error} onRetry={reload} />}
         {!data && !error && <LoadingSkeleton variant="table" label="Loading decisions…" />}

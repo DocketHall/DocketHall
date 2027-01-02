@@ -67,6 +67,7 @@ class BacklogItemOut(Answer):
     source_agenda_id: int | None
     source_agenda_title: str
     source_item_id: int | None
+    council_sees: bool
     completed_at: str | None
     created_at: str
     folder: str
@@ -540,6 +541,13 @@ class NextNumberOut(Answer):
     number: str
 
 
+class FollowUpOut(Answer):
+    title: str
+    assigned_to: str
+    target_date: str
+    todo_status: TodoStatus
+
+
 class DecisionOut(Answer):
     """A motion with its result. ``votes`` is "" where the minutes do not say who voted how."""
 
@@ -558,6 +566,8 @@ class DecisionOut(Answer):
     minutes_vote: str
     votes: str
     minutes_approved: bool
+    # Of the item, so each of its motions has the same.
+    follow_ups: list[FollowUpOut]
 
 
 class OrdinanceMeetingOut(Answer):

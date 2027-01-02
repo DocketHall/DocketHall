@@ -33,7 +33,7 @@ const BACKLOG = '/api/agendas/backlog';
 const todo = (id, title, fields = {}) => ({
   id, position: id, title, description: '', section: '', presenter: '', recommended_motion: '', fiscal_impact: '',
   revision_status: '', target_body: '', target_date: null, todo_status: 'open', assigned_to: '', recurrence: 'none',
-  recurrence_month: null, source_agenda_id: null, source_agenda_title: '', source_item_id: null, completed_at: null,
+  recurrence_month: null, source_agenda_id: null, source_agenda_title: '', source_item_id: null, council_sees: false, completed_at: null,
   folder: '', documents: [], ...fields,
 });
 const memo = { id: 40, position: 1, title: 'Cost memo', filename: 'memo.txt', content_type: 'text/plain', doc_type: 'TEXT', size_bytes: 2048 };
@@ -348,6 +348,18 @@ describe('documents of a backlog item', () => {
   });
 });
 
+describe('showing a follow-up to the council', () => {
+  it('is offered only for one that comes from an agenda item', async () => {
+    items = [todo(1, 'Mail a notice', { source_item_id: 70 }), todo(2, 'Order paper'), todo(3, 'Call them', { source_item_id: 71, council_sees: true })];
+    render(<ToastProvider><BacklogPage onNavigate={vi.fn()} /></ToastProvider>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Show to Council: Mail a notice' }));
+    await waitFor(() => expect(sentBodies(mockApi, 'PATCH', `${BACKLOG}/1`)).toEqual([{ council_sees: true }]));
+    fireEvent.click(screen.getByRole('button', { name: 'Hide from Council: Call them' }));
+    await waitFor(() => expect(sentBodies(mockApi, 'PATCH', `${BACKLOG}/3`)).toEqual([{ council_sees: false }]));
+    expect(screen.queryByRole('button', { name: /Council: Order paper/ })).toBeNull();
+  });
+});
+
 describe('creating a todo from an agenda item', () => {
   const context = { title: 'Follow up: Bridge', body: 'Planning Board', agendaId: 7, itemId: 70 };
   /** The page that the dialog was opened from. */
@@ -368,12 +380,14 @@ describe('creating a todo from an agenda item', () => {
     fill('Due / Pop-Up Date', '2030-08-01');
     fill('Recurrence', 'first_agenda_month');
     fill('Month', '8');
+    fill('Who Sees It', 'council');
     fireEvent.click(button('Create Todo'));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
     await waitFor(() => expect(apiCalls(mockApi, 'GET', '/api/agendas/7')).toHaveLength(2));
     expect(sentBodies(mockApi, 'POST', BACKLOG)).toEqual([{
       title: 'Follow up: Bridge', description: 'Call the engineer', assigned_to: 'Pat', target_body: 'Planning Board',
       target_date: '2030-08-01', recurrence: 'first_agenda_month', recurrence_month: 8, source_agenda_id: 7, source_item_id: 70,
+      council_sees: true,
     }]);
   });
 

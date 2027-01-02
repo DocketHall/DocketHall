@@ -49,6 +49,7 @@ export default function BacklogItemHeading({ it, isDone, isDue }: BacklogItemHea
           {isDone ? 'Done' : (isDue ? 'Due' : 'Open')}
         </Tag>
         <Tag>{recurrenceLabel(it)}</Tag>
+        {it.council_sees && <Tag tone="info">Council sees it</Tag>}
         {it.target_body && <Tag tone="info">{it.target_body}</Tag>}
         <Tag className="icon-label">
           <span>Folder:</span>

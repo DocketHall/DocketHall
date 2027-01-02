@@ -26,8 +26,10 @@ export const EMPTY_TODO = {
   title: '', assigned_to: '', target_body: '', target_date: '', recurrence: 'none', recurrence_month: '1', description: '',
 };
 
-/** What the backlog page asks for besides. */
+/** What one screen or the other asks for besides. */
 interface ItemValues {
+  /** "council" shows it to council members too, beside the decision it comes from. */
+  seen_by?: string;
   section?: string;
   presenter?: string;
   folder?: string;
@@ -56,7 +58,7 @@ export function useTodoForm(
     values: start,
     blankAfter: true,
     within,
-    send: async (values) => {
+    send: async ({ seen_by, ...values }) => {
       const restore = holdFocus();
       const typed = Object.fromEntries(Object.entries(values).map(([name, value]) => [name, value.trim()]));
       await api<BacklogItemOut[]>('/api/agendas/backlog', {
@@ -65,6 +67,7 @@ export function useTodoForm(
           ...typed,
           target_date: values.target_date || null,
           recurrence_month: values.recurrence === 'first_agenda_month' ? Number(values.recurrence_month) : null,
+          ...(seen_by === undefined ? {} : { council_sees: seen_by === 'council' }),
           ...source,
         }),
       });

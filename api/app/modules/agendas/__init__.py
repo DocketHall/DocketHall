@@ -59,7 +59,7 @@ BACKUP_TABLES: list[BackupTable] = [
             "recurrence", "recurrence_month", "source_agenda_id", "source_item_id", "folder",
             "completed_at", "minutes_action", "minutes_motion_by", "minutes_second_by",
             "minutes_vote", "minutes_notes", "video_timestamp",
-            "minutes_roll_call", "ordinance_number", "added_late_at", "minutes_vote_needed",
+            "minutes_roll_call", "ordinance_number", "added_late_at", "minutes_vote_needed", "council_sees",
         ],
         {"minutes_roll_call"},
         True,
