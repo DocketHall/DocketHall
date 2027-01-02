@@ -23,6 +23,7 @@ from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
+from ...db.rows import Row
 from ...refusals import Conflict, NotFound
 from ...saving.ask_first import ask_to_delete
 from ...text.words import counted, words_for
@@ -30,7 +31,7 @@ from ...values.bounded_types import RequiredText, TypedDay
 from ...values.civic_time import city_today
 from ...values.dates import day_text, long_date, parse_optional_date, require_order
 from ...values.field_errors import field_error
-from ...values.money import format_cents, require_amount
+from ...values.money import format_cents, optional_amount, require_amount
 from . import queries
 from .answers import SpendingApprovalDetailOut, SpendingApprovalOut
 from .approvals import InvoiceIn, add_invoice_to, approval_answer, approval_detail, locked_approval, require_not_ahead, require_open
@@ -45,12 +46,15 @@ class DecisionIn(BaseModel):
     limit: str = Field("", max_length=32)
     # Said on purpose, so that a limit somebody forgot to type is not taken for none.
     no_limit: bool = False
+    month_limit: str = Field("", max_length=32)
+    quarter_limit: str = Field("", max_length=32)
 
 
 class ApprovalIn(DecisionIn):
     purpose: RequiredText = Field(..., max_length=300)
     vendor: RequiredText = Field(..., max_length=200)
     account_code: str = Field("", max_length=100)
+    code: str = Field("", max_length=50)
     ends_on: str = Field("", max_length=32)
 
 
@@ -58,6 +62,7 @@ class ApprovalPatch(BaseModel):
     purpose: RequiredText | None = Field(None, max_length=300)
     vendor: RequiredText | None = Field(None, max_length=200)
     account_code: str | None = Field(None, max_length=100)
+    code: str | None = Field(None, max_length=50)
     ends_on: str | None = Field(None, max_length=32)
     status: SpendingStatus | None = None
 
@@ -70,8 +75,21 @@ def _limit_of(body: DecisionIn) -> int | None:
     return None
 
 
-def _limit_words(cents: int | None) -> str:
-    return "no limit" if cents is None else f"a limit of {format_cents(cents)}"
+def _limits_of(body: DecisionIn) -> dict:
+    """The limits of a decision, as its row has them."""
+    return {
+        "limit_cents": _limit_of(body),
+        "month_limit_cents": optional_amount(body.month_limit, "month_limit") or None,
+        "quarter_limit_cents": optional_amount(body.quarter_limit, "quarter_limit") or None,
+    }
+
+
+def _limit_words(limits: Row | dict) -> str:
+    words = "no limit" if limits["limit_cents"] is None else f"a limit of {format_cents(limits['limit_cents'])}"
+    for period in ("month", "quarter"):
+        if cents := limits[f"{period}_limit_cents"]:
+            words += f", {format_cents(cents)} a {period}"
+    return words
 
 
 @router.get("/approvals", response_model=list[SpendingApprovalOut], response_model_exclude_unset=True)
@@ -88,14 +106,14 @@ def approvals_as_csv(q: Search = "", show: SpendingFilter = Query(""), user: dic
     with pool.connection() as conn:
         rows, cut = rows_that_fit(queries.matching_approvals(conn, show=show, words=q, limit=MOST_ROWS + 1, offset=0))
     lines: list[list] = [[
-        "Purpose", "Vendor", "Account Code", "Approved", "Latest Decision", "Motion or Resolution", "Limit", "Spent", "Left", "Over By",
+        "Code", "Purpose", "Vendor", "Account Code", "Approved", "Latest Decision", "Motion or Resolution", "Limit", "Limit per Month", "Limit per Quarter", "Spent", "Left", "Over By",
         "Percent Spent", "Invoices", "Ends", "Status",
     ]]
     for r in rows:
         left = r["left_cents"]
         lines.append([
-            r["purpose"], r["vendor"], r["account_code"], day_text(r["approved_on"]), day_text(r["decided_on"]), r["reference"],
-            "No limit set" if left is None else format_cents(r["limit_cents"]), format_cents(r["spent_cents"]),
+            r["code"], r["purpose"], r["vendor"], r["account_code"], day_text(r["approved_on"]), day_text(r["decided_on"]), r["reference"],
+            "No limit set" if left is None else format_cents(r["limit_cents"]), format_cents(r["month_limit_cents"]), format_cents(r["quarter_limit_cents"]), format_cents(r["spent_cents"]),
             "" if left is None else format_cents(max(left, 0)), format_cents(-left) if r["level"] == "over" else "",
             "" if left is None else r["percent"], r["invoice_count"], day_text(r["ends_on"]), words_for("spending_status", r["status"]),
         ])
@@ -113,18 +131,20 @@ def get_approval(approval_id: int, _: dict = Depends(require_permission("spendin
 @router.post("/approvals", status_code=201, response_model=SpendingApprovalDetailOut, response_model_exclude_unset=True)
 def create_approval(body: ApprovalIn, user: dict = Depends(require_permission("spending.manage"))):
     require_not_demo_mode("Adding spending approvals")
-    limit_cents = _limit_of(body)
+    limits = _limits_of(body)
     ends_on = parse_optional_date(body.ends_on, field="ends_on")
     require_order(body.decided_on, ends_on, "The last day is before the approval", "ends_on")
     with pool.connection() as conn:
         require_not_ahead(conn, body.decided_on, "decided_on")
         approval_id = queries.insert_approval(conn, {
-            "purpose": body.purpose, "vendor": body.vendor, "account_code": body.account_code.strip(), "ends_on": ends_on,
+            "purpose": body.purpose, "vendor": body.vendor, "account_code": body.account_code.strip(), "code": body.code.strip(), "ends_on": ends_on,
             "created_by": user["username"],
         })
-        queries.insert_decision(conn, approval_id, body.decided_on, body.reference, limit_cents, user["username"])
+        queries.insert_decision(conn, approval_id, {
+            "decided_on": body.decided_on, "reference": body.reference, **limits, "created_by": user["username"],
+        })
         record_audit(user["username"], "spending.approval_created", "spending_approvals", approval_id,
-                     f"Added “{body.purpose}” ({body.vendor}) with {_limit_words(limit_cents)}, from {body.reference}", conn=conn)
+                     f"Added “{body.purpose}” ({body.vendor}) with {_limit_words(limits)}, from {body.reference}", conn=conn)
         return approval_detail(conn, approval_id)
 
 
@@ -135,8 +155,9 @@ def update_approval(approval_id: int, body: ApprovalPatch, user: dict = Depends(
     changes: dict = body.model_dump(exclude_none=True)
     if body.ends_on is not None:
         changes["ends_on"] = parse_optional_date(body.ends_on, field="ends_on")
-    if body.account_code is not None:
-        changes["account_code"] = body.account_code.strip()
+    for name in ("account_code", "code"):
+        if name in changes:
+            changes[name] = changes[name].strip()
     with pool.connection() as conn:
         before = locked_approval(conn, approval_id)
         require_order(before["approved_on"], changes.get("ends_on"), "The last day is before the approval", "ends_on")
@@ -166,15 +187,17 @@ def delete_approval(approval_id: int, user: dict = Depends(require_permission("s
 def add_decision(approval_id: int, body: DecisionIn, user: dict = Depends(require_permission("spending.manage"))):
     """A later decision about the limit. The earlier ones stay as they were."""
     require_not_demo_mode("Changing spending limits")
-    limit_cents = _limit_of(body)
+    limits = _limits_of(body)
     with pool.connection() as conn:
         row = locked_approval(conn, approval_id)
         require_open(row)
         require_not_ahead(conn, body.decided_on, "decided_on")
         require_order(row["decided_on"], body.decided_on, f"The latest decision here is of {long_date(row['decided_on'])}. Enter that day or a later one", "decided_on")
-        queries.insert_decision(conn, approval_id, body.decided_on, body.reference, limit_cents, user["username"])
+        queries.insert_decision(conn, approval_id, {
+            "decided_on": body.decided_on, "reference": body.reference, **limits, "created_by": user["username"],
+        })
         record_audit(user["username"], "spending.limit_changed", "spending_approvals", approval_id,
-                     f"“{row['purpose']}” went from {_limit_words(row['limit_cents'])} to {_limit_words(limit_cents)}, from {body.reference}", conn=conn)
+                     f"“{row['purpose']}” went from {_limit_words(row)} to {_limit_words(limits)}, from {body.reference}", conn=conn)
         return approval_detail(conn, approval_id)
 
 

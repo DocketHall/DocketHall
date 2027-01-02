@@ -37,7 +37,7 @@ You can import a report again, for example after the council has approved the cl
 
 ### Count a claim toward an approval
 
-1. In the row of the claim, choose the approval. Those of the same vendor come first.
+1. In the row of the claim, choose the approval. Those of the same vendor come first, and then those with the same account code.
 2. Select **Count**.
 
 The claim is then an invoice of that approval. You are asked first, and must write a reason, when it goes past the limit or the approval's last day has passed.

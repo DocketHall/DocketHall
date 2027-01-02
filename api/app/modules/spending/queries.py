@@ -39,7 +39,7 @@ def matching_approvals(conn: Conn, *, show: str, words: str, limit: int, offset:
     return conn.execute(
         sql.SQL(
             "SELECT * FROM ({}) listed WHERE (%s = '' OR status = %s OR (status = 'open' AND level = %s)) "
-            "AND concat_ws(' ', purpose, vendor, account_code, reference) ILIKE ALL(%s) "
+            "AND concat_ws(' ', code, purpose, vendor, account_code, reference) ILIKE ALL(%s) "
             "ORDER BY status = 'closed', id DESC LIMIT %s OFFSET %s"
         ).format(sql.SQL(WITH_TOTALS)),
         (show, show, show, each_word(words), limit, offset),
@@ -48,7 +48,7 @@ def matching_approvals(conn: Conn, *, show: str, words: str, limit: int, offset:
 
 def decisions_of(conn: Conn, approval_id: int) -> list[Row]:
     return conn.execute(
-        "SELECT id, decided_on, reference, limit_cents, created_by FROM spending_decisions WHERE approval_id = %s ORDER BY id DESC", (approval_id,)
+        "SELECT id, decided_on, reference, limit_cents, month_limit_cents, quarter_limit_cents, created_by FROM spending_decisions WHERE approval_id = %s ORDER BY id DESC", (approval_id,)
     ).fetchall()
 
 
@@ -71,10 +71,20 @@ def delete_approval_row(conn: Conn, approval_id: int) -> None:
     conn.execute("DELETE FROM spending_approvals WHERE id = %s", (approval_id,))
 
 
-def insert_decision(conn: Conn, approval_id: int, decided_on: date, reference: str, limit_cents: int | None, username: str) -> int:
-    return insert_row(conn, "spending_decisions", {
-        "approval_id": approval_id, "decided_on": decided_on, "reference": reference, "limit_cents": limit_cents, "created_by": username,
-    })["id"]
+def insert_decision(conn: Conn, approval_id: int, values: dict) -> int:
+    return insert_row(conn, "spending_decisions", {"approval_id": approval_id, **values})["id"]
+
+
+def spent_around(conn: Conn, approval_id: int, day: date) -> tuple[int, int]:
+    """What is spent in the month and in the quarter of this day."""
+    row = conn.execute(
+        "SELECT COALESCE(SUM(amount_cents) FILTER (WHERE date_trunc('month', invoiced_on) = date_trunc('month', %(day)s::date)), 0)::bigint AS in_month, "
+        "  COALESCE(SUM(amount_cents) FILTER (WHERE date_trunc('quarter', invoiced_on) = date_trunc('quarter', %(day)s::date)), 0)::bigint AS in_quarter "
+        "FROM spending_invoices WHERE approval_id = %(approval_id)s",
+        {"day": day, "approval_id": approval_id},
+    ).fetchone()
+    assert row
+    return row["in_month"], row["in_quarter"]
 
 
 def invoice_with_number(conn: Conn, approval_id: int, number: str) -> Row | None:

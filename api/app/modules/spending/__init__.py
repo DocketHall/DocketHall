@@ -20,13 +20,13 @@ from . import claims, migrations, payments, routes, schema
 BACKUP_TABLES: list[BackupTable] = [
     (
         "spending_approvals",
-        ["id", "purpose", "vendor", "account_code", "ends_on", "status", "created_by", "created_at", "updated_at"],
+        ["id", "purpose", "vendor", "account_code", "code", "ends_on", "status", "created_by", "created_at", "updated_at"],
         set(),
         True,
     ),
     (
         "spending_decisions",
-        ["id", "approval_id", "decided_on", "reference", "limit_cents", "created_by", "created_at"],
+        ["id", "approval_id", "decided_on", "reference", "limit_cents", "month_limit_cents", "quarter_limit_cents", "created_by", "created_at"],
         set(),
         True,
     ),

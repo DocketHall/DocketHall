@@ -29,12 +29,16 @@ interface ClaimRowProps {
   onCounted: () => void;
 }
 
-const sameVendor = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+/** How well an approval fits a claim: the vendor says more than the account. */
+function fit(claim: ClaimOut, approval: SpendingApprovalOut) {
+  const sameVendor = approval.vendor.trim().toLowerCase() === claim.vendor.trim().toLowerCase();
+  const sameAccount = claim.accounts.some((a) => a.code === approval.account_code.trim());
+  return 2 * Number(sameVendor) + Number(sameAccount);
+}
 
 export default function ClaimRow({ claim, approvals, onCounted }: ClaimRowProps) {
   const showToast = useToast();
-  // Those of the same vendor first.
-  const choices = [...approvals].sort((a, b) => Number(sameVendor(b.vendor, claim.vendor)) - Number(sameVendor(a.vendor, claim.vendor)));
+  const choices = [...approvals].sort((a, b) => fit(claim, b) - fit(claim, a));
   const mayCount = choices.length > 0 && claim.may_count;
 
   async function count(approvalId: string, select: HTMLSelectElement | null) {
@@ -70,7 +74,7 @@ export default function ClaimRow({ claim, approvals, onCounted }: ClaimRowProps)
         {mayCount && (
           <SelectThenApply className="btn sm fit-width" label={`Approval for claim ${claim.number}`} action="Count" data-focus-group="claim-count" onApply={count}>
             <option value="">Count toward…</option>
-            {choices.map((a) => <option key={a.id} value={a.id}>{a.purpose} ({a.vendor})</option>)}
+            {choices.map((a) => <option key={a.id} value={a.id}>{[a.code, a.purpose].filter(Boolean).join(' ')} ({a.vendor})</option>)}
           </SelectThenApply>
         )}
       </td>

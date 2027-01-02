@@ -23,9 +23,11 @@ export interface DecisionValues {
   reference: string;
   limit: string;
   no_limit: boolean;
+  month_limit: string;
+  quarter_limit: string;
 }
 
-export const EMPTY_DECISION: DecisionValues = { decided_on: '', reference: '', limit: '', no_limit: false };
+export const EMPTY_DECISION: DecisionValues = { decided_on: '', reference: '', limit: '', no_limit: false, month_limit: '', quarter_limit: '' };
 
 /** What is sent: a limit that was typed before the box was checked does not count. */
 export const decisionSent = <T extends DecisionValues>(values: T): T => (values.no_limit ? { ...values, limit: '' } : values);
@@ -53,6 +55,14 @@ export default function DecisionFields({ register, noLimit, dateLabel, limitLabe
         )}
       </div>
       <label className="check"><input type="checkbox" {...register('no_limit')} /><span>No limit was set</span></label>
+      <div className="field-row">
+        <Field label="Most per Month (optional)" hint="More in one calendar month asks for a reason.">
+          <input inputMode="decimal" maxLength={32} {...register('month_limit')} />
+        </Field>
+        <Field label="Most per Quarter (optional)">
+          <input inputMode="decimal" maxLength={32} {...register('quarter_limit')} />
+        </Field>
+      </div>
     </>
   );
 }

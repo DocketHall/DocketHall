@@ -29,7 +29,7 @@ from ...values.dates import day_text, long_date, require_order
 from ...values.field_errors import field_error
 from ...values.money import format_cents
 from . import queries
-from .totals import ask_to_go_past, has_ended
+from .totals import ask_to_go_past, has_ended, past_shorter_limits
 
 
 class InvoiceIn(BaseModel):
@@ -46,9 +46,9 @@ def _money(cents: int | None) -> str:
 
 def approval_answer(row: Row, today: date) -> dict:
     return {
-        **{name: row[name] for name in ("id", "purpose", "vendor", "account_code", "status", "reference", "percent", "level", "invoice_count")},
+        **{name: row[name] for name in ("id", "purpose", "vendor", "account_code", "code", "status", "reference", "percent", "level", "invoice_count")},
         **{name: day_text(row[name]) for name in ("ends_on", "approved_on", "decided_on")},
-        **{name: _money(row[f"{name}_cents"]) for name in ("limit", "spent", "left")},
+        **{name: _money(row[f"{name}_cents"]) for name in ("limit", "month_limit", "quarter_limit", "spent", "left")},
         "ended": has_ended(row, today),
     }
 
@@ -60,7 +60,8 @@ def approval_detail(conn: Conn, approval_id: int) -> dict:
     return {
         **approval_answer(row, city_today(conn)),
         "decisions": [
-            {"id": d["id"], "decided_on": day_text(d["decided_on"]), "reference": d["reference"], "limit": _money(d["limit_cents"]), "created_by": d["created_by"]}
+            {"id": d["id"], "decided_on": day_text(d["decided_on"]), "reference": d["reference"], "created_by": d["created_by"],
+             **{name: _money(d[f"{name}_cents"]) for name in ("limit", "month_limit", "quarter_limit")}}
             for d in queries.decisions_of(conn, approval_id)
         ],
         "invoices": [
@@ -101,7 +102,8 @@ def add_invoice_to(conn: Conn, approval_id: int, body: InvoiceIn, username: str)
     })
     # Nothing is saved when this asks: the insert is undone with the rest.
     row = locked_approval(conn, approval_id)
-    reason = ask_to_go_past(row, body.number, city_today(conn))
+    past = past_shorter_limits(row, body.invoiced_on, *queries.spent_around(conn, approval_id, body.invoiced_on))
+    reason = ask_to_go_past(row, body.number, city_today(conn), past)
     if reason:
         queries.keep_reason(conn, invoice_id, reason)
     record_audit(username, "spending.invoice_added", "spending_invoices", invoice_id,

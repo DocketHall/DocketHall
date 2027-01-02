@@ -24,6 +24,8 @@ class SpendingApprovalOut(Answer):
     purpose: str
     vendor: str
     account_code: str
+    # What a schedule of the council calls it, such as AUTH-GG-01.
+    code: str
     ends_on: str
     ended: bool
     status: SpendingStatus
@@ -31,6 +33,9 @@ class SpendingApprovalOut(Answer):
     decided_on: str
     reference: str
     limit: str
+    # The most in one month or quarter, or "".
+    month_limit: str
+    quarter_limit: str
     spent: str
     left: str
     percent: int | None
@@ -43,6 +48,8 @@ class SpendingDecisionOut(Answer):
     decided_on: str
     reference: str
     limit: str
+    month_limit: str
+    quarter_limit: str
     created_by: str
 
 
