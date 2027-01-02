@@ -60,7 +60,8 @@ def _asked(client, op, agenda):
     path = op.path.replace("{agenda_id}", str(agenda["id"])).replace("{item_id}", str(agenda["items"][0]["id"]))
     for name in ("doc_id", "motion_id", "comment_id", "speaker_id"):
         path = path.replace(f"{{{name}}}", "999999")
-    return client.request(op.method, path, json={} if op.method in ("POST", "PUT", "PATCH") else None).status_code
+    body = {"note": "Ask"} if path.endswith("/my-note") else {}  # without a note it says that one is missing, whosever agenda it is
+    return client.request(op.method, path, json=body if op.method in ("POST", "PUT", "PATCH") else None).status_code
 
 
 def test_every_route_of_an_agenda_asks_whose_it_is(api_app, secretary, parks, council):
@@ -136,7 +137,7 @@ def test_they_publish_their_own_agenda_and_read_published_ones_of_others(admin_c
     assert parks["id"] in {a["id"] for a in ok(secretary.get(f"{URL}/council"))}
     assert secretary.get(f"{URL}/{council['id']}/packet.pdf").status_code == 403
     finalize(admin_client, council["id"])
-    ok(secretary.get(f"{URL}/{council['id']}/packet.pdf?summary=1"))
+    assert secretary.get(f"{URL}/{council['id']}/packet.pdf?summary=1").content.startswith(b"%PDF")
     refused(secretary.get(f"{URL}/{council['id']}"))
 
 
