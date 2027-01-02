@@ -49,8 +49,13 @@ export default function AgendasListPage({ me = null, onNavigate }: AgendasListPa
   return <BoardScope me={me}><AgendasList onNavigate={onNavigate} /></BoardScope>;
 }
 
-function AgendasList({ onNavigate }: { onNavigate: (hash: string) => void }) {
+/** Nobody has chosen a board for this person yet, so there is nothing to write an agenda for. */
+function useNoBoardYet(loaded: boolean, bodies: unknown[]) {
   const allBoards = useAllBoards();
+  return loaded && !allBoards && !bodies.length;
+}
+
+function AgendasList({ onNavigate }: { onNavigate: (hash: string) => void }) {
   const [guideOpen, setGuideOpen] = useState(false);
 
   const backlogOn = useFeature('agendas', 'backlog');
@@ -64,6 +69,7 @@ function AgendasList({ onNavigate }: { onNavigate: (hash: string) => void }) {
     agendas, bodies, proposalBodies, categories, templates, submissions, dueBacklogCount, loaded, loadError, reload,
     subsErr, retrySubs,
   } = useAgendaListData({ backlogOn, proposalsOn });
+  const noBoardYet = useNoBoardYet(loaded, bodies);
   const [filter, setFilter] = useState(NO_FILTER);
   const matched = useMemo(() => matching(agendas, filter), [agendas, filter]);
 
@@ -88,11 +94,11 @@ function AgendasList({ onNavigate }: { onNavigate: (hash: string) => void }) {
 
       {tab !== 'queue' && <QuickStartCard onOpenGuide={() => setGuideOpen(true)} />}
 
-      {loaded && !allBoards && !bodies.length && (
+      {noBoardYet && (
         <div className="card box-info">No board is set up for you yet. Ask the clerk to choose your boards under <strong>Agenda Preferences</strong>.</div>
       )}
 
-      {loaded && tab === 'create' && (allBoards || bodies.length > 0) && (
+      {loaded && tab === 'create' && !noBoardYet && (
         <NewAgendaDialog bodies={bodies} templates={templates} agendas={agendas} onClose={() => setTab('agendas')} onNavigate={onNavigate} />
       )}
       {guideOpen && <AgendaQuickGuideModal onClose={() => setGuideOpen(false)} onNavigate={onNavigate} />}
