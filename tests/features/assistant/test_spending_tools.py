@@ -78,7 +78,7 @@ def test_checks_are_compared_with_claims():
 
 def test_a_member_finds_who_voted_how_but_no_drafts(admin_client):
     sql("DELETE FROM agendas")
-    votes = [{"member": "Ann Lee", "vote": "aye"}, {"member": "Bo Ito", "vote": "nay"}]
+    votes = [{"member": "Ann Lee", "vote": "aye"}, {"member": "Bo Ito", "vote": "nay"}, {"member": "Cy Ode", "vote": "aye"}]
     for title, published in (("Snow contract", True), ("Snow fence", False)):
         agenda = make_agenda(admin_client, title, title=title, meeting_date="2026-06-09")
         ok(admin_client.patch(f"/api/agendas/{agenda['id']}/items/{agenda['items'][0]['id']}", json={"minutes_action": "Passed", "minutes_roll_call": votes}))
@@ -86,7 +86,7 @@ def test_a_member_finds_who_voted_how_but_no_drafts(admin_client):
             finalize(admin_client, agenda["id"])
             shown = agenda["id"]
     found, = done("search_decisions", MEMBER, query="snow")["decisions"]
-    assert (plain(found["item"]), plain(found["votes"]), found["meeting_date"]) == ("Snow contract", "Aye: Ann Lee; Nay: Bo Ito", "2026-06-09")
+    assert (plain(found["item"]), plain(found["votes"]), found["meeting_date"]) == ("Snow contract", "Aye: Ann Lee, Cy Ode; Nay: Bo Ito", "2026-06-09")
     assert found["minutes_link"] == f"/api/agendas/{shown}/minutes.pdf" and found["minutes_are_approved"] is False
     assert len(done("search_decisions", staff("agendas.manage"), query="snow")["decisions"]) == 2
     assert done("search_decisions", MEMBER, query="snow", only_unfinished=True)["decisions"] == []
