@@ -125,7 +125,8 @@ def _records() -> dict[str, Editor]:
         "registration for a program": Editor(
             "program_registrations", "/api/calendar/programs/{recreation_programs}/registrations", "/api/calendar/programs/registrations/{id}", ("staff_notes",)),
         "season": Editor("spot_periods", "/api/calendar/spots/periods", "/api/calendar/spots/periods/{id}", ("name", "waiver_text", "pay_later_instructions", "sales_close_at", "price_cents"), "PUT", {
-            "name": "Season", "sales_open_at": "2020-01-01T00:00", "starts_at": "2040-05-31T19:00", "ends_at": "2040-06-30T19:00", "price_cents": 500, "household_limit": 0, "map_ids": ["spot_maps"]}),
+            "name": "Season", "sales_open_at": "2020-01-01T00:00", "starts_at": "2040-05-31T19:00", "ends_at": "2040-06-30T19:00", "price_cents": 500, "household_limit": 0, "map_ids": ["spot_maps"],
+            "renewals_until": "", "renewals_most_seasons": 0}),  # these two mean nothing without an earlier season
         "person on a waiting list": Editor("spot_waitlist", "/api/calendar/spots/maps/{spot_maps}/waitlist", "/api/calendar/spots/waitlist/{id}", ("name", "note", "staff_note")),
         "utility account": Editor("utility_accounts", "/api/utilities/accounts", "/api/utilities/accounts/{id}", ("notes",)),
         "spending approval": Editor("spending_approvals", "/api/spending/approvals/{id}", "/api/spending/approvals/{id}", ("purpose", "vendor", "account_code", "code", "ends_on")),
