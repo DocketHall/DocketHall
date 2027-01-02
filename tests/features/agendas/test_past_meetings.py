@@ -171,6 +171,11 @@ def test_parts_and_word_files_are_attached_in_order_and_make_the_packet(clerk, m
     assert "not the items and files" in ok(send(clerk))["notes"][0]
 
 
+def test_the_items_of_another_meeting_are_not_what_a_packet_hides(admin_client, clerk):
+    make_agenda(admin_client, "Budget", "Trees")
+    assert ok(send(clerk))["notes"] == []
+
+
 def test_the_files_of_two_meetings_stay_apart(clerk):
     """Each has an item of the same name."""
     made = {day: ok(send(clerk, name=f"{day}.pdf", file_kind="attachment", meeting_date=day))["agenda_id"] for day in ("2012-05-08", "2012-06-12")}
