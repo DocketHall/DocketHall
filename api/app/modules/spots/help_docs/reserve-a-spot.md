@@ -29,6 +29,8 @@ Have your email, any details the city asks for, and any required document. The p
 7. Check the spots, dates and total. Select **Change my details** to go back. Then pay now by card, or choose to pay by check or in person, if the city allows it.
 8. If you pay later and we email you a link, open it within 30 minutes and select **Keep My Spots**. Then come back and select **I opened the link**.
 
+To keep the spot you had last season, sign in first, with the email address you reserved it with. While the city keeps it for you, the diagram marks it "yours".
+
 ## What happens next
 
 A card payment confirms your spot. If you pay later, the screen shows the due date and a reference number. If the city takes payments on another site, the screen has a button to pay online, and the same link is emailed to you. It opens in a new tab. Check that the amount and reference number are filled in there, and enter your own name and address. Either way, the spot goes back on sale if you do not pay by then. If you gave an email address, you may also get email. If you gave only a phone number, keep your reference number.
@@ -53,6 +55,7 @@ Before you pay, select **Release these spots** or **Cancel this reservation**, i
 - "Sales open" with a date: come back then, and reload the page.
 - "Sales closed" with a date: contact city hall.
 - A spot you picked is taken: choose another.
+- "One of those spots is kept until" a day, for whoever had it last season: if that is you, sign in with the email address you used then, and confirm it under [**My Account**](/app/my-account). Otherwise choose another spot, or come back after that day.
 - "Online payment is not available. Please contact city hall to reserve.": call or visit City Hall.
 
 ## Related

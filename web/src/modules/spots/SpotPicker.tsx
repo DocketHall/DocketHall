@@ -18,9 +18,13 @@
 import React, { useState } from 'react';
 import { formatCents } from '../../core/money.js';
 import SpotDiagram from './SpotDiagram.jsx';
+import { canPick } from './spotState.js';
 import { span, wallTime } from './saleDates.js';
 import LoadError from '../../core/LoadError.jsx';
 import type { PublicSpot, PublicSpotMap, PublicSpotPeriod } from './types.js';
+
+/** A kept spot looks taken, and one's own of last season looks open. The words tell them apart. */
+const LOOKS_LIKE: Partial<Record<PublicSpot['state'], string>> = { kept: 'taken', yours: 'open' };
 
 /** Which spots are open for a season at a place, as a diagram or a list. */
 export default function SpotPicker({ periods, period, mapId, layout, layoutError, onRetry, picked, canBuy, canPay = canBuy, onPeriod, onMap, onToggle }: {
@@ -38,7 +42,7 @@ export default function SpotPicker({ periods, period, mapId, layout, layoutError
   onToggle: (spot: PublicSpot) => void;
 }) {
   const [asList, setAsList] = useState(false);
-  const open = (layout?.groups || []).flatMap((g) => g.spots).filter((s) => s.state === 'open');
+  const open = (layout?.groups || []).flatMap((g) => g.spots).filter(canPick);
 
   return (
     <>
@@ -81,7 +85,7 @@ export default function SpotPicker({ periods, period, mapId, layout, layoutError
               {!open.length && <p className="muted">Nothing is open here.</p>}
               {open.map((s) => (
                 <label key={s.id} className="spot-list-item">
-                  <input type="checkbox" disabled={!canBuy} checked={picked.has(s.id)} onChange={() => onToggle(s)} /> Spot {s.label}
+                  <input type="checkbox" disabled={!canBuy} checked={picked.has(s.id)} onChange={() => onToggle(s)} /> Spot {s.label}{s.state === 'yours' && ' (yours last season)'}
                 </label>
               ))}
             </fieldset>
@@ -90,7 +94,7 @@ export default function SpotPicker({ periods, period, mapId, layout, layoutError
               groups={layout.groups}
               look={layout}
               selected={new Set(picked.keys())}
-              describe={(s) => ({ text: s.state, kind: s.state, disabled: s.state !== 'open' })}
+              describe={(s) => ({ text: s.state, kind: LOOKS_LIKE[s.state] ?? s.state, disabled: !canPick(s) })}
               onPick={canBuy ? onToggle : undefined}
             />
           )}

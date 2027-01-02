@@ -32,7 +32,7 @@ NAMED = [
     ("/api/calendar/reservations", {"facility_id": "reservable_facilities"}),
     ("/api/calendar/spots/orders", {"spot_ids": "other_spot"}),
     ("/api/calendar/spots/public/orders", {"spot_ids": "third_spot"}),
-    ("/api/calendar/spots", {"map_ids": "spot_maps", "period_id": "spot_periods", "permit_type_id": "permit_types"}),
+    ("/api/calendar/spots", {"map_ids": "spot_maps", "period_id": "spot_periods", "renewals_from_id": "spot_periods", "permit_type_id": "permit_types"}),
     ("/api/codification", {"chapter_id": "code_chapters", "parent_id": "other_section", "section_ids": "code_sections", "target_chapter_id": "code_chapters"}),
     ("/api/complaints", {"asset_record_id": "municipal_assets", "code_section_id": "code_sections", "source_complaint_id": "complaints"}),
     ("/api/gallery", {"album_id": "photo_albums", "cover_photo_id": "photo_items"}),

@@ -25,4 +25,5 @@ Scene = Literal["", "lake", "road"]
 
 # No column holds these.
 SpotFieldType = Literal["text", "select"]
-SpotState = Literal["open", "taken", "unavailable"]
+# "kept" is for whoever had it last season, and "yours" is open to the person who is looking because they had it.
+SpotState = Literal["open", "taken", "unavailable", "kept", "yours"]

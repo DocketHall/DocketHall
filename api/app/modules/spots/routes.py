@@ -32,7 +32,7 @@ from ...refusals import NotFound, Refusal
 from ...values.money import format_cents
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
-from ...auth.sessions import require_permission
+from ...auth.sessions import current_user, in_person, require_permission
 from ...messages.confirm_pages import email_link_page
 from ...values.dates import shown_date
 from ...db import pool
@@ -41,14 +41,14 @@ from ...registry.offers import PermitSales
 from ...answers.paging import Limit, Offset, Search, cut_page
 from ...registry import find_offer, get_hidden_home_cards
 from ...storage import SPOT_APPLICATION, read_upload, validate_document_upload
-from . import buying, layout, periods, staff_orders
+from . import buying, layout, periods, renewals, staff_orders
 from .answers import PublicSpotMapOut, PublicSpotOrderOut, ReleasedOut, SpotPeriodsOut
 from .models import (
     BookingPatch, CancelIn, GroupIn, GroupPatch, HoldIn, MapIn, MapPatch, PaymentIn, PeriodIn, SpotPatch, StaffOrderIn,
 )
 from ...answers import DeletedOut
 from .staff_answers import (
-    PermitTypeChoiceOut, SavedTagOut, SpotMapOut, SpotOrderOut, SpotsReleasedOut, StaffSpotPeriodOut,
+    PermitTypeChoiceOut, RenewalsRemindedOut, SavedTagOut, SpotMapOut, SpotOrderOut, SpotRenewalOut, SpotsReleasedOut, StaffSpotPeriodOut,
 )
 
 router = APIRouter(prefix="/api/calendar/spots", tags=["spots"])
@@ -78,9 +78,9 @@ def list_public_periods(response: Response, limit: Limit = 50, offset: Offset = 
     "/public/periods/{period_id}/maps/{map_id}", dependencies=_PUBLIC,
     response_model=PublicSpotMapOut, response_model_exclude_unset=True,
 )
-def public_map(period_id: int, map_id: int):
+def public_map(period_id: int, map_id: int, request: Request):
     """One diagram. Each spot is open or not; nothing says who holds it."""
-    return buying.public_map(period_id, map_id)
+    return buying.public_map(period_id, map_id, in_person(current_user(request)))
 
 
 @router.post(
@@ -322,6 +322,20 @@ def release_unpaid_orders(period_id: int, user: dict = Depends(require_permissio
     require_not_demo_mode("Releasing reservations")
     # audit-exempt: release_all_unpaid calls record_audit()
     return {"released": staff_orders.release_all_unpaid(period_id, user["username"])}
+
+
+@router.get("/periods/{period_id}/renewals", response_model=list[SpotRenewalOut], response_model_exclude_unset=True)
+def list_renewals(period_id: int, _: dict = Depends(require_permission("spots.manage"))):
+    """Who had each spot last season, and whether it is reserved again."""
+    return renewals.list_renewals(period_id)
+
+
+@router.post("/periods/{period_id}/renewals/remind", response_model=RenewalsRemindedOut, response_model_exclude_unset=True)
+def remind_renewals(period_id: int, user: dict = Depends(require_permission("spots.manage"))):
+    """Email everyone who has not reserved their spot of last season again."""
+    require_not_demo_mode("Sending email")
+    # audit-exempt: remind calls record_audit()
+    return {"emailed": renewals.remind(period_id, user["username"])}
 
 
 # ------------------------------------------------------------------ staff: orders

@@ -102,6 +102,7 @@ describe('editing a season', () => {
       name: 'Winter show', sales_open_at: '2031-11-01T08:00', sales_close_at: '', starts_at: '2031-12-01T08:00', ends_at: '2031-12-02T17:00',
       price_cents: 1250, hold_minutes: 10, map_ids: [1], waiver_text: '', address_required: false, attachment_required: false, attachment_label: '',
       is_active: true, pay_later_days: 0, pay_later_instructions: '', link_name: '', residents_only: false, household_limit: 0,
+      renewals_from_id: null, renewals_until: '', renewals_most_seasons: 0,
       fields: [{ key: 'stall_size', label: 'Stall size', type: 'select', required: false, options: ['Small', 'Large'] }],
     });
   });

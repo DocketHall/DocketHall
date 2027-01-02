@@ -54,6 +54,11 @@ def is_on_sale(period: Row, now: datetime) -> bool:
     return bool(period["is_active"]) and period["sales_open_at"] <= now < _sales_end(period)
 
 
+def are_renewals_open(period: Row, now: datetime) -> bool:
+    """Whether spots are still kept for those who had them last season, also before sales open."""
+    return period["renewals_from_id"] is not None and period["renewals_until"] is not None and now < period["renewals_until"]
+
+
 def period_dict(conn: Conn, row: Row, tz) -> dict:
     now = datetime.now(UTC)
     return {
@@ -76,6 +81,10 @@ def period_dict(conn: Conn, row: Row, tz) -> dict:
         "link_name": period_link_name(row["link_name"], row["name"]),
         "residents_only": row["residents_only"],
         "household_limit": row["household_limit"],
+        "renewals_from_id": row["renewals_from_id"],
+        "renewals_until": box_text(row["renewals_until"], tz) if row["renewals_until"] else "",
+        "renewals_most_seasons": row["renewals_most_seasons"],
+        "renewals_open": are_renewals_open(row, now),
         "on_sale": is_on_sale(row, now),
         "sales_closed": now >= _sales_end(row),
         "map_ids": queries.maps_of_period(conn, row["id"]),
@@ -103,6 +112,21 @@ def _link_name(conn: Conn, body: PeriodIn, current: Row | None) -> str:
     if link_name:
         return link_name
     return period_link_name(current["link_name"], current["name"]) if current else new_link_name(conn, body.name)
+
+
+def _renewals_until(conn: Conn, body: PeriodIn, current: Row | None, opens: datetime, starts: datetime, ends: datetime, tz) -> datetime | None:
+    """Until when spots are kept for last season's holders. None when they are not."""
+    if body.renewals_from_id is None:
+        if body.renewals_until.strip() or body.renewals_most_seasons:
+            raise field_error("Choose the season whose spots can be renewed", "renewals_from_id")
+        return None
+    last = queries.period_row(conn, body.renewals_from_id)
+    if not last or (current and last["id"] == current["id"]) or last["starts_at"] >= starts:
+        raise field_error("Choose a season that starts before this one", "renewals_from_id")
+    until = _local(body.renewals_until, tz, "The last day to renew", "renewals_until")
+    if not opens < until <= ends:
+        raise field_error("The last day to renew must be after sales open and before the season ends", "renewals_until", "sales_open_at")
+    return until
 
 
 def _write(conn: Conn, body: PeriodIn, current: Row | None) -> int:
@@ -140,6 +164,7 @@ def _write(conn: Conn, body: PeriodIn, current: Row | None) -> int:
         "attachment_label": body.attachment_label.strip(),
         "pay_later_instructions": body.pay_later_instructions.strip(),
         "link_name": _link_name(conn, body, current),
+        "renewals_until": _renewals_until(conn, body, current, opens, starts, ends, tz),
     }
     if current is None:
         period_id = queries.insert_period(conn, values)
@@ -189,10 +214,12 @@ def copy_period(period_id: int, actor: str) -> dict:
         old_year = src["starts_at"][:4]
         name = src["name"]
         src["name"] = name.replace(old_year, str(int(old_year) + 1)) if old_year in name else f"{name} (copy)"
-        for key in ("sales_open_at", "sales_close_at", "starts_at", "ends_at"):
+        for key in ("sales_open_at", "sales_close_at", "starts_at", "ends_at", "renewals_until"):
             if src[key]:
                 src[key] = _next_year(src[key])
         src["is_active"] = False
+        if src["renewals_from_id"] is not None:
+            src["renewals_from_id"] = period_id  # those who have the spots now
         body = PeriodIn.model_validate({k: src[k] for k in PeriodIn.model_fields})
         result = _load(conn, _write(conn, body, None))
         record_audit(actor, "spot_period.copied", "spot_periods", result["id"], result["name"], conn=conn)

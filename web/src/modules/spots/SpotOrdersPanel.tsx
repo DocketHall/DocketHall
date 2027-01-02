@@ -25,6 +25,7 @@ import { fetchAllPages } from '../../core/fetchAllPages.js';
 import { listOf, refresh, useLoaded } from '../../core/loaded.js';
 import SpotPaperSaleForm from './SpotPaperSaleForm.jsx';
 import SpotAwaitingPayment from './SpotAwaitingPayment.jsx';
+import SpotRenewals from './SpotRenewals.jsx';
 import SpotReservationsTable from './SpotReservationsTable.jsx';
 import type { StaffSpotBooking, StaffSpotMap, StaffSpotOrder, StaffSpotPeriod } from './types.js';
 import type { SpotOrderOut } from '../../core/apiTypes/index.js';
@@ -157,6 +158,8 @@ export default function SpotOrdersPanel({ maps, periods }: { maps: StaffSpotMap[
       {awaiting.length > 0 && (
         <SpotAwaitingPayment awaiting={awaiting} period={period} received={received} setReceived={setReceived} busy={busy} run={run} />
       )}
+
+      {period.renewals_until && <SpotRenewals period={period} />}
 
       <SpotReservationsTable rows={rows} loaded={loaded} period={period} busy={busy} run={run} cancel={cancel} />
       {refunding && <RefundDialog order={refunding.order} booking={refunding.booking} onRefund={(reference) => giveBack(refunding.booking, reference)} onClose={() => setRefunding(null)} />}

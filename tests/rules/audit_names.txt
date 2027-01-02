@@ -492,6 +492,7 @@ spot_order.released
 spot_period.copied
 spot_period.created
 spot_period.deleted
+spot_period.renewals_reminded
 spot_period.updated
 
 [spots]

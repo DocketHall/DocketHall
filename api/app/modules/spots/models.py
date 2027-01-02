@@ -108,6 +108,11 @@ class PeriodIn(BaseModel):
     residents_only: bool = False
     # Spots one household may have in a residents-only sale. 0 is no limit.
     household_limit: int = Field(default=0, ge=0, le=100)
+    # The season whose holders can have the same spots again before anyone else, until when, and for how many seasons
+    # in a row. 0 is no limit.
+    renewals_from_id: int | None = None
+    renewals_until: str = Field(default="", max_length=32)
+    renewals_most_seasons: int = Field(default=0, ge=0, le=50)
 
 
 class BuyerIn(BaseModel):

@@ -60,6 +60,9 @@ class SpotPeriodOut(PublicAnswer):
     sales_closed: bool
     residents_only: bool
     household_limit: int
+    # Until when spots are kept for those who had them last season. "" when none are.
+    renewals_until: str
+    renewals_open: bool
 
 
 class SpotPeriodOnSaleOut(SpotPeriodOut):

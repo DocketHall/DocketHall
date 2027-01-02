@@ -26,6 +26,8 @@ Anyone with the **Manage Pick-a-Spot Reservations** permission, such as an assoc
 4. In the reservations table, type a **Sticker / ticket #** if you issue one. It saves when you leave the box.
 5. To cancel a spot, select **Cancel & refund**, or open the ⋯ menu beside it and select **Cancel only**. For a check or cash refund, enter the **Refund check number** or **Refund receipt number** in the box that opens, then select **Cancel and refund**. Every cancellation asks you to confirm, and says what becomes of the money and who is emailed.
 
+6. While spots are kept for those who had them last season, **Renewals** lists them and says who has reserved again. Select **Email those who have not renewed** to remind the others. You are shown how many people that is before anything is sent.
+
 ## What happens next
 
 - A recorded sale takes the spot at once and issues the permit, if the map has one. The applicant is emailed the confirmation, if you typed an email address.
@@ -33,6 +35,7 @@ Anyone with the **Manage Pick-a-Spot Reservations** permission, such as an assoc
 - A buyer is emailed when you release their unpaid spots, if they gave an email address, and any file they sent is deleted. Files sent with orders that ran out are deleted a few days later.
 - Someone who is still checking out is not listed under **Awaiting payment**. Their hold ends by itself, usually within an hour. They can ask for more time, up to two hours after they chose the spots.
 - An online buyer who pays later first opens an emailed link, unless they are signed in with a confirmed address. If the city sends no email, their spots are kept without that check.
+- A kept spot is held back only from online buyers. You can record it for anyone, so look under **Renewals** first.
 - A card payment is refunded to the card. For check or cash, give the money back yourself.
 - A cancelled spot's buyer is emailed if they gave an address: what was cancelled, any refund, and that the spot's permit is revoked. Otherwise tell them yourself.
 

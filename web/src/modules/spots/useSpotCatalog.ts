@@ -18,6 +18,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { refresh } from '../../core/loaded.js';
 import { usePublicApi } from '../../core/usePublicApi.js';
+import { canPick } from './spotState.js';
 import { periodToShow } from './periodToShow.js';
 import { useSetQuery } from '../../core/address.js';
 import { findOrder, isUnpaid, readStored, store } from './spotReservationApi.js';
@@ -93,7 +94,7 @@ export function useSpotLayout(
   );
   // A spot that somebody else took cannot stay selected. While the map is asked for again it does not know yet.
   if (data && !asking && !error) {
-    const gone = data.groups.flatMap((g) => g.spots).filter((s) => s.state !== 'open' && picked.has(s.id)).map((s) => s.id);
+    const gone = data.groups.flatMap((g) => g.spots).filter((s) => !canPick(s) && picked.has(s.id)).map((s) => s.id);
     if (gone.length) setPicked(new Map([...picked].filter(([id]) => !gone.includes(id))));
   }
   return { layout: data ?? null, layoutError: error, loadLayout: reload };

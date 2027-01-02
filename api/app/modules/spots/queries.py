@@ -28,7 +28,7 @@ from ...saving.writes import NOW, insert_row, update_row
 _PERIOD_COLS = (
     "id, name, sales_open_at, starts_at, ends_at, price_cents, hold_minutes, fields, waiver_text, "
     "address_required, attachment_required, attachment_label, is_active, pay_later_days, pay_later_instructions, "
-    "link_name, sales_close_at, residents_only, household_limit"
+    "link_name, sales_close_at, residents_only, household_limit, renewals_from_id, renewals_until, renewals_most_seasons"
 )
 _ORDER_COLS = (
     "id, order_number, period_id, buyer_name, buyer_email, buyer_phone, buyer_address, total_cents, status, "
@@ -257,6 +257,34 @@ def taken_spots(conn: Conn, map_id: int, starts_at: datetime, ends_at: datetime)
         (map_id, starts_at, ends_at),
     ).fetchall()
     return {r["spot_id"] for r in rows}
+
+
+def renewable_spots(conn: Conn, period: Row) -> list[Row]:
+    """The spots of a period that their holders of last season may have again, with those holders, and whether each is reserved.
+
+    Seasons count back from the last one for as long as the same email address had the same spot.
+    """
+    return conn.execute(
+        "WITH RECURSIVE past AS ("
+        "  SELECT o.period_id, b.spot_id, o.buyer_name, o.buyer_email, o.buyer_phone, 1 AS seasons "
+        "  FROM spot_bookings b JOIN spot_orders o ON o.id = b.order_id "
+        "  WHERE o.period_id = %(last)s AND b.status = 'confirmed' "
+        "  UNION ALL "
+        "  SELECT o.period_id, past.spot_id, past.buyer_name, past.buyer_email, past.buyer_phone, past.seasons + 1 "
+        "  FROM past JOIN spot_periods p ON p.id = past.period_id JOIN spot_orders o ON o.period_id = p.renewals_from_id "
+        "  JOIN spot_bookings b ON b.order_id = o.id AND b.spot_id = past.spot_id AND b.status = 'confirmed' "
+        "  WHERE past.buyer_email <> '' AND lower(o.buyer_email) = lower(past.buyer_email) AND past.seasons < 50"
+        "), held AS ("
+        "  SELECT spot_id, buyer_name, buyer_email, buyer_phone, MAX(seasons) AS seasons FROM past GROUP BY 1, 2, 3, 4"
+        ") "
+        "SELECT h.spot_id, s.label, m.name AS map_name, h.buyer_name, h.buyer_email, h.buyer_phone, h.seasons, "
+        "       EXISTS (SELECT 1 FROM spot_bookings b JOIN spot_orders o ON o.id = b.order_id WHERE b.spot_id = h.spot_id "
+        "               AND o.period_id = %(period)s AND (b.status = 'confirmed' OR (b.status = 'held' AND o.hold_expires_at >= now()))) AS reserved "
+        "FROM held h JOIN spots s ON s.id = h.spot_id JOIN spot_maps m ON m.id = s.map_id "
+        "JOIN spot_period_maps pm ON pm.map_id = m.id AND pm.period_id = %(period)s "
+        "WHERE NOT s.is_blocked AND (%(most)s = 0 OR h.seasons < %(most)s) ORDER BY m.sort_order, m.name, s.id",
+        {"last": period["renewals_from_id"], "period": period["id"], "most": period["renewals_most_seasons"]},
+    ).fetchall()
 
 
 def count_unpaid_orders(conn: Conn, email: str, phone: str) -> int:
