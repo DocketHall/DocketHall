@@ -15,6 +15,8 @@
 """Staff choose whose agendas the people with ``agendas.own_boards`` manage."""
 from __future__ import annotations
 
+from typing import Annotated
+
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
@@ -46,7 +48,7 @@ def list_board_editors(_: dict = Depends(get_staff_user)):
 
 
 class BoardsIn(BaseModel):
-    boards: list[RequiredText] = Field(..., max_length=200)
+    boards: list[Annotated[RequiredText, Field(max_length=500)]] = Field(..., max_length=200)
 
 
 @router.put("/board-editors/{user_id}", response_model=BoardEditorOut, response_model_exclude_unset=True)
