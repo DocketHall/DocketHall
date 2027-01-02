@@ -81,7 +81,7 @@ def test_only_imported_drafts_of_past_meetings_wait(admin_client, clerk):
     found = waiting(clerk)
     assert [(m["id"], m["still_reading"]) for m in found] == [(first, False), (later, True)]
     assert found[0] == {"id": first, "title": "Regular Meeting", "body": "City Council", "meeting_date": "2012-05-08", "packet": "packet.pdf",
-                        "minutes": "minutes.pdf", "attachments": 1, "minutes_approved": False, "may_be_closed": False, "still_reading": False}
+                        "minutes": "minutes.pdf", "attachments": 1, "minutes_approved": False, "may_be_closed": False, "may_list_people": False, "still_reading": False}
 
 
 def test_an_attachment_alone_is_enough_to_wait(clerk):
@@ -126,6 +126,22 @@ def test_a_meeting_that_looks_closed_is_pointed_out_first(clerk, where):
     assert [m["may_be_closed"] for m in waiting(clerk)] == [True, False]
     asked = question(clerk.post(f"{ROUTE}/publish", json={"agenda_ids": [agenda, plain]}))
     assert asked["danger"] and asked["because"][0] == "These look like closed meetings. Check that the public may see them: City Council, 8 May 2012."
+
+
+@pytest.mark.parametrize("where", ["minutes", "packet", "attachment"])
+def test_a_meeting_with_many_phone_numbers_is_pointed_out_first(clerk, where):
+    agenda, plain = bring(clerk, kind="attachment" if where == "attachment" else "packet"), bring(clerk, "2012-06-12")
+    people = "\n".join(f"A. Resident (651) 555-01{n:02}" for n in range(10))
+    few = "\n".join(["City hall 651-555-0100"] * 20 + [f"Office 651.555.02{n:02}" for n in range(8)])
+    sql("UPDATE agendas SET uploaded_packet_text = %s WHERE id = %s", few, plain)
+    if where == "attachment":
+        sql("INSERT INTO agenda_document_texts (document_id, object_key, text) SELECT d.id, d.object_key, %s FROM agenda_documents d "
+            "JOIN agenda_items i ON i.id = d.agenda_item_id WHERE i.agenda_id = %s", people, agenda)
+    else:
+        sql(f"UPDATE agendas SET uploaded_{where}_text = %s WHERE id = %s", people, agenda)
+    assert [m["may_list_people"] for m in waiting(clerk)] == [True, False]
+    asked = question(clerk.post(f"{ROUTE}/publish", json={"agenda_ids": [agenda, plain]}))
+    assert asked["danger"] and asked["because"][0] == "These have many phone numbers, so they may list residents: City Council, 8 May 2012."
 
 
 def test_a_scan_still_being_read_is_pointed_out(clerk):

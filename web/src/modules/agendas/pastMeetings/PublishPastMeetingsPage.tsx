@@ -58,6 +58,7 @@ function MeetingRow({ meeting, ticked, busy, problem, onTick, onNavigate }: Meet
       <td>
         {problem && <div className="error-msg">{problem}</div>}
         {meeting.may_be_closed && <div className="box-warn box-pad-sm small-text">Looks like a closed meeting. Check that the public may see it.</div>}
+        {meeting.may_list_people && <div className="box-warn box-pad-sm small-text">Has many phone numbers. Check it for a list of residents.</div>}
         {meeting.still_reading && <span className="muted">Its scans are still being read</span>}
       </td>
     </tr>
@@ -77,7 +78,7 @@ export default function PublishPastMeetingsPage({ onNavigate }: { onNavigate: (h
   const meetings = listOf(data);
   // Without those that have been published or deleted since
   const chosen = meetings.filter((m) => ticked.includes(m.id)).map((m) => m.id);
-  const clear = meetings.filter((m) => !m.may_be_closed && !m.still_reading).slice(0, AT_ONCE).map((m) => m.id);
+  const clear = meetings.filter((m) => !m.may_be_closed && !m.may_list_people && !m.still_reading).slice(0, AT_ONCE).map((m) => m.id);
   const toggle = (id: number) => setTicked(chosen.includes(id) ? chosen.filter((other) => other !== id) : [...chosen, id]);
 
   const publish = async () => {
@@ -108,7 +109,7 @@ export default function PublishPastMeetingsPage({ onNavigate }: { onNavigate: (h
       {data && !meetings.length && <div className="card"><EmptyState>No imported meetings are waiting to be published.</EmptyState></div>}
       {meetings.length > 0 && (
         <div className="card">
-          <p className="flush-top">Open a meeting to check it. Select All leaves out meetings that look closed and those whose scans are still being read. Up to {AT_ONCE} are published at a time.</p>
+          <p className="flush-top">Open a meeting to check it. Select All leaves out meetings that look closed, those that may list residents, and those whose scans are still being read. Up to {AT_ONCE} are published at a time.</p>
           <div className="actions gap-below">
             <button type="button" className="btn sm" disabled={busy || !clear.length} onClick={() => setTicked(clear)}>Select All</button>
             <button type="button" className="btn sm" disabled={busy || !chosen.length} onClick={() => setTicked([])}>Clear Selection</button>

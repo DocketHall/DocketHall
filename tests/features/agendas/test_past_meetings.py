@@ -248,6 +248,18 @@ def test_parts_and_word_files_are_attached_in_order_and_make_the_packet(clerk, m
     assert "not the items and files" in ok(send(clerk))["notes"][0]
 
 
+def test_minutes_in_a_word_file_become_a_pdf_once(clerk):
+    raw = word_file()
+    sql("DELETE FROM agendas WHERE uploaded_minutes_name = 'May 8.pdf'")
+    added = ok(send(clerk, raw, name="May 8.docx", file_kind="minutes"))
+    assert added["added"] and "made into a PDF" in added["notes"][0]
+    made = clerk.get(f"/api/agendas/{added['agenda_id']}/minutes.pdf").content
+    assert made.startswith(b"%PDF") and "Sampleagenda" in pdf_text(made)
+    assert sql("SELECT uploaded_minutes_name LIKE '%%.pdf' FROM agendas WHERE id = %s", added["agenda_id"])[0]
+    assert ".docx" in history(added["agenda_id"])[-1]
+    assert not ok(send(clerk, raw, name="May 8.docx", file_kind="minutes"))["added"]
+
+
 def test_the_files_of_two_meetings_stay_apart(clerk):
     """Each has an item of the same name, and each packet its own place among the scans."""
     sql("DELETE FROM agenda_scan_queue")
@@ -271,14 +283,14 @@ def test_an_attachment_beside_an_uploaded_packet_says_that_residents_do_not_get_
 
 @pytest.mark.parametrize(("name", "fields", "said"), [
     ("old.doc", {}, "save it as a PDF"),
-    ("minutes.docx", {"file_kind": "minutes"}, "must be a PDF"),
+    ("packet.docx", {}, "must be a PDF"),
     ("sheet.csv", {"file_kind": "attachment"}, "PDF"),
     ("a.pdf", {"body": "No Such Board"}, "configured"),
     ("a.pdf", {"meeting_date": str(date.today() + timedelta(days=3))}, "not come yet"),
 ])
 def test_what_cannot_be_imported_is_refused_with_the_reason(clerk, name, fields, said):
     files = stored()
-    refused = send(clerk, word_file() if name == "minutes.docx" else b"a,b\n1,2\n" if name == "sheet.csv" else None, name=name, **fields)
+    refused = send(clerk, word_file() if name == "packet.docx" else b"a,b\n1,2\n" if name == "sheet.csv" else None, name=name, **fields)
     assert refused.status_code == 400 and said in refused.text
     assert stored() == files
 

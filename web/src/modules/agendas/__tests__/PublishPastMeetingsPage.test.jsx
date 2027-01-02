@@ -25,14 +25,14 @@ vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), ap
 
 const meeting = (id, over) => ({
   id, title: `Meeting ${id}`, body: 'City Council', meeting_date: '2012-05-08', packet: 'a.pdf', minutes: '', attachments: 0,
-  minutes_approved: false, may_be_closed: false, still_reading: false, ...over,
+  minutes_approved: false, may_be_closed: false, may_list_people: false, still_reading: false, ...over,
 });
 let waiting;
 let answer;
 let sent;
 
 beforeEach(() => {
-  waiting = [meeting(1), meeting(2, { may_be_closed: true }), meeting(3, { still_reading: true }), meeting(4)];
+  waiting = [meeting(1), meeting(2, { may_be_closed: true }), meeting(3, { still_reading: true }), meeting(4), meeting(5, { may_list_people: true })];
   sent = [];
   answer = () => ({ published: 1, refused: [] });
   mockApi.mockReset();
@@ -55,7 +55,7 @@ it('selects all but those that look closed or are still being read', async () =>
   await open();
   expect(screen.getByRole('button', { name: /^Publish 0/ })).toBeDisabled();
   fireEvent.click(screen.getByRole('button', { name: 'Select All' }));
-  expect([1, 2, 3, 4].map((id) => box(id).checked)).toEqual([true, false, false, true]);
+  expect([1, 2, 3, 4, 5].map((id) => box(id).checked)).toEqual([true, false, false, true, false]);
   fireEvent.click(box(2));
   fireEvent.click(box(1));
   fireEvent.click(screen.getByRole('checkbox', { name: /^Approve their minutes/ }));

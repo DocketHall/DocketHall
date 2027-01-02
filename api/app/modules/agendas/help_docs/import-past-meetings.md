@@ -17,7 +17,7 @@ Staff with permission to manage agendas.
 ## Before you start
 
 - Put the files in one folder. Each can be up to 100 MB.
-- Agendas, packets and minutes must be PDFs. A Word file (.docx) can only be an attachment. For an old Word file (.doc), open it in Word and save it as a PDF first.
+- Agendas and packets must be PDFs. Minutes can also be a Word file (.docx), which is made into a PDF. Other Word files can only be attachments. For an old Word file (.doc), open it in Word and save it as a PDF first.
 - Check that every board is listed under [**Agenda Preferences**](/app/preferences-agenda).
 
 ## Steps
@@ -34,8 +34,8 @@ Staff with permission to manage agendas.
 ### Publish many meetings at once
 
 1. On **Import Past Meetings**, select **Publish Past Meetings**.
-2. Open each meeting that you have not checked. A note marks those that look like closed meetings.
-3. Select **Select All**, or tick the meetings you want. **Select All** leaves out meetings that look closed and those whose scans are still being read.
+2. Open each meeting that you have not checked. A note marks those that look like closed meetings, and those with many phone numbers, which may list residents.
+3. Select **Select All**, or tick the meetings you want. **Select All** leaves out the meetings with such a note and those whose scans are still being read.
 4. To show their minutes too, tick **Approve their minutes too, so that residents can read them**.
 5. Select **Publish**, read the question and confirm.
 
@@ -47,6 +47,7 @@ Nobody is emailed. A meeting that cannot be published stays in the list with the
 - Nothing is public, and nobody is emailed. Check each agenda, then [publish it](publish-agenda.md). Minutes also need to be [approved](write-and-approve-minutes.md).
 - Attachments go to an item named Meeting documents, in the order of the list. The packet is made from them, unless the meeting has an uploaded packet. Residents then get that packet only.
 - Scanned pages are read in the background, which can take minutes for each file. A long scan is read in parts, so its first pages are found before its last. A search then finds the words in packets, minutes and attached PDFs. The history of the agenda says when pages could not be read.
+- Minutes from a Word file keep their words, and can look different. Compare them with the file. The Word file itself is not kept.
 - A name or heading that looks like a closed meeting gets a warning. Not every closed meeting is found, so check the minutes yourself.
 
 ## How to undo it
