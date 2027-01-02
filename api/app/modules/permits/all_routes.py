@@ -20,6 +20,7 @@ from .applications.routes import router as application_router
 from .catalog.routes import router as catalog_router
 from .inspections.certificates import router as certificates_router
 from .compliance.programs import router as compliance_router
+from .contractors.linking import router as contractor_linking_router
 from .contractors.routes import router as contractors_router
 from .documents.documents import router as documents_router
 from .fees.receipt import router as fee_receipt_router
@@ -53,6 +54,7 @@ for _part in (
     parcels_router,
     imports_router,
     contractors_router,
+    contractor_linking_router,
     workflow_router,
     agency_router,
     conditions_router,

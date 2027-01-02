@@ -323,6 +323,7 @@ permits.as_built_decided
 permits.as_built_revision
 permits.certificate_override
 permits.condition_added
+permits.contractor_invited
 permits.daily_digest
 permits.document_deleted
 permits.document_uploaded

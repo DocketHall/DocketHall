@@ -36,6 +36,7 @@ A row whose license number is already on file updates that contractor. A blank c
 - **Compliance Gate** shows **Compliant** or **Blocked** with the reason.
 - A contractor needs an insurance date that has not passed, or with no date, a certificate on file. Without either one, the contractor is **Blocked**.
 - A permit shows its contractor as **Registered**, **Pending review** or **Not registered**, or says that the owner does the work. Each kind of permit can [ask for a registered contractor](set-up-permit-types.md).
+- When you approve a registration, open permits that gave its license number are linked to it.
 - A permit for a blocked contractor cannot be issued unless staff override the check.
 - On a permit, a contractor who is not blocked shows as **Licensed & Insured**.
 - A contractor’s certificate counts as the **Certificate of Insurance** that a permit asks for, unless the insurance date has passed.

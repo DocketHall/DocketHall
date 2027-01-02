@@ -145,6 +145,7 @@ ALLOWED = """
     POST /api/permits/{permit_id}/renew
     POST /api/permits/{permit_id}/resubmit
     POST /api/permits/{permit_id}/revoke
+    POST /api/permits/{permit_id}/register-contractor
     POST /api/permits/{permit_id}/send-for-review
     POST /api/permits/{permit_id}/submit
     PUT /api/permits/{permit_id}/watchers

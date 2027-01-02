@@ -104,6 +104,12 @@ A permit that came with a purchase, such as a reserved spot, has no **Revoke Per
 
 The permit goes back to **Approved** or **Issued**, as it was, and the bills that the revocation waived are opened again. A reopened bill keeps its due date. Cancelled inspections stay cancelled, so schedule them again. A renewal that the revocation denied stays **Denied**: the license is due for renewal again, and can be renewed anew. The applicant is emailed that the revocation is withdrawn. A permit that followed a cancelled purchase, or was imported as revoked, has no **Reinstate Permit**.
 
+If the contractor is not registered, you can do this beside the contractor, until the permit is issued:
+
+- Select **Link** beside a registration with the same license or name. Check first that it is the same company.
+- Select **Register This Contractor** to start a registration from what was typed. It waits for review on [**Contractors & Licenses**](/app/contractors). You need permission to manage contractors.
+- Select **Email an Invitation**, enter the contractor's email and select **Send Invitation**. The contractor then registers online.
+
 ## What happens next
 
 - The applicant is emailed when the status changes. If the permit has no email address, the **Next step** box says so: tell the applicant yourself. A request for changes or a denial includes your notes. An approval includes them too, unless they are a request for changes that has been answered.

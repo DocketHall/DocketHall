@@ -584,6 +584,24 @@ class RegisteredContractorOut(Answer):
     insurance_expired: bool
 
 
+class ContractorMatchOut(Answer):
+    id: int
+    business_name: str
+    license_number: str
+    status: ContractorStatus
+    # Otherwise only the business name is the same.
+    same_license: bool
+
+
+class ContractorMatchesOut(Answer):
+    matches: list[ContractorMatchOut]
+    can_register: bool
+
+
+class ContractorInvitationOut(Answer):
+    told: str
+
+
 class ContractorPermitOut(Answer):
     id: int
     permit_number: str

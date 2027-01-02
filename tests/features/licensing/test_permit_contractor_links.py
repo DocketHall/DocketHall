@@ -18,7 +18,7 @@
 
 import pytest
 
-from tests.support.payments import make_permit, ok, uid
+from tests.support.payments import make_permit, ok, sql, uid
 from tests.support.permits import make_contractor
 from tests.support.questions import agree
 
@@ -69,6 +69,8 @@ def test_editing_a_permit_with_an_unregistered_contractor(admin_client, applican
 def test_an_unrelated_edit_does_not_link_a_later_registration(admin_client, applicant_client):
     permit = make_permit(admin_client, applicant_client, contractor_name="Handy Pat", contractor_license="NEW-1")
     make_contractor(admin_client, license_number="NEW-1")
+    # Adding a registration links the permits waiting for it. Staff have since unlinked this one.
+    sql("UPDATE permits SET contractor_id = NULL, contractor_name = 'Handy Pat' WHERE id = %s", permit["id"])
     assert edit(admin_client, permit, project_description="Deck") == (None, "Handy Pat", "NEW-1")
 
 
