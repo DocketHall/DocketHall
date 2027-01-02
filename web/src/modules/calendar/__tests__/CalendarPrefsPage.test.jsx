@@ -166,7 +166,7 @@ describe('adding a facility', () => {
     fill();
     expect(await screen.findByText('Fire Hall')).toBeInTheDocument();
     expect(sentBody('POST', FACILITIES)).toEqual({
-      name: 'Fire Hall', daily_fee: '$60.00', hourly_fee: '$15.00', hour_rounding: 'exact', deposit_amount: '$100.00', capacity: '80', description: 'Upstairs', rules: 'Key at City Hall', sort_order: 3,
+      name: 'Fire Hall', daily_fee: '$60.00', hourly_fee: '$15.00', hour_rounding: 'exact', deposit_amount: '$100.00', capacity: '80', description: 'Upstairs', rules: 'Key at City Hall', agreement: '', sort_order: 3,
     });
     expect(screen.getByLabelText('Facility Name (required)')).toHaveValue('');
     expect(screen.getByLabelText('Rental Rules / Notes')).toHaveValue('');

@@ -23,10 +23,11 @@ Have the city's rental fees, deposit, capacity and rules.
 1. Open [**Calendar & Rental Settings**](/app/preferences-calendar).
 2. Under **Reservable Facilities**, enter **Facility Name** and **Daily Fee**.
 3. Add **Hourly Fee (opt.)** to allow hourly rental, and choose what **Part of an Hour** costs. Add **Deposit (opt.)**, which you give back, **Capacity (optional)**, **Description** and **Rental Rules / Notes**.
-4. Select **Add Reservable Facility**.
-5. In the facility's ⋯ menu, select **View page** to check the public page, or **Copy link** to share it.
-6. To change a fee later, type in its box in the table. It saves when you leave the box.
-7. Under **Reservation Email Notifications**, choose who is told about **New Facility Reservation Request**, then save.
+4. If renters must sign an agreement, put its text in **Rental Agreement (optional)**. Nobody can send a request on the public page without accepting it.
+5. Select **Add Reservable Facility**.
+6. In the facility's ⋯ menu, select **View page** to check the public page, or **Copy link** to share it.
+7. To change a fee later, type in its box in the table. It saves when you leave the box.
+8. Under **Reservation Email Notifications**, choose who is told about **New Facility Reservation Request**, then save.
 
 ## What happens next
 
@@ -37,6 +38,7 @@ Nobody can rent a facility while the city uses it. A calendar event is at a faci
 - An hourly fee is an amount for each hour, such as $25, or a formula, such as $150 + $100 per hour. Under it, the table shows what some lengths of time cost. Check them.
 - With **Charge for that part**, 2 hours 30 minutes cost two and a half hours. With **Charge a whole hour**, they cost three.
 - Some hours never cost more than the full day.
+- Each request keeps the agreement as the renter accepted it, with the time. If you change the text, only later requests get the new one.
 - New fees apply to new requests. A request keeps the fee it was given.
 
 A formula can add, subtract, multiply and divide, and use brackets. It can also use:
@@ -49,7 +51,7 @@ A daily fee cannot use hours. DocketHall refuses a formula that it cannot read, 
 
 ## How to undo it
 
-To change the name, description, capacity or rules, select **Edit** in the ⋯ menu, then **Save Facility**. Fees are changed in the table. Select **Hide** to stop new requests, and **Enable** to restore. **Delete**, in the ⋯ menu, also deletes the facility's reservations. It first says how many there are and how many are still to come. Everyone with a reservation still to come is emailed that it is cancelled, if they gave an address. It is refused if any is paid.
+To change the name, description, capacity, rules or agreement, select **Edit** in the ⋯ menu, then **Save Facility**. Fees are changed in the table. Select **Hide** to stop new requests, and **Enable** to restore. **Delete**, in the ⋯ menu, also deletes the facility's reservations. It first says how many there are and how many are still to come. Everyone with a reservation still to come is emailed that it is cancelled, if they gave an address. It is refused if any is paid.
 
 ## If something goes wrong
 

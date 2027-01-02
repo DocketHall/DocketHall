@@ -30,13 +30,13 @@ from ...values.civic_time import CITY_TODAY_SQL
 from ...db.rows import Conn, Row, require_row, returned_row
 from ...saving.writes import NOW, insert_row, update_row
 
-FACILITY_COLS = "id, name, description, daily_fee, hourly_fee, hour_rounding, deposit_amount, capacity, rules, is_active, sort_order"
+FACILITY_COLS = "id, name, description, daily_fee, hourly_fee, hour_rounding, deposit_amount, capacity, rules, agreement, is_active, sort_order"
 RESERVATION_COLS = (
     "id, reservation_number, facility_id, facility_name, event_date, "
     "rental_mode, start_time, end_time, event_title, "
     "requester_name, requester_email, requester_phone, notes, fee_cents, deposit_cents, fee_note, "
     "payment_status, status, staff_notes, reviewed_by, created_at, updated_at, contact_verified, approved_before_end, "
-    "deposit_returned_cents, deposit_settled_on, deposit_reference, deposit_kept_reason"
+    "deposit_returned_cents, deposit_settled_on, deposit_reference, deposit_kept_reason, agreed_at"
 )
 _FACILITIES = f"SELECT {FACILITY_COLS} FROM reservable_facilities "
 _RESERVATIONS = f"SELECT {RESERVATION_COLS} FROM facility_reservations "
@@ -208,6 +208,14 @@ def facility_of_reservation(conn: Conn, reservation_id: int) -> int | None:
 
 def lock_reservation(conn: Conn, reservation_id: int) -> Row | None:
     return conn.execute(_RESERVATIONS + "WHERE id = %s FOR UPDATE", (reservation_id,)).fetchone()
+
+
+def accepted_agreement(conn: Conn, reservation_id: int) -> Row | None:
+    """The words that a renter accepted. They are long, so no list reads them."""
+    return conn.execute(
+        "SELECT reservation_number, requester_name, agreement, agreed_at FROM facility_reservations WHERE id = %s AND agreed_at IS NOT NULL",
+        (reservation_id,),
+    ).fetchone()
 
 
 def insert_reservation(conn: Conn, values: dict, returning: str = "id") -> Row:

@@ -56,12 +56,13 @@ function depositIsHeld(r: Reservation) {
   return r.payment_status === 'paid' && r.deposit_cents > 0 && r.deposit_returned_cents == null;
 }
 
-export default function ReservationRow({ r, busyResId, patchReservation, setEditingRes, setDepositRes }: {
+export default function ReservationRow({ r, busyResId, patchReservation, setEditingRes, setDepositRes, setAgreementRes }: {
   r: Reservation;
   busyResId: number | null;
   patchReservation: Patch;
   setEditingRes: (reservation: Reservation) => void;
   setDepositRes: (reservation: Reservation) => void;
+  setAgreementRes: (reservation: Reservation) => void;
 }) {
   // The server asks before it declines or cancels, and before an approval that clashes with something.
   const decide = (status: string) => patchReservation(r, { status }, `${r.reservation_number} ${status}`);
@@ -147,6 +148,12 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
               {
                 label: 'Edit or Write to Renter',
                 onClick: () => setEditingRes(r),
+              },
+              {
+                label: 'Rental Agreement',
+                ariaLabel: `Rental agreement accepted for ${r.reservation_number}`,
+                hidden: !r.agreed_at,
+                onClick: () => setAgreementRes(r),
               },
               {
                 label: 'Record Deposit',

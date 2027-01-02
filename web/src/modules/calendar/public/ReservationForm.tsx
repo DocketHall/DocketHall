@@ -22,6 +22,7 @@ import { dayPrice } from '../../../core/money.js';
 import SentConfirmation from '../../../core/SentConfirmation.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import Field from '../../../core/Field.jsx';
+import RequiredMark from '../../../core/RequiredMark.jsx';
 import Form from '../../../core/Form.jsx';
 import { useRentalPrice } from './useRentalPrice.js';
 import type { RentalPriceOut } from '../../../core/apiTypes/index.js';
@@ -83,6 +84,21 @@ function ContactFields({ form }: { form: ReservationAppForm }) {
           <input type="tel" autoComplete="tel" maxLength={PHONE_LENGTH} {...form.register('requester_phone')} />
         </Field>
       </div>
+    </fieldset>
+  );
+}
+
+/** The words that must be accepted, with the box to accept them. */
+function RentalAgreement({ form, text }: { form: ReservationAppForm; text: string }) {
+  const accepted = useWatch({ control: form.control, name: 'agreement' });
+  return (
+    <fieldset className="form-section">
+      <legend>Rental agreement</legend>
+      <div className="agreement-text" role="region" aria-label="Rental agreement" tabIndex={0}>{text}</div>
+      <label className="check">
+        <input type="checkbox" data-field="agreement" required checked={accepted === text} onChange={(e) => form.set('agreement', e.target.checked ? text : '')} />
+        <span>I have read this agreement and accept it<RequiredMark /></span>
+      </label>
     </fieldset>
   );
 }
@@ -172,6 +188,7 @@ export default function ReservationForm({
         </Field>
       </fieldset>
       <ContactFields form={form} />
+      {(facility.agreement || '').trim() && <RentalAgreement form={form} text={facility.agreement} />}
       {sent && (
         <SentConfirmation key={sent.number} heading={<>Your reservation number is <span className="reference">{sent.number}</span></>}>
           <p>{sent.text}</p>

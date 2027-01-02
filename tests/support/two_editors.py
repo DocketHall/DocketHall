@@ -119,7 +119,7 @@ def _records() -> dict[str, Editor]:
         "records request": Editor("public_records_requests", "/api/records/requests", "/api/records/requests/{id}", ("response_notes", "due_date", "fee_estimate")),
         "record": Editor("repository_documents", "/api/records", "/api/records/{id}", ("title", "notes", "tags", "expiration_date")),
         "event": Editor("calendar_events", "/api/calendar/events", "/api/calendar/events/{id}", ("title", "description", "event_date", "start_time")),
-        "facility": Editor("reservable_facilities", "/api/calendar/facilities", "/api/calendar/facilities/{id}", ("name", "description", "rules", "daily_fee", "deposit_amount")),
+        "facility": Editor("reservable_facilities", "/api/calendar/facilities", "/api/calendar/facilities/{id}", ("name", "description", "rules", "agreement", "daily_fee", "deposit_amount")),
         "reservation": Editor("facility_reservations", "/api/calendar/reservations", "/api/calendar/reservations/{id}", ("staff_notes",)),
         "program": Editor("recreation_programs", "/api/calendar/programs", "/api/calendar/programs/{id}", ("title", "description", "registration_deadline", "capacity")),
         "registration for a program": Editor(

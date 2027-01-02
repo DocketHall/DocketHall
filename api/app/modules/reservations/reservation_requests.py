@@ -39,6 +39,7 @@ from ...values.money import format_cents
 from ...limits.public_limits import enforce_visitor_limit, visitor_key
 from ...limits.rate_limit import check_public_confirm_email_rate_limit
 from ...db.rows import Conn, Row, require_row
+from ...saving.writes import NOW
 from . import queries
 from .booking_fees import fee_text, rental_price
 from .models import PublicReservationIn
@@ -144,6 +145,16 @@ def _require_offered(facility: Row | None, rental_mode: str) -> Row:
     return facility
 
 
+def _accepted(facility: Row, body: PublicReservationIn, sender: _Sender) -> dict:
+    """The agreement that was accepted, by column. Refuses a renter who did not accept the words that count now."""
+    wanted, accepted = facility["agreement"].strip(), body.agreement.strip()
+    if wanted and accepted and accepted != wanted:
+        raise Conflict("The rental agreement changed meanwhile. Load this page again, read it and accept it.")
+    if wanted and not accepted and not sender.staff:
+        raise field_error("Read the rental agreement and accept it", "agreement")
+    return {"agreement": wanted, "agreed_at": NOW} if wanted and accepted else {}
+
+
 def quote(facility_id: int, rental_mode: str, start_time: str, end_time: str) -> dict:
     """What a rental would cost, to show before the request is sent."""
     start = end = 0
@@ -218,7 +229,7 @@ def _take_request(conn: Conn, body: PublicReservationIn, contact: dict, slot: _S
     )
     if token:
         _refuse_too_many_mails(email)
-    asked = {**contact, "event_title": body.event_title.strip(), "notes": body.notes.strip()}
+    asked = {**contact, **_accepted(facility, body, sender), "event_title": body.event_title.strip(), "notes": body.notes.strip()}
     res = _save(conn, facility, slot, asked, sender, token)
     if token:
         if ask_to_confirm(res, f"{sender.link_base}{confirm_link(token)}", conn=conn):

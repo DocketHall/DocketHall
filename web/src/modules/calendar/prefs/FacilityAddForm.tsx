@@ -25,7 +25,7 @@ import { refresh } from '../../../core/loaded.js';
 import { useToast } from '../../../core/toast.jsx';
 import type { ReservationFacilityOut } from '../../../core/apiTypes/index.js';
 
-const EMPTY_FACILITY = { name: '', daily_fee: '$75.00', hourly_fee: '', hour_rounding: 'exact', deposit_amount: '', capacity: '', description: '', rules: '' };
+const EMPTY_FACILITY = { name: '', daily_fee: '$75.00', hourly_fee: '', hour_rounding: 'exact', deposit_amount: '', capacity: '', description: '', rules: '', agreement: '' };
 
 /** What part of an hour costs. */
 export function HourRoundingOptions() {
@@ -34,6 +34,15 @@ export function HourRoundingOptions() {
       <option value="exact">Charge for that part</option>
       <option value="up">Charge a whole hour</option>
     </>
+  );
+}
+
+/** The box for the words a renter must accept. */
+export function AgreementField({ input }: { input: object }) {
+  return (
+    <Field label="Rental Agreement (optional)" hint="Renters must read and accept this text before they can send a request. Each request keeps the text that was accepted.">
+      <textarea rows={6} maxLength={50000} {...input} />
+    </Field>
   );
 }
 
@@ -90,6 +99,7 @@ export default function FacilityAddForm({ count }: { count: number }) {
           <input id="calendarprefspage-rental-rules-notes" placeholder="e.g. Key pickup at City Hall" {...form.register('rules')} />
         </div>
       </div>
+      <AgreementField input={form.register('agreement')} />
       <div>
         <BusyButton type="submit" className="btn sm primary" busy={form.busy}>Add Reservable Facility</BusyButton>
       </div>

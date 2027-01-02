@@ -25,9 +25,10 @@ Choose a date no more than a year ahead. Have an email address or phone number.
 3. Look at the calendar. Days and hours that are rented, or in use by the city, show as taken. A day marked Pending is held for a request that staff have not answered yet. Select a day marked Open, or type the **Event Date**. For hourly rentals, set **Rental Type**, **Start Time** and **End Time**. The form shows the total for your request, with any deposit. Hours never cost more than the full day.
 4. Read the rules and price.
 5. Enter your name, and your email or phone. One of the two is needed.
-6. Select **Submit Reservation Request**.
-7. If we email you a link, open it within 24 hours and confirm. The date is not held until you do.
-8. Write down the reservation number. It is shown above the button.
+6. If the city shows a rental agreement, read it and check the box to accept it.
+7. Select **Submit Reservation Request**.
+8. If we email you a link, open it within 24 hours and confirm. The date is not held until you do.
+9. Write down the reservation number. It is shown above the button.
 
 ## What happens next
 
@@ -46,6 +47,7 @@ You cannot change or cancel a facility request online. Contact City Hall.
 - "You already have the maximum number of pending reservation requests": wait for staff to answer them.
 - "Too many pending reservation requests for this facility": sign in with a confirmed email address, or try later.
 - "Many facility requests from your internet connection are already waiting": sign in with a confirmed email address, try later, or contact City Hall.
+- "The rental agreement changed meanwhile": load the page again, read the new text and accept it.
 - "That time has already passed today": choose a later start time or another day.
 - "An hourly rental is at least 30 minutes": choose a later end time.
 - "Reservations cannot be requested more than 365 days in advance": choose an earlier date.

@@ -74,6 +74,7 @@ def reservation_dict(r: Row) -> dict:
         "deposit_settled_on": day_text(r["deposit_settled_on"]),
         "deposit_reference": r["deposit_reference"],
         "deposit_kept_reason": r["deposit_kept_reason"],
+        "agreed_at": r["agreed_at"].isoformat() if r["agreed_at"] else None,
     }
 
 
@@ -111,6 +112,15 @@ def list_reservations(status: str, limit: int, offset: int) -> list[dict]:
         rows = queries.list_reservations(conn, "" if status == "all" else status, limit, offset)
         today = city_today(conn)
         return [{**reservation_dict(r), **_warnings(conn, r, today)} for r in rows]
+
+
+def accepted_agreement(reservation_id: int) -> dict:
+    """What the renter accepted, and when."""
+    with pool.connection() as conn:
+        row = queries.accepted_agreement(conn, reservation_id)
+    if not row:
+        raise NotFound("No accepted rental agreement is stored for this reservation")
+    return {**row, "agreed_at": row["agreed_at"].isoformat()}
 
 
 def _warnings(conn: Conn, row: Row, today: date) -> dict:

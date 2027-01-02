@@ -35,7 +35,7 @@ from .answers import CreatedReservationOut, PublicFacilitiesOut, RentalPriceOut,
 from .models import DepositIn, FacilityIn, FacilityPatch, PublicReservationIn, ReservationPatch
 from .reservation_mail import reservation_when
 from ...answers import DeletedOut
-from .staff_answers import ReservationFacilityOut, ReservationOut
+from .staff_answers import AcceptedAgreementOut, ReservationFacilityOut, ReservationOut
 
 router = APIRouter(prefix="/api/calendar", tags=["reservations"])
 
@@ -178,6 +178,11 @@ def delete_reservation(res_id: int, user: dict = Depends(require_permission("cal
     # audit-exempt: delete_reservation calls record_audit()
     reservations.delete_reservation(res_id, user["username"])
     return {"deleted": True, "id": res_id}
+
+
+@router.get("/reservations/{res_id}/agreement", response_model=AcceptedAgreementOut)
+def read_accepted_agreement(res_id: int, _: dict = Depends(require_permission("calendar.manage"))):
+    return reservations.accepted_agreement(res_id)
 
 
 @router.post("/reservations/{res_id}/deposit", response_model=ReservationOut, response_model_exclude_unset=True)

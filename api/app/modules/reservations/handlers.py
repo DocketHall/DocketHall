@@ -106,6 +106,7 @@ def list_facilities_tool(call: ToolCall) -> ToolResult:
                     # Paid on top of the fee, and returned as the rules say.
                     "deposit_amount": r["deposit_amount"],
                     "rules": (r["rules"] or "")[:500],
+                    "renter_must_accept_agreement": bool(r["agreement"].strip()),
                     "capacity": r["capacity"],
                 }
                 for r in rows

@@ -158,13 +158,36 @@ describe('reservations and programs', () => {
     await screen.findByRole('heading', { name: 'Your reservation number is RES-2' });
     expect(JSON.parse(requests('/api/calendar/reservations/public')[0][1].body)).toEqual({
       facility_id: 2, event_date: '2099-02-03', rental_mode: 'hourly', start_time: '09:00', end_time: '12:30',
-      event_title: 'Picnic', requester_name: 'Pat', requester_email: '', requester_phone: '555-010-0100', notes: '',
+      event_title: 'Picnic', requester_name: 'Pat', requester_email: '', requester_phone: '555-010-0100', notes: '', agreement: '',
     });
     // The kept details come back just after the confirmation is drawn.
     expect(await screen.findByLabelText(/^End Time/)).toHaveValue('12:30');
     expect(screen.getByLabelText(/^Event Type/)).toHaveValue('');
     expect(screen.getByLabelText(/^Your Name/)).toHaveValue('Pat');
     expect(screen.getByLabelText('Reservation number (required)')).toHaveValue('RES-2');
+  });
+
+  it('asks for the agreement of the facility that is chosen', async () => {
+    const [hall, barn] = [{ ...facility, agreement: 'No fires.' }, { ...facility, id: 2, name: 'Barn', agreement: 'No animals.' }];
+    routes['/api/calendar/public'] = reply({ facilities: [hall, barn], items: [], booked_slots: [] });
+    routes['/api/calendar/reservations/public'] = reply({ reservation_number: 'RES-3', facility_name: 'Barn', event_date: '2099-02-03' }, 201);
+    render(<CalendarPublicTab />);
+    const box = () => screen.getByRole('checkbox', { name: /^I have read this agreement/ });
+    expect(await screen.findByRole('button', { name: 'Selected Hall' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Rental agreement' })).toHaveTextContent('No fires.');
+    fireEvent.click(box());
+    expect(box()).toBeChecked();
+    fireEvent.click(screen.getByRole('button', { name: 'Select Barn' }));
+    expect(screen.getByRole('region', { name: 'Rental agreement' })).toHaveTextContent('No animals.');
+    expect(box()).not.toBeChecked();
+    expect(box()).toBeRequired();
+    fireEvent.click(box());
+    fireEvent.change(screen.getByLabelText(/^Event Date/), { target: { value: '2099-02-03' } });
+    fireEvent.change(screen.getByLabelText(/^Your Name/), { target: { value: 'Pat' } });
+    fireEvent.change(screen.getByLabelText('Phone'), { target: { value: '555-010-0100' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Submit Reservation Request' }));
+    await screen.findByRole('heading', { name: 'Your reservation number is RES-3' });
+    expect(JSON.parse(requests('/api/calendar/reservations/public')[0][1].body)).toMatchObject({ facility_id: 2, agreement: 'No animals.' });
   });
 
   it('does not send a request for hours that are taken', async () => {

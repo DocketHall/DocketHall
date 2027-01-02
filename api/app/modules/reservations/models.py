@@ -32,6 +32,9 @@ from .values import ReservationStatus
 RESERVATION_STATUSES = get_args(ReservationStatus)
 
 
+AGREEMENT_LENGTH = 50_000
+
+
 class FacilityIn(BaseModel):
     name: RequiredText = Field(..., max_length=200)
     description: str = Field("", max_length=5000)
@@ -43,6 +46,8 @@ class FacilityIn(BaseModel):
     deposit_amount: str = Field("", max_length=32)
     capacity: str = Field("", max_length=64)
     rules: str = Field("", max_length=10000)
+    # What a renter must accept first.
+    agreement: str = Field("", max_length=AGREEMENT_LENGTH)
     is_active: bool = True
     sort_order: int = 0
 
@@ -56,6 +61,7 @@ class FacilityPatch(BaseModel):
     deposit_amount: str | None = Field(None, max_length=32)
     capacity: str | None = Field(None, max_length=64)
     rules: str | None = Field(None, max_length=10000)
+    agreement: str | None = Field(None, max_length=AGREEMENT_LENGTH)
     is_active: bool | None = None
     sort_order: int | None = None
 
@@ -71,7 +77,8 @@ class PublicReservationIn(BaseModel):
     requester_email: Email = ""
     requester_phone: Phone = ""
     notes: str = Field("", max_length=2000)
-
+    # The words that the page showed and the renter accepted, so that nobody accepts words they did not see.
+    agreement: str = Field("", max_length=AGREEMENT_LENGTH)
 
 
 class ReservationPatch(BaseModel):

@@ -88,7 +88,7 @@ export default function ApplicationForm({ me = null, order, form, busy, error, h
       )}
       {period.waiver_text.trim() && (
         <div>
-          <div className="spot-waiver" role="region" aria-label="Agreement" tabIndex={0}>{period.waiver_text}</div>
+          <div className="agreement-text" role="region" aria-label="Agreement" tabIndex={0}>{period.waiver_text}</div>
           <label className="check">
             <input type="checkbox" required {...form.register('waiver_accepted')} />
             <span>I accept this agreement<RequiredMark /></span>

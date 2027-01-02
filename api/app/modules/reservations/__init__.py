@@ -27,7 +27,7 @@ from .reconciliation import RESERVATION_FEE_LINES
 BACKUP_TABLES: list[BackupTable] = [
     (
         "reservable_facilities",
-        ["id", "name", "description", "daily_fee", "hourly_fee", "hour_rounding", "deposit_amount", "capacity", "rules", "is_active", "sort_order", "created_at"],
+        ["id", "name", "description", "daily_fee", "hourly_fee", "hour_rounding", "deposit_amount", "capacity", "rules", "is_active", "sort_order", "created_at", "agreement"],
         set(),
         True,
     ),
@@ -40,7 +40,7 @@ BACKUP_TABLES: list[BackupTable] = [
             "notes", "fee_cents", "deposit_cents", "fee_note", "payment_status", "status", "approved_before_end", "staff_notes",
             "reviewed_by", "created_at", "updated_at",
             "contact_verified", "confirm_token_hash", "confirm_expires_at", "client_key",
-            "deposit_returned_cents", "deposit_settled_on", "deposit_reference", "deposit_kept_reason",
+            "deposit_returned_cents", "deposit_settled_on", "deposit_reference", "deposit_kept_reason", "agreement", "agreed_at",
         ],
         set(),
         True,
