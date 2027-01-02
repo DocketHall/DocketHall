@@ -537,7 +537,7 @@ class EditingAndApprovalTests(unittest.TestCase):
 
         fake_pool = MagicMock()
         fake_pool.connection.return_value = conn
-        staff = {"id": 1, "username": "clerk", "role": "admin_staff"}
+        staff = {"id": 1, "username": "clerk", "role": "admin_staff", "permissions": ["agendas.manage"]}
 
         with patch.object(ag_items, "pool", fake_pool), patch.object(ag_items, "require_not_demo_mode"):
             with self.assertRaises(Refusal) as c1:
