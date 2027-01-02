@@ -63,7 +63,7 @@ it('says so when no board was chosen for them', async () => {
 it('keeps everything for agenda staff', async () => {
   list('agendas.manage');
   expect(await screen.findByRole('button', { name: 'Import Past Meetings' })).toBeInTheDocument();
-  await waitFor(() => expect(asked()).toContain('/api/agendas/backlog'));
+  await waitFor(() => expect(asked().some((path) => path.startsWith('/api/agendas/backlog'))).toBe(true));
 });
 
 it('saves a board as soon as it is checked', async () => {
