@@ -93,7 +93,7 @@ def test_an_address_put_into_a_page_is_escaped_with_its_quotes():
 _CHECKED_ELSEWHERE = {
     # Dates, amounts, web addresses and codes, each read by its own function.
     "CalendarEventIn.event_date", "ProgramIn.start_date", "PublicReservationIn.event_date", "PeriodIn.sales_open_at", "PeriodIn.starts_at",
-    "PeriodIn.ends_at", "NoticeOfViolationIn.violation_datetime", "NoticeOfViolationIn.compliance_deadline",
+    "PeriodIn.ends_at", "OfferIn.until", "NoticeOfViolationIn.violation_datetime", "NoticeOfViolationIn.compliance_deadline",
     "RecordPaymentIn.payment_amount", "RefundIn.refund_amount", "ImportUrlItem.url", "WebhookIn.target_url", "FieldDef.key",
     "TenantCreateIn.slug", "TotpVerifyIn.code", "VerifySessionIn.session_id",
     # One of a list of known words.
@@ -108,6 +108,8 @@ _CHECKED_ELSEWHERE = {
     "CheckoutIn.item_type",
     # An empty row in the settings list is left out.
     "AgendaCategoryIn.name",
+    # An empty note is deleted.
+    "NoteIn.note",
     # A whole page.
     "CompanionUpsertIn.html_content",
 }
