@@ -25,10 +25,10 @@ import type { LoadedPages } from '../../core/loaded.js';
 import type { SpendingApprovalOut } from '../../core/apiTypes/index.js';
 import ApprovalBadges from './ApprovalBadges.jsx';
 
-export default function ApprovalList({ list, onOpen }: { list: LoadedPages<SpendingApprovalOut>; onOpen: (id: number) => void }) {
+export default function ApprovalList({ list, empty, onOpen }: { list: LoadedPages<SpendingApprovalOut>; empty: string; onOpen: (id: number) => void }) {
   if (list.error) return <LoadError message={list.error} onRetry={list.reload} />;
   if (list.loading) return <LoadingSkeleton variant="table" label="Loading approvals…" />;
-  if (!list.items.length) return <EmptyState>No approvals match.</EmptyState>;
+  if (!list.items.length) return <EmptyState>{empty}</EmptyState>;
   return (
     <div className="card">
       <div className="scroll-x" role="region" aria-label="Spending approvals (scrollable)" tabIndex={0}>
