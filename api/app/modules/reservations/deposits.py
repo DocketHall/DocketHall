@@ -122,7 +122,7 @@ def undo(reservation_id: int, actor: str) -> dict:
         number = row["reservation_number"]
         ask_first(
             "undo_deposit", f"Undo what is recorded about the deposit of reservation {number}?", button="Undo",
-            because=[f"It says: {_what_happened(row, row)}.", "No email is sent. If the renter was told something wrong, tell them yourself."],
+            because=[f"It says: {_what_happened(row, row)}.", "No email is sent. If the renter was told something wrong, let them know."],
         )
         saved = queries.update_reservation(conn, reservation_id, {
             "deposit_returned_cents": None, "deposit_settled_on": None, "deposit_reference": "", "deposit_kept_reason": "", "updated_at": NOW,

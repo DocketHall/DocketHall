@@ -48,10 +48,16 @@ function JoinForm({ me, url }: { me: Me; url: string }) {
   return (
     <Form of={form} className="form-stack" aria-label="Join the waiting list">
       <div className="field-row">
-        <Field label="Name for the waiting list" required><input maxLength={200} autoComplete="name" {...form.register('name')} /></Field>
-        <Field label="Phone for the waiting list"><input type="tel" maxLength={PHONE_LENGTH} autoComplete="tel" {...form.register('phone')} /></Field>
+        <Field label="Name for the waiting list" required>
+          <input maxLength={200} autoComplete="name" {...form.register('name')} />
+        </Field>
+        <Field label="Phone for the waiting list">
+          <input type="tel" maxLength={PHONE_LENGTH} autoComplete="tel" {...form.register('phone')} />
+        </Field>
       </div>
-      <Field label="What you need, such as the size of your boat"><input maxLength={500} {...form.register('note')} /></Field>
+      <Field label="What you need, such as the size of your boat">
+        <input maxLength={500} {...form.register('note')} />
+      </Field>
       <div className="form-actions"><BusyButton type="submit" className="btn" busy={form.busy}>Join the waiting list</BusyButton></div>
     </Form>
   );
