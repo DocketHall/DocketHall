@@ -343,3 +343,9 @@ def test_reading_a_scan_changes_nothing_else_with_that_file(others, ocr):
     assert scan_queue.read_next_scan() == 1
     assert sql("SELECT uploaded_minutes_text FROM agendas WHERE id = %s", others[0][0]) == ("kept",)
     assert rows("SELECT agenda_id, kind FROM agenda_scan_queue ORDER BY kind") == others
+
+
+def test_a_scan_that_waits_lets_nothing_else_start_sooner(others, monkeypatch):
+    monkeypatch.setattr(scan_queue, "extract_pdf_document", lambda _raw, **_: {"pages_text": [""], "used_ocr": False, "unread_pages": [1]})
+    assert scan_queue.read_next_scan() == 0
+    assert rows("SELECT agenda_id, kind FROM agenda_scan_queue WHERE next_attempt_at > now() + interval '12 hours' ORDER BY kind") == others
