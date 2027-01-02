@@ -72,10 +72,11 @@ def test_the_city_keeps_all_of_it(admin_client):
     ({"returned_cents": 20001, "reference": "1"}, "no more than that"),
     ({"returned_cents": 20000}, "Enter the check number or receipt"),
     ({"returned_cents": 19999, "reference": "1"}, "Write why the city keeps"),
-    ({"returned_cents": 20000, "reference": "1", "settled_on": day(2)}, "today or an earlier day"),
+    ({"returned_cents": 20000, "reference": "1", "settled_on": 2}, "today or an earlier day"),  # in two days
 ])
 def test_what_is_refused(admin_client, body, said):
-    refused = admin_client.post(_rental()["url"], json=body)
+    when = {"settled_on": day(body["settled_on"])} if "settled_on" in body else {}  # the city's day is known once a test runs
+    refused = admin_client.post(_rental()["url"], json={**body, **when})
     assert refused.status_code == 400 and said in refused.text
 
 

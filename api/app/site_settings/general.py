@@ -43,7 +43,7 @@ def validate_hex_color(value: str, fallback: str, label: str) -> str:
 
 
 def get_preferences_branding():
-    with pool.connection() as conn:
+    with pool.reading() as conn:
         prefs = _general_preferences(conn)
     return {
         "city_title": prefs.get("city_title", ""),

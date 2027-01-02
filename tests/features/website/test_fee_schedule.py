@@ -76,11 +76,14 @@ def test_a_rental_is_listed_at_the_price_it_is_charged(admin_client, groups):
     assert groups()["Facility rentals"]["Porch"]["fee"] == "$10.00 per hour"
 
 
-def test_a_permit_is_listed_as_its_own_page_words_it(anon_client, groups):
+def test_a_permit_is_listed_as_its_own_page_words_it(admin_client, anon_client, groups):
+    kind = ok(admin_client.post("/api/permits/admin/types", json={"name": "Building"}), 201)
+    for name, fee in (("Fence", "60"), ("Shed", "0")):
+        ok(admin_client.post("/api/permits/admin/uses", json={"permit_type_id": kind["id"], "name": name, "fee_amount": fee}), 201)
     catalog = ok(anon_client.get("/api/permits/public/catalog"))
-    kind = next(t for t in catalog["types"] if not t["comes_with_purchase"] and any(u["permit_type_id"] == t["id"] for u in catalog["uses"]))
     items = [u for u in catalog["uses"] if u["permit_type_id"] == kind["id"]]
-    shown = groups()[kind["name"]]
+    shown = groups()["Building"]
+    assert set(shown) == {"Fence", "Shed"} and "$60" in shown["Fence"]["fee"]
     assert {name: (line["fee"], line["path"]) for name, line in shown.items()} == {
         u["name"]: (u["apply_fee_text"], f"/permits/{u['id']}") for u in items
     }
