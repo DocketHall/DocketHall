@@ -24,7 +24,8 @@ import Tag from '../../../core/Tag.jsx';
 import { useState } from 'react';
 import { api, formatDate } from '../../../core/api.js';
 import { useToast } from '../../../core/toast.jsx';
-import { REVOCABLE_STATUSES, UNDECIDED_STATUSES } from '../statuses.js';
+import UnregisteredContractor from './UnregisteredContractor.jsx';
+import { NOT_ISSUED_STATUSES, REVOCABLE_STATUSES, UNDECIDED_STATUSES } from '../statuses.js';
 import type { ContractorCheck, PermitDetail } from '../detailTypes.js';
 import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 
@@ -74,7 +75,7 @@ function ParcelLine({ permit, isManager, onUpdated }: Omit<Filed, 'contractorChe
 
 const STANDING_TONES = { registered: 'ok', pending: 'warn', not_registered: 'neutral' } as const;
 
-function ContractorLine({ permit, isManager, contractorCheck }: Pick<Filed, 'permit' | 'isManager' | 'contractorCheck'>) {
+function ContractorLine({ permit, isManager, contractorCheck, onUpdated }: Filed) {
   const contractorsOn = useFeature('permits', 'contractors');
   return (
     <div>
@@ -85,6 +86,8 @@ function ContractorLine({ permit, isManager, contractorCheck }: Pick<Filed, 'per
       {contractorsOn && permit.contractor_standing && permit.contractor_standing !== 'owner' && (
         <Tag tone={STANDING_TONES[permit.contractor_standing]} className="gap-left">{inWords('contractor_standing', permit.contractor_standing)}</Tag>
       )}
+      {contractorsOn && isManager && permit.contractor_standing === 'not_registered' && NOT_ISSUED_STATUSES.includes(permit.status)
+        && <UnregisteredContractor permit={permit} onUpdated={onUpdated} />}
       {contractorCheck?.matched && <ContractorStanding check={contractorCheck} isManager={isManager} />}
     </div>
   );
@@ -139,7 +142,7 @@ function PropertyLines({ permit, isManager, contractorCheck, onUpdated }: Filed)
   return (
     <>
       <ParcelLine permit={permit} isManager={isManager} onUpdated={onUpdated} />
-      <ContractorLine permit={permit} isManager={isManager} contractorCheck={contractorCheck} />
+      <ContractorLine permit={permit} isManager={isManager} contractorCheck={contractorCheck} onUpdated={onUpdated} />
       <div><strong>Est. Value:</strong> {moneyText(permit.estimated_value) || '—'}</div>
     </>
   );

@@ -91,6 +91,7 @@ def test_the_standing_follows_the_registration(admin_client, applicant_client):
 def test_a_typed_license_counts_only_once_staff_have_reviewed_the_registration(admin_client, applicant_client):
     permit = make_permit(admin_client, applicant_client, **TYPED)
     contractor = make_contractor(admin_client, license_number="bc-77")
+    sql("UPDATE permits SET contractor_id = NULL WHERE id = %s RETURNING id", permit["id"])
     sql("UPDATE contractor_licenses SET license_checked = FALSE WHERE id = %s RETURNING id", contractor["id"])
     assert read(admin_client, permit)["contractor_standing"] == "not_registered"
     sql("UPDATE contractor_licenses SET license_checked = TRUE WHERE id = %s RETURNING id", contractor["id"])
