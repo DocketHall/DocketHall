@@ -34,6 +34,8 @@ WORDS: dict[str, dict[str, str]] = {
     },
     "dispute_status": {"contested": "Contested", "upheld": "Upheld", "dismissed": "Dismissed", "waived": "Waived"},
     "payment_status": _PAYMENT,
+    "spending_status": {"open": "Open", "closed": "Closed"},
+    "spending_level": {"no_limit": "No limit set", "within": "Within the limit", "near": "Near the limit", "over": "Over the limit"},
     "payment_method": {
         "check": "Check", "cash": "Cash", "ach": "ACH / Bank Transfer", "card": "Card", "money_order": "Money Order",
         "stripe": "Online card payment", "cash_or_check": "Cash or check", "other": "Other",
@@ -100,6 +102,9 @@ WORDS: dict[str, dict[str, str]] = {
     "permit_link": {
         "enabled_by": "Requires Prerequisite Permit", "enables": "Enables Follow-Up Permit", "related": "Related Project Permit",
     },
+    "contractor_standing": {
+        "registered": "Registered", "pending": "Pending review", "not_registered": "Not registered", "owner": "Owner doing the work",
+    },
     "as_built_status": {
         "not_required": "Not Required", "pending_submission": "Pending Submission", "under_review": "Under Review", "approved": "Approved",
         "revision_requested": "Revision Requested",
@@ -107,6 +112,10 @@ WORDS: dict[str, dict[str, str]] = {
     "as_built_approver": {
         "city_engineer": "City Engineer", "building_inspector": "Building Inspector", "zoning_admin": "Zoning Admin", "clerk": "Clerk",
     },
+    "agency_approval": {"awaited": "Not Received", "received": "Received", "expired": "Expired", "not_required": "Not Required"},
+    "condition_kind": {"condition": "Condition of Approval", "recording": "Document to Record with the County"},
+    "condition_state": {"open": "Not Met", "met": "Met", "continuing": "Continuing"},
+    "hold_step": {"issued": "Before the permit is issued", "closed": "Before the permit is closed", "none": "Never holds the permit"},
     "inspection_result": {
         "scheduled": "Scheduled", "passed": "Passed", "partial": "Passed in Part", "failed": "Failed", "cancelled": "Cancelled",
     },

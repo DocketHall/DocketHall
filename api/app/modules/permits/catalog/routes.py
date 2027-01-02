@@ -43,7 +43,7 @@ from ..fees.totals import check_bracket_order, normalize_valuation_brackets, req
 from ..review.reviewers import require_reviewers
 from ..fees.value_fees import price_text
 from ..review.workflow import effective_workflow_template
-from .custom_fields import clean_custom_fields, clean_required_fields, clean_workflow_template
+from .custom_fields import clean_custom_fields, clean_required_fields, clean_workflow_template, each_once, keys_of
 from ..models import PermitTypeIn, PermitTypePatch, PermitUseIn, PermitUsePatch, PortalSettingsIn
 from ..response_models import CatalogOut
 from ....db.rows import Conn
@@ -111,6 +111,8 @@ def update_portal_settings(
             raise Refusal("Only one valuation bracket may have an open-ended upper limit")
         check_bracket_order([b.max_valuation for b in body.valuation_brackets])
         values["valuation_brackets"] = Jsonb(normalize_valuation_brackets([b.model_dump() for b in body.valuation_brackets]))
+    if body.outside_agencies is not None:
+        values["outside_agencies"] = Jsonb(each_once(body.outside_agencies))
     with pool.connection() as conn:
         upsert_row(conn, "permit_portal_settings", "id", values, shown=lambda _: load_settings(conn))
         record_audit(user["username"], "permits.portal_settings_updated", "permit_portal_settings", "1", "Updated permit portal settings", conn=conn)
@@ -158,8 +160,10 @@ def create_permit_type(body: PermitTypeIn, user: dict = Depends(require_permissi
             "state_surcharge_cents": max(0, int(body.state_surcharge_cents or 0)),
             "auto_issue_on_payment": bool(body.auto_issue_on_payment),
             "requires_as_built": bool(body.requires_as_built),
+            "as_built_criteria": Jsonb(each_once(body.as_built_criteria)),
             "as_built_requirements_text": body.as_built_requirements_text.strip(),
             "as_built_approver_role": body.as_built_approver_role,
+            "contractor_registration": body.contractor_registration,
             "decision_days": body.decision_days,
             "decision_days_extended": body.decision_days_extended,
         })
@@ -195,7 +199,7 @@ def update_permit_type(type_id: int, body: PermitTypePatch, user: dict = Depends
         sent = {name: value for name, value in body.model_dump(exclude_unset=True).items() if value is not None or name in _MAY_BE_BLANK}
         save = ask_before_overwriting(conn, "permit_types", sent, {"id": type_id}, shown=permit_type_dict)
         clean_req = clean_required_fields(save.get("required_fields"))
-        clean_custom = clean_custom_fields(save.get("custom_fields"))
+        clean_custom = clean_custom_fields(save.get("custom_fields"), keys_of(queries.questions_of_items(conn, type_id)))
         clean_wf = clean_workflow_template(save.get("workflow_template"))
         _check_new_reviewers(conn, type_id, clean_wf or [])
         days = _new_days(conn, type_id, body)
@@ -215,8 +219,10 @@ def update_permit_type(type_id: int, body: PermitTypePatch, user: dict = Depends
             "state_surcharge_cents": max(0, int(body.state_surcharge_cents)) if body.state_surcharge_cents is not None else None,
             "auto_issue_on_payment": body.auto_issue_on_payment,
             "requires_as_built": body.requires_as_built,
+            "as_built_criteria": json.dumps(each_once(save["as_built_criteria"])) if "as_built_criteria" in save else None,
             "as_built_requirements_text": body.as_built_requirements_text.strip() if body.as_built_requirements_text is not None else None,
             "as_built_approver_role": body.as_built_approver_role,
+            "contractor_registration": body.contractor_registration,
             "decision_days": days.days,
             "decision_days_extended": days.extended,
         })
@@ -248,6 +254,18 @@ def _read_formula(typed: str) -> str:
     return require_formula(typed, "fee_formula", (VALUE,)).text if typed.strip() else ""
 
 
+def _item_questions(conn: Conn, use_id: int, new_type_id: int | None, sent: list[dict] | None) -> list[dict] | None:
+    """The questions to store for an item, or None to leave them. Answers are kept by the key of their question, so a key stays."""
+    cur = queries.use_to_move(conn, use_id)
+    if not cur:
+        raise NotFound("Permit use not found")
+    type_id = new_type_id or cur["permit_type_id"]
+    taken = keys_of(queries.questions_of_type(conn, type_id))
+    if type_id != cur["permit_type_id"] and taken & keys_of(cur["custom_fields"]):
+        raise Conflict("A question of this item is also asked by that category. Remove it from one of them first.")
+    return clean_custom_fields(sent, taken)
+
+
 @router.post("/admin/uses", status_code=201, response_model=StaffPermitUseOut, response_model_exclude_unset=True)
 def create_permit_use(body: PermitUseIn, user: dict = Depends(require_permission("permits.manage"))):
     name = body.name
@@ -272,6 +290,7 @@ def create_permit_use(body: PermitUseIn, user: dict = Depends(require_permission
             "upfront_fee_cents": body.upfront_fee_cents,
             "escrow_cents": body.escrow_cents,
             "extra_documents": json.dumps([d.model_dump() for d in body.extra_documents]),
+            "custom_fields": Jsonb(clean_custom_fields(body.custom_fields, keys_of(queries.questions_of_type(conn, body.permit_type_id)))),
         })
         record_audit(user["username"], "permits.use_created", "permit_uses", row["id"], f"Created permit use '{row['name']}'", conn=conn)
         return priced_item(conn, row)
@@ -286,6 +305,7 @@ def update_permit_use(use_id: int, body: PermitUsePatch, user: dict = Depends(re
         if formula is not None:
             sent["fee_formula"] = formula
         save = ask_before_overwriting(conn, "permit_uses", sent, {"id": use_id}, shown=catalog_item)
+        questions = _item_questions(conn, use_id, body.permit_type_id, save.get("custom_fields"))
         row = queries.update_use(conn, use_id, {
             "permit_type_id": body.permit_type_id,
             "name": body.name,
@@ -306,6 +326,7 @@ def update_permit_use(use_id: int, body: PermitUsePatch, user: dict = Depends(re
             "upfront_fee_cents": body.upfront_fee_cents,
             "escrow_cents": body.escrow_cents,
             "extra_documents": json.dumps(save["extra_documents"]) if "extra_documents" in save else None,
+            "custom_fields": json.dumps(questions) if questions is not None else None,
         })
         if not row:
             raise NotFound("Permit use not found")

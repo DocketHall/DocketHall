@@ -31,6 +31,7 @@ from ....pdf.ua import data_table_html, esc, kv_table_html, render_pdf_ua
 from ....tenancy import resolve_tenant_base_url
 from ..inspections.certificates import qr_verification_html, verify_url
 from ..access import check_permit_access
+from ..catalog.custom_fields import questions_of
 from ..loading import get_permit_or_404
 from . import queries
 from .printed import answer_text, contractor_text, noted_list_html, pair_text
@@ -92,8 +93,9 @@ def _custom_data_parts(permit: dict) -> list[str]:
     if not custom_data:
         return []
     with pool.connection() as conn:
-        cf_row = queries.custom_fields_of_type(conn, permit["permit_type_id"])
-    cf_defs = list(cf_row["custom_fields"]) if cf_row and isinstance(cf_row["custom_fields"], list) else []
+        cf_defs = questions_of(
+            queries.custom_fields_of_type(conn, permit["permit_type_id"]), queries.custom_fields_of_use(conn, permit["permit_use_id"])
+        )
     cf_by_key = {f.get("key"): f for f in cf_defs if isinstance(f, dict) and f.get("key")}
     ordered_keys = [f["key"] for f in cf_defs if isinstance(f, dict) and f.get("key") in custom_data]
     for k in custom_data:
@@ -105,6 +107,18 @@ def _custom_data_parts(permit: dict) -> list[str]:
     for k in ordered_keys:
         parts.extend(_custom_value_html(k, cf_by_key.get(k, {}), custom_data.get(k)))
     return parts
+
+
+def _condition_parts(permit: dict) -> list[str]:
+    """The conditions, and the documents to record, with what came of each."""
+    lines = []
+    for c in permit["conditions"]:
+        done = "Recorded" if c["kind"] == "recording" else words_for("condition_state", "met")
+        state = f"{done} {in_words(c['met_on'])}" if c["met_on"] else words_for("condition_state", c["state"])
+        number = f", document {esc(c['document_number'])}" if c["document_number"] else ""
+        label = f"{words_for('condition_kind', 'recording')}: " if c["kind"] == "recording" else ""
+        lines.append(f"<li>{label}{esc(c['description'])} ({state}{number})</li>")
+    return [f"<h2>Conditions</h2><ul>{''.join(lines)}</ul>"] if lines else []
 
 
 def _history_parts(permit: dict) -> list[str]:
@@ -155,6 +169,7 @@ def get_permit_pdf(
     if permit["project_description"]:
         parts.append(f"<h2>Project Description</h2>{typed_html(permit['project_description'])}")
     parts.extend(_custom_data_parts(permit))
+    parts.extend(_condition_parts(permit))
     parts.extend(_history_parts(permit))
     if check_url:
         parts.append(qr_verification_html(f"Permit {permit['permit_number']} ({words_for('permit_status', permit['status'])})", check_url, alt="QR code to verify this permit online"))

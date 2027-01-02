@@ -26,7 +26,9 @@ from ...values.fee_formulas import FORMULA_LENGTH
 from ...values.money import read_cents, require_one_amount
 from ...payments.bill_fields import PaymentMethodIfAny
 from .catalog.decision_deadline import MOST_DAYS
-from .values import ApproverRole, ExpirationRule, PermitKind, PricingMode
+from .review.agencies import AGENCY_LENGTH
+from .review.as_built import CRITERION_LENGTH
+from .values import ApproverRole, ContractorRegistration, PerformedBy, ExpirationRule, PermitKind, PricingMode
 from .values import ComplianceResult, ComplianceStatus, ContractorStatus, FeeItemStatus
 
 PERMIT_FEE_LENGTH = 500  # characters in the fee of one permit, which may be in words
@@ -40,6 +42,9 @@ class ValuationBracketIn(BaseModel):
     round_up_fraction: bool = False
 
 
+AsBuiltCriterion = Annotated[str, Field(max_length=CRITERION_LENGTH)]
+
+
 class PortalSettingsIn(BaseModel):
     general_instructions: str = Field(default="", max_length=20000)
     required_documents_note: str = Field(default="", max_length=1000)
@@ -48,6 +53,8 @@ class PortalSettingsIn(BaseModel):
     payment_instructions: str = Field(default="", max_length=20000)
     payment_url: str = Field(default="", max_length=2000)
     valuation_brackets: list[ValuationBracketIn] | None = Field(default=None, max_length=50)
+    # The agencies to choose from when a permit needs the approval of one. Left out, they stay as they are.
+    outside_agencies: list[Annotated[str, Field(max_length=AGENCY_LENGTH)]] | None = Field(default=None, max_length=100)
 
 
 class PermitTypeIn(BaseModel):
@@ -65,8 +72,11 @@ class PermitTypeIn(BaseModel):
     state_surcharge_cents: int = 0
     auto_issue_on_payment: bool = False
     requires_as_built: bool = False
+    # Empty: always required, when it is. Otherwise only for a project that meets one of these.
+    as_built_criteria: list[AsBuiltCriterion] = Field(default_factory=list, max_length=30)
     as_built_requirements_text: str = Field(default="", max_length=20000)
     as_built_approver_role: ApproverRole = "city_engineer"
+    contractor_registration: ContractorRegistration = "not_needed"
     # How long the city has to decide, and how long once an extension notice was sent. None is no deadline.
     decision_days: int | None = Field(default=None, ge=1, le=MOST_DAYS)
     decision_days_extended: int | None = Field(default=None, ge=1, le=MOST_DAYS)
@@ -92,8 +102,10 @@ class PermitTypePatch(BaseModel):
     state_surcharge_cents: int | None = None
     auto_issue_on_payment: bool | None = None
     requires_as_built: bool | None = None
+    as_built_criteria: list[AsBuiltCriterion] | None = Field(default=None, max_length=30)
     as_built_requirements_text: str | None = Field(default=None, max_length=20000)
     as_built_approver_role: ApproverRole | None = None
+    contractor_registration: ContractorRegistration | None = None
     decision_days: int | None = Field(default=None, ge=1, le=MOST_DAYS)
     decision_days_extended: int | None = Field(default=None, ge=1, le=MOST_DAYS)
 
@@ -142,6 +154,8 @@ class PermitUseIn(BaseModel):
     requires_survey: bool = False
     gives_occupancy: bool = False
     extra_documents: list[ChecklistDocument] = Field(default_factory=list, max_length=30)
+    # Asked after the questions of the category.
+    custom_fields: list[dict[str, Any]] = Field(default_factory=list, max_length=100)
     sort_order: int = 0
     is_active: bool = True
     gl_account_code: str = Field(default="", max_length=1000)
@@ -153,6 +167,11 @@ class PermitUseIn(BaseModel):
     @classmethod
     def _checklist(cls, v: list[ChecklistDocument] | None) -> list[ChecklistDocument] | None:
         return _clean_checklist(v)
+
+    @field_validator("custom_fields")
+    @classmethod
+    def _validate_jsonb(cls, v: Any) -> Any:
+        return validate_jsonb_payload(v)
 
 
 class PermitUsePatch(BaseModel):
@@ -167,6 +186,7 @@ class PermitUsePatch(BaseModel):
     requires_survey: bool | None = None
     gives_occupancy: bool | None = None
     extra_documents: list[ChecklistDocument] | None = Field(default=None, max_length=30)
+    custom_fields: list[dict[str, Any]] | None = Field(default=None, max_length=100)
     sort_order: int | None = None
     is_active: bool | None = None
     gl_account_code: str | None = Field(default=None, max_length=1000)
@@ -177,6 +197,11 @@ class PermitUsePatch(BaseModel):
     @classmethod
     def _checklist(cls, v: list[ChecklistDocument] | None) -> list[ChecklistDocument] | None:
         return _clean_checklist(v)
+
+    @field_validator("custom_fields")
+    @classmethod
+    def _validate_jsonb(cls, v: Any) -> Any:
+        return validate_jsonb_payload(v)
 
 
 def validate_estimate(value: str) -> str:
@@ -203,6 +228,7 @@ class PermitCreateIn(BaseModel):
     contractor_id: int | None = None
     contractor_name: str = Field(default="", max_length=500)
     contractor_license: str = Field(default="", max_length=500)
+    performed_by: PerformedBy = ""
     project_description: str = Field(default="", max_length=20000)
     estimated_value: str = Field(default="", max_length=500)
     accepted_terms: bool = False
@@ -234,6 +260,7 @@ class PermitDraftPatchIn(BaseModel):
     contractor_id: int | None = None
     contractor_name: str | None = Field(default=None, max_length=500)
     contractor_license: str | None = Field(default=None, max_length=500)
+    performed_by: PerformedBy | None = None
     project_description: str | None = Field(default=None, max_length=20000)
     estimated_value: str | None = Field(default=None, max_length=500)
     accepted_terms: bool | None = None
@@ -273,6 +300,7 @@ class PermitPatchIn(BaseModel):
     contractor_id: int | None = None
     contractor_name: str | None = Field(default=None, max_length=500)
     contractor_license: str | None = Field(default=None, max_length=500)
+    performed_by: PerformedBy | None = None
     project_description: str | None = Field(default=None, max_length=20000)
     estimated_value: str | None = Field(default=None, max_length=500)
     project_name: str | None = Field(default=None, max_length=500)
@@ -508,6 +536,12 @@ COMPLIANCE_RESULTS = get_args(ComplianceResult)
 class AsBuiltReviewIn(BaseModel):
     action: Literal["approve", "request_revisions"]
     notes: str = Field(default="", max_length=20000)
+
+
+class AsBuiltCriteriaIn(BaseModel):
+    """The criteria that the project meets. None of them means that it needs no drawing."""
+
+    met: list[AsBuiltCriterion] = Field(max_length=60)
 
 
 class ComplianceProgramIn(BaseModel):
