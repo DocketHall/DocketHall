@@ -17,7 +17,7 @@ from ...schema_changes.migration import Migration
 
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(
-        "0001",
+        "0002",
         "renewals",
         """
 -- Until renewals_until, a spot that somebody had in the season renewals_from_id is kept for them.
@@ -30,7 +30,7 @@ CREATE INDEX spot_periods_renewals_from_idx ON spot_periods (renewals_from_id) W
 """,
     ),
     Migration(
-        "0002",
+        "0003",
         "waiting_list",
         """
 -- Who may put themselves on the waiting list of a map. '' is no list, and 'staff' is a list that only staff add people to.
@@ -60,7 +60,7 @@ CREATE INDEX spot_waitlist_offered_spot_idx ON spot_waitlist (offered_spot_id) W
 """,
     ),
     Migration(
-        "0003",
+        "0004",
         "reduced_prices",
         """
 -- Why staff sold the spots for less than the price of the season. '' when they did not.
