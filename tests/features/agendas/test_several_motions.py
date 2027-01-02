@@ -76,6 +76,12 @@ def test_each_motion_keeps_its_own_mover_and_vote(admin_client, meeting):
     assert other["motions"] == []
 
 
+def test_the_motions_of_each_item_are_counted_from_one(admin_client, meeting):
+    add(admin_client, meeting)
+    assert add(admin_client, meeting)["position"] == 2
+    assert add(admin_client, meeting, index=1)["position"] == 1
+
+
 def test_a_motion_is_reached_only_through_its_own_item_and_agenda(admin_client, meeting):
     motion = add(admin_client, meeting)
     elsewhere = make_agenda(admin_client, "Ordinance 8")
