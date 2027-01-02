@@ -122,7 +122,7 @@ def count_claim(claim_id: int, body: CountIn, user: dict = Depends(require_permi
         if claim["amount_cents"] <= 0:
             raise Refusal("Only a claim of more than $0.00 counts toward an approval.")
         invoice_id = add_invoice_to(conn, body.approval_id, InvoiceIn(
-            number=f"Claim {claim['number']}", invoiced_on=claim["claimed_on"], amount=format_cents(claim["amount_cents"]), note=claim["description"][:1000],
+            number=f"Claim {claim['number']}", invoiced_on=claim["claimed_on"], amount=claim["amount_cents"], permit_number="", note=claim["description"][:1000],
         ), user["username"])
         claim_queries.set_invoice(conn, claim_id, invoice_id)
         return approval_detail(conn, body.approval_id)
