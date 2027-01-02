@@ -62,6 +62,16 @@ describe('the list', () => {
     expect(screen.getByRole('link', { name: 'Export CSV' })).toHaveAttribute('href', '/api/spending/approvals.csv?show=near&q=');
   });
 
+  it('says why it is empty', async () => {
+    mockApi.mockImplementation(async () => []);
+    show('/app/spending');
+    expect(await screen.findByText('No approvals are open.')).toBeInTheDocument();
+    press('All');
+    expect(await screen.findByText('No approvals yet.')).toBeInTheDocument();
+    press('Closed');
+    expect(await screen.findByText('No approvals match.')).toBeInTheDocument();
+  });
+
   it('sends no limit when the box is checked, also after one was typed', async () => {
     show('/app/spending');
     press('+ Add Approval');
