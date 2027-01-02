@@ -21,7 +21,7 @@ import pytest
 from PIL import Image, ImageDraw, ImageFont
 
 from app.db import pool
-from app.modules.agendas import scan_queue
+from app.modules.agendas import past_meetings, scan_queue
 from app.modules.agendas.file_names import LOOKS_CLOSED, heading_day, read_heading, read_name
 from app.modules.agendas.pages_text import joined, with_pages
 from tests.support.agendas import finalize, get_agenda, make_agenda, patch_agenda
@@ -166,7 +166,7 @@ def look_inside(client, raw, name="001.-Packet.pdf"):
     return client.post(f"{ROUTE}/read-heading", files={"file": (name, raw, "application/octet-stream")})
 
 
-def test_a_scan_is_looked_into_for_its_day_and_nothing_is_saved(clerk):
+def test_a_scan_is_looked_into_for_its_day_and_nothing_is_saved(clerk, ocr):
     files = stored()
     found = ok(look_inside(clerk, scan("City Council minutes of the meeting of May 8, 2012")))
     assert (found["name"], found["meeting_date"], found["body"]) == ("001.-Packet.pdf", "2012-05-08", "City Council")
@@ -321,7 +321,8 @@ SCANNED: dict[bytes, str] = {}
 @pytest.fixture()
 def ocr(monkeypatch):
     """Stands in for OCR, as the test machine may have none: it finds the words that scan() drew."""
-    monkeypatch.setattr(scan_queue, "extract_pdf_document", lambda raw: {"pages_text": [SCANNED[raw]], "used_ocr": True, "unread_pages": []})
+    for reader in (scan_queue, past_meetings):
+        monkeypatch.setattr(reader, "extract_pdf_document", lambda raw, **_: {"pages_text": [SCANNED[raw]], "used_ocr": True, "unread_pages": []})
 
 
 def scan(text):
