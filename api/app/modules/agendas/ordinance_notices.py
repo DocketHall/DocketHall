@@ -17,6 +17,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
+from datetime import date
 from typing import Any
 
 from ...refusals import Refusal
@@ -29,9 +30,9 @@ def _require(facts: dict[str, object]) -> None:
         raise Refusal(f"Enter {' and '.join(missing)} first. The notice needs it.")
 
 
-def _closing(settings: Mapping[str, Any], published_on: object) -> list[str]:
+def _closing(settings: Mapping[str, Any], published_on: date | None) -> list[str]:
     paper = settings["official_newspaper"]
-    when = f" on {long_date(published_on)}" if published_on else ""  # type: ignore[arg-type]
+    when = f" on {long_date(published_on)}" if published_on else ""
     return [settings["ordinance_notice_closing"], f"Published in the {paper}{when}." if paper else ""]
 
 

@@ -66,14 +66,14 @@ class _OrdinanceFields(BaseModel):
 
 class OrdinanceIn(_OrdinanceFields):
     number: RequiredText = Field(..., max_length=500)
-    title: RequiredText = Field(..., max_length=2000)
+    title: RequiredText = Field(..., max_length=900)
 
 
 class OrdinancePatch(_OrdinanceFields):
     """Only what is sent is changed."""
 
     number: RequiredText = Field(default="-", max_length=500)
-    title: RequiredText = Field(default="-", max_length=2000)
+    title: RequiredText = Field(default="-", max_length=900)
 
 
 def _values(body: OrdinanceIn | OrdinancePatch) -> dict:
