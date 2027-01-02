@@ -84,13 +84,14 @@ MODULE = CivicModule(
     ),
     folded=(Folded(("0001",), None),),
     backup_tables=BACKUP_TABLES,
+    permissions=[{"key": "spots.manage", "label": "Manage Pick-a-Spot Reservations"}],
     nav_groups=[
         {
             "id": "spots-staff",
             "label": "Pick-a-Spot",
             "section_title": "Staff",
-            "permission": "calendar.manage",
-            "items": [{"section": "spots", "label": "Pick-a-Spot", "icon": "spots", "permission": "calendar.manage"}],
+            "permission": "spots.manage",
+            "items": [{"section": "spots", "label": "Pick-a-Spot", "icon": "spots", "permission": "spots.manage"}],
         },
         {
             "id": "spots-resident",

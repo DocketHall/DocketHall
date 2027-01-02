@@ -28,6 +28,7 @@ interface AccessSummaryProps {
 export default function AccessSummary({ role, extra, typePermissions, catalog }: AccessSummaryProps) {
   const held = new Set([...(typePermissions[role] || []), ...extra]);
   if (held.has('agendas.submit') || held.has('agendas.own_boards')) held.add('agendas.view');
+  if (held.has('calendar.manage')) held.add('spots.manage');
   const can = catalog.filter(p => held.has(p.key));
   if (!typePermissions[role] || can.length === 0) return null;
   return (

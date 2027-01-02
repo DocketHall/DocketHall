@@ -106,7 +106,7 @@ Without a permit type, the booking is the only record.
 
 Choosing, changing or removing a map's permit type needs `permits.manage`, because
 each sale then issues the permit without a review. Staff with only
-`calendar.manage` sell spots on a map whose type was chosen for them.
+`spots.manage` sell spots on a map whose type was chosen for them.
 
 A permit type named by an active map is sold only through the map. New
 applications, draft submissions, renewals and the assistant refuse it and point
@@ -123,7 +123,7 @@ venues with many hundreds of seats.
 
 ## Code layout
 
-- A module of its own (`spots`), given to particular cities. It uses the calendar's permission, `calendar.manage`.
+- A module of its own (`spots`), given to particular cities. Its permission is `spots.manage`, which `calendar.manage` includes. An association that runs the docks can have it alone.
 - New tables. `reservable_facilities` and `facility_reservations` are unchanged.
 - Tables are added to the module's backup list.
 - Payments gain a `spot_order` item type.
