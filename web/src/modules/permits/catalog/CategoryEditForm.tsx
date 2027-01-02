@@ -146,7 +146,7 @@ export default function CategoryEditForm({ permitType, showToast, onClose }: { p
           <input id="permitcatalogadminpage-decision-days-extended" inputMode="numeric" maxLength={10} placeholder="e.g. 120" aria-describedby="permitcatalogadminpage-decision-days-extended-hint" {...form.register('decision_days_extended')} />
           <span id="permitcatalogadminpage-decision-days-extended-hint" className="muted fine-print">From the same day. Blank is no extension.</span>
         </div>
-        <Field label="Contractor Registration" className="field-md" hint="Whether the contractor must be registered with the city.">
+        <Field label="Contractor Registration" className="field-md" hint={<span className="fine-print">Whether the contractor must be registered with the city.</span>}>
           <select {...form.register('contractor_registration')}>
             <option value="not_needed">Not needed</option>
             <option value="warn">Warn staff</option>
