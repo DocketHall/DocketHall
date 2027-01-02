@@ -66,7 +66,7 @@ def test_the_files_of_one_meeting_are_checked_and_only_those_that_passed_are_mar
     attach(meetings[0][1], "text.docx", position=2, accessibility_ok=False)
     checked = []
 
-    def check(conn, user, kind, docs, read):
+    def check(conn, user, kind, docs, read, reason):
         checked.append([doc["filename"] for doc in docs])
         return [], [docs[0]["id"]]
 
