@@ -41,6 +41,7 @@ agenda.minutes_approved
 agenda.minutes_reverted
 agenda.minutes_updated
 agenda.next_meeting_started
+agenda.past_file_added
 agenda.public_comment_submitted
 agenda.send_minutes_for_approval
 agenda.speaker_add

@@ -25,3 +25,4 @@ class AdvisoryLock(IntEnum):
     SCHEDULED_PUBLISH = 88001
     DAILY_JOBS = 88002
     STARTUP = 88003
+    PAST_MEETINGS = 88004

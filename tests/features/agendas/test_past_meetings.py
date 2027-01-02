@@ -1,0 +1,247 @@
+# Copyright 2026 Ryan Hankins
+#
+# This program is free software: you can redistribute it and/or modify
+# it under the terms of the GNU Affero General Public License as
+# published by the Free Software Foundation, either version 3 of the
+# License, or (at your option) any later version.
+#
+# This program is distributed in the hope that it will be useful,
+# but WITHOUT ANY WARRANTY; without even the implied warranty of
+# MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+# GNU Affero General Public License for more details.
+#
+# You should have received a copy of the GNU Affero General Public License
+# along with this program.  If not, see <https://www.gnu.org/licenses/>.
+"""Files of meetings from before the city used DocketHall: what their names say, and where they go."""
+from datetime import date, timedelta
+
+import pytest
+
+from app.db import pool
+from app.modules.agendas.file_names import LOOKS_CLOSED, read_name
+from tests.support.agendas import finalize, get_agenda, make_agenda, patch_agenda
+from tests.support.integrations import audits, staff, stored
+from tests.support.office import archive
+from tests.support.payments import ok, sql
+from tests.support.permits import pdf_text
+from tests.support.platform import blank_pdf
+
+BOARDS = ["City Council", "Parks Committee", "Planning Commission"]
+TODAY = date(2026, 6, 1)
+ROUTE = "/api/agendas/past-meetings"
+
+
+def read(name, boards=BOARDS):
+    return read_name(name, boards, TODAY)
+
+
+@pytest.mark.parametrize(("name", "day", "body", "kind"), [
+    ("Agenda-Packet-Jul-9-2019.pdf", date(2019, 7, 9), "", "packet"),
+    ("Council-Minutes-for-June-9-2020.pdf", date(2020, 6, 9), "City Council", "minutes"),
+    ("May-8-2012.docx", date(2012, 5, 8), "", None),
+    ("2025_01_14-City-Council-Meeting-Packet.pdf", date(2025, 1, 14), "City Council", "packet"),
+    ("26.05.12-City-Council-Agenda-and-Packet-1.pdf", date(2026, 5, 12), "City Council", "packet"),
+    ("February-14-2012-Regular-Meeting-Part-3-of-3.pdf", date(2012, 2, 14), "", "attachment"),
+    ("Planning agenda 3rd Sept. 2014.docx", date(2014, 9, 3), "Planning Commission", "attachment"),
+    ("minutes_20190709.PDF", date(2019, 7, 9), "", "minutes"),
+    ("07-09-2019 parks minutes.pdf", date(2019, 7, 9), "Parks Committee", "minutes"),
+])
+def test_a_name_suggests_the_day_the_board_and_the_kind(name, day, body, kind):
+    found = read(name)
+    assert (found.meeting_date, found.body, found.file_kind) == (day, body, kind)
+    assert not found.special and not found.notes and not found.problem
+
+
+@pytest.mark.parametrize("name", [
+    "05-06-12 agenda.pdf",  # May or June, 2012 or 2005
+    "February-30-2012.pdf",
+    "Minutes June 1 2010 and July 6 2010.pdf",
+    "Agenda July 7 2026.pdf",  # not over yet
+    "Resolution 120190709.pdf",
+    "scan0042.pdf",
+])
+def test_a_day_that_is_not_sure_is_left_out(name):
+    assert read(name).meeting_date is None
+
+
+def test_a_board_or_kind_that_is_not_sure_is_left_out():
+    assert read("Council and Parks joint agenda.pdf").body == ""
+    assert read("Water board agenda.pdf", ["Water Board", "Water Commission"]).body == "Water Board"
+    assert read("Water agenda.pdf", ["Water Board", "Water Commission"]).body == ""
+    assert read("Agenda with minutes.pdf").file_kind is None
+
+
+def test_a_name_shows_a_special_or_closed_meeting_and_an_old_word_file():
+    special = read("August-16-2010-Special-Meeting-at-5ː00pm.pdf")
+    assert (special.meeting_date, special.special) == (date(2010, 8, 16), True)
+    assert read("Closed-Session-Minutes-May-1-2012.pdf").notes == [LOOKS_CLOSED]
+    assert "save it as a PDF" in read("May-8-2012.doc").problem
+
+
+@pytest.fixture(autouse=True)
+def _no_past_meetings(api_client):
+    sql("DELETE FROM agendas WHERE meeting_date < '2015-01-01'")
+    yield
+    sql("DELETE FROM agendas WHERE meeting_date < '2015-01-01'")
+
+
+@pytest.fixture()
+def clerk(api_client, monkeypatch):
+    monkeypatch.setattr("app.pdf_accessibility.companions.enforce_pdf_upload_policy", lambda *_, **__: None)  # tested on its own
+    return staff("agendas.manage")
+
+
+_made = iter(range(1, 10_000))
+
+
+def a_pdf():
+    """Another file each time."""
+    return blank_pdf() + b"\n% " + str(next(_made)).encode()
+
+
+def send(client, raw=None, name="a.pdf", **fields):
+    values = {"meeting_date": "2012-05-08", "body": "City Council", "file_kind": "packet", **fields}
+    return client.post(f"{ROUTE}/files", data=values, files={"file": (name, raw or a_pdf(), "application/octet-stream")})
+
+
+def rows(query, *params):
+    with pool.connection() as conn:
+        return [tuple(r) for r in conn.execute(query, params).fetchall()]
+
+
+def word_file():
+    words = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+    return archive({"word/document.xml": f'<w:document xmlns:w="{words}"><w:body><w:p><w:r><w:t>Sample agenda</w:t></w:r></w:p></w:body></w:document>'})
+
+
+def test_only_staff_who_manage_agendas_import(api_client, anon_client):
+    for client, status in ((anon_client, 401), (staff("agendas.view"), 403)):
+        assert client.post(f"{ROUTE}/read-names", json={"names": ["a.pdf"]}).status_code == status
+        assert send(client).status_code == status
+
+
+def test_the_names_are_read_with_the_boards_of_the_city(clerk):
+    [found] = ok(clerk.post(f"{ROUTE}/read-names", json={"names": ["Council-Minutes-June-9-2020.pdf"]}))["files"]
+    assert found == {"name": "Council-Minutes-June-9-2020.pdf", "meeting_date": "2020-06-09", "body": "City Council",
+                     "file_kind": "minutes", "special": False, "notes": [], "problem": ""}
+
+
+def test_the_files_of_one_meeting_share_a_draft_that_nobody_is_told_of(clerk, api_client):
+    mail = sql("SELECT count(*) FROM core_outbox")
+    first = ok(send(clerk, name="packet.pdf"))
+    assert ok(send(clerk, name="minutes.pdf", file_kind="minutes"))["agenda_id"] == first["agenda_id"]
+    other = [ok(send(clerk, special="true")), ok(send(clerk, meeting_date="2012-06-12")), ok(send(clerk, body="Parks Committee"))]
+    assert len({first["agenda_id"], *(o["agenda_id"] for o in other)}) == 4
+    agenda = get_agenda(clerk, first["agenda_id"])
+    assert (agenda["title"], agenda["meeting_date"], agenda["meeting_time"]) == ("Regular Meeting", "2012-05-08", "")
+    assert (agenda["uploaded_packet_name"], agenda["uploaded_minutes_name"]) == ("packet.pdf", "minutes.pdf")
+    assert agenda["finalized_at"] is None and agenda["minutes_status"] == "draft"
+    for address in ("", "/packet.pdf", "/minutes.pdf"):
+        assert api_client.get(f"/api/agendas/public/{first['agenda_id']}{address}").status_code in (403, 404)
+    assert sql("SELECT count(*) FROM core_outbox") == mail
+    assert [a[1] for a in audits("agenda.") if a[3] == str(first["agenda_id"])] == ["agenda.created", *["agenda.past_file_added"] * 2]
+
+
+@pytest.mark.parametrize("kind", ["packet", "minutes"])
+def test_a_second_file_of_a_kind_replaces_nothing(clerk, kind):
+    agenda = ok(send(clerk, name="first.pdf", file_kind=kind))["agenda_id"]
+    files = stored()
+    refused = send(clerk, name="second.pdf", file_kind=kind)
+    assert refused.status_code == 409 and "first.pdf" in refused.json()["detail"]
+    assert stored() == files and get_agenda(clerk, agenda)[f"uploaded_{kind}_name"] == "first.pdf"
+
+
+@pytest.mark.parametrize("kind", ["packet", "minutes", "attachment"])
+def test_the_same_file_is_imported_once(clerk, kind):
+    raw = a_pdf()
+    first = ok(send(clerk, raw, file_kind=kind))
+    files = stored()
+    again = ok(send(clerk, raw, name="renamed.pdf", file_kind=kind, meeting_date="2012-06-12"))
+    assert first["added"] and not again["added"] and again["agenda_id"] == first["agenda_id"]
+    assert stored() == files and not rows("SELECT 1 FROM agendas WHERE meeting_date = '2012-06-12'")
+
+
+def test_parts_and_word_files_are_attached_in_order_and_make_the_packet(clerk, monkeypatch):
+    monkeypatch.setattr("app.pdf_accessibility.companions.enforce_document_upload_policy", lambda *_, **__: None)
+    agenda = ok(send(clerk, name="Part-1.pdf", file_kind="attachment"))["agenda_id"]
+    ok(send(clerk, word_file(), name="Part-2.docx", file_kind="attachment"))
+    [item] = get_agenda(clerk, agenda)["items"]
+    assert [d["filename"] for d in item["documents"]] == ["Part-1.pdf", "Part-2.docx"]
+    assert "Sampleagenda" in pdf_text(clerk.get(f"/api/agendas/{agenda}/packet.pdf").content)
+    assert "not the items and files" in ok(send(clerk))["notes"][0]
+
+
+def test_the_items_of_another_meeting_are_not_what_a_packet_hides(admin_client, clerk):
+    make_agenda(admin_client, "Budget", "Trees")
+    assert ok(send(clerk))["notes"] == []
+
+
+def test_the_files_of_two_meetings_stay_apart(clerk):
+    """Each has an item of the same name."""
+    made = {day: ok(send(clerk, name=f"{day}.pdf", file_kind="attachment", meeting_date=day))["agenda_id"] for day in ("2012-05-08", "2012-06-12")}
+    for day, agenda in made.items():
+        [item] = get_agenda(clerk, agenda)["items"]
+        assert [d["filename"] for d in item["documents"]] == [f"{day}.pdf"]
+
+
+def test_an_attachment_beside_an_uploaded_packet_says_that_residents_do_not_get_it(clerk):
+    ok(send(clerk))
+    assert "not the items and files" in ok(send(clerk, file_kind="attachment"))["notes"][0]
+
+
+@pytest.mark.parametrize(("name", "fields", "said"), [
+    ("old.doc", {}, "save it as a PDF"),
+    ("minutes.docx", {"file_kind": "minutes"}, "must be a PDF"),
+    ("sheet.csv", {"file_kind": "attachment"}, "PDF"),
+    ("a.pdf", {"body": "No Such Board"}, "configured"),
+    ("a.pdf", {"meeting_date": str(date.today() + timedelta(days=3))}, "not come yet"),
+])
+def test_what_cannot_be_imported_is_refused_with_the_reason(clerk, name, fields, said):
+    files = stored()
+    refused = send(clerk, word_file() if name == "minutes.docx" else b"a,b\n1,2\n" if name == "sheet.csv" else None, name=name, **fields)
+    assert refused.status_code == 400 and said in refused.text
+    assert stored() == files
+
+
+def test_a_file_never_joins_what_residents_can_read(admin_client, clerk):
+    """Also not an agenda that publishes by itself, or minutes that are approved."""
+    agenda = make_agenda(admin_client, meeting_date="2012-05-08")["id"]
+    sql("UPDATE agendas SET scheduled_publish_at = now() + interval '1 day' WHERE id = %s", agenda)
+    assert send(clerk).status_code == 409
+    sql("UPDATE agendas SET scheduled_publish_at = NULL WHERE id = %s", agenda)
+    finalize(admin_client, agenda)
+    for kind in ("packet", "attachment"):
+        assert send(clerk, file_kind=kind).status_code == 409
+    assert ok(send(clerk, file_kind="minutes"))["agenda_id"] == agenda
+    sql("UPDATE agendas SET uploaded_minutes_key = '' WHERE id = %s", agenda)
+    patch_agenda(admin_client, agenda, minutes_status="approved")
+    assert send(clerk, file_kind="minutes").status_code == 409
+
+
+def test_two_agendas_of_one_meeting_are_left_to_a_person(admin_client, clerk):
+    made = [make_agenda(admin_client, meeting_date="2012-05-08")["id"] for _ in range(2)]
+    refused = send(clerk)
+    assert refused.status_code == 409 and "2 agendas" in refused.json()["detail"]
+    sql("UPDATE agendas SET cancelled_at = now() WHERE id = %s", made[0])
+    assert ok(send(clerk))["agenda_id"] == made[1]
+
+
+@pytest.mark.parametrize("word", [False, True])
+def test_a_city_that_refuses_unreadable_files_refuses_them_here_unless_an_administrator_says_why(admin_client, word):
+    before = sql("SELECT publish_policy FROM pdf_accessibility_settings")[0]
+    sql("UPDATE pdf_accessibility_settings SET publish_policy = 'strict'")
+    try:
+        raw = word_file() if word else a_pdf()
+        what = {"name": "a.docx", "file_kind": "attachment"} if word else {}
+        why = {"reason": "An old file, kept as it was"}
+        assert send(admin_client, raw, **what).status_code == 422
+        assert send(staff("agendas.manage"), raw, **what, **why).status_code == 422
+        ok(send(admin_client, raw, **what, **why))
+        assert audits("pdf.accessibility_override")
+    finally:
+        sql("UPDATE pdf_accessibility_settings SET publish_policy = %s", before)
+
+
+def test_nothing_is_imported_in_a_demo(clerk, monkeypatch):
+    monkeypatch.setattr("app.auth.config.is_demo_mode", lambda: True)
+    assert send(clerk).status_code == 403

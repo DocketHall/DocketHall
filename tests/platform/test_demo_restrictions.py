@@ -37,6 +37,7 @@ ALLOWED = """
     POST /api/agendas/next-meeting
     POST /api/agendas/ordinances
     PATCH /api/agendas/ordinances/{ordinance_id}
+    POST /api/agendas/past-meetings/read-names
     POST /api/agendas/public/{agenda_id}/comments
     POST /api/agendas/public/{agenda_id}/speakers
     PATCH /api/agendas/{agenda_id}

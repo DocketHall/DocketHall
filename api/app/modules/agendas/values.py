@@ -40,3 +40,5 @@ VoteNeeded = Literal["", "two_thirds_voting", "majority_members", "two_thirds_me
 OrdinanceNoticeKind = Literal["hearing", "adoption"]
 DocumentType = Literal["PDF", "DOCX", "XLSX", "PPTX", "CSV", "TEXT", "JPG", "PNG"]
 ReadinessFix = Literal["date", "item", "recording"]
+# What a file from before DocketHall is to its meeting.
+PastFileKind = Literal["packet", "minutes", "attachment"]

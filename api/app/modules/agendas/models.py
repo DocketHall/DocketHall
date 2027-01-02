@@ -257,3 +257,6 @@ class AgendaPreferencesIn(BaseModel):
     hearing_notice_days: int = Field(default=10, ge=0, le=365)
     ordinance_notice_closing: str = Field(default="", max_length=2000)
 
+
+class PastFileNamesIn(BaseModel):
+    names: list[Annotated[str, Field(min_length=1, max_length=500)]] = Field(..., min_length=1, max_length=200)
