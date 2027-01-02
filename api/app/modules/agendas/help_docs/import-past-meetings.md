@@ -34,7 +34,7 @@ Staff with permission to manage agendas.
 - Files with the same board, date and type of meeting go to one agenda. If there is none, a draft is started.
 - Nothing is public, and nobody is emailed. Check each agenda, then [publish it](publish-agenda.md). Minutes also need to be [approved](write-and-approve-minutes.md).
 - Attachments go to an item named Meeting documents, in the order of the list. The packet is made from them, unless the meeting has an uploaded packet. Residents then get that packet only.
-- A search finds the words in packets and minutes whose text can be selected. It does not find the words of a scan.
+- Scanned pages are read in the background, which can take minutes for each file. A search then finds the words in packets and minutes. The history of the agenda says when pages could not be read.
 - A name or heading that looks like a closed meeting gets a warning. Not every closed meeting is found, so check the minutes yourself.
 
 ## How to undo it

@@ -289,7 +289,7 @@ The API process does it, unless a worker is running (`python -m app.worker`, the
 | --- | --- | --- |
 | Modules' `jobs.minute`: publish scheduled notices, agendas and blog posts | Every minute | `background.py` |
 | Daily jobs, in this order: overdue digest, late fees, modules' `jobs.daily` (compliance digest, renewals), off-site backup, retention | Checked every 10 minutes; each succeeds at most once on each date of the city | `background.py`, `monitoring/job_runs.py` |
-| Modules' `jobs.queue`: make the PDFs of published agendas, one at a time, with retries | Checked every 10 seconds | `background.py`, `modules/agendas/packet_queue.py` |
+| Modules' `jobs.queue`: make the PDFs of published agendas, one at a time, with retries; read the scans among imported past meetings | Checked every 10 seconds | `background.py`, `modules/agendas/packet_queue.py`, `modules/agendas/scan_queue.py` |
 | Send saved email, text and webhook messages | Continuously | `messages/outbox.py` |
 | Log basic numbers | Every five minutes | `monitoring/metrics.py` |
 

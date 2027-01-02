@@ -30,6 +30,7 @@ from . import migrations, pages, schema, tools
 from .packets import make_waiting_packets
 from .publishing import run_scheduled_publishing
 from .routers import router
+from .scan_queue import read_next_scan
 
 BACKUP_TABLES: list[BackupTable] = [
     (
@@ -258,7 +259,7 @@ MODULE = CivicModule(
     ),
     jobs=Jobs(
         minute={"scheduled_agendas": run_scheduled_publishing},
-        queue={"waiting_packets": make_waiting_packets},
+        queue={"waiting_packets": make_waiting_packets, "waiting_scans": read_next_scan},
     ),
     content_tables=("agendas",),
     add_samples=add_sample,

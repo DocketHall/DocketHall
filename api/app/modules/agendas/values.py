@@ -28,6 +28,8 @@ DocumentApproval = Literal["pending", "approved", "declined"]
 SpeakerStance = Literal["in_favor", "opposed", "neutral"]
 SpeakerStatus = Literal["waiting", "speaking", "completed", "skipped", "cancelled"]
 AgendaCommentStatus = Literal["approved", "hidden"]
+# The PDFs that staff upload in place of those that are made.
+UploadedPdfKind = Literal["packet", "minutes"]
 TemplateKind = Literal["resolution", "ordinance", "proclamation", "memo"]
 # Whether the newspaper prints the whole ordinance or a summary of it.
 PublishAs = Literal["full", "summary"]

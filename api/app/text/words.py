@@ -162,7 +162,7 @@ WORDS: dict[str, dict[str, str]] = {
         "late_item_added": "Item added after publishing", "late_file_added": "File added after publishing",
         "late_file_removed": "File removed after publishing",
         "minutes_uploaded": "Minutes uploaded", "minutes_reverted": "Uploaded minutes removed",
-        "past_file_added": "File of a past meeting added",
+        "past_file_added": "File of a past meeting added", "scan_read": "Scan read", "scan_unread": "Scan not read",
     },
     "agenda_comment_status": {"approved": "Approved", "hidden": "Hidden"},
     "blog_comment_status": {"pending": "Pending", "approved": "Approved", "rejected": "Rejected"},

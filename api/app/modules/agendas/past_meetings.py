@@ -40,7 +40,7 @@ from ...values.bounded_types import TypedDay
 from ...values.civic_time import city_today
 from ...values.dates import in_words
 from ...values.field_errors import field_error
-from . import item_document_queries, meeting_queries, past_meeting_queries, pdf_sizes, queries
+from . import item_document_queries, meeting_queries, past_meeting_queries, pdf_sizes, queries, scan_queue
 from .file_names import HEADING, LOOKS_CLOSED, OLD_WORD_FILE, is_special, looks_closed, read_name
 from .finality import is_final
 from .helpers import get_staff_user, load_preferences, log_agenda_event, touch_agenda, validate_doc
@@ -185,6 +185,7 @@ def import_past_file(
             source, source_id = f"agenda_{file_kind}", agenda_id
             meeting_queries.save_uploaded_pdf(conn, agenda_id, file_kind, object_key=key, name=name, text=text)
             pdf_sizes.remember(conn, agenda_id, file_kind, len(raw))
+            scan_queue.add(conn, agenda_id, file_kind, key)
         pdf_companions.record_override(conn, user, source, source_id, check)
         note = f"Imported '{name}' as {'an attachment' if file_kind == 'attachment' else f'the {file_kind}'}"
         log_agenda_event(conn, agenda_id, "past_file_added", user["username"], f"{note}. {LOOKS_CLOSED}" if closed else note)

@@ -77,4 +77,18 @@ ALTER TABLE agenda_preferences ADD COLUMN hearing_notice_days INTEGER NOT NULL D
 ALTER TABLE agenda_preferences ADD COLUMN ordinance_notice_closing TEXT NOT NULL DEFAULT '';
 """,
     ),
+    Migration(
+        "0006",
+        "scan_reading_queue",
+        """
+CREATE TABLE agenda_scan_queue (
+    agenda_id       BIGINT NOT NULL REFERENCES agendas(id) ON DELETE CASCADE,
+    kind            TEXT NOT NULL CONSTRAINT agenda_scan_queue_kind_allowed CHECK (kind IN ('packet', 'minutes')),
+    object_key      TEXT NOT NULL,
+    next_attempt_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    attempts        INTEGER NOT NULL DEFAULT 0,
+    PRIMARY KEY (agenda_id, kind)
+);
+""",
+    ),
 )
