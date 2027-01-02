@@ -105,7 +105,7 @@ def test_a_claim_counts_toward_an_approval_once(admin_client, october):
     streets = approval(admin_client)
     counted = ok(admin_client.post(f"{URL}/{paving['id']}/count", json={"approval_id": streets["id"]}), 201)
     assert (counted["spent"], counted["invoices"][0]["number"], counted["invoices"][0]["invoiced_on"]) == ("$1,200.00", "Claim 58635", "2026-10-01")
-    assert listed(admin_client, q="58635")[0]["approval_purpose"] == "Patch streets"
+    assert {c["number"]: c["approval_purpose"] for c in listed(admin_client) if c["approval_id"]} == {"58635": "Patch streets"}  # and no other claim
     assert [c["number"] for c in listed(admin_client, show="not_counted")] == []
     assert admin_client.post(f"{URL}/{paving['id']}/count", json={"approval_id": streets["id"]}).status_code == 409
     more = ok(send(admin_client, report((*PAVING[:6], "$1,300.00", PAVING[7], "$1,100.00"), MORE, total="$1,300.00")))
@@ -116,11 +116,12 @@ def test_a_claim_counts_toward_an_approval_once(admin_client, october):
 
 def test_a_claim_past_the_limit_asks_first_and_a_credit_does_not_count(admin_client, october):
     small = approval(admin_client, "$1,000.00")
-    _, credit, paving = listed(admin_client)
+    void, credit, paving = listed(admin_client)
     asked = admin_client.post(f"{URL}/{paving['id']}/count", json={"approval_id": small["id"]})
     assert "$200.00 more than was approved" in str(question(asked))
     assert listed(admin_client, q="58635")[0]["approval_id"] is None
-    assert admin_client.post(f"{URL}/{credit['id']}/count", json={"approval_id": small["id"]}).status_code == 400
+    for nothing_spent in (credit, void):
+        assert admin_client.post(f"{URL}/{nothing_spent['id']}/count", json={"approval_id": small["id"]}).status_code == 400
     assert admin_client.post(f"{URL}/999999/count", json={"approval_id": small["id"]}).status_code == 404
 
 
