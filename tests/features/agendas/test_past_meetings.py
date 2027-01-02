@@ -460,3 +460,9 @@ def test_a_scan_that_waits_lets_nothing_else_start_sooner(others, monkeypatch):
     monkeypatch.setattr(scan_queue, "extract_pdf_document", lambda _raw, **_: {"pages_text": [""], "used_ocr": False, "unread_pages": [1]})
     assert scan_queue.read_next_scan() == 0
     assert rows("SELECT agenda_id, kind FROM agenda_scan_queue WHERE next_attempt_at > now() + interval '12 hours' ORDER BY kind") == others
+
+
+def test_the_next_part_of_a_long_scan_is_kept_for_that_scan_only(others, monkeypatch):
+    read_as(monkeypatch, (["one", ""], [2]))
+    assert scan_queue.read_next_scan() == 1
+    assert rows("SELECT agenda_id, kind FROM agenda_scan_queue WHERE pages_left = '{}' ORDER BY kind") == others
