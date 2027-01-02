@@ -50,22 +50,33 @@ def _claim() -> Row | None:
         ).fetchone()
 
 
-def _save(job: Row, **changes: object) -> None:
-    """Only while the file is still the one that was read."""
-    columns = ", ".join(f"{column} = %({column})s" for column in changes)
+# Each of these changes a row only while the file is still the one that was read.
+
+
+def _finish(job: Row, text: str) -> None:
     with pool.connection() as conn:
         conn.execute(
-            f"UPDATE agenda_document_texts SET {columns} WHERE document_id = %(id)s AND object_key = %(key)s",
-            {**changes, "id": job["document_id"], "key": job["object_key"]},
+            "UPDATE agenda_document_texts SET text = %s, next_attempt_at = NULL WHERE document_id = %s AND object_key = %s",
+            (text, job["document_id"], job["object_key"]),
         )
 
 
-def _try_later(job: Row) -> None:
+def _go_on_with(job: Row, text: str, pages: list[int]) -> None:
+    """Keep what was read, and read these pages in the next turn."""
     with pool.connection() as conn:
         conn.execute(
-            "UPDATE agenda_document_texts SET next_attempt_at = CASE WHEN attempts < %s THEN now() + %s END "
+            "UPDATE agenda_document_texts SET text = %s, pages_left = %s, attempts = 0, next_attempt_at = now() "
             "WHERE document_id = %s AND object_key = %s",
-            (MAX_ATTEMPTS, WAIT, job["document_id"], job["object_key"]),
+            (text, pages, job["document_id"], job["object_key"]),
+        )
+
+
+def _try_later(job: Row, text: str) -> None:
+    with pool.connection() as conn:
+        conn.execute(
+            "UPDATE agenda_document_texts SET text = %s, next_attempt_at = CASE WHEN attempts < %s THEN now() + %s END "
+            "WHERE document_id = %s AND object_key = %s",
+            (text, MAX_ATTEMPTS, WAIT, job["document_id"], job["object_key"]),
         )
 
 
@@ -74,28 +85,19 @@ def read_next_document(should_stop: Callable[[], bool] = lambda: False) -> int:
     if not is_module_enabled("agendas") or should_stop() or not (job := _claim()):
         return 0
     if job["attempts"] > MAX_ATTEMPTS:  # each attempt before this one stopped the server
-        _save(job, next_attempt_at=None)
+        _finish(job, job["text"])
         return 0
     try:
         part = read_part(job["object_key"], AGENDA_ARCHIVE.max_bytes, job["pages_left"])
     except Exception:
         logger.warning("Attachment %s could not be read, attempt %s", job["document_id"], job["attempts"], exc_info=True)
-        _try_later(job)
+        _try_later(job, job["text"])
         return 0
-    _save(job, text=part.text_with(job["text"]))
+    text = part.text_with(job["text"])
     if part.goes_on:
-        _save(job, pages_left=part.unread, attempts=0)
-        _try_soon(job)
+        _go_on_with(job, text, part.unread)
     elif part.was_busy and job["attempts"] < MAX_ATTEMPTS:
-        _try_later(job)
+        _try_later(job, text)
     else:
-        _save(job, next_attempt_at=None)
+        _finish(job, text)
     return 1
-
-
-def _try_soon(job: Row) -> None:
-    with pool.connection() as conn:
-        conn.execute(
-            "UPDATE agenda_document_texts SET next_attempt_at = now() WHERE document_id = %s AND object_key = %s",
-            (job["document_id"], job["object_key"]),
-        )
