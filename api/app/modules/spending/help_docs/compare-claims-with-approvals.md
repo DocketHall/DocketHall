@@ -67,4 +67,5 @@ To take a claim back from an approval, open the approval and select **Delete** b
 
 ## Related
 
+- [Compare the checks that were written with the claims](compare-checks-with-claims.md)
 - [Track what the council approved to spend](track-spending-approvals.md)

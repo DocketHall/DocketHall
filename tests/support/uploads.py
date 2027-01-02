@@ -9,7 +9,7 @@ ROUTES = {
     "import_past_file": "AGENDA_ARCHIVE",
     "read_past_file_heading": "AGENDA_ARCHIVE",
     "upload_branding_hero": "CITY_BANNER", "upload_branding_logo": "CITY_LOGO",
-    "import_claims": "CLAIMS_REPORT",
+    "import_claims": "CLAIMS_REPORT", "import_payments": "CLAIMS_REPORT",
     "upload_complaint_document": "COMPLAINT_FILE",
     "upload_contractor_coi": "CONTRACTOR_INSURANCE", "upload_contractor_document": "CONTRACTOR_INSURANCE",
     "upload_my_contractor_coi": "CONTRACTOR_INSURANCE",

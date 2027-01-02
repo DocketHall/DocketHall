@@ -17,14 +17,9 @@
 
 import { useState } from 'react';
 import { formatDateOnly, hasPermission } from '../../core/api.js';
-import BusyButton from '../../core/BusyButton.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
-import Field from '../../core/Field.jsx';
-import FileInput from '../../core/FileInput.jsx';
 import FilterChips from '../../core/FilterChips.jsx';
-import Form from '../../core/Form.jsx';
-import { useAppForm } from '../../core/form.js';
 import LoadError from '../../core/LoadError.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import { LoadMore } from '../../core/LoadMore.jsx';
@@ -33,50 +28,11 @@ import PageHeader from '../../core/PageHeader.jsx';
 import { SEARCH_LENGTH } from '../../core/searchWords.js';
 import type { UserPayload } from '../../core/types.js';
 import { usePages, useRows } from '../../core/useApi.js';
-import { uploadFile } from '../../core/uploadFile.js';
-import { counted } from '../../core/words.js';
 import type { ClaimOut, ClaimsImportOut, SpendingApprovalOut } from '../../core/apiTypes/index.js';
 import ClaimRow from './ClaimRow.jsx';
+import ReportImport from './ReportImport.jsx';
 
 const SHOWN = [{ id: '', label: 'All' }, { id: 'not_counted', label: 'Without an Approval' }, { id: 'look', label: 'Look at These' }];
-
-function ImportForm({ onImported }: { onImported: () => void }) {
-  const [done, setDone] = useState<ClaimsImportOut | null>(null);
-  const [round, setRound] = useState(0);
-  const form = useAppForm({
-    values: { file: null as File | null },
-    blankAfter: true,
-    send: ({ file }) => {
-      setDone(null);
-      if (!file) throw new Error('Choose the report first.');
-      return uploadFile<ClaimsImportOut>('/api/spending/claims/import', file);
-    },
-    done: (result) => { setDone(result); setRound((n) => n + 1); onImported(); },
-  });
-  return (
-    <div className="card">
-      <Form of={form}>
-        <Field label="Claims History Report (PDF)" hint="The Claims History report of CTAS, or a meeting packet that has it.">
-          <FileInput key={round} kind="claims_report" onChange={(e) => form.set('file', e.target.files?.[0] || null)} />
-        </Field>
-        <BusyButton type="submit" className="btn primary" busy={form.busy}>{form.busy ? 'Reading…' : 'Import Claims'}</BusyButton>
-      </Form>
-      {done && (
-        <div role="status">
-          <p>
-            {counted(done.added, 'claim')} added, {done.changed} changed, {done.unchanged} unchanged. The claims of {formatDateOnly(done.first_on)} to{' '}
-            {formatDateOnly(done.last_on)} add up to {done.total}, without those that were voided.
-          </p>
-          {done.counted_differently.length > 0 && (
-            <p className="notice warning">
-              These claims have another amount than the invoice that counts them toward an approval: {done.counted_differently.join(', ')}. Delete that invoice and count the claim again.
-            </p>
-          )}
-        </div>
-      )}
-    </div>
-  );
-}
 
 /** What the city was asked to pay, beside what the council approved. */
 export default function ClaimsPage({ me }: { me?: UserPayload | null }) {
@@ -89,7 +45,18 @@ export default function ClaimsPage({ me }: { me?: UserPayload | null }) {
   return (
     <div className="stack-lg">
       <PageHeader title="Claims" subtitle="What the city was asked to pay, from the report of your accounting program. Nothing is paid here." />
-      {canManage && <ImportForm onImported={() => void list.reload()} />}
+      {canManage && (
+        <ReportImport<ClaimsImportOut>
+          address="/api/spending/claims/import" label="Claims History Report (PDF)" action="Import Claims" noun="claim"
+          hint="The Claims History report of CTAS, or a meeting packet that has it." onImported={() => void list.reload()}
+        >
+          {(done) => done.counted_differently.length > 0 && (
+            <p className="notice warning">
+              These claims have another amount than the invoice that counts them toward an approval: {done.counted_differently.join(', ')}. Delete that invoice and count the claim again.
+            </p>
+          )}
+        </ReportImport>
+      )}
       <div className="card cluster-tight">
         <input
           className="input field-md" maxLength={SEARCH_LENGTH} aria-label="Search claims"

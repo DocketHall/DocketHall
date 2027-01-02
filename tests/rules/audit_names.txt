@@ -463,6 +463,9 @@ spending.claims_imported
 spending.invoice_added
 spending.invoice_deleted
 
+[spending_payments]
+spending.payments_imported
+
 [spot_bookings]
 spot_booking.cancelled
 spot_booking.tagged
