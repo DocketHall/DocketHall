@@ -5,7 +5,7 @@ category: Calendar & Reservations
 audience: staff
 type: howto
 sort_order: 772
-routes: [spots/waitlist]
+routes: [spots]
 ---
 
 When every spot is taken, such as the slips of a dock, let people wait their turn and offer them the next free one.
