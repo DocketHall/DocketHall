@@ -31,6 +31,7 @@ from .minutes import router as minutes_router
 from .motions import router as motions_router
 from .packets import document_router as document_compliance_router, router as packets_router
 from .public_agenda import router as public_agenda_router
+from .ordinances import router as ordinances_router
 from .preferences import router as preferences_router
 from .cancelling import router as cancelling_router
 from .late_items import router as late_items_router
@@ -47,7 +48,7 @@ router.include_router(backlog_router, prefix="/api/agendas", tags=["agendas"])
 for _part in (council_submissions_router, submission_documents_router, submission_review_router):
     router.include_router(_part, prefix="/api/agendas", tags=["agendas"])
 # Before the routes with an agenda's number, which would take "next-meeting" for one.
-for _part in (next_meeting_router, readiness_router, late_items_router, cancelling_router):
+for _part in (ordinances_router, next_meeting_router, readiness_router, late_items_router, cancelling_router):
     router.include_router(_part, prefix="/api/agendas", tags=["agendas"])
 router.include_router(core_router, prefix="/api/agendas", tags=["agendas"])
 router.include_router(items_router, prefix="/api/agendas", tags=["agendas"])

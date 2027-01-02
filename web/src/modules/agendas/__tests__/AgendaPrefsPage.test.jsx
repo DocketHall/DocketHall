@@ -155,12 +155,16 @@ describe('changing agenda settings', () => {
     const notice = screen.getByRole('spinbutton', { name: /^Open-Meeting Posting Notice Window \(hours, 0 disables\)/ });
     expect(notice).toBeRequired(); // blank would have turned the warning off
     fireEvent.change(notice, { target: { value: '0' } });
+    fill('Official Newspaper', ' Oakridge Press ');
+    fill(/^Hearing Notice \(days before the hearing/, '14');
+    fill('Closing Words of Ordinance Notices', 'As the law asks.');
     save();
     expect(await screen.findByText('Preferences saved.', onPage)).toBeInTheDocument();
     await waitFor(() => expect(spoken()).toHaveTextContent('Preferences saved.'));
     expect(sentBodies(mockApi, 'PUT', PREFS)).toEqual([{
       include_item_cover_sheets: false, include_page_numbers: true, meeting_location: 'Library', meeting_time: '19:30',
       other_notes: 'Three minutes each', footer_disclosures: 'Ask for aids', posting_notice_hours: 0,
+      official_newspaper: 'Oakridge Press', hearing_notice_days: 14, ordinance_notice_closing: 'As the law asks.',
     }]);
     save();
     expect(await screen.findByText('No changes to save.', onPage)).toBeInTheDocument();

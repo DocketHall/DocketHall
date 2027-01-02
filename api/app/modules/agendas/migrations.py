@@ -44,4 +44,37 @@ CREATE TABLE agenda_item_motions (
 CREATE INDEX agenda_item_motions_item_idx ON agenda_item_motions (agenda_item_id, position);
 """,
     ),
+    Migration(
+        "0005",
+        "ordinances",
+        """
+CREATE TABLE agenda_ordinances (
+    id                  BIGSERIAL PRIMARY KEY,
+    number              TEXT NOT NULL,
+    title               TEXT NOT NULL,
+    code_section        TEXT NOT NULL DEFAULT '',
+    summary             TEXT NOT NULL DEFAULT '',
+    first_reading_on    DATE,
+    hearing_on          DATE,
+    hearing_notice_on   DATE,
+    hearing_proof_on    DATE,
+    adopted_on          DATE,
+    publish_as          TEXT NOT NULL DEFAULT 'full'
+        CONSTRAINT agenda_ordinances_publish_as_allowed CHECK (publish_as IN ('full', 'summary')),
+    summary_approved_on DATE,
+    published_on        DATE,
+    publication_proof_on DATE,
+    code_updated_on     DATE,
+    outcome             TEXT NOT NULL DEFAULT ''
+        CONSTRAINT agenda_ordinances_outcome_allowed CHECK (outcome IN ('', 'withdrawn', 'not_adopted')),
+    notes               TEXT NOT NULL DEFAULT '',
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX agenda_ordinances_number_idx ON agenda_ordinances (LOWER(number));
+ALTER TABLE agenda_preferences ADD COLUMN official_newspaper TEXT NOT NULL DEFAULT '';
+ALTER TABLE agenda_preferences ADD COLUMN hearing_notice_days INTEGER NOT NULL DEFAULT 10;
+ALTER TABLE agenda_preferences ADD COLUMN ordinance_notice_closing TEXT NOT NULL DEFAULT '';
+""",
+    ),
 )

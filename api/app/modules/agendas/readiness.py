@@ -19,12 +19,14 @@ Publishing checks the same things again and refuses at the first; see ``publishi
 """
 from fastapi import APIRouter, Depends
 
-from ...values.civic_time import city_now
+from ...values.civic_time import city_now, city_today
 from ...db import pool
 from ...pdf_accessibility import companions as pdf_companions
-from ...db.rows import Conn
+from ...db.rows import Conn, Row
 from ...text.words import counted
+from . import ordinance_queries
 from .helpers import get_staff_user, images_without_description, load_preferences, media_row, media_text_problem
+from .ordinance_steps import hearing_notice_problem
 from .publishing import posting_deadline
 from .queries import agenda_details
 from .services import loaded_agenda
@@ -61,6 +63,16 @@ def _problems(conn: Conn, agenda: dict) -> list[dict]:
     return found
 
 
+def _hearing_notes(conn: Conn, agenda: dict, stored: Row, notice_days: int) -> list[str]:
+    """Ordinances on the agenda whose hearing that day was not announced in time."""
+    places = {it["ordinance_number"].strip().lower(): it["position"] for it in agenda["items"] if it["ordinance_number"].strip()}
+    return [
+        f"Item {places[o['number'].lower()]}: {problem}"
+        for o in ordinance_queries.heard_on(conn, stored["meeting_date"], list(places))
+        if (problem := hearing_notice_problem(o["hearing_on"], o["hearing_notice_on"], notice_days, city_today(conn)))
+    ]
+
+
 def _notes(agenda: dict) -> list[str]:
     """Worth a look, but no reason not to publish."""
     if agenda["has_uploaded_packet"]:
@@ -80,7 +92,7 @@ def get_readiness(agenda_id: int, _: dict = Depends(get_staff_user)):
         deadline = posting_deadline(conn, settings, stored["meeting_date"], stored["meeting_time"]) if stored else None
         return {
             "problems": _problems(conn, agenda),
-            "notes": _notes(agenda),
+            "notes": _notes(agenda) + (_hearing_notes(conn, agenda, stored, settings["hearing_notice_days"]) if stored else []),
             "post_by": deadline.isoformat() if deadline else None,
             "late": bool(deadline and city_now(conn) > deadline),
             "notice_hours": settings["posting_notice_hours"],
