@@ -35,6 +35,7 @@ from .schema import FINISHED_PERMIT_STATUSES, GRANTED_PERMIT_STATUSES, RENEWABLE
 from .status.emails import what_next
 from .inspections.visit_rules import closing_issues
 from .applications.whose_permit import entered_for_others
+from .review.agencies import outstanding
 from .review.reviewers import as_built_deciders, reviewers
 from ...text.words import words_for
 from ...registry import is_feature_enabled, permits_sold_by_modules
@@ -191,6 +192,7 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
     insured = contractors_with_insurance(conn, sorted({r["contractor_id"] for r in rows if r["contractor_id"]}))
 
     today, zone = city_today(conn), city_timezone(conn)
+    agencies = related.agency_approvals_by_permit(conn, ids, today)
     inspections_on = is_feature_enabled("permits", "inspections")
     out = []
     for r in rows:
@@ -222,6 +224,8 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
             "document_checklist": checklist,
             "missing_documents": _missing(checklist),
             "workflow_steps": wf_by_permit.get(r["id"], []),
+            "agency_approvals": agencies.get(r["id"], []),
+            "outstanding_agencies": outstanding(agencies.get(r["id"], [])),
             "inspections": inspections,
             "certificate_of_occupancy": certificate_state(
                 r["status"], inspections, r["certificate_override_at"], fee_summary, inspections_on=inspections_on

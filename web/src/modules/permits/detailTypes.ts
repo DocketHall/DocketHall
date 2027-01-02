@@ -22,6 +22,7 @@
 
 import type { UserPayload } from '../../core/types.js';
 import type {
+  AgencyApprovalOut,
   AssignableStaffOut,
   ChecklistDocumentOut,
   ContractorCheckOut,
@@ -88,6 +89,8 @@ export interface Catalog {
 }
 
 export type PermitDocument = PermitDocumentOut;
+
+export type AgencyApproval = AgencyApprovalOut;
 
 export type WorkflowStep = PermitWorkflowStepOut;
 

@@ -24,7 +24,7 @@ import { inWords } from '../../../core/words.js';
 /** Staff see the missing documents in the Next step panel, with everything else that is in the way. A draft has no such panel. */
 const inNextStep = (permit: PermitDetail, isManager?: boolean) => isManager && permit.status !== 'draft';
 
-/** Why it was revoked, documents still owed, and permits that must be approved first. */
+/** Why it was revoked, documents and approvals of other agencies still owed, and permits that must be approved first. */
 export default function PermitAlerts({ permit, tab, setTab, isManager }: {
   permit: PermitDetail; tab: string; setTab: (tab: string) => void; isManager?: boolean;
 }) {
@@ -43,6 +43,13 @@ export default function PermitAlerts({ permit, tab, setTab, isManager }: {
             {permit.payment_status === 'paid' && permit.status !== 'draft' && '. The payment was received, but the permit is not issued until city staff have these.'}
           </span>
           {tab !== 'documents' && <button type="button" className="btn sm" onClick={() => setTab('documents')}>Go to Documents</button>}
+        </div>
+      )}
+
+      {(permit.outstanding_agencies || []).length > 0 && NOT_ISSUED_STATUSES.includes(permit.status) && !inNextStep(permit, isManager) && (
+        <div className="between notice warning">
+          <span><strong>Waiting for other agencies:</strong> {permit.outstanding_agencies.join(', ')}. The permit is not issued until the city has their approval.</span>
+          {tab !== 'approvals' && <button type="button" className="btn sm" onClick={() => setTab('approvals')}>Go to Agency Approvals</button>}
         </div>
       )}
 

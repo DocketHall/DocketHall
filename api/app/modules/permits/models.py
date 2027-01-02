@@ -26,6 +26,7 @@ from ...values.fee_formulas import FORMULA_LENGTH
 from ...values.money import read_cents, require_one_amount
 from ...payments.bill_fields import PaymentMethodIfAny
 from .catalog.decision_deadline import MOST_DAYS
+from .review.agencies import AGENCY_LENGTH
 from .values import ApproverRole, ExpirationRule, PermitKind, PricingMode
 from .values import ComplianceResult, ComplianceStatus, ContractorStatus, FeeItemStatus
 
@@ -48,6 +49,8 @@ class PortalSettingsIn(BaseModel):
     payment_instructions: str = Field(default="", max_length=20000)
     payment_url: str = Field(default="", max_length=2000)
     valuation_brackets: list[ValuationBracketIn] | None = Field(default=None, max_length=50)
+    # The agencies to choose from when a permit needs the approval of one. Left out, they stay as they are.
+    outside_agencies: list[Annotated[str, Field(max_length=AGENCY_LENGTH)]] | None = Field(default=None, max_length=100)
 
 
 class PermitTypeIn(BaseModel):

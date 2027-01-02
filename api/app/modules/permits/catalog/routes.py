@@ -40,6 +40,7 @@ from ..catalog.reading import catalog_item, load_catalog, load_settings, permit_
 from .decision_deadline import DecisionDays, ask_before_moving_deadlines, require_longer_extension, type_days
 from ..fees.catalog_fees import VALUE
 from ..fees.totals import check_bracket_order, normalize_valuation_brackets, require_listed_fee
+from ..review.agencies import clean_agency_names
 from ..review.reviewers import require_reviewers
 from ..fees.value_fees import price_text
 from ..review.workflow import effective_workflow_template
@@ -111,6 +112,8 @@ def update_portal_settings(
             raise Refusal("Only one valuation bracket may have an open-ended upper limit")
         check_bracket_order([b.max_valuation for b in body.valuation_brackets])
         values["valuation_brackets"] = Jsonb(normalize_valuation_brackets([b.model_dump() for b in body.valuation_brackets]))
+    if body.outside_agencies is not None:
+        values["outside_agencies"] = Jsonb(clean_agency_names(body.outside_agencies))
     with pool.connection() as conn:
         upsert_row(conn, "permit_portal_settings", "id", values, shown=lambda _: load_settings(conn))
         record_audit(user["username"], "permits.portal_settings_updated", "permit_portal_settings", "1", "Updated permit portal settings", conn=conn)

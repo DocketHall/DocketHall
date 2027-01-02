@@ -39,9 +39,9 @@ BACKUP_TABLES: list[BackupTable] = [
         [
             "id", "general_instructions", "required_documents_note",
             "fee_schedule_url", "fee_schedule_label",
-            "payment_instructions", "payment_url", "ledger_config", "valuation_brackets", "updated_at",
+            "payment_instructions", "payment_url", "ledger_config", "valuation_brackets", "outside_agencies", "updated_at",
         ],
-        {"ledger_config", "valuation_brackets"},
+        {"ledger_config", "valuation_brackets", "outside_agencies"},
         False,
     ),
     (
@@ -114,6 +114,12 @@ BACKUP_TABLES: list[BackupTable] = [
             "id", "permit_id", "step_name", "department", "assigned_to",
             "status", "notes", "completed_at", "created_at",
         ],
+        set(),
+        True,
+    ),
+    (
+        "permit_agency_approvals",
+        ["id", "permit_id", "agency", "is_required", "received_on", "approval_number", "expires_on", "created_at"],
         set(),
         True,
     ),

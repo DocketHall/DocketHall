@@ -21,7 +21,7 @@ from pydantic import JsonValue
 
 from ...answers import LEFT_OUT, Answer
 from .response_models import ChecklistDocumentOut, CustomFieldOut, PortalSettingsOut
-from .values import (ApproverRole, AsBuiltStatus, CertificateState, ChecklistStatus, ClockStart, ComplianceDue, ComplianceResult, ComplianceStatus, ContractorStatus, ExpirationRule, FeeCategory, FeeEntryType, FeeItemStatus, InspectionResult, InspectionState, LinkDirection, LinkType, OccupancyCertificate, PermitKind, PermitPaymentStatus, PermitStatus, PricingMode, RenewalKind, RevokedFrom, StepStatus, Urgency)
+from .values import (AgencyApprovalState, ApproverRole, AsBuiltStatus, CertificateState, ChecklistStatus, ClockStart, ComplianceDue, ComplianceResult, ComplianceStatus, ContractorStatus, ExpirationRule, FeeCategory, FeeEntryType, FeeItemStatus, InspectionResult, InspectionState, LinkDirection, LinkType, OccupancyCertificate, PermitKind, PermitPaymentStatus, PermitStatus, PricingMode, RenewalKind, RevokedFrom, StepStatus, Urgency)
 from ...payments.values import BillType
 
 
@@ -205,6 +205,16 @@ class PermitWatcherOut(Answer):
     email: str
 
 
+class AgencyApprovalOut(Answer):
+    id: int
+    agency: str
+    is_required: bool
+    received_on: str
+    approval_number: str
+    expires_on: str
+    state: AgencyApprovalState
+
+
 class PermitWorkflowStepOut(Answer):
     id: int
     permit_id: int
@@ -354,6 +364,8 @@ class PermitDetailOut(Answer):
     document_checklist: list[DocumentChecklistOut]
     missing_documents: list[str]
     workflow_steps: list[PermitWorkflowStepOut]
+    agency_approvals: list[AgencyApprovalOut]
+    outstanding_agencies: list[str]
     inspections: list[PermitInspectionOut]
     certificate_of_occupancy: OccupancyCertificate
     closing_inspection_issues: list[str]

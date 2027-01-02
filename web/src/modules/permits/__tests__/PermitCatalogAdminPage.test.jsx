@@ -56,7 +56,7 @@ const garage = { ...deck, id: 8, name: 'Garage', fee_amount: '', fee_text: '', g
 const tier = { max_valuation: 5000, base_fee: 50, excess_over: 0, rate_per_unit: 0, unit_size: 1000, round_up_fraction: false };
 const portal = {
   general_instructions: 'Apply before you build.', required_documents_note: 'Site plan', fee_schedule_url: '', fee_schedule_label: 'Fees',
-  payment_instructions: 'Pay at the counter', payment_url: '', valuation_brackets: [tier],
+  payment_instructions: 'Pay at the counter', payment_url: '', valuation_brackets: [tier], outside_agencies: ['DNR'],
 };
 
 const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -628,11 +628,12 @@ describe('portal settings', () => {
     type('Fee Schedule URL (optional PDF or webpage)', '/files/fees.pdf');
     type('Payment Instructions', 'Pay online');
     type('External Payment URL (optional)', 'https://pay.example.com/');
+    type('Other Agencies That Approve Permits', 'DNR\n\n County ');
     click('Save Portal Settings');
     await message('Portal settings saved.');
     expect(sentBodies(mockApi, 'PUT', SETTINGS)).toEqual([{
       general_instructions: 'Apply first.', required_documents_note: 'Survey', fee_schedule_label: 'Fee list', fee_schedule_url: '/files/fees.pdf',
-      payment_instructions: 'Pay online', payment_url: 'https://pay.example.com/', valuation_brackets: [tier],
+      payment_instructions: 'Pay online', payment_url: 'https://pay.example.com/', valuation_brackets: [tier], outside_agencies: ['DNR', 'County'],
     }]);
   });
 

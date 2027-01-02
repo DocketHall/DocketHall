@@ -38,6 +38,7 @@ AsBuiltStatus = Literal["not_required", "pending_submission", "under_review", "r
 RevokedFrom = Literal["", PermitStatus]
 
 # No column holds these.
+AgencyApprovalState = Literal["awaited", "received", "expired", "not_required"]
 ComplianceDue = Literal["ok", "due_soon", "overdue", "unscheduled", "non_compliant", "suspended", "inactive"]
 InspectionState = Literal["requested", "planned", "scheduled", "passed", "failed", "partial", "cancelled"]
 ChecklistStatus = Literal["pending", "pass", "fail", "na"]

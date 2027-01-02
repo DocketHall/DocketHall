@@ -124,6 +124,8 @@ ALLOWED = """
     PATCH /api/permits/parcels/{parcel_pk}
     PUT /api/permits/reports/doli/config
     PATCH /api/permits/{permit_id}
+    POST /api/permits/{permit_id}/agency-approvals
+    PATCH /api/permits/{permit_id}/agency-approvals/{approval_id}
     POST /api/permits/{permit_id}/as-built/review
     POST /api/permits/{permit_id}/certificate-of-occupancy
     PATCH /api/permits/{permit_id}/draft

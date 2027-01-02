@@ -15,12 +15,15 @@
 
 """What hangs off a set of permits, each read in one query and grouped by permit."""
 
+from datetime import date
+
 from ...values.dates import day_text
 from ...people.public_names import STAFF_BYLINE, names_for_public
 from ...db.rows import Conn
 from ...text.stand_ins import same_person
 from .fees.totals import ListedFee
 from .inspections.visit_rules import state_words, visit_state
+from .review.agencies import approval_state
 
 
 _ANOTHER_APPLICANTS_PERMIT = {
@@ -198,6 +201,27 @@ def workflow_steps_by_permit(conn: Conn, ids: list[int], include_internal: bool)
             "created_at": w["created_at"].isoformat() if w["created_at"] else None,
         })
     return wf_by_permit
+
+
+def agency_approvals_by_permit(conn: Conn, ids: list[int], today: date) -> dict[int, list[dict]]:
+    """What other agencies must approve or have approved, by permit."""
+    rows = conn.execute(
+        "SELECT id, permit_id, agency, is_required, received_on, approval_number, expires_on "
+        "FROM permit_agency_approvals WHERE permit_id = ANY(%s) ORDER BY id ASC",  # harmless: rows are grouped by permit and only the asked permits are read out, so more rows change nothing
+        (ids,),
+    ).fetchall()
+    found: dict[int, list[dict]] = {}
+    for r in rows:
+        found.setdefault(r["permit_id"], []).append({
+            "id": r["id"],
+            "agency": r["agency"],
+            "is_required": r["is_required"],
+            "received_on": day_text(r["received_on"]),
+            "approval_number": r["approval_number"],
+            "expires_on": day_text(r["expires_on"]),
+            "state": approval_state(r, today),
+        })
+    return found
 
 
 def occupancy_uses(conn: Conn, use_ids: list[int]) -> set[int]:

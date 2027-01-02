@@ -75,6 +75,7 @@ const STATUS_VARIANT_MAP: Partial<Record<string, Tone>> = {
   in_transit: 'info',
   // Warn / Amber
   pending: 'warn',
+  awaited: 'warn',
   draft: 'warn',
   partial: 'warn',
   waived: 'warn',

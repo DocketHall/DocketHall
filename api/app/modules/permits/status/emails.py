@@ -64,16 +64,24 @@ def _city_has_until(clock: dict) -> str:
     return f" The city has until {shown_date(clock['deadline_date'])} to decide."
 
 
+def _ask_agencies(permit: dict) -> str:
+    names = ", ".join(permit["outstanding_agencies"])
+    return f"Get the approval of these agencies and send it to the city: {names}." if names else ""
+
+
 def _while_reviewed(permit: dict) -> str:
     if missing := ", ".join(permit["missing_documents"]):
-        return f"Add these on the Documents tab: {missing}. The city needs them to decide."
+        return f"Add these on the Documents tab: {missing}. The city needs them to decide. {_ask_agencies(permit)}".strip()
+    if agencies := _ask_agencies(permit):
+        return f"{agencies} The permit cannot be issued without it.{_city_has_until(permit['statutory_clock'])}"
     return _NOTHING_TO_DO + _city_has_until(permit["statutory_clock"])
 
 
 def _once_approved(permit: dict) -> str:
     summary = permit["fee_summary"]
     due = summary["balance_due_cents"] + summary["escrow_due_cents"]
-    return f"Pay the {format_cents(due)} that is due. The city then issues your permit." if due > 0 else _NEWS["approved"][2]
+    steps = [step for step in (_ask_agencies(permit), f"Pay the {format_cents(due)} that is due." if due > 0 else "") if step]
+    return " ".join([*steps, "The city then issues your permit."]) if steps else _NEWS["approved"][2]
 
 
 def _once_issued(permit: dict, inspections_on: bool) -> str:

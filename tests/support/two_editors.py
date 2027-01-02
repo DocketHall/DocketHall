@@ -94,6 +94,7 @@ def _permits() -> dict[str, Editor]:
         "permit": Editor("permits", f"{url}/{{id}}", f"{url}/{{id}}", ("review_notes", "project_description", "owner_name", "property_address", "expires_at", "estimated_value")),
         "permit application": Editor("permits", f"{url}/{{id}}", f"{url}/{{id}}/draft", ("project_description", "owner_name")),
         "review step": Editor("permit_workflow_steps", permit, f"{permit}/workflow/{{id}}", ("notes",)),
+        "agency approval": Editor("permit_agency_approvals", permit, f"{permit}/agency-approvals/{{id}}", ("agency", "approval_number", "expires_on")),
         "inspection": Editor("permit_inspections", permit, f"{permit}/inspections/{{id}}", ("notes",)),
         "fee": Editor("permit_fee_entries", permit, f"{permit}/fees/{{id}}", ("description", "amount_cents")),
         "parcel": Editor("permit_parcels", f"{url}/parcels", f"{url}/parcels/{{id}}", ("owner_name", "notes")),
@@ -140,7 +141,7 @@ LISTS = {
     "minutes_roll_call": ([{"member": "Lee", "vote": "aye"}], [{"member": "Patel", "vote": "nay"}]),
 }
 _DAYS, _TIMES, _AMOUNTS = ("2040-05-01", "2040-06-01"), ("2040-03-01T15:00:00Z", "2040-04-01T15:00:00Z"), ("$75.00", "$80.00")
-LISTS |= dict.fromkeys(("due_date", "expires_at", "bond_expires_at", "next_inspection_date", "expiration_date", "event_date", "registration_deadline", "reinspection_date", "compliance_date"), _DAYS)
+LISTS |= dict.fromkeys(("due_date", "expires_at", "expires_on", "bond_expires_at", "next_inspection_date", "expiration_date", "event_date", "registration_deadline", "reinspection_date", "compliance_date"), _DAYS)
 LISTS |= dict.fromkeys(("scheduled_publish_at", "publish_at"), _TIMES)
 LISTS |= dict.fromkeys(("amount_due", "amount_cents", "bond_amount", "fee_amount", "fee_formula", "estimated_cost", "estimated_value", "fee_estimate", "daily_fee", "deposit_amount", "citation_amount", "flat_fee"), _AMOUNTS)
 LISTS |= dict.fromkeys(("base_fee_cents", "upfront_fee_cents", "price_cents"), (7500, 8000))
@@ -177,6 +178,7 @@ LINES = {
     ("agenda preferences", "sections"): ["Opening", "Consent", "Closing"],
     ("agenda preferences", "categories"): [{"name": name} for name in ("Drafts", "Ready", "In-Progress Agendas")],
     ("complaint settings", "ordinance_presets"): ["Noise", "Weeds", "Parking"],
+    ("permit portal", "outside_agencies"): ["DNR", "Watershed", "County"],
     ("utility settings", "fixed_charges"): [{"label": name, "amount": 5} for name in ("Main", "Meter", "Storm")],
     ("city settings", "home_hidden_cards"): ["agendas", "calendar", "records"],
 }
@@ -199,6 +201,7 @@ AWKWARD = {
     "minutes_roll_call": [{"member": "Lee", "vote": "aye"}],
     "ordinance_presets": ["Noise", "Weeds"],
     "outside_rates": {"water_rate_per_unit": 12.0, "sewer_min_charge": 0.0, "water_tiers": [{"label": "", "up_to": 3000.0, "rate": 0.00005}], "fixed_charges": []},
+    "outside_agencies": ["DNR", "Año “Nuevo” District"],
     "planning_data": {"zoning_district": "R-1", "decision_days": None, "abutting_owners": [{"name": "Lee", "address": "", "parcel_id": ""}]},
     "required_fields": ["property_address"],
     "review_notes": ["Page 2 has a table."],
