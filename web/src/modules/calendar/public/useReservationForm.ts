@@ -34,6 +34,8 @@ export interface ReservationDraft {
   requester_name: string;
   requester_email: string;
   requester_phone: string;
+  /** The agreement that was accepted, word for word. Another facility has other words, so they must be accepted again. */
+  agreement: string;
 }
 
 export type ReservationAppForm = AppForm<ReservationDraft>;
@@ -61,12 +63,12 @@ export function useReservationForm({ me, placeOf, paymentsEnabled, onSent }: {
   onSent: (number: string) => void;
 }) {
   const [blank] = useState<ReservationDraft>(() => ({
-    rental_mode: 'full_day', start_time: '09:00', end_time: '11:00', event_title: '', notes: '', ...contactOf(loadKnownContact(me)),
+    rental_mode: 'full_day', start_time: '09:00', end_time: '11:00', event_title: '', notes: '', agreement: '', ...contactOf(loadKnownContact(me)),
   }));
   const [sent, setSent] = useState<{ number: string; text: string } | null>(null);
   const form = useAppForm({
     values: blank,
-    blankAfter: (values) => ({ ...values, event_title: '', notes: '' }),
+    blankAfter: (values) => ({ ...values, event_title: '', notes: '', agreement: '' }),
     send: async (values) => {
       const place = placeOf(values);
       if (!place) return NOT_SENT;
@@ -83,6 +85,7 @@ export function useReservationForm({ me, placeOf, paymentsEnabled, onSent }: {
           requester_email: values.requester_email.trim(),
           requester_phone: values.requester_phone.trim(),
           notes: values.notes.trim(),
+          agreement: values.agreement,
         },
         fallback: 'Reservation request failed',
       });

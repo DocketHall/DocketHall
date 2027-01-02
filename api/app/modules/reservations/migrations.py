@@ -29,4 +29,15 @@ ALTER TABLE facility_reservations ADD COLUMN deposit_reference TEXT NOT NULL DEF
 ALTER TABLE facility_reservations ADD COLUMN deposit_kept_reason TEXT NOT NULL DEFAULT '';
 """,
     ),
+    Migration(
+        "0003",
+        "rental_agreements",
+        """
+-- What a renter must accept before they can ask for this facility. '' when there is nothing to accept.
+ALTER TABLE reservable_facilities ADD COLUMN agreement TEXT NOT NULL DEFAULT '';
+-- The words that this renter accepted, as they were then, and when.
+ALTER TABLE facility_reservations ADD COLUMN agreement TEXT NOT NULL DEFAULT '';
+ALTER TABLE facility_reservations ADD COLUMN agreed_at TIMESTAMPTZ;
+""",
+    ),
 )

@@ -90,8 +90,17 @@ class ReservationFacilityOut(Answer):
     deposit_amount: str
     capacity: str
     rules: str
+    agreement: str
     is_active: bool
     sort_order: int
+
+
+class AcceptedAgreementOut(Answer):
+    reservation_number: str
+    requester_name: str
+    # The words as they were when the renter accepted them.
+    agreement: str
+    agreed_at: str
 
 
 class ReservationOut(Answer):
@@ -127,6 +136,8 @@ class ReservationOut(Answer):
     deposit_settled_on: str
     deposit_reference: str
     deposit_kept_reason: str
+    # When the renter accepted the rental agreement, or null.
+    agreed_at: str | None
     city_conflict: str = LEFT_OUT
     holiday_note: str = LEFT_OUT
     other_requests: str = LEFT_OUT

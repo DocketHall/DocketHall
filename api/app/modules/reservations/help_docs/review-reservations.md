@@ -21,7 +21,7 @@ Staff with the **Manage City Calendar, Events & Reservations** permission. The r
 ## Steps
 
 1. Open [**Reservations & Rentals**](/app/calendar-manage/reservations). Use the status list to show **Pending** requests.
-2. Read the facility, date, time, requester and notes.
+2. Read the facility, date, time, requester and notes. If the renter accepted an agreement, **Rental Agreement** in the ⋯ menu shows the text and the time. A request that staff entered may have none, so have the renter sign on paper.
 3. Select **Approve**, or open the ⋯ menu and select **Decline**. Declining asks first. To write to the requester with your decision, open the ⋯ menu instead, select **Edit or Write to Renter**, choose the **Decision** and write the message.
 4. When money arrives, set the payment list to **Paid**, or **Waived** if the city does not charge. Check the amount in the question before you confirm.
 5. To change the **Fee Amount** or the **Refundable Deposit**, or to add a note, open the menu at the end of the row and select **Edit or Write to Renter**. The row shows how the fee was worked out, until you change it.

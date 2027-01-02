@@ -52,6 +52,7 @@ def facility_dict(r: Row) -> dict:
         "deposit_amount": r["deposit_amount"],
         "capacity": r["capacity"],
         "rules": r["rules"],
+        "agreement": r["agreement"],
         "is_active": bool(r["is_active"]),
         "sort_order": r["sort_order"],
     }

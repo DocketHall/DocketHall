@@ -312,6 +312,7 @@ GET /api/calendar/programs/{program_id}/registrations
 GET /api/calendar/programs/{program_id}/registrations/export
 GET /api/calendar/reservations
 DELETE /api/calendar/reservations/{res_id}
+GET /api/calendar/reservations/{res_id}/agreement
 DELETE /api/calendar/reservations/{res_id}/deposit
 PATCH /api/calendar/reservations/{res_id}
 POST /api/calendar/reservations/{res_id}/deposit

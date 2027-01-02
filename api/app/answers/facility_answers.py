@@ -34,6 +34,8 @@ class FacilityOut(PublicAnswer):
     deposit_amount: str
     capacity: str
     rules: str
+    # What a renter must accept first, or "".
+    agreement: str
     is_active: bool
     sort_order: int
 

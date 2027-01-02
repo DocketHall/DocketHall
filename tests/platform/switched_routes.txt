@@ -183,6 +183,7 @@ PATCH /api/calendar/facilities/{fac_id}
 DELETE /api/calendar/facilities/{fac_id}
 GET /api/calendar/reservations
 PATCH /api/calendar/reservations/{res_id}
+GET /api/calendar/reservations/{res_id}/agreement
 DELETE /api/calendar/reservations/{res_id}
 POST /api/calendar/reservations/{res_id}/deposit
 DELETE /api/calendar/reservations/{res_id}/deposit

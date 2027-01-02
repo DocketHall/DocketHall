@@ -84,6 +84,8 @@ export interface Reservation {
   deposit_settled_on?: string;
   deposit_reference?: string;
   deposit_kept_reason?: string;
+  /** When the renter accepted the rental agreement, or null. */
+  agreed_at?: string | null;
   /** The staff list names the meeting or event that this request or booking collides with. */
   city_conflict?: string;
   holiday_note?: string;

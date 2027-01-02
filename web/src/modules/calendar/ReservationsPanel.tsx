@@ -26,7 +26,7 @@ import WordOptions from '../../core/WordOptions.jsx';
 
 export default function ReservationsPanel({
   reservations, reservationsPg, statusFilter, changeStatusFilter, loading, loadError,
-  busyResId, patchReservation, setEditingRes, setDepositRes,
+  busyResId, patchReservation, setEditingRes, setDepositRes, setAgreementRes,
 }: {
   reservations: Reservation[];
   reservationsPg: ReturnType<typeof usePagination<Reservation>>;
@@ -38,6 +38,7 @@ export default function ReservationsPanel({
   patchReservation: ReturnType<typeof useReservationActions>['patchReservation'];
   setEditingRes: (reservation: Reservation) => void;
   setDepositRes: (reservation: Reservation) => void;
+  setAgreementRes: (reservation: Reservation) => void;
 }) {
   return (
     <div className="card">
@@ -78,6 +79,7 @@ export default function ReservationsPanel({
                   patchReservation={patchReservation}
                   setEditingRes={setEditingRes}
                   setDepositRes={setDepositRes}
+                  setAgreementRes={setAgreementRes}
                 />
               ))}
           </tbody>

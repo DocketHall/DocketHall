@@ -64,7 +64,7 @@
 .spot-summary { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: .4rem 1rem; margin: 0; }
 .spot-summary dt { font-weight: 600; }
 .spot-summary dd { margin: 0; overflow-wrap: anywhere; }
-.spot-waiver { max-height: 10rem; overflow: auto; white-space: pre-wrap; border: 1px solid var(--cd-border); border-radius: 6px; padding: .6rem; margin: .5rem 0; font-size: .88rem; }
+.agreement-text { max-height: 10rem; overflow: auto; white-space: pre-wrap; border: 1px solid var(--cd-border); border-radius: 6px; padding: .6rem; margin: .5rem 0; font-size: .88rem; }
 @media (max-width: 640px) {
   .spot-canvas { display: flex; flex-direction: column; }
 }
