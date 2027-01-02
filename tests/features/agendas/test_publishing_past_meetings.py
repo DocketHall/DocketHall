@@ -143,7 +143,8 @@ def test_one_that_cannot_be_published_does_not_hold_back_the_others(clerk, admin
     without_reason = ok(publish(admin_client, bad))
     assert without_reason["published"] == 0 and "Give a reason" in without_reason["refused"][0]["problem"]
     assert ok(publish(admin_client, bad, reason="An old file, kept as it was")) == {"published": 1, "refused": []}
-    assert "An old file, kept as it was" in str(audits("pdf.accessibility_override"))
+    assert "An old file, kept as it was" in sql(
+        "SELECT summary FROM core_audit_log WHERE action = 'pdf.accessibility_override' ORDER BY id DESC LIMIT 1")[0]
 
 
 def test_nothing_is_published_in_a_demo(clerk, monkeypatch):

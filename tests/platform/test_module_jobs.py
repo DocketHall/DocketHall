@@ -26,6 +26,7 @@ PERMITS_DAILY = ["compliance_digest", "recurring_renewals"]
 SPOTS_DAILY = ["abandoned_attachments"]
 MODULES_DAILY = [*PERMITS_DAILY, *SPOTS_DAILY]
 EVERY_MINUTE = ["scheduled_agendas", "scheduled_notices", "scheduled_blog_posts", "waiting_form_answers"]
+QUEUES = ["waiting_packets", "waiting_scans"]
 SHARED_BEFORE = ["expired_sessions", "sla_escalation_digest", "late_fees_and_delinquency"]
 SHARED_AFTER = ["scheduled_offsite_backup", "retention_policies"]
 # What each daily run is recorded as.
@@ -125,7 +126,7 @@ def test_a_demo_only_works_on_the_queues(jobs, monkeypatch):
     background.run_minute_jobs_for_all_tenants()
     assert (jobs.take(), jobs.claimed) == ([], [])
     background.run_queue_jobs_for_all_tenants()
-    assert jobs.ran == ["waiting_packets"]
+    assert jobs.ran == QUEUES
 
 
 def test_the_others_run_when_one_fails(jobs):
@@ -154,7 +155,7 @@ def test_one_city_failing_does_not_stop_the_queues_of_the_next(jobs, monkeypatch
     monkeypatch.setattr(background.tenancy, "all_cities", lambda: [("elm", "tenant_elm"), ("oak", "tenant_oak")])
     jobs.broken = {"waiting_packets"}
     background.run_queue_jobs_for_all_tenants()
-    assert jobs.ran == ["waiting_packets", "waiting_packets"]
+    assert jobs.ran == [*QUEUES, *QUEUES]
 
 
 def test_a_city_that_cannot_be_opened_does_not_stop_the_next(jobs, monkeypatch, caplog):
@@ -162,7 +163,7 @@ def test_a_city_that_cannot_be_opened_does_not_stop_the_next(jobs, monkeypatch, 
     background.run_minute_jobs_for_all_tenants()
     assert jobs.take() == EVERY_MINUTE
     background.run_queue_jobs_for_all_tenants()
-    assert jobs.take() == ["waiting_packets"]
+    assert jobs.take() == QUEUES
     background.run_daily_jobs_for_all_tenants()
     assert jobs.ran == [*SHARED_BEFORE, *MODULES_DAILY, *SHARED_AFTER]
     assert jobs.claimed == LABELS
