@@ -84,12 +84,13 @@ def _values(kind: str, rule: str | None, place: int) -> list[object]:
 
 
 def _rows_to_try(conn, columns) -> Iterator[dict[str, object]]:
-    """First a row that points to other tables wherever it can, then one with only what is required."""
-    for with_optional in (True, False):
+    """First a row that points to other tables wherever it can, then one with only what is required, then one optional parent at a time."""
+    optional = [column["name"] for column in columns if column["parent"] and not column["required"]]
+    for chosen in (optional, [], *([name] for name in optional)):
         for choice in (0, 1):
             row: dict[str, object] = {}
             for place, column in enumerate(columns):
-                if column["parent"] and (column["required"] or with_optional):
+                if column["parent"] and (column["required"] or column["name"] in chosen):
                     parent = sql.SQL("SELECT {} AS value FROM {} LIMIT 1").format(
                         sql.Identifier(column["parent_column"]), sql.Identifier(column["parent"])
                     )
