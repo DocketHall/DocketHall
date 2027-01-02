@@ -39,7 +39,7 @@ it('shows the notes of a meeting and saves the one that was written', async () =
   expect(await screen.findByLabelText('My Note on the whole meeting')).toHaveValue('Call Lee');
   expect(screen.getByText(/Only you see these notes/)).toBeInTheDocument();
   fireEvent.change(screen.getByLabelText('My Note on Snow contract'), { target: { value: 'What does it cost?' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save Note on Snow contract' }));
+  fireEvent.click(screen.getByRole('button', { name: /^Save Note\s*on Snow contract$/ }));
   expect(await screen.findByText('Note saved')).toBeInTheDocument();
   const saves = mockApi.mock.calls.filter(([, opts]) => opts?.method === 'PUT');
   expect(saves).toHaveLength(1);
@@ -53,7 +53,7 @@ it('keeps what was typed when it could not be saved', async () => {
   const box = await screen.findByLabelText('My Note on the whole meeting');
   mockApi.mockImplementation(async () => { throw new Error('Offline'); });
   fireEvent.change(box, { target: { value: 'Call Patel' } });
-  fireEvent.click(screen.getByRole('button', { name: 'Save Note on the whole meeting' }));
+  fireEvent.click(screen.getByRole('button', { name: /^Save Note\s*on the whole meeting$/ }));
   await waitFor(() => expect(screen.getByText('Offline')).toBeInTheDocument());
   expect(box).toHaveValue('Call Patel');
 });
