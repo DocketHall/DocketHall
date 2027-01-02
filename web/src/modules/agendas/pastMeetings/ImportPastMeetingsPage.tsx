@@ -38,7 +38,7 @@ const FOLDER_PICKER = { webkitdirectory: '', directory: '' };
 export default function ImportPastMeetingsPage({ onNavigate }: { onNavigate: (hash: string) => void }) {
   const showToast = useToast();
   const prefs = useApi<AgendaPreferencesOut>('/api/agendas/preferences', { fallback: 'The boards could not be loaded.' });
-  const { files, progress, looking, add, change, lookInside, fillEmpty, importReady, remove } = usePastFiles();
+  const { files, progress, looking, add, change, readExport, lookInside, fillEmpty, importReady, remove } = usePastFiles();
   const [reading, setReading] = useState(false);
   const [readError, setReadError] = useState('');
   const [reason, setReason] = useState('');
@@ -49,18 +49,22 @@ export default function ImportPastMeetingsPage({ onNavigate }: { onNavigate: (ha
   const bodies = prefs.data?.bodies || [];
   useUnsavedChanges(waiting.length > 0);
 
-  const pick = async (e: ChangeEvent<HTMLInputElement>) => {
+  const pick = async (e: ChangeEvent<HTMLInputElement>, read: (picked: File[]) => Promise<void>) => {
     const picked = Array.from(e.target.files || []);
     e.target.value = ''; // so that choosing the same files again still counts as a change
     setReading(true);
     setReadError('');
     try {
-      await add(picked);
+      await read(picked);
     } catch (err) {
       setReadError((err as Error).message); // what a failed request throws is an Error
     } finally {
       setReading(false);
     }
+  };
+
+  const learnPages = async ([xml]: File[]) => {
+    if (xml) showToast(`The export says on which page ${counted(await readExport(xml), 'file')} stood`);
   };
 
   const send = async () => {
@@ -85,10 +89,12 @@ export default function ImportPastMeetingsPage({ onNavigate }: { onNavigate: (ha
         <div className="card">
           <p className="flush-top">
             The date, the board and the kind of each file are read from its name, and the board and the kind also from its folder. Check them before you import. Parts of one packet and Word files are attachments.
+            For the files of an old WordPress site, its export says on which page each file stood, such as 2012 Minutes.
           </p>
           <div className="actions gap-below">
-            <FileButton kind="agenda_archive" multiple busy={busy} onChange={pick}>Choose Files</FileButton>
-            <FileButton kind="agenda_archive" quiet multiple busy={busy} {...FOLDER_PICKER} onChange={pick}>Choose a Folder</FileButton>
+            <FileButton kind="agenda_archive" multiple busy={busy} onChange={(e) => pick(e, add)}>Choose Files</FileButton>
+            <FileButton kind="agenda_archive" quiet multiple busy={busy} {...FOLDER_PICKER} onChange={(e) => pick(e, add)}>Choose a Folder</FileButton>
+            <FileButton kind="site_export" quiet busy={busy} onChange={(e) => pick(e, learnPages)}>Choose a WordPress Export</FileButton>
           </div>
           {readError && <p role="alert" className="error-msg">{readError}</p>}
           {files.length > 0 && (

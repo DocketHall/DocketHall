@@ -24,11 +24,12 @@ Staff with permission to manage agendas.
 
 1. Open [**Manage Agendas**](/app/agendas) and select **Import Past Meetings**.
 2. Select **Choose Files** or **Choose a Folder**.
-3. Check each line. The date, the board and the kind come from the name of the file. If the name does not say the board or the kind, the names of its folders are used. What neither says is left empty.
-4. Select **Look Inside** to fill empty boxes from the first page of each PDF. This also works for scans, and takes a few seconds for each file. Check what it filled in.
-5. To fill the empty boxes of all files at once, use **Board for files that do not say** and **Kind for files that do not say**.
-6. Select **Leave Out** for a file that you do not want.
-7. Select **Import** and keep the page open until it is done. Files with an empty box stay in the list.
+3. If the files are from an old WordPress site, select **Choose a WordPress Export** and choose the file that **Tools** > **Export** in WordPress writes. The title of the page that linked each file, such as "2012 Minutes", then helps to fill the boxes. The export stays on your computer.
+4. Check each line. The date, the board and the kind come from the name of the file. If the name does not say the board or the kind, the names of its folders are used. What neither says is left empty.
+5. Select **Look Inside** to fill empty boxes from the first page of each PDF. This also works for scans, and takes a few seconds for each file. Check what it filled in.
+6. To fill the empty boxes of all files at once, use **Board for files that do not say** and **Kind for files that do not say**.
+7. Select **Leave Out** for a file that you do not want.
+8. Select **Import** and keep the page open until it is done. Files with an empty box stay in the list.
 
 ### Publish many meetings at once
 

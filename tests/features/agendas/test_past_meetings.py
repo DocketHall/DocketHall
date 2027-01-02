@@ -60,6 +60,22 @@ def test_a_name_suggests_the_day_the_board_and_the_kind(name, day, body, kind):
     assert not found.special and not found.notes and not found.problem
 
 
+@pytest.mark.parametrize(("name", "day"), [
+    ("2022 Planning Commission Minutes/Feb-24-Agenda-Packet.pdf", date(2022, 2, 24)),
+    ("2013 Minutes/05/April-9.pdf", date(2013, 4, 9)),
+    ("2013 Minutes/April-9-2012.pdf", date(2012, 4, 9)),  # the name itself says the year
+    ("2013 Minutes/April-2012-9-May-8.pdf", None),
+    ("2012 to 2013/April-9.pdf", None),
+    ("2024/05/April-9.pdf", None),  # when it was put on the website
+    ("2013 Minutes/April 9 and May 8.pdf", None),
+    ("2013 Minutes/February 30.pdf", None),
+    ("2026 Minutes/July 7.pdf", None),  # not over yet
+    ("April-9.pdf", None),
+])
+def test_a_folder_gives_the_year_that_the_name_leaves_out(name, day):
+    assert read(name).meeting_date == day
+
+
 @pytest.mark.parametrize("name", [
     "05-06-12 agenda.pdf",  # May or June, 2012 or 2005
     "February-30-2012.pdf",

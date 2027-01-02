@@ -19,6 +19,7 @@ import React from 'react';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import ImportPastMeetingsPage from '../pastMeetings/ImportPastMeetingsPage.jsx';
+import { pagesOfFiles } from '../pastMeetings/siteExport.js';
 import { hasUnsavedChanges } from '../../../core/unsavedChanges.js';
 
 const mockApi = vi.fn();
@@ -119,4 +120,30 @@ it('looks inside the PDFs with an empty box, and keeps what the name or a person
   expect(screen.getByLabelText('What 001.pdf is').value).toBe('minutes');
   expect(screen.getByLabelText('Meeting type of 001.pdf').value).toBe('special');
   expect(within(row('001.pdf')).getByText('Looks closed')).toBeTruthy();
+});
+
+const post = (id, type, title, rest = '') => `<item><title>${title}</title><wp:post_id>${id}</wp:post_id><wp:post_type>${type}</wp:post_type>${rest}</item>`;
+const content = (html) => `<content:encoded><![CDATA[${html}]]></content:encoded>`;
+const exported = (...items) => `<rss xmlns:wp="w" xmlns:content="c"><channel>${items.join('')}</channel></rss>`;
+const OLD_SITE = exported(
+  post(1, 'page', '2012 Minutes', content('<a href="https://old.example/wp-content/uploads/2024/05/May-8.pdf">May 8</a> <a href="/up/Both.pdf?x=1">b</a>')),
+  post(2, 'page', 'Parks / Trails', content('<a href="/up/Both.pdf">b</a> <a href="/up/A%20map.docx">map</a>')),
+  post(3, 'attachment', 'Alone', '<wp:attachment_url>https://old.example/up/Alone.pdf</wp:attachment_url><wp:post_parent>2</wp:post_parent>'),
+  post(4, 'attachment', 'May', '<wp:attachment_url>https://old.example/up/May-8.pdf</wp:attachment_url><wp:post_parent>2</wp:post_parent>'),
+);
+
+it('finds the page that linked each file of an old website', () => {
+  expect(Object.fromEntries(pagesOfFiles(OLD_SITE))).toEqual({ 'May-8.pdf': '2012 Minutes', 'A map.docx': 'Parks   Trails', 'Alone.pdf': 'Parks   Trails' });
+  expect(() => pagesOfFiles('<rss><channel><item><title>News</title></item></channel></rss>')).toThrow(/not an export/);
+  expect(() => pagesOfFiles('not xml')).toThrow(/not an export/);
+});
+
+it('reads the names again with the pages of the old website', async () => {
+  guesses = { 'May-8.pdf': { meeting_date: '', file_kind: null }, '2012 Minutes/May-8.pdf': { file_kind: 'minutes' } };
+  await choose('May-8.pdf');
+  const xml = new File([OLD_SITE], 'export.xml');
+  xml.text = async () => OLD_SITE; // jsdom has no File.text
+  fireEvent.change(screen.getByLabelText('Choose a WordPress Export'), { target: { files: [xml] } });
+  await waitFor(() => expect(screen.getByLabelText('What May-8.pdf is').value).toBe('minutes'));
+  expect(screen.getByLabelText('Meeting date of May-8.pdf').value).toBe('2012-05-08');
 });

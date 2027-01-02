@@ -19,6 +19,7 @@ import { useRef, useState } from 'react';
 import { api } from '../../../core/api.js';
 import { uploadFile } from '../../../core/uploadFile.js';
 import { sendEach } from '../../../core/sendEach.js';
+import { pagesOfFiles } from './siteExport.js';
 import type { PastFileGuessesOut, PastFileGuessOut, PastFileImportedOut } from '../../../core/apiTypes/index.js';
 
 /** What a person can correct. Empty where nobody has said it yet. */
@@ -51,11 +52,27 @@ export const canLookInside = (f: PastFile) => isWaiting(f) && !isReady(f) && f.f
 const sameFile = (a: File, b: File) => a.name === b.name && a.size === b.size && a.lastModified === b.lastModified
   && a.webkitRelativePath === b.webkitRelativePath;
 
-async function guessesFor(files: File[]): Promise<PastFileGuessOut[]> {
+/** The name of a file after its folders, or after the page of the old website that linked it. Both can say the board, the kind or the year. */
+const nameInPlace = (file: File, pages: Map<string, string>) => {
+  const page = pages.get(file.name);
+  return (page ? `${page}/${file.name}` : file.webkitRelativePath || file.name).slice(-500);
+};
+
+/** What a document or a page says, in the boxes that are still empty. */
+const filledIn = (f: PastFile, guess: PastFileGuessOut): PastFile => ({
+  ...f,
+  meeting_date: f.meeting_date || guess.meeting_date,
+  body: f.body || guess.body,
+  file_kind: f.file_kind || (guess.file_kind ?? ''),
+  special: f.special || guess.special,
+  notes: [...new Set([...f.notes, ...guess.notes])],
+  refused: '',
+});
+
+async function guessesFor(files: File[], pages: Map<string, string>): Promise<PastFileGuessOut[]> {
   const found: PastFileGuessOut[] = [];
   for (let at = 0; at < files.length; at += NAMES_AT_ONCE) {
-    // A folder that was picked comes with the folders inside it, whose names can say the board or the kind.
-    const names = files.slice(at, at + NAMES_AT_ONCE).map((f) => (f.webkitRelativePath || f.name).slice(-500));
+    const names = files.slice(at, at + NAMES_AT_ONCE).map((f) => nameInPlace(f, pages));
     found.push(...(await api<PastFileGuessesOut>('/api/agendas/past-meetings/read-names', { method: 'POST', body: JSON.stringify({ names }) })).files);
   }
   return found;
@@ -67,17 +84,28 @@ export function usePastFiles() {
   const [progress, setProgress] = useState<{ done: number; of: number } | null>(null);
   const [looking, setLooking] = useState<{ done: number; of: number } | null>(null);
   const nextId = useRef(1);
+  const pages = useRef(new Map<string, string>());
 
   const change = (id: number, changes: Partial<PastFile>) => setFiles((all) => all.map((f) => (f.id === id ? { ...f, ...changes } : f)));
 
   const add = async (picked: File[]) => {
     const fresh = picked.filter((file) => !files.some((f) => sameFile(f.file, file)));
-    const guesses = await guessesFor(fresh);
+    const guesses = await guessesFor(fresh, pages.current);
     const rows = guesses.map(({ meeting_date, body, file_kind, special, notes, problem }, n): PastFile => ({
       id: nextId.current + n, file: fresh[n], meeting_date, body, file_kind: file_kind ?? '', special, notes, problem, refused: '', imported: null,
     }));
     nextId.current += rows.length;
     setFiles((all) => [...all, ...rows]);
+  };
+
+  /** Learn from the export of an old website which page linked each file, also for the files that are listed already. */
+  const readExport = async (xml: File) => {
+    pages.current = pagesOfFiles(await xml.text());
+    const unclear = files.filter((f) => isWaiting(f) && !isReady(f) && pages.current.has(f.file.name));
+    const guesses = await guessesFor(unclear.map((f) => f.file), pages.current);
+    const guessOf = new Map(unclear.map((f, n) => [f.id, guesses[n]]));
+    setFiles((all) => all.map((f) => { const guess = guessOf.get(f.id); return guess ? filledIn(f, guess) : f; }));
+    return pages.current.size;
   };
 
   /** Read the start of each PDF with an empty box. What a person or the name has said stays. */
@@ -87,15 +115,7 @@ export function usePastFiles() {
       setLooking({ done: n, of: unclear.length });
       try {
         const said = await uploadFile<PastFileGuessOut>('/api/agendas/past-meetings/read-heading', file);
-        setFiles((all) => all.map((f) => (f.id === id ? {
-          ...f,
-          meeting_date: f.meeting_date || said.meeting_date,
-          body: f.body || said.body,
-          file_kind: f.file_kind || (said.file_kind ?? ''),
-          special: f.special || said.special,
-          notes: [...new Set([...f.notes, ...said.notes])],
-          refused: '',
-        } : f)));
+        setFiles((all) => all.map((f) => (f.id === id ? filledIn(f, said) : f)));
       } catch (err) {
         change(id, { refused: (err as Error).message }); // what a failed request throws is an Error
       }
@@ -134,5 +154,5 @@ export function usePastFiles() {
     return { sent: ready.length - failed.length, failed: failed.length };
   };
 
-  return { files, progress, looking, add, change, lookInside, fillEmpty, importReady, remove: (id: number) => setFiles((all) => all.filter((f) => f.id !== id)) };
+  return { files, progress, looking, add, change, readExport, lookInside, fillEmpty, importReady, remove: (id: number) => setFiles((all) => all.filter((f) => f.id !== id)) };
 }
