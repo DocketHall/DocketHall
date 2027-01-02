@@ -22,6 +22,7 @@ from psycopg import sql
 
 from ....registry.notification_items import Bell
 from ....text.search_words import each_word
+from ....values.slugs import is_id
 from ....db.rows import Conn, Row, returned_row
 from ....saving.writes import NOW, insert_row, insert_row_if_new, update_row
 
@@ -47,10 +48,11 @@ def open_forms(conn: Conn, today: date) -> list[Row]:
     ).fetchall()
 
 
-def closed_form(conn: Conn, form_id: int, today: date) -> Row | None:
-    """A public form that took answers until a day that has passed."""
+def closed_form(conn: Conn, key: str, today: date) -> Row | None:
+    """A public form that took answers until a day that has passed, by its number or its name in the address."""
+    number, name = (int(key), None) if is_id(key) else (None, key)
     return conn.execute(
-        "SELECT title, closes_at FROM city_forms WHERE id = %s AND is_public AND closes_at < %s", (form_id, today)
+        "SELECT title, closes_at FROM city_forms WHERE (id = %s OR slug = %s) AND is_public AND closes_at < %s", (number, name, today)
     ).fetchone()
 
 

@@ -332,12 +332,11 @@ def preview_notice(conn: Conn, key: str) -> LinkPreview | None:
 
 
 def preview_form(conn: Conn, key: str) -> LinkPreview | None:
-    """A link to a form."""
-    if not is_id(key):
-        return None
+    """A link to a form, by its number or its name in the address."""
+    column = "id" if is_id(key) else "slug"
     r = conn.execute(
         "SELECT title, description FROM city_forms "
-        f"WHERE id = %s AND is_public = TRUE AND (closes_at IS NULL OR closes_at >= {CITY_TODAY_SQL}) LIMIT 1",
-        (int(key),),
+        f"WHERE {column} = %s AND is_public = TRUE AND (closes_at IS NULL OR closes_at >= {CITY_TODAY_SQL}) LIMIT 1",
+        (int(key) if is_id(key) else key,),
     ).fetchone()
     return LinkPreview(r["title"], (r["description"] or "").strip()) if r else None

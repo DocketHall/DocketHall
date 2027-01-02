@@ -24,6 +24,7 @@ from ...registry.notification_items import ActionItem, Bell, table_exists
 from ...registry import is_feature_enabled
 from ...db.rows import Conn, returned_row
 from ...text.search_words import each_word
+from .board_addresses import board_addresses
 from .finality import AGENDA_IS_FINALIZED, MINUTES_ARE_APPROVED
 from .notifications import (
     council_proposal_items,
@@ -111,9 +112,10 @@ def action_items(bell: Bell) -> list[ActionItem]:
 
 
 def preview_agenda(conn: Conn, key: str) -> LinkPreview | None:
-    """A link to a finalized agenda."""
+    """A link to a finalized agenda, or to the meetings of one board."""
     if not is_id(key):
-        return None
+        board = next((b["name"] for b in board_addresses(conn) if b["slug"] == key), None)
+        return LinkPreview(f"{board} meetings", "Agendas, packets and approved minutes") if board else None
     r = conn.execute(
         "SELECT a.title, a.body, a.meeting_date FROM agendas a "
         f"WHERE a.id = %s AND {AGENDA_IS_FINALIZED} LIMIT 1",

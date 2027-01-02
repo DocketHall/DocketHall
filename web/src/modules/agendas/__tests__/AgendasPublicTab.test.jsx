@@ -27,7 +27,7 @@ describe('public agendas', () => {
 
   beforeEach(() => {
     window.scrollTo = vi.fn();
-    routes = { '/api/agendas/public': () => jsonResponse({ items: [row(1, 'March Meeting', { minutes_status: 'approved' }), row(2, 'April Meeting')] }) };
+    routes = { '/api/agendas/boards/public': () => jsonResponse([]), '/api/agendas/public': () => jsonResponse({ items: [row(1, 'March Meeting', { minutes_status: 'approved' }), row(2, 'April Meeting')] }) };
     vi.stubGlobal('fetch', vi.fn(async (path, opts) => (routes[path] ? routes[path](opts) : jsonResponse({ items: [] }))));
   });
 
@@ -49,6 +49,40 @@ describe('public agendas', () => {
     await screen.findByText('March Meeting');
     fireEvent.change(screen.getByLabelText('Search meetings'), { target: { value: 'zebra' } });
     expect(await screen.findByText('No published agendas match your search.')).toBeInTheDocument();
+  });
+
+  describe('the address of a board', () => {
+    const planning = { name: 'Planning Commission', slug: 'planning-commission' };
+
+    beforeEach(() => {
+      routes['/api/agendas/boards/public'] = () => jsonResponse([{ name: 'City Council', slug: 'city-council' }, planning]);
+      routes['/api/agendas/public'] = () => jsonResponse({ items: [row(1, 'Council Meeting'), row(2, 'Planning Meeting', { body: planning.name })] });
+    });
+
+    it('shows only its meetings, and a choice of another board changes it', async () => {
+      const onItemChange = vi.fn();
+      render(<AgendasPublicTab initialItemId="planning-commission" onItemChange={onItemChange} />);
+      expect(await screen.findByText('Planning Meeting')).toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByText('Council Meeting')).toBeNull());
+      expect(screen.getByLabelText('Filter by Board')).toHaveValue('Planning Commission');
+      fireEvent.change(screen.getByLabelText('Filter by Board'), { target: { value: 'City Council' } });
+      expect(onItemChange).toHaveBeenLastCalledWith('city-council');
+      fireEvent.change(screen.getByLabelText('Filter by Board'), { target: { value: '' } });
+      expect(onItemChange).toHaveBeenLastCalledWith('');
+    });
+
+    it('does not say so when the boards could not be loaded', async () => {
+      routes['/api/agendas/boards/public'] = () => jsonResponse({ detail: 'Try later' }, 503);
+      render(<AgendasPublicTab initialItemId="planning-commission" />);
+      expect(await screen.findByText('Try later')).toBeInTheDocument();
+      expect(screen.queryByText('That board was not found.')).toBeNull();
+    });
+
+    it('says that there is no such board', async () => {
+      render(<AgendasPublicTab initialItemId="no-such-board" />);
+      expect(await screen.findByText('That board was not found.')).toBeInTheDocument();
+      expect(screen.queryByText('That meeting was not found.')).toBeNull();
+    });
   });
 
   it('puts the next meeting first and keeps past ones closed', async () => {

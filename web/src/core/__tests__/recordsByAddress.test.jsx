@@ -76,7 +76,7 @@ describe('a record that is not there', () => {
   });
 
   it.each([
-    ['agendas', '999', 'meeting'], ['agendas', 'abc', 'meeting'], ['complaints', '999', 'complaint'], ['complaints', 'nope', 'complaint'],
+    ['agendas', '999', 'meeting'], ['agendas', 'abc', 'board'], ['complaints', '999', 'complaint'], ['complaints', 'nope', 'complaint'],
     ['gallery', 'nope', 'album'], ['notices', '999', 'notice'], ['forms', '999', 'form'], ['pages', 'nope', 'page'],
     ['permits', '999', 'permit type'], ['calendar', '999', 'day'], ['calendar', '2027-02-30', 'day'],
   ])('/%s/%s', async (id, slug, what) => {

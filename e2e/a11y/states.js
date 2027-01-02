@@ -29,7 +29,7 @@ export async function askToConfirm(page, address) {
 
 export const STATES = [
   ...pages('public', [
-    '/', '/codification', '/blog', '/calendar', '/directory', '/agendas', '/permits', '/records', '/complaints', '/notices',
+    '/', '/codification', '/blog', '/calendar', '/directory', '/agendas', '/agendas/city-council', '/permits', '/records', '/complaints', '/notices',
     '/fees', '/forms', '/pages', '/gallery', '/pay', '/utilities', '/citations', '/transparency', '/assistant', '/help', '/reserve',
     '/pages/accessibility-statement',
   ]),

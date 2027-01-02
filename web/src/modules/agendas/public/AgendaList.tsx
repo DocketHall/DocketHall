@@ -42,6 +42,8 @@ interface AgendaFiltersProps {
 
 function AgendaFilters({ agendas, filter, onFilter, headingRef: listHeadingRef }: AgendaFiltersProps) {
   const { bodies, years } = useMemo(() => filterOptions(agendas), [agendas]);
+  // The board in the address may have no published meeting yet.
+  const choices = filter.body && !bodies.includes(filter.body) ? [...bodies, filter.body] : bodies;
   const change = (part: Partial<MeetingFilter>) => onFilter({ ...filter, ...part });
 
   return (
@@ -52,7 +54,7 @@ function AgendaFilters({ agendas, filter, onFilter, headingRef: listHeadingRef }
       <div className="cluster-center shrinkable">
         <select aria-label="Filter by Board" value={filter.body} onChange={(e) => change({ body: e.target.value })} className="fit-width">
           <option value="">All Boards</option>
-          {bodies.map((b) => <option key={b} value={b}>{b}</option>)}
+          {choices.map((b) => <option key={b} value={b}>{b}</option>)}
         </select>
         <select aria-label="Filter by Year" value={filter.year} onChange={(e) => change({ year: e.target.value })} className="fit-width">
           <option value="">All Years</option>

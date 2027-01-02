@@ -28,6 +28,9 @@ function statusOf(frm: CityForm) {
   return frm.is_closed ? 'Closed' : 'Public';
 }
 
+/** Its name stays when the title changes. One that is a number would be taken for the number of another form. */
+const addressOf = (frm: CityForm) => `/forms/${Number(frm.slug) ? frm.id : frm.slug}`;
+
 interface FormsListProps {
   forms: CityForm[];
   error: string;
@@ -57,6 +60,7 @@ export default function FormsList({ forms, error, onRetry, selectedId, onEdit, o
               <td>
                 <strong>{frm.title}</strong>
                 {frm.description && <div className="muted small-text">{frm.description}</div>}
+                {frm.is_public && <div className="small-text"><a href={addressOf(frm)}>{addressOf(frm)}</a></div>}
               </td>
               <td><Tag>{frm.form_kind === 'poll' ? 'Opinion Poll' : 'Form'}</Tag></td>
               <td>{frm.submission_count || 0}</td>

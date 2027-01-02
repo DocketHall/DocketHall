@@ -18,7 +18,9 @@
 Each checks the request and the permission, and records staff changes. The rules are in ``questions``, ``polls``,
 ``answering``, ``definitions`` and ``submissions``, and the SQL in ``queries``.
 """
-from fastapi import APIRouter, Depends, Query, Request
+from typing import Annotated
+
+from fastapi import APIRouter, Depends, Path, Query, Request
 from fastapi.responses import Response
 
 from ....audit import record_event
@@ -53,7 +55,8 @@ def list_public_forms():
 
 
 @router.get("/public/{form_id}/closed", dependencies=[Depends(require_public_card_enabled("forms"))], response_model=ClosedFormOut)
-def get_closed_form(form_id: int):
+def get_closed_form(form_id: Annotated[str, Path(max_length=100)]):
+    """`form_id` is its number, or its name in the address."""
     return definitions.closed_form(form_id)
 
 

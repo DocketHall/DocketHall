@@ -26,6 +26,7 @@ from .item_documents import router as item_documents_router
 from .item_filing import router as item_filing_router
 from .item_updates import router as item_updates_router
 from .items import router as items_router
+from .board_addresses import router as board_addresses_router
 from .board_editors import router as board_editors_router
 from .captions import router as captions_router
 from .comments import router as comments_router
@@ -55,7 +56,7 @@ router.include_router(backlog_router, prefix="/api/agendas", tags=["agendas"])
 for _part in (council_submissions_router, submission_documents_router, submission_review_router):
     router.include_router(_part, prefix="/api/agendas", tags=["agendas"])
 # Before the routes with an agenda's number, which would take "next-meeting" for one.
-for _part in (board_editors_router, decisions_router, document_numbers_router, ordinances_router, next_meeting_router, past_meetings_router, past_publishing_router, readiness_router, late_items_router, cancelling_router):
+for _part in (board_addresses_router, board_editors_router, decisions_router, document_numbers_router, ordinances_router, next_meeting_router, past_meetings_router, past_publishing_router, readiness_router, late_items_router, cancelling_router):
     router.include_router(_part, prefix="/api/agendas", tags=["agendas"])
 router.include_router(core_router, prefix="/api/agendas", tags=["agendas"])
 router.include_router(items_router, prefix="/api/agendas", tags=["agendas"])
