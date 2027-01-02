@@ -496,6 +496,16 @@ spot_period.deleted
 spot_period.renewals_reminded
 spot_period.updated
 
+[spot_waitlist]
+spot_waitlist.added
+spot_waitlist.joined
+spot_waitlist.left
+spot_waitlist.offer_taken_back
+spot_waitlist.offered
+spot_waitlist.placed
+spot_waitlist.removed
+spot_waitlist.updated
+
 [spots]
 spot.updated
 

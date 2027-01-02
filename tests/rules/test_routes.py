@@ -146,6 +146,7 @@ PUBLIC_ROUTES: set[tuple[str, str]] = {
     ("POST", "/api/calendar/programs/{program_id}/register"),
     # Public spot reservations (the unguessable order number is the credential)
     ("GET", "/api/calendar/spots/public"),
+    ("GET", "/api/calendar/spots/public/maps/{map_id}/waitlist"),
     ("GET", "/api/calendar/spots/public/periods/{period_id}/maps/{map_id}"),
     ("POST", "/api/calendar/spots/public/orders"),
     ("GET", "/api/calendar/spots/public/orders/{order_number}"),

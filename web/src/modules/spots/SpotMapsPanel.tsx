@@ -30,6 +30,7 @@ import type { DeletedOut, SpotMapOut } from '../../core/apiTypes/index.js';
 
 const BASE = '/api/calendar/spots';
 const SCENE_CHOICES: [string, string][] = [['', 'Nothing'], ['lake', 'Lake and beach'], ['road', 'Road']];
+const WAITLIST_CHOICES: [string, string][] = [['', 'None'], ['everyone', 'Anyone with an account can join'], ['residents', 'Residents can join'], ['staff', 'Only staff add people']];
 const STYLE_CHOICES: [string, string][] = [['', 'Plain boxes'], ['rack', 'Storage racks']];
 export default function SpotMapsPanel({ maps, permitTypes, canChoosePermit = false }: {
   maps: StaffSpotMap[];
@@ -126,6 +127,7 @@ export default function SpotMapsPanel({ maps, permitTypes, canChoosePermit = fal
               ['scene_above', 'Picture above the spots', SCENE_CHOICES],
               ['scene_below', 'Picture below the spots', SCENE_CHOICES],
               ['group_style', 'Draw groups as', STYLE_CHOICES],
+              ['waitlist', 'Waiting list', WAITLIST_CHOICES],
             ] as const).map(([key, label, choices]) => (
               <div className="field" key={key}>
                 <label htmlFor={`spot-map-${key}`}>{label}</label>

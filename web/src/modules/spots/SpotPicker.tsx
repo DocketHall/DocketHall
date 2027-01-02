@@ -85,7 +85,7 @@ export default function SpotPicker({ periods, period, mapId, layout, layoutError
               {!open.length && <p className="muted">Nothing is open here.</p>}
               {open.map((s) => (
                 <label key={s.id} className="spot-list-item">
-                  <input type="checkbox" disabled={!canBuy} checked={picked.has(s.id)} onChange={() => onToggle(s)} /> Spot {s.label}{s.state === 'yours' && ' (yours last season)'}
+                  <input type="checkbox" disabled={!canBuy} checked={picked.has(s.id)} onChange={() => onToggle(s)} /> Spot {s.label}{s.state === 'yours' && ' (kept for you)'}
                 </label>
               ))}
             </fieldset>

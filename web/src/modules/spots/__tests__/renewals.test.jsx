@@ -59,7 +59,7 @@ it('lets only its holder pick a kept spot', () => {
   expect(screen.getByRole('button', { name: 'Spot 1 kept, North' })).toBeDisabled();
   expect(screen.getByRole('button', { name: 'Spot 2 yours, North' })).toBeEnabled();
   fireEvent.click(screen.getByRole('button', { name: 'Show as a list' }));
-  expect(screen.getByLabelText('Spot 2 (yours last season)')).toBeEnabled();
+  expect(screen.getByLabelText('Spot 2 (kept for you)')).toBeEnabled();
   expect(screen.queryByLabelText('Spot 1')).toBeNull();
 });
 

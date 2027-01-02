@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field
 
 from ...values.bounded_types import Email, NameStr, Phone, RequiredText, ShortStr, TextStr
 from ...registry.reserve_links import LINK_NAME_MAX
-from .values import GroupStyle, Scene, SpotFieldType
+from .values import GroupStyle, Scene, SpotFieldType, Waitlist
 
 MAX_SPOTS_PER_ORDER = 50
 
@@ -46,6 +46,7 @@ class MapIn(BaseModel):
     scene_above: Scene = ""
     scene_below: Scene = ""
     group_style: GroupStyle = ""
+    waitlist: Waitlist = ""
 
 
 class MapPatch(BaseModel):
@@ -57,6 +58,7 @@ class MapPatch(BaseModel):
     scene_above: Scene | None = None
     scene_below: Scene | None = None
     group_style: GroupStyle | None = None
+    waitlist: Waitlist | None = None
 
 
 class GroupIn(BaseModel):
@@ -147,3 +149,34 @@ class BookingPatch(BaseModel):
 class CancelIn(BaseModel):
     refund: bool = False
     refund_ref: ShortStr = ""
+
+
+class WaitlistJoinIn(BaseModel):
+    """Somebody who puts themselves on a waiting list. Their email address is the one of their account."""
+
+    name: RequiredText = Field(..., max_length=200)
+    phone: Phone = ""
+    note: str = Field(default="", max_length=500)
+
+
+class WaitlistEntryIn(BuyerIn):
+    note: str = Field(default="", max_length=500)
+    staff_note: str = Field(default="", max_length=500)
+    # Blank is today. An earlier day is for a list that was kept on paper.
+    joined_on: str = Field(default="", max_length=10)
+
+
+class WaitlistEntryPatch(BaseModel):
+    name: RequiredText | None = Field(default=None, max_length=200)
+    email: Email | None = None
+    phone: Phone | None = None
+    note: str | None = Field(default=None, max_length=500)
+    staff_note: str | None = Field(default=None, max_length=500)
+    joined_on: str | None = Field(default=None, max_length=10)
+
+
+class OfferIn(BaseModel):
+    period_id: int
+    spot_id: int
+    # City-local wall clock time.
+    until: str = Field(..., max_length=32)

@@ -73,7 +73,7 @@ def test_a_spot_is_kept_for_whoever_had_it(admin_client, anon_client, dock):
     assert states(holder, now, made)[0] == "yours"
     for client in (anon_client, other):
         refused = hold(client, now, slips[0])
-        assert (refused.status_code, "kept until" in refused.json()["detail"]) == (409, True)
+        assert (refused.status_code, "kept for whoever had it" in refused.json()["detail"]) == (409, True)
     ok(hold(other, now, slips[1]), 201)
     ok(hold(holder, now, slips[0]), 201)
     assert states(holder, now, made)[:2] == ["taken", "taken"]

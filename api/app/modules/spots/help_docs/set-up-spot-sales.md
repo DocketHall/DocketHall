@@ -59,4 +59,5 @@ Edit the season and clear **Turned on**. A map or season with reservations canno
 
 ## Related
 
+- [Keep a waiting list for spots](spot-waiting-list.md)
 - [Manage spot reservations](manage-spot-orders.md)

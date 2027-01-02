@@ -24,9 +24,10 @@ from ...saving.ask_first import ask_to_delete
 from ...audit import record_audit
 from ...db import pool
 from ...values.field_errors import field_error
+from ...people import residency
 from ...registry.offers import PermitSales
 from ...db.rows import Conn
-from . import queries
+from . import queries, waitlist_queries
 from .models import GroupIn, GroupPatch, MapIn, MapPatch, SpotPatch
 from .orders import expire_holds
 from ...text.words import counted
@@ -53,7 +54,7 @@ def load_map(conn: Conn, map_id: int) -> dict:
     return {
         "id": m["id"], "name": m["name"], "description": m["description"], "permit_type_id": m["permit_type_id"],
         "is_active": m["is_active"], "sort_order": m["sort_order"], "groups": groups,
-        "scene_above": m["scene_above"], "scene_below": m["scene_below"], "group_style": m["group_style"],
+        "scene_above": m["scene_above"], "scene_below": m["scene_below"], "group_style": m["group_style"], "waitlist": m["waitlist"],
     }
 
 
@@ -76,12 +77,18 @@ def _require_right_to_choose(may_choose: bool) -> None:
         raise NotAllowed("Only staff who manage permits can choose or change the permit that comes with a spot")
 
 
+def _check_waitlist(conn: Conn, waitlist: str | None) -> None:
+    if waitlist == "residents" and not residency.load_settings(conn)["enabled"]:
+        raise field_error("Turn on address verification first, under Resident Addresses. Otherwise nobody could join.", "waitlist")
+
+
 def create_map(body: MapIn, actor: str, *, may_choose_permit: bool) -> dict:
     try:
         with pool.connection() as conn, conn.transaction():
             if body.permit_type_id is not None:
                 _require_right_to_choose(may_choose_permit)
             _check_permit_type(conn, body.permit_type_id)
+            _check_waitlist(conn, body.waitlist)
             map_id = queries.insert_map(conn, {**body.model_dump(), "name": body.name})
             result = load_map(conn, map_id)
             record_audit(actor, "spot_map.created", "spot_maps", map_id, body.name, conn=conn)
@@ -99,6 +106,7 @@ def update_map(map_id: int, body: MapPatch, actor: str, *, may_choose_permit: bo
             if changes.get("permit_type_id", before["permit_type_id"]) != before["permit_type_id"]:
                 _require_right_to_choose(may_choose_permit)
             _check_permit_type(conn, changes.get("permit_type_id"))
+            _check_waitlist(conn, changes.get("waitlist"))
             queries.update_map(conn, map_id, changes)
             result = load_map(conn, map_id)
             record_audit(actor, "spot_map.updated", "spot_maps", map_id, result["name"], conn=conn)
@@ -116,6 +124,8 @@ def delete_map(map_id: int, actor: str) -> str:
         queries.delete_abandoned_bookings(conn, map_id=map_id)
         if queries.has_bookings(conn, map_id=map_id):
             raise Conflict("This map has reservations. Block or hide it instead.")
+        if waitlist_queries.count_waiting(conn, map_id):
+            raise Conflict("People are waiting for a spot on this map. Take them off the waiting list first.")
         ask_to_delete(f'the map "{name}" and all its spots')
         queries.delete_map(conn, map_id)
         record_audit(actor, "spot_map.deleted", "spot_maps", map_id, name, conn=conn)

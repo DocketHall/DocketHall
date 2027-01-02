@@ -20,7 +20,7 @@ from __future__ import annotations
 
 from ...answers import Answer
 from .answers import SpotFieldOut
-from .values import BookingStatus, GroupStyle, OrderPaymentStatus, OrderStatus, Scene
+from .values import BookingStatus, GroupStyle, OrderPaymentStatus, OrderStatus, Scene, Waitlist
 
 
 class SpotOut(Answer):
@@ -51,6 +51,7 @@ class SpotMapOut(Answer):
     scene_above: Scene
     scene_below: Scene
     group_style: GroupStyle
+    waitlist: Waitlist
 
 
 class PermitTypeChoiceOut(Answer):
@@ -86,6 +87,23 @@ class StaffSpotPeriodOut(Answer):
     sales_closed: bool
     map_ids: list[int]
     has_shown_map: bool
+
+
+class WaitlistEntryOut(Answer):
+    id: int
+    place: int
+    name: str
+    email: str
+    phone: str
+    note: str
+    staff_note: str
+    joined_on: str
+    # The last spot offered. "" when none was.
+    offered_spot: str
+    offered_period: str
+    offered_until: str
+    # Whether it is still kept for them.
+    offer_open: bool
 
 
 class SpotRenewalOut(Answer):

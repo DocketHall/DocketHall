@@ -17,7 +17,7 @@
 from __future__ import annotations
 
 from ...answers import LEFT_OUT, PublicAnswer
-from .values import BookingStatus, GroupStyle, OrderPaymentStatus, OrderStatus, Scene, SpotFieldType, SpotState
+from .values import BookingStatus, GroupStyle, MayJoin, OrderPaymentStatus, OrderStatus, Scene, SpotFieldType, SpotState, Waitlist
 
 
 class SpotSaleMapOut(PublicAnswer):
@@ -143,3 +143,23 @@ class PublicSpotOrderOut(PublicAnswer):
 
 class ReleasedOut(PublicAnswer):
     released: bool
+
+
+class WaitlistPlaceOut(PublicAnswer):
+    """Where the person looking stands on a waiting list."""
+
+    place: int
+    joined_on: str
+    # The spot kept for them, in which season and until when. "" when none is.
+    offered_spot: str
+    offered_period: str
+    offered_until: str
+
+
+class PublicWaitlistOut(PublicAnswer):
+    """The waiting list of a map: how long it is, and no names."""
+
+    waitlist: Waitlist
+    waiting: int
+    may_join: MayJoin
+    mine: WaitlistPlaceOut | None

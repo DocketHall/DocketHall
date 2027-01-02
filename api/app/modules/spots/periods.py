@@ -37,7 +37,8 @@ from .models import PeriodIn
 from .orders import expire_holds
 
 
-def _local(value: str, tz, label: str, field: str) -> datetime:
+def read_moment(value: str, tz, label: str, field: str) -> datetime:
+    """A date and time that must be there, as typed by the clock of the city."""
     message = f"{label} must be a date and time"
     parsed = parse_optional_timestamp(value, message, zone=tz, field=field)
     if parsed is None:
@@ -123,7 +124,7 @@ def _renewals_until(conn: Conn, body: PeriodIn, current: Row | None, opens: date
     last = queries.period_row(conn, body.renewals_from_id)
     if not last or (current and last["id"] == current["id"]) or last["starts_at"] >= starts:
         raise field_error("Choose a season that starts before this one", "renewals_from_id")
-    until = _local(body.renewals_until, tz, "The last day to renew", "renewals_until")
+    until = read_moment(body.renewals_until, tz, "The last day to renew", "renewals_until")
     if not opens < until <= ends:
         raise field_error("The last day to renew must be after sales open and before the season ends", "renewals_until", "sales_open_at")
     return until
@@ -132,10 +133,10 @@ def _renewals_until(conn: Conn, body: PeriodIn, current: Row | None, opens: date
 def _write(conn: Conn, body: PeriodIn, current: Row | None) -> int:
     """Add a period, or replace ``current``. Returns its id."""
     tz = city_timezone(conn)
-    opens = _local(body.sales_open_at, tz, "Sales open", "sales_open_at")
-    starts = _local(body.starts_at, tz, "Start", "starts_at")
-    ends = _local(body.ends_at, tz, "End", "ends_at")
-    closes = _local(body.sales_close_at, tz, "Sales close", "sales_close_at") if body.sales_close_at.strip() else None
+    opens = read_moment(body.sales_open_at, tz, "Sales open", "sales_open_at")
+    starts = read_moment(body.starts_at, tz, "Start", "starts_at")
+    ends = read_moment(body.ends_at, tz, "End", "ends_at")
+    closes = read_moment(body.sales_close_at, tz, "Sales close", "sales_close_at") if body.sales_close_at.strip() else None
     if ends <= starts:
         raise field_error("The end must be after the start", "ends_at", "starts_at")
     if opens >= ends:

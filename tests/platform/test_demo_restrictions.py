@@ -73,12 +73,14 @@ ALLOWED = """
     POST /api/calendar/spots/maps
     PATCH /api/calendar/spots/maps/{map_id}
     POST /api/calendar/spots/maps/{map_id}/groups
+    POST /api/calendar/spots/maps/{map_id}/waitlist
     POST /api/calendar/spots/orders
     POST /api/calendar/spots/orders/{order_id}/payment
     POST /api/calendar/spots/periods
     PUT /api/calendar/spots/periods/{period_id}
     POST /api/calendar/spots/periods/{period_id}/copy
     PATCH /api/calendar/spots/spots/{spot_id}
+    PATCH /api/calendar/spots/waitlist/{entry_id}
     POST /api/codification/sections/bulk-action
     POST /api/complaints
     POST /api/complaints/assets

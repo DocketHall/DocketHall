@@ -18,6 +18,7 @@
 import React from 'react';
 import SpotPicker from './SpotPicker.jsx';
 import { formatCents } from '../../core/money.js';
+import SpotWaitlist from './SpotWaitlist.jsx';
 import { wallTime } from './saleDates.js';
 import ResidentsOnlyNote from './ResidentsOnlyNote.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
@@ -25,6 +26,7 @@ import Field from '../../core/Field.jsx';
 import Form from '../../core/Form.jsx';
 import FormError from '../../core/FormError.jsx';
 import { isResident } from '../../core/savedAddresses.js';
+import type { loadKnownContact } from '../../core/contactPrefill.js';
 import type { HoldAppForm } from './useSpotForms.js';
 import type { Dispatch, Ref, SetStateAction } from 'react';
 import type { SavedAddress } from '../../core/savedAddresses.js';
@@ -60,7 +62,7 @@ export default function SpotPickStep({
   me, stripeEnabled, headingRef, periods, period, mapId, layout, layoutError, loadLayout, picked, setPicked, setMapId, setPeriodId,
   form,
 }: {
-  me?: { addresses?: SavedAddress[] } | null;
+  me?: (NonNullable<Parameters<typeof loadKnownContact>[0]> & { addresses?: SavedAddress[] }) | null;
   stripeEnabled: boolean;
   headingRef: Ref<HTMLHeadingElement>;
   periods: PublicSpotPeriod[];
@@ -105,6 +107,7 @@ export default function SpotPickStep({
           ({file ? `${file.types}, ${file.size}` : 'a file'}). You add it while the spot is held, and cannot finish without it.
         </p>
       )}
+      <SpotWaitlist key={mapId} me={me ?? null} mapId={mapId} />
       <SpotPicker
         periods={periods} period={period} mapId={mapId} layout={layout} layoutError={layoutError} onRetry={loadLayout}
         picked={picked} canBuy={canBuy} canPay={canPay} onToggle={toggle} onMap={setMapId}
