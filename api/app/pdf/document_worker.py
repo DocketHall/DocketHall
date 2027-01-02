@@ -200,7 +200,7 @@ def text(data: bytes) -> tuple[dict[str, Any], bytes]:
 
 
 def plain_text(data: bytes, max_chars: int) -> tuple[str, bytes]:
-    """The text of the first pages, until there are ``max_chars`` characters."""
+    """The text of the first pages, until there are ``max_chars`` characters, with a form feed between two pages."""
     chunks: list[str] = []
     total = 0
     with _open(stream=data) as doc:
@@ -211,7 +211,7 @@ def plain_text(data: bytes, max_chars: int) -> tuple[str, bytes]:
             total += len(chunks[-1]) + 1
             if total > max_chars:
                 break
-    return "\n".join(chunks), b""
+    return "\f".join(chunks), b""
 
 
 def _lift_text(page: Any, scale: float) -> list[dict]:

@@ -91,4 +91,12 @@ CREATE TABLE agenda_scan_queue (
 );
 """,
     ),
+    Migration(
+        "0007",
+        "scans_read_in_parts",
+        """
+-- The pages that are still to be read, counted from 1. Empty until the first part was read.
+ALTER TABLE agenda_scan_queue ADD COLUMN pages_left INTEGER[] NOT NULL DEFAULT '{}';
+""",
+    ),
 )
