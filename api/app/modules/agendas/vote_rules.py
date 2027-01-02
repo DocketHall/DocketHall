@@ -27,8 +27,9 @@ from ...db.rows import Row
 from ...text.words import counted, in_sentence
 from .models import VOTES, VotePatch
 
-_PASSED = re.compile(r"\s*(passed|approved|adopted|carried)\b", re.IGNORECASE)
-_TALLY = re.compile(r"\s*(\d+)\s*[-–]\s*(\d+)")
+# Both read text from `_plain`, so no pattern has to try many ways to skip spaces.
+_PASSED = re.compile(r"(passed|approved|adopted|carried)\b", re.IGNORECASE)
+_TALLY = re.compile(r"(\d{1,4}) ?[-–] ?(\d{1,4})")
 SAME_PERSON = "The person who made the motion cannot also second it"
 NOT_PASSED = "A motion passes only with more ayes than nays: a tie fails. Record another result, such as Failed"
 
@@ -49,6 +50,11 @@ _SHARES = {
 }
 
 
+def _plain(text: str) -> str:
+    """With one space between words, and none around them."""
+    return " ".join(text.split())
+
+
 def _now(body: VotePatch, saved: Row | dict, name: str) -> Any:
     """A field as it will be saved."""
     sent = getattr(body, name)
@@ -60,7 +66,7 @@ def _count(body: VotePatch, saved: Row | dict) -> tuple[int, int, int] | None:
     votes = [entry.get("vote") for entry in _now(body, saved, "minutes_roll_call") or []]
     if {"aye", "nay", "abstain"} & set(votes):
         return votes.count("aye"), votes.count("nay"), len(votes)
-    tally = _TALLY.match(_now(body, saved, "minutes_vote"))
+    tally = _TALLY.match(_plain(_now(body, saved, "minutes_vote")))
     return (int(tally[1]), int(tally[2]), int(tally[1]) + int(tally[2])) if tally else None
 
 
@@ -81,12 +87,12 @@ def require_sound_vote(body: VotePatch, saved: Row | dict, seats: Callable[[], i
     or more people voted, everyone who is named counts as a member.
     """
     if body.minutes_motion_by is not None or body.minutes_second_by is not None:
-        mover, seconder = (" ".join(_now(body, saved, name).split()).casefold() for name in ("minutes_motion_by", "minutes_second_by"))
+        mover, seconder = (_plain(_now(body, saved, name)).casefold() for name in ("minutes_motion_by", "minutes_second_by"))
         if mover and mover == seconder:
             raise field_error(SAME_PERSON, "minutes_second_by")
     if all(part is None for part in (body.minutes_action, body.minutes_vote, body.minutes_roll_call, body.minutes_vote_needed)):
         return
-    if not _PASSED.match(_now(body, saved, "minutes_action")) or not (count := _count(body, saved)):
+    if not _PASSED.match(_plain(_now(body, saved, "minutes_action"))) or not (count := _count(body, saved)):
         return
     ayes, nays, named = count
     if ayes <= nays:
