@@ -173,7 +173,7 @@ describe('reservations and programs', () => {
     routes['/api/calendar/reservations/public'] = reply({ reservation_number: 'RES-3', facility_name: 'Barn', event_date: '2099-02-03' }, 201);
     render(<CalendarPublicTab />);
     const box = () => screen.getByRole('checkbox', { name: /^I have read this agreement/ });
-    fireEvent.click(await screen.findByRole('button', { name: 'Select Hall' }));
+    expect(await screen.findByRole('button', { name: 'Selected Hall' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Rental agreement' })).toHaveTextContent('No fires.');
     fireEvent.click(box());
     expect(box()).toBeChecked();
