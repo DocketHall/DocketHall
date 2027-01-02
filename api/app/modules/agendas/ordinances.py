@@ -194,7 +194,7 @@ def delete_ordinance(ordinance_id: int, user: dict = Depends(get_staff_user)):
     return {"deleted": True, "id": ordinance_id}
 
 
-@router.get("/ordinances/{ordinance_id}/notices/{kind}", response_model=OrdinanceNoticeOut, response_model_exclude_unset=True)
+@router.get("/ordinances/{ordinance_id}/notice", response_model=OrdinanceNoticeOut, response_model_exclude_unset=True)
 def get_notice(ordinance_id: int, kind: OrdinanceNoticeKind, _: dict = Depends(get_staff_user)):
     with pool.connection() as conn:
         saved = ordinance_queries.ordinance(conn, ordinance_id)
