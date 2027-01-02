@@ -96,6 +96,8 @@ STAFF_OF_SECTION = {
     "calendar": ["calendar.manage"], "reservations": ["calendar.manage"],
     "agendas": ["agendas.manage", "agendas.view"], "records": ["records.manage", "records.view"],
 }
+# The spots are shown among the reservations, and have staff of their own.
+STAFF_OF_TOOL = {"list_spot_rentals": ["spots.manage"]}
 CLOSED_IN_DEMO = (
     "search_external_website toggle_module update_branding update_urgent_alert delete_calendar_event update_user_role "
     "delete_agenda_item merge_agenda_items archive_item_to_records create_notice update_notice create_blog_post update_blog_post "
@@ -161,10 +163,11 @@ def test_residents_get_only_the_public_read_tools():
 @pytest.mark.parametrize("tool,card", [(t, c) for t, c in PUBLIC_TOOLS.items() if c])
 def test_a_section_hidden_on_the_portal_is_only_for_its_staff(tool, card):
     sql("UPDATE site_settings SET home_hidden_cards = %s::jsonb WHERE id = 1", f'["{card}"]')
-    others = staff(*{p for perms in STAFF_OF_SECTION.values() for p in perms} - set(STAFF_OF_SECTION[card]))
+    its_staff = STAFF_OF_TOOL.get(tool, STAFF_OF_SECTION[card])
+    others = staff(*{p for perms in STAFF_OF_SECTION.values() for p in perms} - set(its_staff))
     assert f"'{card}' section is currently hidden" in refused(tool, PUBLIC)
     assert ai_assistant.check_tool_access(tool, others) is not None
-    for user in (ADMIN, *(staff(permission) for permission in STAFF_OF_SECTION[card])):
+    for user in (ADMIN, *(staff(permission) for permission in its_staff)):
         assert ai_assistant.check_tool_access(tool, user) is None, user
 
 
