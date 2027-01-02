@@ -19,4 +19,5 @@ SpendingStatus = Literal["open", "closed"]
 
 # No column holds these.
 SpendingLevel = Literal["no_limit", "within", "near", "over"]
+ClaimFilter = Literal["", "not_counted", "look"]
 SpendingFilter = Literal["", "open", "near", "over", "closed"]

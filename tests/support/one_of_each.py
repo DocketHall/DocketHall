@@ -72,7 +72,7 @@ NAMED = [
                       "doc_id": "repository_documents", "file_id": "repository_files"}),
     ("/api/residency/verified", {"request_id": "ended_verifications"}),
     ("/api/residency", {"request_id": "address_verifications"}),
-    ("/api/spending", {"approval_id": "spending_approvals", "invoice_id": "spending_invoices"}),
+    ("/api/spending", {"approval_id": "spending_approvals", "invoice_id": "spending_invoices", "claim_id": "spending_claims"}),
     ("/api/subscriptions/bulletins", {"slug": "newsletter_issues.slug"}),
     ("/api/communications/newsletters/digests", {"issue_id": "newsletter_issues"}),
     ("/api/subscriptions", {"sub_id": "public_subscriptions"}),
@@ -338,6 +338,7 @@ def one_of_each(owner, member) -> dict[str, object]:  # noqa: PLR0915
     approval = new("spending_approvals")
     new("spending_decisions", approval_id=approval, decided_on="2026-03-10", limit_cents=5000)
     new("spending_invoices", approval_id=approval, amount_cents=1000)
+    new("spending_claims", amount_cents=1000, approved=True)
 
     # people and connections
     address = new("user_addresses", user_id=owner["id"], state="MN", zip_code="55000", connection="owner")

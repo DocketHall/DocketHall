@@ -73,4 +73,5 @@ Use **Open**, **Near the Limit**, **Over the Limit** and **Closed** above the li
 
 ## Related
 
+- [Compare claims with what the council approved](compare-claims-with-approvals.md)
 - [Finance: your first day](finance-first-day.md)

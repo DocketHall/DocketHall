@@ -43,6 +43,7 @@ NAMED = [
     ("/api/permits", {"contractor_id": "contractor_licenses", "inspection_id": "permit_inspections", "permit_type_id": "permit_types",
                       "permit_use_id": "permit_uses", "prerequisite_permit_id": "other_permit", "related_permit_id": "other_permit",
                       "step_id": "permit_workflow_steps", "user_id": "staff", "user_ids": "staff"}),
+    ("/api/spending", {"approval_id": "spending_approvals"}),
     ("/api/utilities", {"account_id": "utility_accounts"}),
 ]
 
