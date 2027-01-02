@@ -253,7 +253,7 @@ def test_the_lists_of_two_maps_are_apart(admin_client, dock):
     ok(offer(admin_client, entry, season, slips[0]))
 
     def listed(of):
-        return [(w["name"], w["spot"]) for w in ok(admin_client.get(f"{SPOTS}/maps/{of}/waitlist"))]
+        return [(w["name"], w["offered_spot"]) for w in ok(admin_client.get(f"{SPOTS}/maps/{of}/waitlist"))]
 
     assert listed(made) == [("Ann", ""), ("Pat", "1"), ("Kim", "")]
     sell(admin_client, season, slips[0], person.email)
