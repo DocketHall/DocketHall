@@ -86,7 +86,7 @@ def test_permit_text_is_marked(permit):
     ("search_agendas", {"query": "Budget"},
      "agendas (title, meeting_date, uploaded_packet_name, uploaded_packet_text, uploaded_minutes_name, uploaded_minutes_text) "
      "VALUES ('Budget', '2027-03-01', %s, 'Budget ' || %s, %s, 'Budget ' || %s)",
-     "uploaded_packet_name packet_excerpt uploaded_minutes_name minutes_excerpt"),
+     "uploaded_packet_name packet_excerpt uploaded_minutes_name minutes_excerpt excerpt"),
 ])
 def test_resident_text_in_lists_is_marked(api_client, tool, args, insert, fields):
     sql("INSERT INTO reservable_facilities (name) VALUES ('Pavilion')")

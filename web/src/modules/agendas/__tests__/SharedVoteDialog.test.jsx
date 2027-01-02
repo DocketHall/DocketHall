@@ -63,9 +63,10 @@ it('records one vote for the items that were not pulled', async () => {
 it('is not for a single item', () => {
   render(<AgendaMinutesTab agenda={agenda} />);
   fireEvent.click(screen.getByRole('button', { name: 'Record One Vote for These Items' }));
-  fireEvent.click(screen.getByLabelText('1. Matter 1'));
-  fireEvent.click(screen.getByLabelText('2. Matter 2'));
-  expect(screen.getByRole('button', { name: 'Record Vote for 1 Item' })).toHaveAttribute('aria-disabled', 'true');
+  const dialog = within(screen.getByRole('dialog'));
+  fireEvent.click(dialog.getByLabelText('1. Matter 1'));
+  fireEvent.click(dialog.getByLabelText('2. Matter 2'));
+  expect(dialog.getByRole('button', { name: 'Record Vote for 1 Item' })).toHaveAttribute('aria-disabled', 'true');
 });
 
 it('is gone once the minutes are approved', () => {
