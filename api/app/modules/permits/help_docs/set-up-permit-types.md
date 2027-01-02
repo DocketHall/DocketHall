@@ -51,7 +51,7 @@ Have your fee schedule, the documents you require and your review order ready. U
 
 ## How to undo it
 
-Edit the category or item again. **Remove Category** and **Delete** take entries out of the catalog, a category with all its items. You are asked first. Permits already applied for stay, but cannot be renewed. Removed entries cannot be brought back, so you would add them again. **Reset to Default** replaces the review steps, and **Load Variance Template** replaces the custom questions.
+Edit the category or item again. **Remove Category** and **Delete** take entries out of the catalog, a category with all its items. You are asked first. Permits already applied for stay, but cannot be renewed. Removed entries cannot be brought back, so you would add them again. **Reset to Default** replaces the review steps.
 
 ## If something goes wrong
 
