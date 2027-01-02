@@ -21,7 +21,7 @@ from pydantic import JsonValue
 
 from ...answers import LEFT_OUT, Answer
 from .response_models import ChecklistDocumentOut, CustomFieldOut, PortalSettingsOut
-from .values import (ApproverRole, AsBuiltStatus, CertificateState, ChecklistStatus, ClockStart, ComplianceDue, ComplianceResult, ComplianceStatus, ContractorStatus, ExpirationRule, FeeCategory, FeeEntryType, FeeItemStatus, InspectionResult, InspectionState, LinkDirection, LinkType, OccupancyCertificate, PermitKind, PermitPaymentStatus, PermitStatus, PricingMode, RenewalKind, RevokedFrom, StepStatus, Urgency)
+from .values import (AgencyApprovalState, ApproverRole, ContractorRegistration, ContractorStanding, PerformedBy, AsBuiltStatus, CertificateState, ChecklistStatus, ClockStart, ComplianceDue, ComplianceResult, ComplianceStatus, ConditionKind, ConditionState, ContractorStatus, ExpirationRule, FeeCategory, FeeEntryType, FeeItemStatus, HoldStep, InspectionResult, InspectionState, LinkDirection, LinkType, OccupancyCertificate, PermitKind, PermitPaymentStatus, PermitStatus, PricingMode, RenewalKind, RevokedFrom, StepStatus, Urgency)
 from ...payments.values import BillType
 
 
@@ -205,6 +205,26 @@ class PermitWatcherOut(Answer):
     email: str
 
 
+class AgencyApprovalOut(Answer):
+    id: int
+    agency: str
+    is_required: bool
+    received_on: str
+    approval_number: str
+    expires_on: str
+    state: AgencyApprovalState
+
+
+class PermitConditionOut(Answer):
+    id: int
+    kind: ConditionKind
+    description: str
+    hold_step: HoldStep
+    met_on: str
+    document_number: str
+    state: ConditionState
+
+
 class PermitWorkflowStepOut(Answer):
     id: int
     permit_id: int
@@ -339,9 +359,15 @@ class PermitDetailOut(Answer):
     parcel_verified: bool
     assessment_final_date: str | None
     requires_as_built: bool
+    as_built_undecided: bool
+    as_built_criteria: list[str]
+    as_built_criteria_met: list[str]
     as_built_requirements_text: str
     as_built_approver_role: ApproverRole
     as_built_approver_job: str
+    performed_by: PerformedBy
+    contractor_standing: ContractorStanding
+    contractor_registration: ContractorRegistration
     certificate_override_at: str | None
     statutory_clock: StatutoryClockOut
     renewal_revoked: bool
@@ -354,6 +380,11 @@ class PermitDetailOut(Answer):
     document_checklist: list[DocumentChecklistOut]
     missing_documents: list[str]
     workflow_steps: list[PermitWorkflowStepOut]
+    agency_approvals: list[AgencyApprovalOut]
+    outstanding_agencies: list[str]
+    conditions: list[PermitConditionOut]
+    conditions_before_issue: list[str]
+    conditions_before_closing: list[str]
     inspections: list[PermitInspectionOut]
     certificate_of_occupancy: OccupancyCertificate
     closing_inspection_issues: list[str]
@@ -430,8 +461,10 @@ class StaffPermitTypeOut(Answer):
     state_surcharge_cents: int
     auto_issue_on_payment: bool
     requires_as_built: bool
+    as_built_criteria: list[str]
     as_built_requirements_text: str
     as_built_approver_role: ApproverRole
+    contractor_registration: ContractorRegistration
     decision_days: int | None
     decision_days_extended: int | None
     comes_with_purchase: bool = LEFT_OUT
@@ -447,6 +480,7 @@ class StaffPermitUseOut(Answer):
     gl_account_code: str = LEFT_OUT
     upfront_fee_cents: int | None
     extra_documents: list[ChecklistDocumentOut]
+    custom_fields: list[CustomFieldOut]
     requires_plans: bool
     requires_coi: bool
     requires_survey: bool
@@ -548,6 +582,24 @@ class RegisteredContractorOut(Answer):
     coi_on_file: bool
     compliant: bool
     insurance_expired: bool
+
+
+class ContractorMatchOut(Answer):
+    id: int
+    business_name: str
+    license_number: str
+    status: ContractorStatus
+    # Otherwise only the business name is the same.
+    same_license: bool
+
+
+class ContractorMatchesOut(Answer):
+    matches: list[ContractorMatchOut]
+    can_register: bool
+
+
+class ContractorInvitationOut(Answer):
+    told: str
 
 
 class ContractorPermitOut(Answer):

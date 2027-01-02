@@ -72,6 +72,7 @@ End-to-end permitting without third-party add-ons:
 - **Complaints, 311 & Work Orders (`complaints`)**: Anonymous, resident, and staff oral complaint intake, confidential complainant data isolation, investigation workbench, reinspection & Notice of Violation (NOV) deadline queue, and 311 Public Works work orders.
 - **City Calendar (`calendar`)**: Municipal meeting and event calendar with `.ics` calendar feeds.
 - **Reservations & Rentals (`reservations`)**: Facility catalog, online reservation requests, and recreation programs with registration and waitlists.
+- **Spending Approvals (`spending`, off until a city turns it on)**: What the council approved for a purpose and a vendor, each later change of the limit, the invoices against it, and what is left. It is not accounting software.
 - **Photo Gallery (`gallery`)**: Public photo albums.
 - **Ask City Hall (`ai_assistant`)**: AI assistant for residents and staff. A person confirms every change it proposes.
 - **Pick-a-Spot Reservations** (a module given to [particular cities](SELF_HOSTING.md#modules-made-for-one-city)): Residents choose numbered spots from a diagram (storage racks, pavilions, seats), pay online or by check, and get a permit when the map calls for one.

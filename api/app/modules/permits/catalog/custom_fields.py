@@ -15,9 +15,12 @@
 
 """A permit type's own fields and steps: tidying what staff set up, and checking what an applicant answered."""
 
+from collections.abc import Collection
+from itertools import count
 from typing import Any, get_args
 
 from ....answers.contact_answers import check_contact_answer
+from ....db.rows import Row
 from ....values.field_errors import field_error
 from ..values import CustomFieldType
 
@@ -58,11 +61,27 @@ def clean_workflow_template(steps: list[dict[str, Any]] | None) -> list[dict[str
 _VALID_CUSTOM_FIELD_TYPES = get_args(CustomFieldType)
 
 
-def clean_custom_fields(fields: list[dict[str, Any]] | None) -> list[dict[str, Any]] | None:
+def questions_of(kind: Row | dict | None, item: Row | dict | None) -> list[dict[str, Any]]:
+    """What an application is asked beyond the standard fields: the questions of its category, then those of its item.
+
+    Either may be gone from the catalog.
+    """
+    return [question for asked in (kind, item) if asked for question in asked["custom_fields"] or []]
+
+
+def keys_of(questions: list[dict[str, Any]]) -> set[str]:
+    return {question["key"] for question in questions}
+
+
+def clean_custom_fields(fields: list[dict[str, Any]] | None, taken: Collection[str] = ()) -> list[dict[str, Any]] | None:
+    """The questions as they are stored, each with a key of its own.
+
+    `taken` has the keys of the questions asked on the same application: of the category for an item, of every item for a category.
+    """
     if fields is None:
         return None
     out: list[dict[str, Any]] = []
-    seen: set[str] = set()
+    seen: set[str] = set(taken)
     for idx, raw in enumerate(fields):
         if not isinstance(raw, dict):
             continue
@@ -74,7 +93,7 @@ def clean_custom_fields(fields: list[dict[str, Any]] | None) -> list[dict[str, A
         if not key:
             key = "".join(c if (c.isalnum() or c == "_") else "_" for c in label.lower()).strip("_")[:40] or f"field_{idx + 1}"
         if key in seen:
-            key = f"{key}_{idx + 1}"
+            key = next(other for number in count(idx + 1) if (other := f"{key}_{number}") not in seen)
         seen.add(key)
         ftype = str(raw.get("type") or "text").strip()
         if ftype not in _VALID_CUSTOM_FIELD_TYPES:
@@ -156,3 +175,11 @@ def clean_required_fields(fields: list[str] | None) -> list[str] | None:
             out.append(k)
             seen.add(k)
     return out
+
+
+def each_once(names: list[str]) -> list[str]:
+    """The lines of a list that staff typed, such as the agencies to choose from: each once, whatever the capitals."""
+    kept: dict[str, str] = {}
+    for name in filter(None, map(str.strip, names)):
+        kept.setdefault(name.lower(), name)
+    return list(kept.values())

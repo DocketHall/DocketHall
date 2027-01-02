@@ -26,7 +26,12 @@ from ....values.dates import long_date
 from ....values.field_errors import field_error
 from ....db.rows import Conn, Row, returned_row
 from ..schema import UNDECIDED_PERMIT_STATUSES
+from ..values import ContractorStanding, PerformedBy
 from ....text.words import in_sentence
+
+# The registration, name and license of a permit's contractor.
+ContractorLink = tuple[int | None, str, str]
+
 
 def _insurance_expired(expires: date | None, today: date) -> bool:
     return expires is not None and expires < today
@@ -330,6 +335,52 @@ def next_contractor_link(conn: Conn, body, cur: dict, user: dict) -> tuple[int |
     if cur_link[0] is None:
         return resolve_contractor_link(conn, None, next_name, cur_link[2] if lic is None else lic)
     return resolve_contractor_link(conn, cur_link[0], next_name, cur_link[2] if lic is None else lic)
+
+
+def who_does_the_work(sent: PerformedBy | None, saved: PerformedBy, link: ContractorLink, kind: str) -> tuple[PerformedBy, ContractorLink]:
+    """What to save as the person who does the work, with the contractor that goes with it.
+
+    The owner doing the work leaves no contractor, and naming a contractor means that the owner does not do it. An
+    annual license does not ask.
+    """
+    if kind == "annual_license":
+        return "", link
+    if sent == "owner":
+        return "owner", (None, "", "")
+    if any(link):
+        return "contractor", link
+    return saved if sent is None else sent, link
+
+
+def owner_does_the_work(permit: Row | dict) -> bool:
+    """As the applicant said. An application from before that was recorded says it by naming no contractor."""
+    if permit["performed_by"] or permit["permit_kind"] == "annual_license":
+        return permit["performed_by"] == "owner"
+    return not (permit["contractor_id"] or permit["contractor_name"].strip() or permit["contractor_license"].strip())
+
+
+def standings(conn: Conn, permits: list[Row]) -> dict[int, ContractorStanding]:
+    """Whether the contractor of each permit is registered with the city.
+
+    A license that was only typed finds a registration once staff have reviewed it, as in `check_contractor_compliance`.
+    """
+    found = {
+        row["id"]: row["status"] for row in conn.execute(
+            "SELECT p.id, c.status FROM permits p JOIN contractor_licenses c ON c.id = p.contractor_id OR (p.contractor_id IS NULL "
+            "AND p.contractor_license <> '' AND LOWER(c.license_number) = LOWER(TRIM(p.contractor_license)) AND c.license_checked) "
+            "WHERE p.id = ANY(%s)",
+            ([permit["id"] for permit in permits],),
+        ).fetchall()
+    }
+    return {permit["id"]: _standing(permit, found.get(permit["id"])) for permit in permits}
+
+
+def _standing(permit: Row, registration: str | None) -> ContractorStanding:
+    if owner_does_the_work(permit):
+        return "owner"
+    if registration:
+        return "pending" if registration == "pending" else "registered"
+    return "" if permit["permit_kind"] == "annual_license" and not permit["contractor_name"].strip() else "not_registered"
 
 
 def attach_contractor_documents(conn: Conn, contractors: list[dict]) -> list[dict]:

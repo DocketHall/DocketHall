@@ -129,8 +129,13 @@ ALLOWED = """
     PATCH /api/permits/parcels/{parcel_pk}
     PUT /api/permits/reports/doli/config
     PATCH /api/permits/{permit_id}
+    POST /api/permits/{permit_id}/agency-approvals
+    PATCH /api/permits/{permit_id}/agency-approvals/{approval_id}
+    PUT /api/permits/{permit_id}/as-built/criteria
     POST /api/permits/{permit_id}/as-built/review
     POST /api/permits/{permit_id}/certificate-of-occupancy
+    POST /api/permits/{permit_id}/conditions
+    PATCH /api/permits/{permit_id}/conditions/{condition_id}
     PATCH /api/permits/{permit_id}/draft
     POST /api/permits/{permit_id}/fees
     POST /api/permits/{permit_id}/fees/calculate
@@ -145,6 +150,7 @@ ALLOWED = """
     POST /api/permits/{permit_id}/renew
     POST /api/permits/{permit_id}/resubmit
     POST /api/permits/{permit_id}/revoke
+    POST /api/permits/{permit_id}/register-contractor
     POST /api/permits/{permit_id}/send-for-review
     POST /api/permits/{permit_id}/submit
     PUT /api/permits/{permit_id}/watchers

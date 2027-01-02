@@ -33,6 +33,7 @@ from ...messages.mail import send_direct_email
 from ...registry import require_public_card_enabled
 from .activity import log_activity
 from ...messages.told import was_told, who_is_told
+from ...text.words import in_sentence
 from . import queries
 from .catalog.decision_deadline import decide_by, type_days
 from .documents.documents import document_category
@@ -40,12 +41,13 @@ from .access import check_permit_access
 from .loading import get_permit_or_404, summarize_permits
 from .applications.whose_permit import resolve_applicant_email
 from .fees.totals import permit_payment_received
-from .review.workflow import require_as_built_approver
-from .models import AsBuiltReviewIn, PermitPatchIn
+from .review.workflow import maybe_trigger_as_built_pending, require_as_built_approver
+from .models import AsBuiltCriteriaIn, AsBuiltReviewIn, PermitPatchIn
 from .review.reviewers import reviewers
 from .related_records import type_settings_by_id
 from ...answers.paging import Limit, Offset, PAGE_SIZE, Search, cut_page
 from .response_models import PermitStatusOut
+from .schema import FINISHED_PERMIT_STATUSES
 from .edits import edit_permit
 from .links import own_permit_link
 from ...text.words import words_for, counted
@@ -177,6 +179,34 @@ def delete_permit(permit_id: int, user: dict = Depends(require_permission("permi
         record_audit(user["username"], "permit.deleted", "permits", number, f"Deleted permit {number}", conn=conn)
     remove_unused_files(keys)
     return {"deleted": True, "id": permit_id}
+
+
+@router.put("/{permit_id}/as-built/criteria", response_model=PermitDetailOut, response_model_exclude_unset=True)
+def decide_as_built(
+    permit_id: int,
+    body: AsBuiltCriteriaIn,
+    user: dict = Depends(require_permission("permits.manage")),
+):
+    """Say which of the city's criteria the project meets, and so whether it needs an as-built drawing."""
+    with pool.connection() as conn, conn.transaction():
+        if not queries.lock_permit(conn, permit_id):
+            raise NotFound("Permit not found")
+        cur = get_permit_or_404(conn, permit_id)
+        if cur["status"] in ("draft", *FINISHED_PERMIT_STATUSES):
+            raise Conflict(f"This permit is {in_sentence('permit_status', cur['status'])}, so nothing is decided about its as-built drawing.")
+        # One that the city has since taken out or reworded stays as it was decided.
+        met = [criterion for criterion in dict.fromkeys([*cur["as_built_criteria"], *cur["as_built_criteria_met"]]) if criterion in body.met]
+        if not cur["as_built_criteria"] or set(body.met) - set(met):
+            raise Conflict("The criteria of this kind of permit have changed. Open the permit again.")
+        if cur["as_built_status"] == "approved" and not met:
+            raise Conflict("The as-built drawing is approved already.")
+        queries.set_as_built_criteria_met(conn, permit_id, met)
+        if cur["status"] == "issued":
+            maybe_trigger_as_built_pending(conn, permit_id)
+        note = f"Needed: {'; '.join(met)}" if met else "Not needed: the project meets none of the criteria"
+        log_activity(conn, permit_id, "As-Built Decision", user["username"], note)
+        record_audit(user["username"], "permits.as_built_decided", "permits", permit_id, f"{cur['permit_number']}: {note}", conn=conn)
+        return get_permit_or_404(conn, permit_id)
 
 
 @router.post("/{permit_id}/as-built/review", response_model=PermitDetailOut, response_model_exclude_unset=True)
