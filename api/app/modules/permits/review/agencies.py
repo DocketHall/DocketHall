@@ -49,11 +49,3 @@ def check_days(sent: dict, stored: Row | dict, today: date) -> None:
             sent.get("received_on", stored["received_on"]), sent.get("expires_on", stored["expires_on"]),
             "The approval cannot expire before it was received", "expires_on",
         )
-
-
-def clean_agency_names(names: list[str]) -> list[str]:
-    """The names a city offers to choose from: each once, whatever the capitals."""
-    kept: dict[str, str] = {}
-    for name in filter(None, map(str.strip, names)):
-        kept.setdefault(name.lower(), name)
-    return list(kept.values())

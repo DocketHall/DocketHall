@@ -27,6 +27,7 @@ from ...values.money import read_cents, require_one_amount
 from ...payments.bill_fields import PaymentMethodIfAny
 from .catalog.decision_deadline import MOST_DAYS
 from .review.agencies import AGENCY_LENGTH
+from .review.as_built import CRITERION_LENGTH
 from .values import ApproverRole, ExpirationRule, PermitKind, PricingMode
 from .values import ComplianceResult, ComplianceStatus, ContractorStatus, FeeItemStatus
 
@@ -39,6 +40,9 @@ class ValuationBracketIn(BaseModel):
     rate_per_unit: float = Field(default=0.0, ge=0.0, le=100_000.0, allow_inf_nan=False)
     unit_size: float = Field(default=1000.0, gt=0.0, le=1_000_000.0, allow_inf_nan=False)
     round_up_fraction: bool = False
+
+
+AsBuiltCriterion = Annotated[str, Field(max_length=CRITERION_LENGTH)]
 
 
 class PortalSettingsIn(BaseModel):
@@ -68,6 +72,8 @@ class PermitTypeIn(BaseModel):
     state_surcharge_cents: int = 0
     auto_issue_on_payment: bool = False
     requires_as_built: bool = False
+    # Empty: always required, when it is. Otherwise only for a project that meets one of these.
+    as_built_criteria: list[AsBuiltCriterion] = Field(default_factory=list, max_length=30)
     as_built_requirements_text: str = Field(default="", max_length=20000)
     as_built_approver_role: ApproverRole = "city_engineer"
     # How long the city has to decide, and how long once an extension notice was sent. None is no deadline.
@@ -95,6 +101,7 @@ class PermitTypePatch(BaseModel):
     state_surcharge_cents: int | None = None
     auto_issue_on_payment: bool | None = None
     requires_as_built: bool | None = None
+    as_built_criteria: list[AsBuiltCriterion] | None = Field(default=None, max_length=30)
     as_built_requirements_text: str | None = Field(default=None, max_length=20000)
     as_built_approver_role: ApproverRole | None = None
     decision_days: int | None = Field(default=None, ge=1, le=MOST_DAYS)
@@ -511,6 +518,12 @@ COMPLIANCE_RESULTS = get_args(ComplianceResult)
 class AsBuiltReviewIn(BaseModel):
     action: Literal["approve", "request_revisions"]
     notes: str = Field(default="", max_length=20000)
+
+
+class AsBuiltCriteriaIn(BaseModel):
+    """The criteria that the project meets. None of them means that it needs no drawing."""
+
+    met: list[AsBuiltCriterion] = Field(max_length=60)
 
 
 class ComplianceProgramIn(BaseModel):

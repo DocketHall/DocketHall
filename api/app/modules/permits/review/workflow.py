@@ -19,6 +19,7 @@ from typing import Any
 from ....refusals import NotAllowed
 from ....text.stand_ins import SYSTEM
 from ..activity import log_activity
+from .as_built import as_built_need
 from ..schema import DEFAULT_WORKFLOW_TEMPLATE
 from ....auth.sessions import in_person
 from ....auth.staff import staff_who_may
@@ -123,7 +124,7 @@ def require_as_built_approver(permit: dict, user: dict) -> None:
 
 def maybe_trigger_as_built_pending(conn: Conn, permit_id: int) -> bool:
     row = conn.execute(
-        "SELECT p.as_built_status, pt.requires_as_built "
+        "SELECT p.as_built_status, p.as_built_criteria_met, pt.requires_as_built, pt.as_built_criteria "
         "FROM permits p LEFT JOIN permit_types pt ON pt.id = p.permit_type_id "
         "WHERE p.id = %s",
         (permit_id,),
@@ -131,8 +132,7 @@ def maybe_trigger_as_built_pending(conn: Conn, permit_id: int) -> bool:
     if not row:
         return False
     cur_ab_status = row["as_built_status"]
-    req_ab = row["requires_as_built"]
-    if bool(req_ab) and (cur_ab_status or "not_required") == "not_required":
+    if as_built_need(dict(zip(row.keys(), row, strict=True)), row).required and (cur_ab_status or "not_required") == "not_required":
         conn.execute(
             "UPDATE permits SET as_built_status = 'pending_submission', updated_at = now() WHERE id = %s",
             (permit_id,),

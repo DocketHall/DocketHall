@@ -25,7 +25,7 @@ from .reading import ITEM_COLUMNS
 _TYPE_COLS = (
     "id, name, description, sort_order, is_active, kind, expiration_rule, required_fields, custom_fields, workflow_template, "
     "pricing_mode, base_fee_cents, state_surcharge_cents, auto_issue_on_payment, "
-    "requires_as_built, as_built_requirements_text, as_built_approver_role, decision_days, decision_days_extended"
+    "requires_as_built, as_built_criteria, as_built_requirements_text, as_built_approver_role, decision_days, decision_days_extended"
 )
 
 # ------------------------------------------------------------------ permit types
@@ -67,6 +67,7 @@ def update_type(conn: Conn, type_id: int, values: dict) -> Row | None:
         "state_surcharge_cents = COALESCE(%(state_surcharge_cents)s, state_surcharge_cents), "
         "auto_issue_on_payment = COALESCE(%(auto_issue_on_payment)s, auto_issue_on_payment), "
         "requires_as_built = COALESCE(%(requires_as_built)s, requires_as_built), "
+        "as_built_criteria = COALESCE(%(as_built_criteria)s::jsonb, as_built_criteria), "
         "as_built_requirements_text = COALESCE(%(as_built_requirements_text)s, as_built_requirements_text), "
         "as_built_approver_role = COALESCE(%(as_built_approver_role)s, as_built_approver_role), "
         "decision_days = %(decision_days)s, decision_days_extended = %(decision_days_extended)s "

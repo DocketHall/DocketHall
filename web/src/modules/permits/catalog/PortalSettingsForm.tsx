@@ -21,13 +21,14 @@ import BusyButton from '../../../core/BusyButton.jsx';
 import Form from '../../../core/Form.jsx';
 import { useAppForm } from '../../../core/form.js';
 import { useToast } from '../../../core/toast.jsx';
+import { linesOf } from './lines.js';
 import type { PortalSettingsOut } from '../../../core/apiTypes/index.js';
 
 const SAVED_TEXT = 'Portal settings saved.';
 
 const asSent = <T extends { outside_agencies: string }>(values: T) => ({
   ...values,
-  outside_agencies: values.outside_agencies.split(/\r?\n/).map((name) => name.trim()).filter(Boolean),
+  outside_agencies: linesOf(values.outside_agencies),
 });
 
 export default function PortalSettingsForm({ settings, onSaved }: { settings: PortalSettingsOut; onSaved: (settings: PortalSettingsOut) => void }) {

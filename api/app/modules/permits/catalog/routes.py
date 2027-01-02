@@ -40,11 +40,10 @@ from ..catalog.reading import catalog_item, load_catalog, load_settings, permit_
 from .decision_deadline import DecisionDays, ask_before_moving_deadlines, require_longer_extension, type_days
 from ..fees.catalog_fees import VALUE
 from ..fees.totals import check_bracket_order, normalize_valuation_brackets, require_listed_fee
-from ..review.agencies import clean_agency_names
 from ..review.reviewers import require_reviewers
 from ..fees.value_fees import price_text
 from ..review.workflow import effective_workflow_template
-from .custom_fields import clean_custom_fields, clean_required_fields, clean_workflow_template
+from .custom_fields import clean_custom_fields, clean_required_fields, clean_workflow_template, each_once
 from ..models import PermitTypeIn, PermitTypePatch, PermitUseIn, PermitUsePatch, PortalSettingsIn
 from ..response_models import CatalogOut
 from ....db.rows import Conn
@@ -113,7 +112,7 @@ def update_portal_settings(
         check_bracket_order([b.max_valuation for b in body.valuation_brackets])
         values["valuation_brackets"] = Jsonb(normalize_valuation_brackets([b.model_dump() for b in body.valuation_brackets]))
     if body.outside_agencies is not None:
-        values["outside_agencies"] = Jsonb(clean_agency_names(body.outside_agencies))
+        values["outside_agencies"] = Jsonb(each_once(body.outside_agencies))
     with pool.connection() as conn:
         upsert_row(conn, "permit_portal_settings", "id", values, shown=lambda _: load_settings(conn))
         record_audit(user["username"], "permits.portal_settings_updated", "permit_portal_settings", "1", "Updated permit portal settings", conn=conn)
@@ -161,6 +160,7 @@ def create_permit_type(body: PermitTypeIn, user: dict = Depends(require_permissi
             "state_surcharge_cents": max(0, int(body.state_surcharge_cents or 0)),
             "auto_issue_on_payment": bool(body.auto_issue_on_payment),
             "requires_as_built": bool(body.requires_as_built),
+            "as_built_criteria": Jsonb(each_once(body.as_built_criteria)),
             "as_built_requirements_text": body.as_built_requirements_text.strip(),
             "as_built_approver_role": body.as_built_approver_role,
             "decision_days": body.decision_days,
@@ -218,6 +218,7 @@ def update_permit_type(type_id: int, body: PermitTypePatch, user: dict = Depends
             "state_surcharge_cents": max(0, int(body.state_surcharge_cents)) if body.state_surcharge_cents is not None else None,
             "auto_issue_on_payment": body.auto_issue_on_payment,
             "requires_as_built": body.requires_as_built,
+            "as_built_criteria": json.dumps(each_once(save["as_built_criteria"])) if "as_built_criteria" in save else None,
             "as_built_requirements_text": body.as_built_requirements_text.strip() if body.as_built_requirements_text is not None else None,
             "as_built_approver_role": body.as_built_approver_role,
             "decision_days": days.days,

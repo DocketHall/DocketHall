@@ -377,13 +377,14 @@ def type_settings_by_id(conn: Conn, type_ids: list[int]) -> dict[int, dict]:
         return {}
     type_meta: dict[int, dict] = {}
     t_meta_rows = conn.execute(
-        "SELECT id, requires_as_built, as_built_requirements_text, as_built_approver_role, decision_days, decision_days_extended "
+        "SELECT id, requires_as_built, as_built_criteria, as_built_requirements_text, as_built_approver_role, decision_days, decision_days_extended "
         "FROM permit_types WHERE id = ANY(%s)",
         (type_ids,),
     ).fetchall()
     for tm in t_meta_rows:
         type_meta[tm["id"]] = {
             "requires_as_built": bool(tm["requires_as_built"]),
+            "as_built_criteria": tm["as_built_criteria"],
             "as_built_requirements_text": tm["as_built_requirements_text"] or "",
             "as_built_approver_role": tm["as_built_approver_role"] or "city_engineer",
             "decision_days": tm["decision_days"],

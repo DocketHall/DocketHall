@@ -26,6 +26,7 @@ import { changedFields } from '../../../core/formFields.js';
 import { refresh } from '../../../core/loaded.js';
 import { centsToAmount, readCents } from '../../../core/money.js';
 import WordOptions from '../../../core/WordOptions.jsx';
+import { linesOf } from './lines.js';
 import { PERMIT_FIELD_OPTIONS } from './constants.js';
 import type { PermitType, ShowToast } from '../detailTypes.js';
 
@@ -41,6 +42,7 @@ const formOf = (type: PermitType) => ({
   state_surcharge_cents: centsToAmount(type.state_surcharge_cents || 0),
   auto_issue_on_payment: Boolean(type.auto_issue_on_payment),
   requires_as_built: Boolean(type.requires_as_built),
+  as_built_criteria: (type.as_built_criteria || []).join('\n'),
   as_built_requirements_text: type.as_built_requirements_text || '',
   as_built_approver_role: type.as_built_approver_role || 'city_engineer',
   decision_days: String(type.decision_days ?? ''),
@@ -59,6 +61,7 @@ const payloadOf = (form: CategoryForm) => ({
   ...form,
   name: form.name.trim(),
   description: form.description.trim(),
+  as_built_criteria: linesOf(form.as_built_criteria),
   as_built_requirements_text: form.as_built_requirements_text.trim(),
   base_fee_cents: readCents(form.base_fee_cents),
   state_surcharge_cents: readCents(form.state_surcharge_cents) || 0,
@@ -158,6 +161,11 @@ export default function CategoryEditForm({ permitType, showToast, onClose }: { p
             </div>
           )}
         </div>
+        {requiresAsBuilt && (
+          <Field label="Only When the Project Meets One of These" hint="One on each line, such as a new foundation. Staff decide it on each permit. Blank: every permit needs the drawing.">
+            <textarea id="as_built_criteria" rows={3} {...form.register('as_built_criteria')} />
+          </Field>
+        )}
         {requiresAsBuilt && (
           <div className="field">
             <label htmlFor="permitcatalogadminpage-applicant-as-built-checklist">Applicant As-Built Checklist / Instructions</label>

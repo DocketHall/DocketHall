@@ -25,6 +25,7 @@ import Form from '../../../core/Form.jsx';
 import { useAppForm } from '../../../core/form.js';
 import StatusBadge from '../../../core/StatusBadge.jsx';
 import { useToast } from '../../../core/toast.jsx';
+import AsBuiltDecision from './AsBuiltDecision.jsx';
 import PermitConditions from './PermitConditions.jsx';
 import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 import type { AgencyApproval, PermitDetail } from '../detailTypes.js';
@@ -111,6 +112,7 @@ export default function PermitApprovalsTab({ isManager, ...tab }: Tab & { isMana
     <>
       {(isManager || (tab.permit.agency_approvals || []).length > 0) && <AgencyApprovals isManager={isManager} {...tab} />}
       {(isManager || (tab.permit.conditions || []).length > 0) && <PermitConditions isManager={isManager} permit={tab.permit} onUpdated={tab.onUpdated} />}
+      {(tab.permit.as_built_criteria || []).length > 0 && <AsBuiltDecision isManager={isManager} permit={tab.permit} onUpdated={tab.onUpdated} />}
     </>
   );
 }

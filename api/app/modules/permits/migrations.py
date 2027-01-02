@@ -64,4 +64,14 @@ MIGRATIONS: tuple[Migration, ...] = (
         CREATE INDEX permit_conditions_permit_idx ON permit_conditions (permit_id, id);
         """,
     ),
+    Migration(
+        "0011",
+        "as_built_criteria",
+        """
+        -- Empty: a type that requires an as-built drawing always does, as before.
+        ALTER TABLE permit_types ADD COLUMN as_built_criteria JSONB NOT NULL DEFAULT '[]'::jsonb;
+        -- Null until staff decide which criteria the project meets.
+        ALTER TABLE permits ADD COLUMN as_built_criteria_met JSONB;
+        """,
+    ),
 )

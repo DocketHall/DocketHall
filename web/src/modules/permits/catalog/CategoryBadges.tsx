@@ -48,7 +48,7 @@ export default function CategoryBadges({ permitType, uses }: { permitType: Permi
       )}
       {permitType.requires_as_built && (
         <Tag tone="warn" className="gap-left">
-          As-Built Required
+          {permitType.as_built_criteria?.length ? 'As-Built by Criteria' : 'As-Built Required'}
         </Tag>
       )}
     </>

@@ -168,6 +168,7 @@ _QUESTIONS = [{"key": name.lower(), "label": name, "type": "text"} for name in (
 LINES = {
     ("inspection", "checklist"): [{"item": name, "status": "pending", "note": ""} for name in ("Footing", "Año “Ties”", "Anchors")],
     ("permit type", "custom_fields"): _QUESTIONS,
+    ("permit type", "as_built_criteria"): ["Within 10 feet of a setback", "New foundation", "Over 1,000 square feet"],
     ("permit type", "workflow_template"): [{"step_name": name} for name in ("Zoning", "Fire", "Building")],
     ("permit type", "required_fields"): ["property_address", "owner_name", "estimated_value"],
     ("permit item", "extra_documents"): [{"name": name, "required": True} for name in ("Site plan", "Survey", "Photo")],
@@ -188,6 +189,7 @@ LINES = {
 # Lists as they can be stored, each with something that is easily written in two ways: a whole amount with decimals,
 # a missing name, a part that is not there, letters outside English.
 AWKWARD = {
+    "as_built_criteria": ["New foundation", "Año “Nuevo” wall"],
     "bodies": ["City Council", "Año “Nuevo” Committee"],
     "proposal_bodies": ["City Council", "Año “Nuevo” Committee"],
     "categories": [{"name": "In-Progress Agendas"}, {"name": "Finalized Agendas", "warn_on_leave": None}],

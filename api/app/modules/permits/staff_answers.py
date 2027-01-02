@@ -359,6 +359,9 @@ class PermitDetailOut(Answer):
     parcel_verified: bool
     assessment_final_date: str | None
     requires_as_built: bool
+    as_built_undecided: bool
+    as_built_criteria: list[str]
+    as_built_criteria_met: list[str]
     as_built_requirements_text: str
     as_built_approver_role: ApproverRole
     as_built_approver_job: str
@@ -455,6 +458,7 @@ class StaffPermitTypeOut(Answer):
     state_surcharge_cents: int
     auto_issue_on_payment: bool
     requires_as_built: bool
+    as_built_criteria: list[str]
     as_built_requirements_text: str
     as_built_approver_role: ApproverRole
     decision_days: int | None

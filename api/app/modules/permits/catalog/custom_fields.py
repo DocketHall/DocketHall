@@ -156,3 +156,11 @@ def clean_required_fields(fields: list[str] | None) -> list[str] | None:
             out.append(k)
             seen.add(k)
     return out
+
+
+def each_once(names: list[str]) -> list[str]:
+    """The lines of a list that staff typed, such as the agencies to choose from: each once, whatever the capitals."""
+    kept: dict[str, str] = {}
+    for name in filter(None, map(str.strip, names)):
+        kept.setdefault(name.lower(), name)
+    return list(kept.values())

@@ -71,7 +71,7 @@ export default function PermitDetailWorkspace({ permit, me, isManager = false, i
   const [sendReviewOpen, setSendReviewOpen] = useState(false);
   const [picked, setTab] = useTab(section, PERMIT_TABS);
   const planningShown = isManager || hasPlanning(permit);
-  const approvalsShown = isManager || (permit.agency_approvals || []).length + (permit.conditions || []).length > 0;
+  const approvalsShown = isManager || [permit.agency_approvals, permit.conditions, permit.as_built_criteria].some((list) => (list || []).length > 0);
   const shown: Record<string, boolean> = { inspections: inspectionsEnabled, planning: planningShown, approvals: approvalsShown };
   const tab = shown[picked] === false ? 'overview' : picked;
   const headingRef = useViewFocus(permit.id, { focusOnMount: true });
