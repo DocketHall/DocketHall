@@ -16,7 +16,7 @@
  */
 
 import React from 'react';
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { jsonResponse, stubFetch } from '../../../test/fetch.js';
 import AgendasPublicTab from '../AgendasPublicTab.jsx';
@@ -59,16 +59,34 @@ describe('public agendas', () => {
       routes['/api/agendas/public'] = () => jsonResponse({ items: [row(1, 'Council Meeting'), row(2, 'Planning Meeting', { body: planning.name })] });
     });
 
-    it('shows only its meetings, and a choice of another board changes it', async () => {
+    it('shows only its meetings, and links to the other boards', async () => {
       const onItemChange = vi.fn();
       render(<AgendasPublicTab initialItemId="planning-commission" onItemChange={onItemChange} />);
       expect(await screen.findByText('Planning Meeting')).toBeInTheDocument();
       await waitFor(() => expect(screen.queryByText('Council Meeting')).toBeNull());
       expect(screen.getByLabelText('Filter by Board')).toHaveValue('Planning Commission');
-      fireEvent.change(screen.getByLabelText('Filter by Board'), { target: { value: 'City Council' } });
+      const links = within(screen.getByRole('navigation', { name: 'Meetings by board' }));
+      expect(links.getByRole('link', { name: 'Planning Commission' })).toHaveAttribute('aria-current', 'page');
+      const council = links.getByRole('link', { name: 'City Council' });
+      expect(council).toHaveAttribute('href', '/agendas/city-council');
+      expect(council).not.toHaveAttribute('aria-current');
+      fireEvent.click(council);
       expect(onItemChange).toHaveBeenLastCalledWith('city-council');
-      fireEvent.change(screen.getByLabelText('Filter by Board'), { target: { value: '' } });
+      fireEvent.click(links.getByRole('link', { name: 'All Meetings' }));
       expect(onItemChange).toHaveBeenLastCalledWith('');
+    });
+
+    it('filters by another board without leaving the page, until an address is opened', async () => {
+      const onItemChange = vi.fn();
+      const { rerender } = render(<AgendasPublicTab initialItemId="planning-commission" onItemChange={onItemChange} />);
+      await screen.findByText('Planning Meeting');
+      fireEvent.change(screen.getByLabelText('Filter by Board'), { target: { value: 'City Council' } });
+      expect(await screen.findByText('Council Meeting')).toBeInTheDocument();
+      expect(screen.queryByText('Planning Meeting')).toBeNull();
+      expect(onItemChange).not.toHaveBeenCalled();
+      rerender(<AgendasPublicTab initialItemId="" onItemChange={onItemChange} />);
+      expect(await screen.findByText('Planning Meeting')).toBeInTheDocument();
+      expect(screen.getByLabelText('Filter by Board')).toHaveValue('');
     });
 
     it('does not say so when the boards could not be loaded', async () => {

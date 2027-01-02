@@ -35,7 +35,7 @@ Put these addresses on the other website:
 | One city page | `/pages/trash-and-recycling` |
 | Permits | `/permits` |
 
-To find the address of a board, open the [public meetings page](/agendas) and choose the board. It is then in the address of the page. The address of a form is under its title in [**Forms & Opinion Polls**](/app/forms-manage).
+To find the address of a board, open the [public meetings page](/agendas) and select the board in the links above the list. It is then in the address of the page. The address of a form is under its title in [**Forms & Opinion Polls**](/app/forms-manage).
 
 Link to these pages and not to files. A new packet or a new version of a file can have another address.
 
