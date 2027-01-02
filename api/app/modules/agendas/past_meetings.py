@@ -42,6 +42,7 @@ from ...values.civic_time import city_today
 from ...values.dates import in_words
 from ...values.field_errors import field_error
 from . import item_document_queries, meeting_queries, past_meeting_queries, pdf_sizes, queries, scan_queue
+from .agenda_pdf.doc_renderers import escape_html, html_to_pdf_bytes, render_docx_body_html
 from .file_names import HEADING, LOOKS_CLOSED, OLD_WORD_FILE, NameReading, heading_day, is_special, looks_closed, read_heading, read_name
 from .finality import is_final
 from .helpers import get_staff_user, load_preferences, log_agenda_event, touch_agenda, validate_doc
@@ -56,6 +57,7 @@ router = APIRouter()
 
 # The agenda item that holds the parts of a packet, and Word files.
 ATTACHED_TO = "Meeting documents"
+_FROM_WORD = "The Word file was made into a PDF. Open the minutes and compare them with the file."
 _HIDES = "Residents get the uploaded packet PDF, and not the items and files of this agenda."
 
 
@@ -101,9 +103,15 @@ def _read_file(file: UploadFile, kind: PastFileKind) -> tuple[bytes, str, str]:
     ext = os.path.splitext(name.lower())[1]
     if ext not in AGENDA_ARCHIVE.exts:
         raise Refusal(AGENDA_ARCHIVE.refusal)
-    if ext != ".pdf" and kind != "attachment":
-        raise Refusal(f"The {kind} must be a PDF. Save the Word file as a PDF, or import it as an attachment.")
+    if ext != ".pdf" and kind == "packet":
+        raise Refusal("The packet must be a PDF. Save the Word file as a PDF, or import it as an attachment.")
     return raw, name, media_type
+
+
+def _minutes_as_pdf(raw: bytes, body: str) -> bytes:
+    """Minutes that are a Word file, as a PDF that a screen reader can follow. The words stay, and the look changes."""
+    title = f"{body} minutes"
+    return html_to_pdf_bytes(f"<h1>{escape_html(title)}</h1>\n{render_docx_body_html(raw, heading_tag='h2')}", title=title, include_page_numbers=False)
 
 
 def _check(conn: Conn, user: dict, kind: PastFileKind, raw: bytes, name: str, reason: str) -> dict | None:
@@ -175,6 +183,10 @@ def import_past_file(
             raise field_error("This day has not come yet. Start an agenda for a coming meeting instead.", "meeting_date")
         if already := past_meeting_queries.agenda_with_import(conn, digest):
             return _already_there(already)
+    from_word = file_kind == "minutes" and not name.lower().endswith(".pdf")
+    if from_word:
+        raw, name, media_type = _minutes_as_pdf(raw, body), f"{os.path.splitext(name)[0]}.pdf", "application/pdf"
+    with pool.connection() as conn:
         check = _check(conn, user, file_kind, raw, name, reason)
     text = extract_pdf_text(raw) if file_kind != "attachment" else ""
     closed = looks_closed(name) or looks_closed(text[:HEADING])
@@ -210,10 +222,10 @@ def import_past_file(
             pdf_sizes.remember(conn, agenda_id, file_kind, len(raw))
             scan_queue.add(conn, agenda_id, file_kind, key)
         pdf_companions.record_override(conn, user, source, source_id, check)
-        note = f"Imported '{name}' as {'an attachment' if file_kind == 'attachment' else f'the {file_kind}'}"
+        note = f"Imported '{file.filename if from_word else name}' as {'an attachment' if file_kind == 'attachment' else f'the {file_kind}'}"
         log_agenda_event(conn, agenda_id, "past_file_added", user["username"], ". ".join(filter(None, (note, LOOKS_CLOSED if closed else "", differs))))
         record_audit(user["username"], "agenda.past_file_added", "agendas", agenda_id, note, conn=conn)
-    notes = [*([LOOKS_CLOSED] if closed else []), *([differs] if differs else []), *([_HIDES] if hides else [])]
+    notes = [*([_FROM_WORD] if from_word else []), *([LOOKS_CLOSED] if closed else []), *([differs] if differs else []), *([_HIDES] if hides else [])]
     return {"agenda_id": agenda_id, "agenda_title": agenda["title"], "added": True, "notes": notes}
 
 

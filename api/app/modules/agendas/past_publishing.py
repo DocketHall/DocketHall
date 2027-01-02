@@ -50,6 +50,14 @@ def _may_be_closed(meeting: Row) -> bool:
     return any(map(looks_closed, names)) or looks_closed(meeting["packet_heading"]) or looks_closed(meeting["minutes_heading"])
 
 
+# An agenda names a few offices to call. More numbers than this are often a list of people, such as those who wait for a boat slip.
+_MANY_NUMBERS = 10
+
+
+def _may_list_people(meeting: Row) -> bool:
+    return meeting["phone_numbers"] >= _MANY_NUMBERS
+
+
 def _waiting(conn: Conn, *, ids: list[int] | None = None, limit: int | None = None, offset: int = 0) -> list[Row]:
     return past_meeting_queries.meetings_to_publish(
         conn, before=city_today(conn), final_names=final_category_names(conn), heading=HEADING, ids=ids, limit=limit, offset=offset,
@@ -65,6 +73,7 @@ def list_waiting_meetings(response: Response, _: dict = Depends(get_staff_user),
         "id": m["id"], "title": m["title"], "body": m["body"], "meeting_date": m["meeting_date"].isoformat(),
         "packet": m["uploaded_packet_name"], "minutes": m["uploaded_minutes_name"], "attachments": len(m["attachments"]),
         "minutes_approved": m["minutes_status"] == "approved", "may_be_closed": _may_be_closed(m), "still_reading": m["still_reading"],
+        "may_list_people": _may_list_people(m),
     } for m in rows]
 
 
@@ -76,11 +85,13 @@ def _named(meetings: list[Row]) -> str:
 
 def _ask(meetings: list[Row], approve_minutes: bool) -> None:
     closed, unread = [m for m in meetings if _may_be_closed(m)], [m for m in meetings if m["still_reading"]]
+    people = [m for m in meetings if _may_list_people(m)]
     minutes = [m for m in meetings if m["uploaded_minutes_key"] and m["minutes_status"] != "approved"]
     ask_first(
-        "publish", f"Publish {counted(len(meetings), 'past meeting')}?", button="Publish", danger=bool(closed), about=[m["id"] for m in meetings],
+        "publish", f"Publish {counted(len(meetings), 'past meeting')}?", button="Publish", danger=bool(closed or people), about=[m["id"] for m in meetings],
         because=[
             f"These look like closed meetings. Check that the public may see them: {_named(closed)}." if closed else "",
+            f"These have many phone numbers, so they may list residents: {_named(people)}." if people else "",
             f"The scans of {counted(len(unread), 'meeting')} are still being read, so a closed meeting among them may not be noticed." if unread else "",
             "Anyone can then read them on the city's website. Nobody is emailed.",
             f"The minutes of {counted(len(minutes), 'meeting')} are approved too. After that only an administrator can change them."

@@ -610,6 +610,7 @@ class PastMeetingWaitingOut(Answer):
     attachments: int
     minutes_approved: bool
     may_be_closed: bool
+    may_list_people: bool
     still_reading: bool
 
 
