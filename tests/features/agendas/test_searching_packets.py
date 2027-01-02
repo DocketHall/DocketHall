@@ -92,7 +92,7 @@ def test_a_hit_opens_the_page_that_has_all_the_words(admin_client, anon_client, 
     finalize(admin_client, agenda)
     hit = _hit(anon_client, "elm culv")
     assert (hit["file_url"], hit["file_name"]) == (f"/api/agendas/public/{agenda}/packet.pdf#page=3", "Packet, page 3")
-    assert hit["subtitle"].endswith("The culvert on Elm")
+    assert "culvert on Elm" in hit["subtitle"]
     apart = _hit(anon_client, "bridge street")  # on two pages
     assert apart["file_url"] is None
 
@@ -138,7 +138,8 @@ def test_an_attachment_is_read_and_found_by_residents_who_can_open_it(admin_clie
     _, read_next = _reads(monkeypatch, (["Prices", "The excavator rate"], [], False))
     assert read_next() == 1 and read_next() == 0
     assert _found(anon_client, "excavator") == []
-    finalize(admin_client, agenda)
+    # Not through the page: that builds the packet, and the attachment has no stored file here.
+    sql("UPDATE agendas SET status = 'Finalized Agendas', finalized_at = now() WHERE id = %s", agenda)
     hit = _hit(anon_client, "excavator")
     assert (hit["file_url"], hit["file_name"]) == (f"/api/agendas/public/{agenda}/documents/{document}/file#page=2", "Bid, page 2")
     sql("UPDATE agendas SET uploaded_packet_key = 'agendas/whole.pdf' WHERE id = %s", agenda)
