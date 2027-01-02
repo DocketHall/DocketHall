@@ -73,6 +73,7 @@ ASKS = {
     "modules/agendas/helpers.py get_staff_user": BY_PERMISSION,
     "modules/agendas/helpers.py get_agenda_viewer_user": BY_PERMISSION,
     "modules/agendas/helpers.py get_council_or_staff_user": BY_PERMISSION,
+    "modules/agendas/own_boards.py get_agenda_worker": BY_PERMISSION,
     "modules/agendas/packets.py get_packet_attachment_file": BY_PERMISSION,
     "modules/codification/routes.py _manages_code": BY_PERMISSION,
     "modules/communications/blog/public.py get_public_blog_post": BY_PERMISSION,
