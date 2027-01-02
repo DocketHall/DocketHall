@@ -15,6 +15,7 @@
 """Files of meetings from before the city used DocketHall: what their names say, and where they go."""
 import io
 from datetime import date, timedelta
+import shutil
 
 import pytest
 from PIL import Image, ImageDraw, ImageFont
@@ -248,7 +249,7 @@ def test_parts_and_word_files_are_attached_in_order_and_make_the_packet(clerk, m
     assert "not the items and files" in ok(send(clerk))["notes"][0]
 
 
-def test_the_files_of_two_meetings_stay_apart(clerk):
+def test_the_files_of_two_meetings_stay_apart(clerk, ocr):
     """Each has an item of the same name, and each packet its own place among the scans."""
     sql("DELETE FROM agenda_scan_queue")
     made = {day: ok(send(clerk, name=f"{day}.pdf", file_kind="attachment", meeting_date=day))["agenda_id"] for day in ("2012-05-08", "2012-06-12")}
@@ -330,11 +331,21 @@ def test_nothing_is_imported_in_a_demo(clerk, monkeypatch):
 # ------------------------------------------------------------------ scans
 
 
+SCANNED: dict[bytes, str] = {}
+
+
+@pytest.fixture()
+def ocr(monkeypatch):
+    """Stands in for OCR, as the test machine may have none: it finds the words that scan() drew."""
+    monkeypatch.setattr(scan_queue, "extract_pdf_document", lambda raw: {"pages_text": [SCANNED[raw]], "used_ocr": True, "unread_pages": []})
+
+
 def scan(text):
     picture = Image.new("RGB", (1100, 600), "white")
     ImageDraw.Draw(picture).text((50, 80), text, fill="black", font=ImageFont.load_default(size=30))
     out = io.BytesIO()
     picture.save(out, format="PDF", resolution=130)
+    SCANNED[out.getvalue()] = text
     return out.getvalue()
 
 
@@ -354,14 +365,20 @@ def history(agenda):
     return [note for (note,) in rows("SELECT note FROM agenda_status_log WHERE agenda_id = %s ORDER BY id", agenda)]
 
 
-def test_a_scan_is_read_in_the_background_and_then_found_by_its_words(waiting):
+def test_a_scan_is_read_in_the_background_and_then_found_by_its_words(waiting, ocr):
     assert sql("SELECT uploaded_minutes_text FROM agendas WHERE id = %s", waiting) == ("",)
     assert scan_queue.read_next_scan() == 1
     assert "sidewalk" in sql("SELECT uploaded_minutes_text FROM agendas WHERE id = %s", waiting)[0]
     assert LOOKS_CLOSED in history(waiting) and not in_queue()
 
 
-def test_the_words_of_a_replaced_scan_are_not_kept(waiting):
+@pytest.mark.skipif(not shutil.which("tesseract"), reason="tesseract binary not installed")
+def test_a_scan_is_read_with_the_real_ocr(waiting):
+    assert scan_queue.read_next_scan() == 1
+    assert "sidewalk" in sql("SELECT uploaded_minutes_text FROM agendas WHERE id = %s", waiting)[0]
+
+
+def test_the_words_of_a_replaced_scan_are_not_kept(waiting, ocr):
     sql("UPDATE agendas SET uploaded_minutes_key = 'agendas/other.pdf', uploaded_minutes_text = 'new' WHERE id = %s", waiting)
     scan_queue.read_next_scan()
     assert sql("SELECT uploaded_minutes_text FROM agendas WHERE id = %s", waiting) == ("new",) and not in_queue()

@@ -236,6 +236,7 @@ def one_of_each(owner, member) -> dict[str, object]:  # noqa: PLR0915
     made["other_agenda"] = add("agendas", body="City Council", meeting_date="2040-07-01")
     other_item = add("agenda_items", agenda_id=made["other_agenda"])
     made["meeting_papers"] = add("agenda_documents", agenda_item_id=other_item, filename="plan.pdf", object_key=_file(), **file)
+    made["waiting_meeting"] = add("agendas", body="City Council", meeting_date="2012-05-08", uploaded_packet_key=_file("imported/a.pdf"), uploaded_packet_name="a.pdf")
     new("agenda_public_comments", agenda_id=agenda, author_user_id=owner["id"])
     new("agenda_speakers", agenda_id=agenda)
     new("agenda_item_motions", agenda_item_id=item)
