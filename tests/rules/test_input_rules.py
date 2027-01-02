@@ -108,6 +108,8 @@ _CHECKED_ELSEWHERE = {
     "CheckoutIn.item_type",
     # An empty row in the settings list is left out.
     "AgendaCategoryIn.name",
+    # An empty note is deleted.
+    "NoteIn.note",
     # A whole page.
     "CompanionUpsertIn.html_content",
 }

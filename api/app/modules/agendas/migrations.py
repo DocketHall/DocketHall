@@ -135,4 +135,23 @@ ALTER TABLE agenda_preferences ADD COLUMN code_update_days INTEGER NOT NULL DEFA
 ALTER TABLE agenda_items ADD COLUMN council_sees BOOLEAN NOT NULL DEFAULT FALSE;
 """,
     ),
+    Migration(
+        "0011",
+        "private_notes_on_a_packet",
+        """
+-- What one person wrote for themselves about a meeting, or about one item of it. The note of an item moves with the item.
+CREATE TABLE agenda_member_notes (
+    id             BIGSERIAL PRIMARY KEY,
+    user_id        BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    agenda_id      BIGINT REFERENCES agendas(id) ON DELETE CASCADE,
+    agenda_item_id BIGINT REFERENCES agenda_items(id) ON DELETE CASCADE,
+    note           TEXT NOT NULL DEFAULT '',
+    updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT agenda_member_notes_about_one CHECK (num_nonnulls(agenda_id, agenda_item_id) = 1),
+    CONSTRAINT agenda_member_notes_one_each UNIQUE NULLS NOT DISTINCT (user_id, agenda_id, agenda_item_id)
+);
+CREATE INDEX agenda_member_notes_agenda_idx ON agenda_member_notes (agenda_id);
+CREATE INDEX agenda_member_notes_item_idx ON agenda_member_notes (agenda_item_id);
+""",
+    ),
 )

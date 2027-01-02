@@ -134,9 +134,12 @@ def _records() -> dict[str, Editor]:
 
 EDITORS = _website() | _meetings() | _permits() | _records()
 
-# Only one person has this form: a contractor, for their own registration.
+# Only one person has each of these forms: a contractor for their own registration, and whoever wrote a private note.
 OWN_FORMS = {
     "own registration": Editor("contractor_licenses", "/api/permits/contractors/mine", "/api/permits/contractors/mine", ("address", "insurance_carrier")),
+    "note on a meeting": Editor("agenda_member_notes", "/api/agendas/{agendas}/my-notes", "/api/agendas/{agendas}/my-note", ("note",), "PUT", key="agenda_id"),
+    "note on an item": Editor(
+        "agenda_member_notes", "/api/agendas/{agendas}/my-notes", "/api/agendas/{agendas}/items/{agenda_items}/my-note", ("note",), "PUT", key="agenda_item_id"),
 }
 
 # What each person makes of a text that is a list, or that must be an address.

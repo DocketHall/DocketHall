@@ -26,6 +26,7 @@ const ImportPastMeetingsPage = React.lazy(() => import('./pastMeetings/ImportPas
 const AgendaPrefsPage = React.lazy(() => import('./AgendaPrefsPage.jsx'));
 const DecisionsPage = React.lazy(() => import('./DecisionsPage.jsx'));
 const OrdinancesPage = React.lazy(() => import('./OrdinancesPage.jsx'));
+const PacketNotesPage = React.lazy(() => import('./PacketNotesPage.jsx'));
 const CouncilPage = React.lazy(() => import('./CouncilPage.jsx'));
 const FinalizedAgendasPage = React.lazy(() => import('./FinalizedAgendasPage.jsx'));
 
@@ -64,6 +65,10 @@ const agendasModule = {
     { path: 'preferences-agenda/:tab?', permission: 'agendas.manage', component: AgendaPrefsPage },
     { path: 'preferences/*', movedTo: 'preferences-agenda/*' },
     { path: 'finalized-agendas', permission: 'agendas.view', component: FinalizedAgendasPage },
+    {
+      path: 'finalized-agendas/:agendaId', permission: 'agendas.view', component: PacketNotesPage,
+      props: ({ agendaId }: Params) => ({ agendaId: Number(agendaId) }),
+    },
     { path: 'council', permission: 'agendas.submit', component: CouncilPage },
   ],
 };

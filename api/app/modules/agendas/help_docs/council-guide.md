@@ -17,6 +17,7 @@ Read the packet for a meeting, and ask for an item to be put on an agenda.
    - **Full Packet** is the agenda with its items and supporting papers. An attached PDF can be a link in it, which opens as a file of its own.
    - **Download** saves the packet so you can read it offline. Save any linked PDFs too.
    - **Minutes** opens the meeting minutes. A draft is labeled as one.
+   - **My Notes** is where you write notes for yourself about the meeting and its items. See [Read a meeting packet](read-a-council-packet.md).
 
 ## Propose an agenda item
 

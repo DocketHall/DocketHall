@@ -90,6 +90,12 @@ BACKUP_TABLES: list[BackupTable] = [
         False,
     ),
     (
+        "agenda_member_notes",
+        ["id", "user_id", "agenda_id", "agenda_item_id", "note", "updated_at"],
+        set(),
+        True,
+    ),
+    (
         "agenda_speakers",
         [
             "id", "agenda_id", "agenda_item_id", "speaker_name", "organization",
