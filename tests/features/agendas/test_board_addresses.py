@@ -13,7 +13,7 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """A board's meetings have an address of their own, which another website can link to."""
-from tests.support.agendas import make_agenda, patch_agenda
+from tests.support.agendas import finalize, make_agenda
 from tests.support.payments import ok, sql
 
 
@@ -33,7 +33,7 @@ def test_every_board_has_an_address_and_a_renamed_one_keeps_the_old(admin_client
     meeting = make_agenda(admin_client, "Docks")
     sql("UPDATE agendas SET body = 'Harbor & Docks Panel' WHERE id = %s", meeting["id"])
     assert "harbor-docks-panel" not in addresses(anon_client), "a draft says nothing"
-    patch_agenda(admin_client, meeting["id"], status="finalized")
+    finalize(admin_client, meeting["id"])
     assert addresses(anon_client)["harbor-docks-panel"] == "Harbor & Docks Panel"
     sql("UPDATE agendas SET body = '2026' WHERE id = %s", meeting["id"])
     assert "2026" not in addresses(anon_client), "a number is the address of a meeting"
