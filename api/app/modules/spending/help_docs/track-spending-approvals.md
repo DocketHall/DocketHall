@@ -34,6 +34,8 @@ Have the minutes or the resolution at hand, for the date, the number and the lim
 5. If you use them, enter **Account Code** and **Last Day**.
 6. Select **Save Approval**.
 
+When the minutes are in DocketHall, start from **Decisions** instead: **Add Spending Approval** beside the motion fills in what it is for, the date and the motion.
+
 ### Add an invoice
 
 1. Select the approval in the list.

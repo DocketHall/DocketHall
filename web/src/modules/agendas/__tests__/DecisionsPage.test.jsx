@@ -18,6 +18,7 @@
 import React from 'react';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
+import { FeaturesContext } from '../../../core/features.js';
 import { ToastProvider } from '../../../core/toast.jsx';
 import DecisionsPage from '../DecisionsPage.jsx';
 
@@ -57,4 +58,22 @@ it('lists the decisions, and narrows them on the server', async () => {
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'nothing' } });
   expect(await screen.findByText('No decisions match.')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: 'Download Spreadsheet' }).getAttribute('href')).toContain('q=nothing');
+});
+
+it('leads to a new spending approval, for those who may add one', async () => {
+  const show = (features, permissions) => render(
+    <FeaturesContext.Provider value={features}><ToastProvider><DecisionsPage me={{ permissions }} /></ToastProvider></FeaturesContext.Provider>,
+  );
+  const shown = show({ spending: {} }, ['agendas.manage', 'spending.manage']);
+  const link = await screen.findByRole('link', { name: 'Add Spending Approval for Snow contract' });
+  const address = new URL(link.getAttribute('href'), 'http://localhost');
+  expect(address.pathname).toBe('/app/spending');
+  expect(Object.fromEntries(address.searchParams)).toEqual({ purpose: 'Snow contract', decided_on: '2026-06-09', reference: '2026-14, June, City Council' });
+  shown.unmount();
+  for (const [features, permissions] of [[{}, ['spending.manage']], [{ spending: {} }, ['agendas.manage']]]) {
+    const other = show(features, permissions);
+    expect(await screen.findByText('Snow contract')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: /Add Spending Approval/ })).toBeNull();
+    other.unmount();
+  }
 });
