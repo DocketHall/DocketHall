@@ -29,8 +29,8 @@ import { useApi } from '../../core/useApi.js';
 import type { ChecksComparedOut } from '../../core/apiTypes/index.js';
 import ReportImport from './ReportImport.jsx';
 
-/** "2026-10" as "October 2026". */
-const monthName = (month: string) => new Date(`${month}-15T12:00:00Z`).toLocaleDateString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+/** "2026-10" as "Oct 2026". */
+const monthName = (month: string) => formatDateOnly(`${month}-01`).replace('1 ', '');
 
 interface PartProps {
   title: string;
