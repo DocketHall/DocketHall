@@ -25,7 +25,7 @@ from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
-from ...db.rows import Row
+from ...db.rows import Conn, Row
 from ...storage import read_upload
 from ...storage.file_types import CLAIMS_REPORT
 from ...text.words import counted
@@ -74,20 +74,16 @@ def import_payments(file: UploadFile = File(...), user: dict = Depends(require_p
     }
 
 
-@router.get("/payments/compared", response_model=ChecksComparedOut)
-def compare_checks(
-    month: str = Query("", pattern=r"^(\d{4}-(0[1-9]|1[0-2]))?$"), _: dict = Depends(require_permission("spending.view", "spending.manage")),
-):
+def checks_compared(conn: Conn, month: str) -> dict:
     """The latest month with payments when none is given."""
-    with pool.connection() as conn:
-        months = queries.months(conn)
-        month = month or (months[0] if months else "")
-        totals = queries.totals(conn, month)
-        different = queries.different_checks(conn, month)
-        # Before its register is imported, every claim of a month would be here.
-        unpaid = queries.unpaid_claims(conn, month) if month in months else []
-        without_claim = queries.payments_without_claim(conn, month)
-        missing = missing_numbers(queries.check_numbers(conn), month)
+    months = queries.months(conn)
+    month = month or (months[0] if months else "")
+    totals = queries.totals(conn, month)
+    different = queries.different_checks(conn, month)
+    # Before its register is imported, every claim of a month would be here.
+    unpaid = queries.unpaid_claims(conn, month) if month in months else []
+    without_claim = queries.payments_without_claim(conn, month)
+    missing = missing_numbers(queries.check_numbers(conn), month)
     return {
         "months": months, "month": month, "paid": format_cents(totals["paid"]), "claimed": format_cents(totals["claimed"]), "missing": missing,
         "different": [
@@ -106,3 +102,11 @@ def compare_checks(
             for p in without_claim
         ],
     }
+
+
+@router.get("/payments/compared", response_model=ChecksComparedOut)
+def compare_checks(
+    month: str = Query("", pattern=r"^(\d{4}-(0[1-9]|1[0-2]))?$"), _: dict = Depends(require_permission("spending.view", "spending.manage")),
+):
+    with pool.connection() as conn:
+        return checks_compared(conn, month)

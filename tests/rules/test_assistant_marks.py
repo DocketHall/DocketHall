@@ -36,6 +36,7 @@ WRITTEN_BY_STAFF = {
     "agendas.list_council_submissions_tool": "id status submitted_username target_date",
     "agendas.list_document_templates_tool": "description doc_kind id name",
     "agendas.search_agendas_tool": "body id meeting_date status title",
+    "agendas.search_decisions_tool": "agenda_id agenda_title body follow_ups meeting_date target_date todo_status",
     "ai_assistant.list_action_items": "badge created_at route severity",
     "ai_assistant.list_audit_log": "action actor_username created_at id target_type",
     "ai_assistant.list_users": "email id is_active role username",
@@ -67,6 +68,10 @@ WRITTEN_BY_STAFF = {
     "reservations.list_facilities_tool": "capacity daily_fee deposit_amount description hour_rounding hourly_fee id name rules",
     "reservations.list_facility_reservations_tool": "contact_verified end_time event_date facility_name fee_text id payment_status reservation_number start_time status",
     "reservations.name_facility": "name",
+    "spending._compare_checks_with_claims": "amount claimed claimed_on claims different missing month months number paid paid_on unpaid without_claim",
+    "spending._get_spending_approval": "amount decided_on decisions invoiced_on invoices limit month_limit quarter_limit",
+    "spending._search_claims": "alike amount check_number claimed_on number",
+    "spending._told": "decided_on ends_on id left level limit month_limit percent quarter_limit spent status",
     "spots.list_spot_rentals_tool": "description ends_at id link_name name on_sale residents_only sales_close_at sales_open_at starts_at",
     "utilities._list_utility_bills": "account_number amount_due_cents due_date payment_status reference_number",
 }

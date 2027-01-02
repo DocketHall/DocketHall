@@ -16,6 +16,8 @@
 """The queries about claims."""
 from __future__ import annotations
 
+from datetime import date
+
 from psycopg.types.json import Jsonb
 
 from ...db.rows import Conn, Row
@@ -27,11 +29,12 @@ from .claims_history import Claim
 _DAYS_APART = 25
 
 
-def claims(conn: Conn, *, show: str, words: str, limit: int, offset: int) -> list[Row]:
-    """The latest first."""
+def claims(conn: Conn, *, show: str, words: str, limit: int, offset: int, first: date | None = None, last: date | None = None) -> list[Row]:
+    """The latest first. Each says how many were found in all, and what they add up to, also past the limit."""
     return conn.execute(
         "SELECT c.id, c.number, c.claimed_on, c.vendor, c.description, c.check_number, c.approved, c.voided, c.amount_cents, c.accounts, "
         "  c.invoice_id IS NULL AND c.amount_cents > 0 AS may_count, "
+        "  count(*) OVER () AS found, (sum(c.amount_cents) OVER ())::bigint AS found_cents, "
         "  i.approval_id, COALESCE(a.purpose, '') AS approval_purpose, COALESCE(alike.numbers, '{}') AS alike "
         "FROM spending_claims c LEFT JOIN spending_invoices i ON i.id = c.invoice_id LEFT JOIN spending_approvals a ON a.id = i.approval_id "
         "LEFT JOIN LATERAL ("
@@ -42,8 +45,9 @@ def claims(conn: Conn, *, show: str, words: str, limit: int, offset: int) -> lis
         "WHERE (%(show)s <> 'not_counted' OR (c.invoice_id IS NULL AND c.amount_cents > 0)) "
         "AND (%(show)s <> 'look' OR alike.numbers IS NOT NULL OR NOT c.approved) "
         "AND concat_ws(' ', c.number, c.vendor, c.description, c.check_number, c.accounts::text) ILIKE ALL(%(words)s) "
+        "AND (%(first)s::date IS NULL OR c.claimed_on >= %(first)s) AND (%(last)s::date IS NULL OR c.claimed_on <= %(last)s) "
         "ORDER BY c.claimed_on DESC, c.id DESC LIMIT %(limit)s OFFSET %(offset)s",
-        {"show": show, "days": _DAYS_APART, "words": each_word(words), "limit": limit, "offset": offset},
+        {"show": show, "days": _DAYS_APART, "words": each_word(words), "limit": limit, "offset": offset, "first": first, "last": last},
     ).fetchall()
 
 
