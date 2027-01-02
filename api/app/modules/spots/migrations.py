@@ -17,7 +17,7 @@ from ...schema_changes.migration import Migration
 
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(
-        "0001",
+        "0002",
         "renewals",
         """
 -- Until renewals_until, a spot that somebody had in the season renewals_from_id is kept for them.
