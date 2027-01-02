@@ -22,6 +22,7 @@ import { refresh } from '../../core/loaded.js';
 import { useConfirmDialog } from '../../core/ConfirmDialog.jsx';
 import { useToast } from '../../core/toast.jsx';
 import { isAgendaFinalized, isFinalCategory } from './backlog/agendaRules.js';
+import { BoardScope } from './AllBoards.jsx';
 import AgendaItemsTab from './AgendaItemsTab.jsx';
 import ImportAgendaDialog from './ImportAgendaDialog.jsx';
 import { announce } from '../../core/announce.js';
@@ -59,7 +60,7 @@ interface PageProps {
 
 /** Remounted per agenda, so a late response or unsaved edit never carries over to another one. */
 export default function AgendaDetailPage(props: PageProps) {
-  return <AgendaDetail key={props.agendaId} {...props} />;
+  return <BoardScope me={props.me}><AgendaDetail key={props.agendaId} {...props} /></BoardScope>;
 }
 
 function AgendaDetail({ me = null, agendaId, onNavigate }: PageProps) {

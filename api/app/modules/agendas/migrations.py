@@ -154,4 +154,16 @@ CREATE INDEX agenda_member_notes_agenda_idx ON agenda_member_notes (agenda_id);
 CREATE INDEX agenda_member_notes_item_idx ON agenda_member_notes (agenda_item_id);
 """,
     ),
+    Migration(
+        "0012",
+        "editors_of_one_board",
+        """
+-- Whose agendas somebody manages who has the permission for their own boards only. The name is as in agendas.body.
+CREATE TABLE agenda_board_editors (
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    body    TEXT NOT NULL,
+    PRIMARY KEY (user_id, body)
+);
+""",
+    ),
 )

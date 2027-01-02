@@ -31,8 +31,9 @@ from ...storage import document_bucket, document_storage, staged_object
 from ...tenancy import tenant_object_key
 from . import item_document_queries, item_queries
 from .finality import require_agenda_not_finalized
-from .helpers import get_staff_user, load_agenda, renumber_docs, touch_agenda
+from .helpers import load_agenda, renumber_docs, touch_agenda
 from .models import DocPatch
+from .own_boards import get_agenda_manager
 from .schema import _SAFE_NAME_RE
 from .scheduled import require_ready_if_scheduled
 from .staff_answers import AgendaDetailOut
@@ -131,7 +132,7 @@ def update_document(
     item_id: int,
     doc_id: int,
     body: DocPatch,
-    user: dict = Depends(get_staff_user),
+    user: dict = Depends(get_agenda_manager),
 ):
     require_not_demo_mode("Updating agenda documents")
     new_text: _NewText | None = None

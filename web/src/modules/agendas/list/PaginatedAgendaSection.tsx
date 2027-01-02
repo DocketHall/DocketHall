@@ -17,6 +17,7 @@
 
 import React, { useState } from 'react';
 import DataTable from '../../../core/DataTable.jsx';
+import { useAllBoards } from '../AllBoards.jsx';
 import { api, formatTime, formatDateOnly } from '../../../core/api.js';
 import { refresh } from '../../../core/loaded.js';
 import Pagination, { usePagination } from '../../../core/Pagination.jsx';
@@ -37,6 +38,7 @@ interface PaginatedAgendaSectionProps {
 }
 
 export default function PaginatedAgendaSection({ sec, onNavigate, showToast }: PaginatedAgendaSectionProps) {
+  const allBoards = useAllBoards();
   const pg = usePagination(sec.rows, 25);
   const clone = useCloneAgenda(onNavigate);
   const [busy, setBusy] = useState(false);
@@ -98,7 +100,7 @@ export default function PaginatedAgendaSection({ sec, onNavigate, showToast }: P
                               disabled: busy,
                               onClick: () => runOnce(() => clone(a.id)),
                             },
-                            {
+                            allBoards && {
                               label: 'Delete',
                               ariaLabel: `Delete agenda ${a.title}`,
                               danger: true,

@@ -326,6 +326,15 @@ class AgendaCategoryOut(Answer):
     warn_on_leave: bool
 
 
+class BoardEditorOut(Answer):
+    """Somebody who manages the agendas of some boards."""
+
+    id: int
+    username: str
+    name: str
+    boards: list[str]
+
+
 class AgendaPreferencesOut(Answer):
     city_title: str
     alert_enabled: bool

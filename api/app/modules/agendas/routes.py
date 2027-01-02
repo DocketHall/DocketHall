@@ -34,6 +34,7 @@ from . import deleting, editing, listings, starting
 from .answers import PublicAgendaListOut
 from .helpers import get_agenda_viewer_user, get_staff_user
 from .models import AgendaIn, AgendaPatch, SaveTemplateIn
+from .own_boards import boards_of, get_agenda_manager, get_agenda_worker, get_board_worker, require_board
 from .services import loaded_agenda
 from .staff_answers import (
     AgendaAsTemplateOut, AgendaDeletedOut, AgendaOut, AgendaDetailOut, CouncilRosterOut, OrdinanceHistoryOut,
@@ -43,12 +44,13 @@ router = APIRouter()
 
 
 @router.get("", response_model=list[AgendaOut], response_model_exclude_unset=True)
-def list_agendas(response: Response, status: Annotated[str | None, Query(max_length=64)] = None, _: dict = Depends(get_staff_user), limit: Limit = PAGE_SIZE, offset: Offset = 0):
-    return cut_page(response, listings.staff_list(status, limit + 1, offset), limit, offset)
+def list_agendas(response: Response, status: Annotated[str | None, Query(max_length=64)] = None, user: dict = Depends(get_agenda_worker), limit: Limit = PAGE_SIZE, offset: Offset = 0):
+    return cut_page(response, listings.staff_list(status, limit + 1, offset, boards=boards_of(user)), limit, offset)
 
 
 @router.post("", status_code=201, response_model=AgendaDetailOut, response_model_exclude_unset=True)
-def create_agenda(body: AgendaIn, user: dict = Depends(get_staff_user)):
+def create_agenda(body: AgendaIn, user: dict = Depends(get_board_worker)):
+    require_board(user, body.body)
     # audit-exempt: start_agenda calls record_audit()
     return starting.start_agenda(body, user)
 
@@ -75,8 +77,9 @@ def list_council_finalized_agendas(
 
 
 @router.get("/council-members", response_model=CouncilRosterOut, response_model_exclude_unset=True)
-def list_council_roster(body: Annotated[str, Query(max_length=200)] = "", _: dict = Depends(get_staff_user)):
+def list_council_roster(body: Annotated[str, Query(max_length=200)] = "", user: dict = Depends(get_board_worker)):
     """The members of the meeting's body as the city lists them, or else council accounts and past roll-call names."""
+    require_board(user, body)
     seated = listings.body_seats(body)
     if seated:
         return {"members": seated, "seated": True}
@@ -92,19 +95,21 @@ def list_ordinance_passage_history(
 
 
 @router.get("/{agenda_id}", response_model=AgendaDetailOut, response_model_exclude_unset=True)
-def get_agenda(agenda_id: int, _: dict = Depends(get_staff_user)):
+def get_agenda(agenda_id: int, _: dict = Depends(get_agenda_manager)):
     with pool.connection() as conn:
         return loaded_agenda(conn, agenda_id)
 
 
 @router.patch("/{agenda_id}", response_model=AgendaDetailOut, response_model_exclude_unset=True)
-def update_agenda(agenda_id: int, body: AgendaPatch, user: dict = Depends(get_staff_user)):
+def update_agenda(agenda_id: int, body: AgendaPatch, user: dict = Depends(get_agenda_manager)):
+    if body.body is not None:
+        require_board(user, body.body)
     # audit-exempt: edit_agenda calls record_audit()
     return editing.edit_agenda(agenda_id, body, user)
 
 
 @router.post("/{agenda_id}/clone", status_code=201, response_model=AgendaDetailOut, response_model_exclude_unset=True)
-def clone_agenda(agenda_id: int, user: dict = Depends(get_staff_user)):
+def clone_agenda(agenda_id: int, user: dict = Depends(get_agenda_manager)):
     # audit-exempt: clone_agenda calls record_audit()
     return starting.clone_agenda(agenda_id, user)
 

@@ -2,6 +2,9 @@
 # A thing with a table has the name of its table. Names that are put together as the program runs, such as
 # ai.create_page, are not here. A new name fails the test until it is listed: first look for one that says the same.
 
+[agenda_board_editors]
+agenda.board_editor_changed
+
 [agenda_documents]
 agenda.backlog_document_deleted
 agenda.document_deleted

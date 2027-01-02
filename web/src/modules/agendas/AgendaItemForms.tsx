@@ -29,6 +29,7 @@ import { useAppForm } from '../../core/form.js';
 import type { Agenda, AgendaItem, DocumentTemplate, UpdateAgenda } from './types.js';
 import { useSpokenMessage } from '../../core/useSpokenMessage.js';
 import { inWords, counted } from '../../core/words.js';
+import { useAllBoards } from './AllBoards.jsx';
 import NextNumberButton from './NextNumberButton.jsx';
 import type {
   AdoptedToCodeOut,
@@ -76,6 +77,7 @@ export function InlineTextDocForm({ agendaId, itemId, onUploaded }: { agendaId: 
 }
 
 export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormProps & { onGenerated: UpdateAgenda }) {
+  const allBoards = useAllBoards();
   const [templates, setTemplates] = useState<DocumentTemplate[]>([]);
   const [selectedTplId, setSelectedTplId] = useState('');
   const [loaded, setLoaded] = useState(false);
@@ -209,7 +211,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormPro
         <div className="field field-sm">
           <label htmlFor={`tpl-num-${item.id}`}>Document Number</label>
           <input id={`tpl-num-${item.id}`} placeholder="e.g. ORD-2026-04 or RES-2026-12" {...form.register('doc_number')} />
-          {(docKind === 'ordinance' || docKind === 'resolution') && (
+          {allBoards && (docKind === 'ordinance' || docKind === 'resolution') && (
             <NextNumberButton kind={docKind} day={agenda.meeting_date} onNumber={(number) => form.set('doc_number', number)} onError={form.setError} />
           )}
         </div>
@@ -229,14 +231,16 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormPro
         <BusyButton type="submit" className="btn sm primary" busy={form.busy}>
           {form.busy ? 'Generating PDF…' : 'Generate & Attach PDF'}
         </BusyButton>
-        {selectedTplId && (
+        {allBoards && selectedTplId && (
           <button type="button" className="btn sm" onClick={handleUpdateSelectedTemplate}>
             Update Selected Template
           </button>
         )}
-        <button type="button" className="btn sm" onClick={handleSaveAsNewTemplate}>
-          Save as New Template
-        </button>
+        {allBoards && (
+          <button type="button" className="btn sm" onClick={handleSaveAsNewTemplate}>
+            Save as New Template
+          </button>
+        )}
       </div>
       {tplMsg && <div className="ok-msg">{tplMsg}</div>}
     </Form>

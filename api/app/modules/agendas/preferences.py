@@ -32,6 +32,7 @@ from ...auth.config import require_not_demo_mode
 from ...db import pool
 from . import template_queries
 from .helpers import load_preferences, get_staff_user
+from .own_boards import boards_of, get_agenda_worker
 from .queries import save_agenda_settings
 from .services import require_clock_time
 from .models import (
@@ -48,9 +49,12 @@ from .staff_answers import AgendaPreferencesOut, AgendaTemplateOut, DocTemplateO
 router = APIRouter()
 
 @router.get("/preferences", response_model=AgendaPreferencesOut, response_model_exclude_unset=True)
-def get_preferences(_: dict = Depends(get_staff_user)):
+def get_preferences(user: dict = Depends(get_agenda_worker)):
+    """Somebody with boards of their own gets only these to choose from."""
+    boards = boards_of(user)
     with pool.connection() as conn:
-        return load_preferences(conn)
+        prefs = load_preferences(conn)
+    return prefs if boards is None else {**prefs, "bodies": [b for b in prefs["bodies"] if b in boards], "proposal_bodies": []}
 
 
 def _first_of_each(names: list[str]) -> list[str]:
@@ -145,7 +149,8 @@ MEETING_DEFAULTS = MeetingDefaults(save=_save_meeting_defaults)
 
 
 @router.get("/templates", response_model=list[AgendaTemplateOut], response_model_exclude_unset=True)
-def list_templates(_: dict = Depends(get_staff_user)):
+def list_templates(user: dict = Depends(get_agenda_worker)):
+    boards = boards_of(user)
     with pool.connection() as conn:
         rows = template_queries.meeting_templates(conn)
     return [
@@ -160,6 +165,7 @@ def list_templates(_: dict = Depends(get_staff_user)):
             "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
         }
         for r in rows
+        if boards is None or not r["body"] or r["body"] in boards
     ]
 
 
@@ -183,7 +189,7 @@ def delete_template(template_id: int, user: dict = Depends(get_staff_user)):
 
 
 @router.get("/doc-templates", response_model=list[DocTemplateOut], response_model_exclude_unset=True)
-def list_doc_templates(_: dict = Depends(get_staff_user)):
+def list_doc_templates(_: dict = Depends(get_agenda_worker)):
     with pool.connection() as conn:
         rows = template_queries.document_templates_with_text(conn)
     return [

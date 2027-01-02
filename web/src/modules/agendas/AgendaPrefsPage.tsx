@@ -23,6 +23,7 @@ import ModuleNotificationsCard from '../../core/ModuleNotificationsCard.jsx';
 import { useTab } from '../../core/address.js';
 import LoadError from '../../core/LoadError.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
+import BoardEditorsCard from './prefs/BoardEditorsCard.jsx';
 import DocumentTemplatesCard from './prefs/DocumentTemplatesCard.jsx';
 import MeetingTemplatesCard from './prefs/MeetingTemplatesCard.jsx';
 import PrefsForm from './prefs/PrefsForm.jsx';
@@ -73,6 +74,8 @@ export default function AgendaPrefsPage() {
           {prefs.error ? <LoadError message={prefs.error} onRetry={prefs.reload} /> : <div role="status" className="muted">Loading…</div>}
         </div>
       )}
+
+      {tab === 'structure' && <BoardEditorsCard />}
 
       {tab === 'templates' && (
       <>

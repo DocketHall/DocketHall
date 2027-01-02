@@ -26,9 +26,10 @@ from ...refusals import NotFound
 from ...saving.ask_first import ask_to_delete
 from . import item_queries, motion_queries
 from .finality import require_minutes_unlocked
-from .helpers import get_staff_user, load_agenda, log_agenda_event, touch_agenda
+from .helpers import load_agenda, log_agenda_event, touch_agenda
 from .listings import seat_count
 from .models import MotionIn, MotionPatch
+from .own_boards import get_agenda_manager
 from .staff_answers import AgendaDetailOut
 from .vote_rules import require_sound_vote
 
@@ -67,7 +68,7 @@ def _record(conn: Conn, agenda_id: int, user: dict, note: str) -> None:
 @router.post(
     "/{agenda_id}/items/{item_id}/motions", status_code=201, response_model=AgendaDetailOut, response_model_exclude_unset=True,
 )
-def add_motion(agenda_id: int, item_id: int, body: MotionIn, user: dict = Depends(get_staff_user)):
+def add_motion(agenda_id: int, item_id: int, body: MotionIn, user: dict = Depends(get_agenda_manager)):
     with pool.connection() as conn, conn.transaction():
         agenda = _lock_item_for_minutes(conn, agenda_id, item_id, user)
         require_sound_vote(body, {}, lambda: seat_count(conn, agenda["body"]))
@@ -79,7 +80,7 @@ def add_motion(agenda_id: int, item_id: int, body: MotionIn, user: dict = Depend
 @router.patch(
     "/{agenda_id}/items/{item_id}/motions/{motion_id}", response_model=AgendaDetailOut, response_model_exclude_unset=True,
 )
-def update_motion(agenda_id: int, item_id: int, motion_id: int, body: MotionPatch, user: dict = Depends(get_staff_user)):
+def update_motion(agenda_id: int, item_id: int, motion_id: int, body: MotionPatch, user: dict = Depends(get_agenda_manager)):
     with pool.connection() as conn, conn.transaction():
         agenda = _lock_item_for_minutes(conn, agenda_id, item_id, user)
         saved = _lock_motion(conn, item_id, motion_id)
@@ -93,7 +94,7 @@ def update_motion(agenda_id: int, item_id: int, motion_id: int, body: MotionPatc
 @router.delete(
     "/{agenda_id}/items/{item_id}/motions/{motion_id}", response_model=AgendaDetailOut, response_model_exclude_unset=True,
 )
-def delete_motion(agenda_id: int, item_id: int, motion_id: int, user: dict = Depends(get_staff_user)):
+def delete_motion(agenda_id: int, item_id: int, motion_id: int, user: dict = Depends(get_agenda_manager)):
     require_not_demo_mode("Deleting motions")
     # audit-exempt: _record calls record_audit()
     with pool.connection() as conn, conn.transaction():

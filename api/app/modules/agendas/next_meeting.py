@@ -31,7 +31,8 @@ from ...db import pool
 from ...db.rows import Row
 from ...text.words import counted
 from . import queries
-from .helpers import get_staff_user, load_preferences, log_agenda_event
+from .helpers import load_preferences, log_agenda_event
+from .own_boards import get_board_worker, require_board
 from .services import ask_about_meeting_day, require_clock_time, require_configured_body
 from .starting import ITEM_TEXTS, first_category, with_rental_warning
 from .staff_answers import AgendaDetailOut, NextMeetingOut
@@ -79,8 +80,9 @@ def _standing(items: list[Row], before: list[Row]) -> list[dict]:
 
 
 @router.get("/next-meeting", response_model=NextMeetingOut, response_model_exclude_unset=True)
-def suggest_next_meeting(body: Annotated[str, Query(max_length=200)], _: dict = Depends(get_staff_user)):
+def suggest_next_meeting(body: Annotated[str, Query(max_length=200)], user: dict = Depends(get_board_worker)):
     """What a new agenda of a board could start with. A board without a published meeting gets only the city's usual time."""
+    require_board(user, body)
     with pool.connection() as conn:
         recent = queries.recent_meetings(conn, body.strip(), _LOOK_BACK)
         if not recent:
@@ -112,8 +114,9 @@ class NextMeetingIn(BaseModel):
 
 
 @router.post("/next-meeting", status_code=201, response_model=AgendaDetailOut, response_model_exclude_unset=True)
-def start_next_meeting(body: NextMeetingIn, user: dict = Depends(get_staff_user)):
+def start_next_meeting(body: NextMeetingIn, user: dict = Depends(get_board_worker)):
     """Make the agenda with copies of the chosen items. Files stay behind."""
+    require_board(user, body.body)
     with pool.connection() as conn, conn.transaction():
         prefs = load_preferences(conn)
         require_configured_body(prefs, body.body)

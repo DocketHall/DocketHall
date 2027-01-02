@@ -158,6 +158,7 @@ def _permissions_named(m: CivicModule) -> set[str]:
     return {
         *(group["permission"] for group in m.nav_groups if "permission" in group),
         *(item["permission"] for group in m.nav_groups for item in group["items"] if "permission" in item),
+        *(item["or_permission"] for group in m.nav_groups for item in group["items"] if "or_permission" in item),
         *(name for tool in m.assistant_tools for name in tool.permissions),
         *(tool.also_needs[1] for tool in m.assistant_tools if tool.also_needs),
         *(name for tool in m.assistant_tools if tool.public_section for name in tool.public_section.staff),

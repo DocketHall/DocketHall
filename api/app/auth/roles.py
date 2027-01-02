@@ -42,8 +42,8 @@ def effective_permissions(role: str, explicit: list[str] | None = None) -> list[
     perms = set(ROLE_PRESET_PERMISSIONS.get(role, []))
     if explicit:
         perms.update(str(p).strip() for p in explicit if str(p).strip())
-    if "agendas.submit" in perms:
-        perms.add("agendas.view")  # whoever proposes for a meeting can read it
+    if perms & {"agendas.submit", "agendas.own_boards"}:
+        perms.add("agendas.view")  # whoever proposes for a meeting, or manages a board's, can read them
     return sorted(perms)
 
 

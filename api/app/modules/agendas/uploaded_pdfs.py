@@ -34,7 +34,8 @@ from ...db.rows import Conn, Row
 from ...storage import AGENDA_PDF, document_bucket, document_storage, read_upload, staged_object, validate_document_upload
 from ...tenancy import tenant_object_key
 from .finality import is_final, minutes_locked
-from .helpers import get_staff_user, log_agenda_event
+from .helpers import log_agenda_event
+from .own_boards import get_agenda_manager
 from .schema import _SAFE_NAME_RE, extract_pdf_text
 from .scheduled import require_ready_if_scheduled
 from . import meeting_queries, pdf_sizes
@@ -177,7 +178,7 @@ def _clear_standalone_agenda_pdf(
 def upload_existing_agenda_packet_pdf(
     agenda_id: int,
     file: UploadFile = File(...),
-    user: dict = Depends(get_staff_user),
+    user: dict = Depends(get_agenda_manager),
 ):
     """Upload a single pre-built agenda PDF to serve directly without assembling items."""
     return _upload_standalone_agenda_pdf(agenda_id, file, user, "packet")
@@ -186,7 +187,7 @@ def upload_existing_agenda_packet_pdf(
 @router.delete("/{agenda_id}/packet-pdf", response_model=UploadedPacketRemovedOut, response_model_exclude_unset=True)
 def clear_uploaded_agenda_packet_pdf(
     agenda_id: int,
-    user: dict = Depends(get_staff_user),
+    user: dict = Depends(get_agenda_manager),
 ):
     """Remove the standalone uploaded packet PDF and revert to assembled packet generation."""
     # audit-exempt: _clear_standalone_agenda_pdf calls record_audit()
@@ -198,7 +199,7 @@ def clear_uploaded_agenda_packet_pdf(
 def upload_existing_minutes_pdf(
     agenda_id: int,
     file: UploadFile = File(...),
-    user: dict = Depends(get_staff_user),
+    user: dict = Depends(get_agenda_manager),
 ):
     """Upload a single pre-built minutes PDF to serve directly instead of generating minutes."""
     return _upload_standalone_agenda_pdf(agenda_id, file, user, "minutes")
@@ -207,7 +208,7 @@ def upload_existing_minutes_pdf(
 @router.delete("/{agenda_id}/minutes-pdf", response_model=UploadedMinutesRemovedOut, response_model_exclude_unset=True)
 def clear_uploaded_minutes_pdf(
     agenda_id: int,
-    user: dict = Depends(get_staff_user),
+    user: dict = Depends(get_agenda_manager),
 ):
     """Remove the standalone uploaded minutes PDF and revert to generated minutes PDF."""
     # audit-exempt: _clear_standalone_agenda_pdf calls record_audit()

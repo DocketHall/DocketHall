@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import { useAllBoards } from '../AllBoards.jsx';
 
 interface AgendaListHeaderProps {
   title: string;
@@ -25,17 +26,18 @@ interface AgendaListHeaderProps {
 }
 
 export default function AgendaListHeader({ title, onNewAgenda, onOpenGuide, onNavigate }: AgendaListHeaderProps) {
+  const allBoards = useAllBoards();
   return (
     <div className="between gap-below">
       <h1 className="flush">{title}</h1>
       <div className="actions">
         <button type="button" className="btn primary" onClick={onNewAgenda}>New Agenda</button>
-        <button type="button" className="btn sm" onClick={() => onNavigate('#preferences-agenda')}>
+        {allBoards && <button type="button" className="btn sm" onClick={() => onNavigate('#preferences-agenda')}>
           Boards &amp; Templates
-        </button>
-        <button type="button" className="btn sm" onClick={() => onNavigate('#agendas/past-meetings')}>
+        </button>}
+        {allBoards && <button type="button" className="btn sm" onClick={() => onNavigate('#agendas/past-meetings')}>
           Import Past Meetings
-        </button>
+        </button>}
         <button type="button" className="btn sm" onClick={onOpenGuide}>
           Clerk &amp; Council Quick Guide
         </button>

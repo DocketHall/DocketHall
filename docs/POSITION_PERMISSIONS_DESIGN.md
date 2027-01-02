@@ -22,6 +22,8 @@ in the workspace", and every Non-Administrative Staff account had it.
 - `agendas.submit` includes `agendas.view`: someone who proposes for a meeting
   can read it. `effective_permissions` adds it.
 - `agendas.manage` is unchanged. It already allows everything here.
+- `agendas.own_boards` allows managing the agendas of the boards that agenda staff
+  choose for the person, and includes `agendas.view`. By itself it opens no agenda.
 - Non-Administrative Staff keep reading finalized agendas and no longer propose
   unless granted `agendas.submit`.
 

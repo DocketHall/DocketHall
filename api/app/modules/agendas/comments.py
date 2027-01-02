@@ -32,7 +32,7 @@ from ...registry import require_public_card_enabled
 from ...db.rows import Conn
 from . import comment_queries
 from .finality import is_council_finalized
-from .helpers import get_staff_user
+from .own_boards import get_agenda_manager
 from .participation import COMMENTS_CLOSED, comments_open, meeting_of
 from .answers import SubmittedCommentOut
 from ...answers import DeletedOut
@@ -139,7 +139,7 @@ def submit_public_comment(
 
 
 @router.get("/{agenda_id}/comments", response_model=list[StaffAgendaCommentOut], response_model_exclude_unset=True)
-def list_agenda_comments_staff(agenda_id: int, _: dict = Depends(get_staff_user)):
+def list_agenda_comments_staff(agenda_id: int, _: dict = Depends(get_agenda_manager)):
     with pool.connection() as conn:
         rows = comment_queries.comments_for_staff(conn, agenda_id)
     return [
@@ -167,7 +167,7 @@ def update_agenda_comment_status(
     agenda_id: int,
     comment_id: int,
     body: CommentStatusPatch,
-    user: dict = Depends(get_staff_user),
+    user: dict = Depends(get_agenda_manager),
 ):
     with pool.connection() as conn:
         if not comment_queries.set_comment_status(conn, agenda_id, comment_id, body.status):
@@ -180,7 +180,7 @@ def update_agenda_comment_status(
 def delete_agenda_comment(
     agenda_id: int,
     comment_id: int,
-    user: dict = Depends(get_staff_user),
+    user: dict = Depends(get_agenda_manager),
 ):
     require_not_demo_mode("Deleting agenda public comments")
     with pool.connection() as conn:

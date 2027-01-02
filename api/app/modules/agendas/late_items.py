@@ -32,8 +32,9 @@ from ...db.rows import Conn, Row
 from ...saving.writes import NOW
 from . import packet_queue, queries
 from .finality import is_council_finalized, is_final, require_minutes_unlocked
-from .helpers import get_staff_user, log_agenda_event
+from .helpers import log_agenda_event
 from .models import ItemIn
+from .own_boards import get_agenda_manager
 from .publishing import TOPIC, tell_of_change
 from .services import insert_new_item, loaded_agenda
 from .staff_answers import AgendaDetailOut
@@ -88,7 +89,7 @@ def note_late_file_removed(conn: Conn, agenda_id: int, title: str, user: dict) -
 @router.post(
     "/{agenda_id}/late-items", status_code=201, response_model=AgendaDetailOut, response_model_exclude_unset=True,
 )
-def add_late_item(agenda_id: int, body: ItemIn, user: dict = Depends(get_staff_user)):
+def add_late_item(agenda_id: int, body: ItemIn, user: dict = Depends(get_agenda_manager)):
     """Add an item to a published agenda. Answers the agenda, with the ID of the new item."""
     with pool.connection() as conn, conn.transaction():
         agenda = queries.lock_agenda(conn, agenda_id)

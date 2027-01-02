@@ -99,12 +99,13 @@ def list_modules(request: Request):
                 continue
             visible_items = []
             for it in grp.get("items", []):
-                if it.get("permission") and not has_permission(user, it["permission"]):
+                serves = [it[key] for key in ("permission", "or_permission") if key in it]
+                if serves and not any(has_permission(user, name) for name in serves):
                     continue
                 feat_key = it.get("feature")
                 if feat_key and not mod_feats.get(feat_key, True):
                     continue
-                visible_items.append(it)
+                visible_items.append({key: value for key, value in it.items() if key != "or_permission"})
             if visible_items:
                 visible_groups.append({
                     "id": grp["id"],

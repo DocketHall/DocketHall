@@ -32,6 +32,7 @@ from ...tenancy import tenant_object_key
 from ...storage import document_bucket, document_storage, remove_storage_objects
 from . import item_document_queries, item_queries, queries
 from .finality import require_agenda_not_finalized, require_minutes_editable
+from .own_boards import get_agenda_manager, require_agenda
 from .services import add_item_to_agenda, remove_item
 from .helpers import (
     clear_item_minutes,
@@ -60,7 +61,7 @@ logger = logging.getLogger(__name__)
 
 
 @router.post("/{agenda_id}/items", status_code=201, response_model=AgendaDetailOut, response_model_exclude_unset=True)
-def add_item(agenda_id: int, body: ItemIn, user: dict = Depends(get_staff_user)):
+def add_item(agenda_id: int, body: ItemIn, user: dict = Depends(get_agenda_manager)):
     with pool.connection() as conn:
         add_item_to_agenda(conn, agenda_id, body, user)
         return load_agenda(conn, agenda_id)
@@ -69,7 +70,7 @@ def add_item(agenda_id: int, body: ItemIn, user: dict = Depends(get_staff_user))
 
 @router.post("/{agenda_id}/items/reorder", response_model=AgendaDetailOut, response_model_exclude_unset=True)
 def reorder_items(
-    agenda_id: int, body: ReorderItemsIn, user: dict = Depends(get_staff_user)
+    agenda_id: int, body: ReorderItemsIn, user: dict = Depends(get_agenda_manager)
 ):
     with pool.connection() as conn, conn.transaction():
         require_agenda_not_finalized(conn, agenda_id)
@@ -152,7 +153,7 @@ def insert_copied_item(
 
 
 @router.delete("/{agenda_id}/items/{item_id}", response_model=AgendaDetailOut, response_model_exclude_unset=True)
-def delete_item(agenda_id: int, item_id: int, user: dict = Depends(get_staff_user)):
+def delete_item(agenda_id: int, item_id: int, user: dict = Depends(get_agenda_manager)):
     require_not_demo_mode("Deleting agenda items")
     with pool.connection() as conn, conn.transaction():
         require_agenda_not_finalized(conn, agenda_id)
@@ -180,8 +181,9 @@ def move_item(
     agenda_id: int,
     item_id: int,
     body: MoveItemIn,
-    user: dict = Depends(get_staff_user),
+    user: dict = Depends(get_agenda_manager),
 ):
+    require_agenda(user, body.target_agenda_id)
     if body.target_agenda_id == agenda_id:
         raise Refusal("Item is already on this agenda")
     if body.make_copy:
@@ -338,8 +340,9 @@ def _relocate_items(conn: Conn, rows: list[Row], target_agenda_id: int) -> list[
 def move_section(
     agenda_id: int,
     body: MoveSectionIn,
-    user: dict = Depends(get_staff_user),
+    user: dict = Depends(get_agenda_manager),
 ):
+    require_agenda(user, body.target_agenda_id)
     section_name = body.section.strip()
     if body.target_agenda_id == agenda_id:
         raise Refusal("Section is already on this agenda")

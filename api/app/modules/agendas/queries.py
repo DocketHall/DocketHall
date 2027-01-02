@@ -99,7 +99,7 @@ def lock_agendas_to_publish(conn: Conn) -> list[int]:
     return [r["id"] for r in rows]
 
 
-def staff_agenda_list(conn: Conn, status: str | None, limit: int, offset: int) -> list[Row]:
+def staff_agenda_list(conn: Conn, status: str | None, limit: int, offset: int, boards: list[str] | None) -> list[Row]:
     return conn.execute(
         "SELECT a.id, a.title, a.body, a.meeting_date, a.meeting_time, a.status, a.finalized_at, "
         "       a.created_at, a.updated_at, a.media_url, a.media_type, a.minutes_status, a.amended_at, a.cancelled_at, "
@@ -108,9 +108,9 @@ def staff_agenda_list(conn: Conn, status: str | None, limit: int, offset: int) -
         "FROM agendas a "
         "LEFT JOIN agenda_items i ON i.agenda_id = a.id "
         "LEFT JOIN agenda_documents d ON d.agenda_item_id = i.id "
-        "WHERE (%(status)s::text IS NULL OR a.status = %(status)s) "
+        "WHERE (%(status)s::text IS NULL OR a.status = %(status)s) AND (%(boards)s::text[] IS NULL OR a.body = ANY(%(boards)s)) "
         "GROUP BY a.id ORDER BY a.updated_at DESC, a.id DESC LIMIT %(limit)s OFFSET %(offset)s",
-        {"status": status or None, "limit": limit, "offset": offset},
+        {"status": status or None, "boards": boards, "limit": limit, "offset": offset},
     ).fetchall()
 
 

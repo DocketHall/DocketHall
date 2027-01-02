@@ -19,7 +19,6 @@ from collections.abc import Callable
 from fastapi import APIRouter, Depends, Request
 from fastapi.responses import Response
 
-from ...auth.roles import has_permission
 from ...db import pool
 from ...pdf.file_names import named_for
 from ...pdf_accessibility.exemptions import moved_to_archive
@@ -29,6 +28,7 @@ from ...storage import StoredFile
 from .agenda_pdf.packet_and_minutes import meeting_title
 from .finality import is_council_finalized
 from .helpers import get_agenda_viewer_user, load_agenda, load_preferences
+from .own_boards import manages_agenda
 from .packet_merge import merge_packet_with_attachments
 from .schema import _SAFE_NAME_RE
 
@@ -144,7 +144,7 @@ def register_print_packet_routes(
         download: bool = False,
         user: dict = Depends(get_agenda_viewer_user),
     ):
-        agenda, prefs = _load_print_agenda(agenda_id, require_final=not has_permission(user, "agendas.manage"))
+        agenda, prefs = _load_print_agenda(agenda_id, require_final=not manages_agenda(user, agenda_id))
         return or_please_wait(
             request,
             lambda: _build_print_packet_response(agenda, prefs, agenda_id, download, public=False),

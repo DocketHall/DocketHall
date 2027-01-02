@@ -178,7 +178,6 @@ POST /api/auth/totp/enable +no-token
 POST /api/auth/totp/setup +no-token
 
 [any of: agendas.manage] +token
-GET /api/agendas
 POST /api/agendas
 GET /api/agendas/backlog
 POST /api/agendas/backlog
@@ -189,12 +188,13 @@ PATCH /api/agendas/backlog/{item_id}
 POST /api/agendas/backlog/{item_id}/assign
 POST /api/agendas/backlog/{item_id}/documents
 DELETE /api/agendas/backlog/{item_id}/documents/{doc_id}
+GET /api/agendas/board-editors
+PUT /api/agendas/board-editors/{user_id}
 GET /api/agendas/council-members
 POST /api/agendas/council/submissions/{sub_id}/accept
 POST /api/agendas/council/submissions/{sub_id}/decline
 POST /api/agendas/council/submissions/{sub_id}/documents/{doc_id}/approve
 POST /api/agendas/council/submissions/{sub_id}/documents/{doc_id}/decline
-GET /api/agendas/doc-templates
 POST /api/agendas/doc-templates
 DELETE /api/agendas/doc-templates/{tpl_id}
 PATCH /api/agendas/doc-templates/{tpl_id}
@@ -212,9 +212,7 @@ POST /api/agendas/past-meetings/publish
 POST /api/agendas/past-meetings/read-heading
 POST /api/agendas/past-meetings/read-names
 GET /api/agendas/past-meetings/waiting
-GET /api/agendas/preferences
 PUT /api/agendas/preferences
-GET /api/agendas/templates
 DELETE /api/agendas/templates/{template_id}
 DELETE /api/agendas/{agenda_id}
 GET /api/agendas/{agenda_id}
@@ -260,6 +258,12 @@ POST /api/agendas/{agenda_id}/speakers
 DELETE /api/agendas/{agenda_id}/speakers/{speaker_id}
 PATCH /api/agendas/{agenda_id}/speakers/{speaker_id}
 POST /api/agendas/{agenda_id}/uncancel
+
+[any of: agendas.manage, agendas.own_boards] +token
+GET /api/agendas
+GET /api/agendas/doc-templates
+GET /api/agendas/preferences
+GET /api/agendas/templates
 
 [any of: newsletters.manage] +token
 GET /api/communications/newsletters/audiences
@@ -677,7 +681,7 @@ DELETE /api/agendas/council/submissions/{sub_id}/documents/{doc_id} +token
 GET /api/agendas/council/submissions/{sub_id}/documents/{doc_id}/download +token
 GET /api/agendas/council/targets +token
 
-[any of: agendas.manage, agendas.submit, agendas.view]
+[any of: agendas.manage, agendas.own_boards, agendas.submit, agendas.view]
 GET /api/agendas/council +token
 GET /api/agendas/decisions +token
 GET /api/agendas/decisions.csv +token

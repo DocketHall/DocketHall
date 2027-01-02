@@ -17,6 +17,7 @@
 
 import React from 'react';
 import FormError from '../../../core/FormError.jsx';
+import { useAllBoards } from '../AllBoards.jsx';
 import { AdoptToCodeForm, ArchiveToRecordsForm, InlineTemplateDocForm, InlineTextDocForm } from '../AgendaItemForms.jsx';
 import AttachFileForm from './AttachFileForm.jsx';
 import MoreDetails from '../MoreDetails.jsx';
@@ -36,6 +37,7 @@ interface ItemAttachmentsProps {
 
 /** Ways to add a document to an item: a file, typed text, a template, the city code, or records. */
 export default function ItemAttachments({ agenda, item, upload, dropError, onAgendaUpdated }: ItemAttachmentsProps) {
+  const allBoards = useAllBoards();
   const final = isAgendaFinalized(agenda);
   return (
     <>
@@ -68,7 +70,7 @@ export default function ItemAttachments({ agenda, item, upload, dropError, onAge
         </MoreDetails>
       )}
 
-      {meetingHasCome(agenda) && (
+      {allBoards && meetingHasCome(agenda) && (
         <MoreDetails label={<>After the Vote: City Code and Records<span className="sr-only">: {item.title}</span></>}>
       <details className="gap-above-sm">
         <summary className="small-text strong text-success">
