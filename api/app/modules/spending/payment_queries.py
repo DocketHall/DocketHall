@@ -18,7 +18,7 @@ from __future__ import annotations
 
 from psycopg.types.json import Jsonb
 
-from ...db.rows import Conn, Row
+from ...db.rows import Conn, Row, require_row
 from ...saving.writes import insert_row, update_row
 from .payments_register import Payment
 
@@ -53,13 +53,11 @@ def months(conn: Conn) -> list[str]:
 
 
 def totals(conn: Conn, month: str) -> Row:
-    row = conn.execute(
+    return require_row(conn.execute(
         "SELECT (SELECT COALESCE(sum(amount_cents), 0)::bigint FROM spending_payments WHERE to_char(paid_on, 'YYYY-MM') = %(month)s) AS paid, "
         "  (SELECT COALESCE(sum(amount_cents), 0)::bigint FROM spending_claims WHERE to_char(claimed_on, 'YYYY-MM') = %(month)s) AS claimed",
         {"month": month},
-    ).fetchone()
-    assert row
-    return row
+    ).fetchone())
 
 
 def different_checks(conn: Conn, month: str) -> list[Row]:
