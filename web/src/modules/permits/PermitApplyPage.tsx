@@ -203,7 +203,7 @@ export default function PermitApplyPage({ fromQueue, onNavigate, me = null }: Pe
             )}
 
             <ApplicationSection section="project" title="Project">
-              <ProjectDetails {...fields} showValue={showProperty} selectedType={selectedType} draft={draft} linkCandidates={linkCandidates} />
+              <ProjectDetails {...fields} showValue={showProperty} selectedType={selectedType} selectedUse={selectedUse} draft={draft} linkCandidates={linkCandidates} />
             </ApplicationSection>
 
             <ApplicationSection section="documents" title="Supporting Documents">

@@ -103,6 +103,7 @@ class PermitUseOut(PublicAnswer):
     requires_survey: bool
     gives_occupancy: bool
     extra_documents: list[ChecklistDocumentOut]
+    custom_fields: list[CustomFieldOut]
     sort_order: int
     is_active: bool
     upfront_fee_cents: int | None

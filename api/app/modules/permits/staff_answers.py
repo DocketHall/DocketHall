@@ -476,6 +476,7 @@ class StaffPermitUseOut(Answer):
     gl_account_code: str = LEFT_OUT
     upfront_fee_cents: int | None
     extra_documents: list[ChecklistDocumentOut]
+    custom_fields: list[CustomFieldOut]
     requires_plans: bool
     requires_coi: bool
     requires_survey: bool

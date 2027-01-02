@@ -19,9 +19,10 @@ import { useState } from 'react';
 import Field from '../../../core/Field.jsx';
 import MoreDetails from '../../../core/MoreDetails.jsx';
 import CustomFieldsRenderer from '../CustomFieldsRenderer.jsx';
+import { questionsFor } from '../customAnswers.js';
 import { projectValueProblem } from '../permitFees.js';
 import { permitName, prerequisiteChoices } from './prerequisites.js';
-import type { PermitType } from '../detailTypes.js';
+import type { PermitType, PermitUse } from '../detailTypes.js';
 import type { Application, ApplicationForm, Draft, LinkCandidate } from './application.js';
 import type { Labels } from './applicationLabels.js';
 
@@ -43,10 +44,11 @@ function PrerequisiteField({ form, chosen, choices, labels }: {
   );
 }
 
-export default function ProjectDetails({ form, answers, isReq, labels, isAnnualLicense, showValue, selectedType, draft, linkCandidates }: {
+export default function ProjectDetails({ form, answers, isReq, labels, isAnnualLicense, showValue, selectedType, selectedUse, draft, linkCandidates }: {
   form: ApplicationForm; answers: Application; isReq: (field: string) => boolean; labels: Labels; isAnnualLicense: boolean; showValue?: boolean;
-  selectedType?: PermitType | null; draft: Draft | null; linkCandidates: LinkCandidate[];
+  selectedType?: PermitType | null; selectedUse?: PermitUse | null; draft: Draft | null; linkCandidates: LinkCandidate[];
 }) {
+  const questions = questionsFor(selectedType, selectedUse);
   // Said on leaving the field, not while the amount is still being typed.
   const [valueLeft, setValueLeft] = useState(false);
   const valueProblem = valueLeft ? projectValueProblem(answers.estimated_value) : '';
@@ -88,9 +90,9 @@ export default function ProjectDetails({ form, answers, isReq, labels, isAnnualL
       {!draft?.correcting && <PrerequisiteField form={form} chosen={answers.prerequisite_permit_id} choices={prerequisiteChoices(draft, linkCandidates)} labels={labels} />}
       </MoreDetails>
 
-      {(selectedType?.custom_fields || []).length > 0 && (
+      {questions.length > 0 && (
         <CustomFieldsRenderer
-          fields={selectedType!.custom_fields} // the line above found some
+          fields={questions}
           value={answers.custom_data}
           onChange={(next) => form.set('custom_data', next)}
         />

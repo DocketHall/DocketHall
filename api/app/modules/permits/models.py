@@ -152,6 +152,8 @@ class PermitUseIn(BaseModel):
     requires_survey: bool = False
     gives_occupancy: bool = False
     extra_documents: list[ChecklistDocument] = Field(default_factory=list, max_length=30)
+    # Asked after the questions of the category.
+    custom_fields: list[dict[str, Any]] = Field(default_factory=list, max_length=100)
     sort_order: int = 0
     is_active: bool = True
     gl_account_code: str = Field(default="", max_length=1000)
@@ -163,6 +165,11 @@ class PermitUseIn(BaseModel):
     @classmethod
     def _checklist(cls, v: list[ChecklistDocument] | None) -> list[ChecklistDocument] | None:
         return _clean_checklist(v)
+
+    @field_validator("custom_fields")
+    @classmethod
+    def _validate_jsonb(cls, v: Any) -> Any:
+        return validate_jsonb_payload(v)
 
 
 class PermitUsePatch(BaseModel):
@@ -177,6 +184,7 @@ class PermitUsePatch(BaseModel):
     requires_survey: bool | None = None
     gives_occupancy: bool | None = None
     extra_documents: list[ChecklistDocument] | None = Field(default=None, max_length=30)
+    custom_fields: list[dict[str, Any]] | None = Field(default=None, max_length=100)
     sort_order: int | None = None
     is_active: bool | None = None
     gl_account_code: str | None = Field(default=None, max_length=1000)
@@ -187,6 +195,11 @@ class PermitUsePatch(BaseModel):
     @classmethod
     def _checklist(cls, v: list[ChecklistDocument] | None) -> list[ChecklistDocument] | None:
         return _clean_checklist(v)
+
+    @field_validator("custom_fields")
+    @classmethod
+    def _validate_jsonb(cls, v: Any) -> Any:
+        return validate_jsonb_payload(v)
 
 
 def validate_estimate(value: str) -> str:

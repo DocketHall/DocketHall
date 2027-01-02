@@ -60,6 +60,10 @@ def custom_fields_of_type(conn: Conn, type_id: int | None) -> Row | None:
     return conn.execute("SELECT custom_fields FROM permit_types WHERE id = %s", (type_id,)).fetchone()
 
 
+def custom_fields_of_use(conn: Conn, use_id: int | None) -> Row | None:
+    return conn.execute("SELECT custom_fields FROM permit_uses WHERE id = %s", (use_id,)).fetchone()
+
+
 # ------------------------------------------------------------------ its documents
 
 

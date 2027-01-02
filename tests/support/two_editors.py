@@ -168,6 +168,7 @@ _QUESTIONS = [{"key": name.lower(), "label": name, "type": "text"} for name in (
 LINES = {
     ("inspection", "checklist"): [{"item": name, "status": "pending", "note": ""} for name in ("Footing", "Año “Ties”", "Anchors")],
     ("permit type", "custom_fields"): _QUESTIONS,
+    ("permit item", "custom_fields"): _QUESTIONS,
     ("permit type", "as_built_criteria"): ["Within 10 feet of a setback", "New foundation", "Over 1,000 square feet"],
     ("permit type", "workflow_template"): [{"step_name": name} for name in ("Zoning", "Fire", "Building")],
     ("permit type", "required_fields"): ["property_address", "owner_name", "estimated_value"],

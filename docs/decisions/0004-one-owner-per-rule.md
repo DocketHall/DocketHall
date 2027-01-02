@@ -66,6 +66,7 @@ A rule is written once, on the server where that is possible, and everything els
 | What holds a permit back from approval, issue and closing, and going past it | `api/app/modules/permits/status/holds.py` |
 | Whether the approval of another agency is in, expired or still awaited | `approval_state` and `outstanding` in `api/app/modules/permits/review/agencies.py` |
 | Whether a condition of a permit, or a document to record with the county, is met, and before which step it must be | `api/app/modules/permits/review/conditions.py` |
+| The questions an application is asked: those of its category, then those of its item | `questions_of` in `api/app/modules/permits/catalog/custom_fields.py` on the server, `questionsFor` in `web/src/modules/permits/customAnswers.ts` on screen |
 | Whether a permit needs an as-built drawing, or staff have still to decide it | `as_built_need` in `api/app/modules/permits/review/as_built.py` |
 | How many days the city has to decide on a permit, the last of them, and which dates staff may type for it | `api/app/modules/permits/catalog/decision_deadline.py`; the browser words the server's answer in `web/src/modules/permits/decisionDeadline.ts` |
 | What an applicant is told to do next | `api/app/modules/permits/status/emails.py`, sent as `what_next` with the permit |
