@@ -109,6 +109,7 @@ class LinksAndRenewalsTests(unittest.TestCase):
             "contractor_id": 3,
             "contractor_name": "Acme Builders",
             "contractor_license": "LIC-99",
+            "performed_by": "contractor",
             "project_description": "Deck",
             "estimated_value": "$5,000.00",
             "estimated_value_cents": 500000,

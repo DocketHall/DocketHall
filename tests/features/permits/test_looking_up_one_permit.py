@@ -167,7 +167,7 @@ def test_an_edited_application_is_written_to_its_own_permit(two):
                           "project_description", "estimated_value_cents", "accepted_terms"))
     with pool.connection() as conn:
         update_draft(conn, two[1]["id"], {**kept, "permit_type_name": "Fence", "permit_use_name": "", "permit_kind": "construction", "contractor_name": "",
-                                          "contractor_license": "", "project_name": "Edited", "custom_data": "{}", "email_changed": False, "value_sent": False})
+                                          "contractor_license": "", "performed_by": "", "project_name": "Edited", "custom_data": "{}", "email_changed": False, "value_sent": False})
     assert [name == "Edited" for name in column("permits", "project_name")] == [False, True]
 
 

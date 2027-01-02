@@ -39,6 +39,7 @@ function buildPayload(answers: Application) {
     contractor_id: byContractor && answers.contractor_id ? Number(answers.contractor_id) : null,
     contractor_name: byContractor ? answers.contractor_name.trim() : '',
     contractor_license: byContractor ? answers.contractor_license.trim() : '',
+    performed_by: answers.performed_by,
     project_description: answers.project_description.trim(),
     estimated_value: answers.estimated_value.trim(),
     project_name: answers.project_name.trim(),

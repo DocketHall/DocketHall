@@ -122,6 +122,7 @@ def update_draft(conn: Conn, permit_id: int, values: dict) -> None:
         "parcel_id = COALESCE(%(parcel_id)s, parcel_id), "
         "owner_name = COALESCE(%(owner_name)s, owner_name), "
         "contractor_id = %(contractor_id)s, contractor_name = %(contractor_name)s, contractor_license = %(contractor_license)s, "
+        "performed_by = %(performed_by)s, "
         "project_description = COALESCE(%(project_description)s, project_description), "
         "estimated_value_cents = CASE WHEN %(value_sent)s THEN %(estimated_value_cents)s ELSE estimated_value_cents END, "
         "project_name = COALESCE(%(project_name)s, project_name), "

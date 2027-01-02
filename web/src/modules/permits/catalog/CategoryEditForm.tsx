@@ -45,6 +45,7 @@ const formOf = (type: PermitType) => ({
   as_built_criteria: (type.as_built_criteria || []).join('\n'),
   as_built_requirements_text: type.as_built_requirements_text || '',
   as_built_approver_role: type.as_built_approver_role || 'city_engineer',
+  contractor_registration: type.contractor_registration || 'not_needed',
   decision_days: String(type.decision_days ?? ''),
   decision_days_extended: String(type.decision_days_extended ?? ''),
 });
@@ -145,6 +146,13 @@ export default function CategoryEditForm({ permitType, showToast, onClose }: { p
           <input id="permitcatalogadminpage-decision-days-extended" inputMode="numeric" maxLength={10} placeholder="e.g. 120" aria-describedby="permitcatalogadminpage-decision-days-extended-hint" {...form.register('decision_days_extended')} />
           <span id="permitcatalogadminpage-decision-days-extended-hint" className="muted fine-print">From the same day. Blank is no extension.</span>
         </div>
+        <Field label="Contractor Registration" className="field-md" hint={<span className="fine-print">Whether the contractor must be registered with the city.</span>}>
+          <select {...form.register('contractor_registration')}>
+            <option value="not_needed">Not needed</option>
+            <option value="warn">Warn staff</option>
+            <option value="required">Required before issue</option>
+          </select>
+        </Field>
       </div>
       <div className="panel box-pad-sm stack-md">
         <div className="row">

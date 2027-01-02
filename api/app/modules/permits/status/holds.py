@@ -23,6 +23,7 @@ from dataclasses import dataclass
 
 
 from ....refusals import Refusal
+from ....registry import is_feature_enabled
 from ....saving.ask_first import ask_first
 from ....audit import record_audit
 from ....values.money import format_cents
@@ -75,7 +76,13 @@ def _escrow(permit: dict) -> list[Hold]:
 def _contractor(conn: Conn, permit: dict) -> list[Hold]:
     check = check_contractor_compliance(conn, permit["contractor_license"], contractor_id=permit["contractor_id"])
     failed = check["matched"] and not check["compliant"]
-    return [Hold(f"The contractor fails the compliance check: {'; '.join(check['issues'])}.", "overview")] if failed else []
+    if failed:
+        return [Hold(f"The contractor fails the compliance check: {'; '.join(check['issues'])}.", "overview")]
+    # Without the registry nobody could register.
+    if permit["contractor_registration"] != "required" or permit["contractor_standing"] != "not_registered" or not is_feature_enabled("permits", "contractors"):
+        return []
+    name = permit["contractor_name"] or permit["contractor_license"]
+    return [Hold(f"The contractor is not registered with the city: {name}." if name else "No contractor is named.", "overview")]
 
 
 def _balance(permit: dict) -> list[Hold]:

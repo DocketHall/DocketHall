@@ -27,7 +27,7 @@ from . import related_records as related
 from .access import permit_row
 from .inspections.certificate_rule import certificate_state
 from .catalog.decision_deadline import compute_statutory_clock, type_days
-from .contractors.licenses import contractors_with_insurance
+from .contractors.licenses import contractors_with_insurance, owner_does_the_work, standings
 from .fees.totals import owed_on_fee_line, permit_fee_totals, payment_text
 from .applications.holder_rules import why_not_cancel, why_not_withdraw
 from .renewals.bills import fees_on_bills
@@ -45,12 +45,6 @@ from ...registry import is_feature_enabled, permits_sold_by_modules
 _SAFE_FILENAME_RE = re.compile(r"[^A-Za-z0-9._-]+")
 
 
-def _owner_does_the_work(r: Row) -> bool:
-    """Only a construction permit asks who does the work, and the form requires a contractor's name where insurance is needed."""
-    named = r["contractor_id"] or r["contractor_name"].strip() or r["contractor_license"].strip()
-    return r["permit_kind"] != "annual_license" and not named
-
-
 def _document_checklist(r: Row, documents: list[dict], wanted: list[dict], insured: set) -> list[dict]:
     """What the permit is asked for, and which of it has arrived."""
     current = [d for d in documents if not d["is_superseded"]]
@@ -59,7 +53,7 @@ def _document_checklist(r: Row, documents: list[dict], wanted: list[dict], insur
     if r["contractor_id"] in insured:
         on_file += " insurance"
     answered = {d["checklist_item"].lower() for d in current}
-    if _owner_does_the_work(r):
+    if owner_does_the_work(r):
         wanted = [item for item in wanted if item["word"] != "insurance"]
     return [
         {
@@ -148,6 +142,8 @@ def _permit_fields(r: Row, include_internal: bool, type_info: dict, today: date,
         "custom_data": dict(r["custom_data"]) if isinstance(r["custom_data"], dict) else {},
         "planning_data": _visible_planning_data(r["planning_data"], include_internal),
         "contractor_id": r["contractor_id"],
+        "performed_by": r["performed_by"],
+        "contractor_registration": type_info.get("contractor_registration", "not_needed"),
         "as_built_status": r["as_built_status"] or "not_required",
         "as_built_approved_by": r["as_built_approved_by"] or "",
         "as_built_approved_at": r["as_built_approved_at"].isoformat() if r["as_built_approved_at"] else None,
@@ -197,6 +193,7 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
     occupancy = related.occupancy_uses(conn, sorted({r["permit_use_id"] for r in rows if r["permit_use_id"]}))
     insured = contractors_with_insurance(conn, sorted({r["contractor_id"] for r in rows if r["contractor_id"]}))
 
+    standing = standings(conn, rows)
     today, zone = city_today(conn), city_timezone(conn)
     agencies = related.agency_approvals_by_permit(conn, ids, today)
     all_conditions = related.conditions_by_permit(conn, ids)
@@ -222,6 +219,7 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
             visit["can_cancel"] = not include_internal and not why_not_cancel(visit["state"], day_from(visit["scheduled_date"]), today)
         out.append({
             **_permit_fields(r, include_internal, type_meta.get(r["permit_type_id"], {}), today, zone),
+            "contractor_standing": standing[r["id"]],
             "renewal_revoked": r["id"] in renewal_revoked,
             "purchased": include_internal and r["id"] in purchased,
             "can_withdraw": not include_internal and not why_not_withdraw(r["status"], r["id"] in purchased),

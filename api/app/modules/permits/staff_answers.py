@@ -21,7 +21,7 @@ from pydantic import JsonValue
 
 from ...answers import LEFT_OUT, Answer
 from .response_models import ChecklistDocumentOut, CustomFieldOut, PortalSettingsOut
-from .values import (AgencyApprovalState, ApproverRole, AsBuiltStatus, CertificateState, ChecklistStatus, ClockStart, ComplianceDue, ComplianceResult, ComplianceStatus, ConditionKind, ConditionState, ContractorStatus, ExpirationRule, FeeCategory, FeeEntryType, FeeItemStatus, HoldStep, InspectionResult, InspectionState, LinkDirection, LinkType, OccupancyCertificate, PermitKind, PermitPaymentStatus, PermitStatus, PricingMode, RenewalKind, RevokedFrom, StepStatus, Urgency)
+from .values import (AgencyApprovalState, ApproverRole, ContractorRegistration, ContractorStanding, PerformedBy, AsBuiltStatus, CertificateState, ChecklistStatus, ClockStart, ComplianceDue, ComplianceResult, ComplianceStatus, ConditionKind, ConditionState, ContractorStatus, ExpirationRule, FeeCategory, FeeEntryType, FeeItemStatus, HoldStep, InspectionResult, InspectionState, LinkDirection, LinkType, OccupancyCertificate, PermitKind, PermitPaymentStatus, PermitStatus, PricingMode, RenewalKind, RevokedFrom, StepStatus, Urgency)
 from ...payments.values import BillType
 
 
@@ -365,6 +365,9 @@ class PermitDetailOut(Answer):
     as_built_requirements_text: str
     as_built_approver_role: ApproverRole
     as_built_approver_job: str
+    performed_by: PerformedBy
+    contractor_standing: ContractorStanding
+    contractor_registration: ContractorRegistration
     certificate_override_at: str | None
     statutory_clock: StatutoryClockOut
     renewal_revoked: bool
@@ -461,6 +464,7 @@ class StaffPermitTypeOut(Answer):
     as_built_criteria: list[str]
     as_built_requirements_text: str
     as_built_approver_role: ApproverRole
+    contractor_registration: ContractorRegistration
     decision_days: int | None
     decision_days_extended: int | None
     comes_with_purchase: bool = LEFT_OUT

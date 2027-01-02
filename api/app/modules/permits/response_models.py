@@ -21,7 +21,7 @@ Only the fields listed here are sent; see ``app.answers``.
 from __future__ import annotations
 
 from ...answers import LEFT_OUT, PublicAnswer
-from .values import (ApproverRole, CustomFieldType, ExpirationRule, PermitKind, PermitStatus, PricingMode)
+from .values import (ApproverRole, ContractorRegistration, CustomFieldType, ExpirationRule, PermitKind, PermitStatus, PricingMode)
 
 
 class ValuationBracketOut(PublicAnswer):
@@ -74,6 +74,7 @@ class PermitTypeOut(PublicAnswer):
     as_built_criteria: list[str]
     as_built_requirements_text: str
     as_built_approver_role: ApproverRole
+    contractor_registration: ContractorRegistration
     decision_days: int | None
     decision_days_extended: int | None
     comes_with_purchase: bool
