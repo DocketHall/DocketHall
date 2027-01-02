@@ -21,7 +21,7 @@ import pytest
 from PIL import Image, ImageDraw, ImageFont
 
 from app.db import pool
-from app.modules.agendas import past_meetings, scan_queue
+from app.modules.agendas import meeting_queries, past_meetings, scan_queue
 from app.modules.agendas.file_names import LOOKS_CLOSED, heading_day, read_heading, read_name
 from app.modules.agendas.pages_text import joined, with_pages
 from tests.support.agendas import finalize, get_agenda, make_agenda, patch_agenda
@@ -462,7 +462,9 @@ def test_a_scan_that_waits_lets_nothing_else_start_sooner(others, monkeypatch):
     assert rows("SELECT agenda_id, kind FROM agenda_scan_queue WHERE next_attempt_at > now() + interval '12 hours' ORDER BY kind") == others
 
 
-def test_the_next_part_of_a_long_scan_is_kept_for_that_scan_only(others, monkeypatch):
+def test_the_next_part_of_a_long_scan_is_kept_for_that_scan_only(waiting, others, monkeypatch):
     read_as(monkeypatch, (["one", ""], [2]))
     assert scan_queue.read_next_scan() == 1
     assert rows("SELECT agenda_id, kind FROM agenda_scan_queue WHERE pages_left = '{}' ORDER BY kind") == others
+    with pool.connection() as conn:  # where the next part goes on
+        assert [meeting_queries.uploaded_text(conn, agenda, "minutes") for agenda in (waiting, others[0][0])] == ["one", "kept"]
