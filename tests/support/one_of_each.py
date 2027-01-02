@@ -285,7 +285,7 @@ def one_of_each(owner, member) -> dict[str, object]:  # noqa: PLR0915
 
     # calendar
     new("calendar_events")
-    new("facility_reservations", facility_id=new("reservable_facilities"), requester_email=owner["email"])
+    new("facility_reservations", facility_id=new("reservable_facilities"), requester_email=owner["email"], agreement="No fires.", agreed_at="2026-01-01")
     new("program_registrations", program_id=new("recreation_programs", is_public=False), contact_email=owner["email"])
     marina = new("spot_maps", is_active=False)
     season = new("spot_periods", price_cents=500, sales_open_at="2020-01-01", ends_at="2040-07-01", is_active=False)
