@@ -49,6 +49,9 @@ export interface PeriodForm {
   link_name: string;
   residents_only: boolean;
   household_limit: number | string;
+  renewals_from_id: number | string;
+  renewals_until: string;
+  renewals_most_seasons: number | string;
 }
 
 export type FlagKey = 'residents_only' | 'address_required' | 'attachment_required' | 'is_active';
@@ -58,12 +61,13 @@ export const EMPTY_PERIOD: PeriodForm = {
   name: '', sales_open_at: '', sales_close_at: '', starts_at: '', ends_at: '', price: '', hold_minutes: 10, fields: [], waiver_text: '',
   address_required: false, attachment_required: false, attachment_label: '', is_active: true, map_ids: [],
   pay_later_days: 0, pay_later_instructions: '', link_name: '', residents_only: false, household_limit: 0,
+  renewals_from_id: '', renewals_until: '', renewals_most_seasons: 0,
 };
 
 export function periodToForm(p: StaffSpotPeriod): PeriodForm {
   const own = Object.fromEntries(Object.keys(EMPTY_PERIOD).filter((key) => key in p).map((key) => [key, p[key as keyof StaffSpotPeriod]]));
   return {
-    ...EMPTY_PERIOD, ...own, sales_close_at: p.sales_close_at || '', price: centsToAmount(p.price_cents),
+    ...EMPTY_PERIOD, ...own, sales_close_at: p.sales_close_at || '', renewals_from_id: p.renewals_from_id ?? '', price: centsToAmount(p.price_cents),
     fields: p.fields.map((f) => ({ ...f, options: (f.options || []).join(', ') })),
   };
 }
@@ -96,5 +100,8 @@ export function periodPayload(form: PeriodForm) {
     pay_later_days: Number(form.pay_later_days) || 0, pay_later_instructions: form.pay_later_instructions || '',
     link_name: (form.link_name || '').trim(),
     residents_only: Boolean(form.residents_only), household_limit: form.residents_only ? Number(form.household_limit) || 0 : 0,
+    ...(form.renewals_from_id
+      ? { renewals_from_id: Number(form.renewals_from_id), renewals_until: form.renewals_until, renewals_most_seasons: Number(form.renewals_most_seasons) || 0 }
+      : { renewals_from_id: null, renewals_until: '', renewals_most_seasons: 0 }),
   };
 }

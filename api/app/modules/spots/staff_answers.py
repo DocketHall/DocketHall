@@ -78,10 +78,33 @@ class StaffSpotPeriodOut(Answer):
     link_name: str
     residents_only: bool
     household_limit: int
+    renewals_from_id: int | None
+    renewals_until: str
+    renewals_most_seasons: int
+    renewals_open: bool
     on_sale: bool
     sales_closed: bool
     map_ids: list[int]
     has_shown_map: bool
+
+
+class SpotRenewalOut(Answer):
+    """A spot that somebody had last season and may have again."""
+
+    spot_id: int
+    spot_label: str
+    map_name: str
+    buyer_name: str
+    buyer_email: str
+    buyer_phone: str
+    # How many seasons in a row they have had it, this far.
+    seasons: int
+    # Somebody has reserved it for the new season: as a rule, they did.
+    reserved: bool
+
+
+class RenewalsRemindedOut(Answer):
+    emailed: int
 
 
 class SpotsReleasedOut(Answer):

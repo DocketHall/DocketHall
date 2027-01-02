@@ -29,8 +29,9 @@ Anyone with the **Manage Pick-a-Spot Reservations** permission, such as an assoc
 6. Select **Seasons & Sales**. Fill in **Name**, **Sales open**, **Sales close**, **Starts**, **Ends** and **Price per spot ($)**.
 7. Set **Hold while filling in (minutes)**. Buyers can ask for the same time again, up to two hours in all. Set **Days to pay by check or in person** above 0 to allow paying later. Then write **Where and how to pay later (shown to the buyer)**. It also goes in the email that asks for payment. If you leave it empty, buyers are told to contact City Hall and give their reference number.
 8. To sell only to residents, check **Residents only**. Online buyers then sign in and need an address that the city has verified. [Turn that on first](verify-resident-addresses.md). To share spots out, set **Most spots for one household**. It counts everyone at the same address. Asking for a document or an address alone does not keep others out: anyone can type an address from another city and reserve before you see the proof.
-9. Check the maps on sale, add any questions and agreement text, check **Turned on** and select **Save**.
-10. In the sale's ⋯ menu, select **View page** or **Copy link** to check or share the sale page.
+9. To let people keep the spot they had, choose last season under **Keep spots for those who had them in** and set **Last day to renew**. Until then nobody else can reserve those spots online. To give others a turn, set **Most seasons in a row**: with 6, a spot is not kept for somebody who has had it for 6 seasons.
+10. Check the maps on sale, add any questions and agreement text, check **Turned on** and select **Save**.
+11. In the sale's ⋯ menu, select **View page** or **Copy link** to check or share the sale page.
 
 ## What happens next
 
@@ -39,7 +40,9 @@ Anyone with the **Manage Pick-a-Spot Reservations** permission, such as an assoc
 - A resident who is holding spots when sales close can still finish.
 - Seasons with the same **Link name** share one page.
 - A season on sale whose maps are all hidden is marked so in the list, because residents see nothing to choose.
-- **Copy to next year**, in the ⋯ menu, makes a copy to review before you turn it on.
+- **Copy to next year**, in the ⋯ menu, makes a copy to review before you turn it on. If the season had renewals, the copy keeps the spots for those who have them now.
+- To renew, people sign in with the email address they reserved the spot with, which must be confirmed. Then it is marked "yours". Record the renewal yourself for anyone without an account.
+- Seasons in a row are counted from what is recorded here. Somebody who gave another email address one year starts again.
 
 ## How to undo it
 
@@ -49,6 +52,8 @@ Edit the season and clear **Turned on**. A map or season with reservations canno
 
 - "Only staff who manage permits can choose or change the permit that comes with a spot": ask one of them to choose it.
 - "A map with that name already exists" or "Those spot numbers are already used on this map": change the name, prefix or first number.
+- "Choose a season that starts before this one": renewals come from an earlier season.
+- "The last day to renew must be after sales open and before the season ends": change that date.
 - "Choose at least one map under Maps on sale": check a map. If there is none, add one first.
 - "The end must be after the start", "Sales must open before the period ends" or "Sales must close after they open": fix the dates.
 

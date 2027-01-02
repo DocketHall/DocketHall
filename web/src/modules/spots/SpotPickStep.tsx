@@ -18,6 +18,7 @@
 import React from 'react';
 import SpotPicker from './SpotPicker.jsx';
 import { formatCents } from '../../core/money.js';
+import { wallTime } from './saleDates.js';
 import ResidentsOnlyNote from './ResidentsOnlyNote.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
@@ -92,6 +93,12 @@ export default function SpotPickStep({
     <>
       <h3 ref={headingRef}>Choose your spots</h3>
       {period.residents_only && <ResidentsOnlyNote me={me} limit={period.household_limit} />}
+      {period.renewals_open && (
+        <p>
+          <strong>Spots from last season are kept for the people who had them until {wallTime(period.renewals_until)}.</strong>{' '}
+          If one was yours, {me ? 'it is marked "yours" when your account has the email address you reserved it with' : <><a href={`/?next=${encodeURIComponent(window.location.pathname)}`}>sign in</a> with the email address you reserved it with</>}.
+        </p>
+      )}
       {period.attachment_required && (
         <p>
           <strong>Have this ready before you hold a spot:</strong> {period.attachment_label || 'a required document'}{' '}

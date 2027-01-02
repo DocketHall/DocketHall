@@ -83,6 +83,14 @@ the use period ends if no closing time is set, at full price. Whoever holds spot
 sales close can still finish, by card or by opening the emailed link. Staff can record
 sales at any time.
 
+## Renewals
+
+A period may name an earlier one whose holders can have the same spots again (`renewals_from_id`), until a day
+(`renewals_until`). Until then a spot with a confirmed booking in the earlier period is shown as kept, and only somebody
+signed in with the confirmed email address of that order can reserve it. Spots nobody had are on sale to everyone
+meanwhile. Staff can sell a kept spot to anyone. With `renewals_most_seasons`, nothing is kept for somebody who had the
+spot that many seasons in a row, counted back through the periods by email address. See `renewals.py`.
+
 ## Staff
 
 - **Layout editor:** add a group, set rows and columns, number the spots, and
@@ -143,7 +151,6 @@ Each year's period is created by copying the previous one and moving the dates.
 
 ## Not included
 
-- Priority renewal for last year's holders.
 - Removal or late fees.
 - Proration.
 - Importing layouts from a spreadsheet.

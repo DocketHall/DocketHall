@@ -332,6 +332,8 @@ DELETE /api/calendar/spots/periods/{period_id}
 PUT /api/calendar/spots/periods/{period_id}
 POST /api/calendar/spots/periods/{period_id}/copy
 POST /api/calendar/spots/periods/{period_id}/release-unpaid
+GET /api/calendar/spots/periods/{period_id}/renewals
+POST /api/calendar/spots/periods/{period_id}/renewals/remind
 GET /api/calendar/spots/permit-types
 PATCH /api/calendar/spots/spots/{spot_id}
 

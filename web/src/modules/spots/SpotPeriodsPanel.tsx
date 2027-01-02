@@ -96,7 +96,7 @@ export default function SpotPeriodsPanel({ maps, periods }: { maps: StaffSpotMap
         )}
       </div>
 
-      <SpotPeriodForm headingRef={heading} editing={editing} maps={maps} onClose={close} />
+      <SpotPeriodForm headingRef={heading} editing={editing} maps={maps} periods={periods} onClose={close} />
     </>
   );
 }

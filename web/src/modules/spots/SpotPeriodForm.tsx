@@ -78,10 +78,11 @@ function QuestionFields({ form }: { form: AppForm<PeriodForm> }) {
 }
 
 /** Adds a season, day or show, or changes the one in `editing`. */
-export default function SpotPeriodForm({ headingRef, editing, maps, onClose }: {
+export default function SpotPeriodForm({ headingRef, editing, maps, periods, onClose }: {
   headingRef: Ref<HTMLHeadingElement>;
   editing: StaffSpotPeriod | null;
   maps: StaffSpotMap[];
+  periods: StaffSpotPeriod[];
   onClose: () => void;
 }) {
   const showToast = useToast();
@@ -103,8 +104,8 @@ export default function SpotPeriodForm({ headingRef, editing, maps, onClose }: {
       onClose();
     },
   });
-  const [linkName, mapIds, payLaterDays, residentsOnly, needsDocument] = useWatch({
-    control: form.control, name: ['link_name', 'map_ids', 'pay_later_days', 'residents_only', 'attachment_required'],
+  const [linkName, mapIds, payLaterDays, residentsOnly, needsDocument, renewsFrom] = useWatch({
+    control: form.control, name: ['link_name', 'map_ids', 'pay_later_days', 'residents_only', 'attachment_required', 'renewals_from_id'],
   });
 
   const input = (key: TextKey, label: string, { required = true, hint = '', ...props }: InputOptions = {}) => (
@@ -159,6 +160,18 @@ export default function SpotPeriodForm({ headingRef, editing, maps, onClose }: {
           type: 'number', min: 0, max: 100, required: false,
           hint: '0 = no limit. Counts everyone at the same address. Spots you sell at the counter do not count.',
         })}
+        <div className="field-row">
+          <Field label="Keep spots for those who had them in" hint="Nobody else can reserve them online until the last day to renew.">
+            <select {...form.register('renewals_from_id')}>
+              <option value="">No season: spots are open to everyone</option>
+              {periods.filter((p) => p.id !== editing?.id).map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
+            </select>
+          </Field>
+          {renewsFrom && input('renewals_until', 'Last day to renew', { type: 'datetime-local' })}
+          {renewsFrom && input('renewals_most_seasons', 'Most seasons in a row', {
+            type: 'number', min: 0, max: 50, required: false, hint: '0 = no limit. Counts the seasons recorded here.',
+          })}
+        </div>
         {check('address_required', 'Require an address')}
         {check('attachment_required', 'Require an uploaded document')}
         {needsDocument && input('attachment_label', 'Document to upload', { maxLength: 200 })}

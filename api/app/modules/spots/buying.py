@@ -55,6 +55,7 @@ from .links import unpaid_order_path
 from .models import HoldIn
 from .orders import UNPAID_STATES, expire_holds
 from .periods import get_period, is_on_sale, period_dict
+from .renewals import is_kept_from, kept_spots, own_email, refuse_kept
 
 MAX_ACTIVE_HOLDS_PER_EMAIL = 3
 # A household or a small group. Staff may record more at the counter.
@@ -152,14 +153,25 @@ def public_periods(limit: int, offset: int) -> list[dict]:
     return periods
 
 
-def public_map(period_id: int, map_id: int) -> dict:
-    """One diagram. Each spot is open or not; nothing says who holds it."""
+def _spot_state(spot: dict, taken: set[int], kept: dict[int, str], email: str) -> str:
+    if spot["is_blocked"]:
+        return "unavailable"
+    if spot["id"] in taken:
+        return "taken"
+    if spot["id"] not in kept:
+        return "open"
+    return "kept" if is_kept_from(kept, spot["id"], email) else "yours"
+
+
+def public_map(period_id: int, map_id: int, user: dict | None) -> dict:
+    """One diagram. Each spot is open or not; nothing says who holds it, except to somebody who can renew their own."""
     with pool.connection() as conn:
         period = get_period(conn, period_id)
         layout = load_map(conn, map_id) if queries.period_covers_map(conn, period_id, map_id) else None
         if not layout or not layout["is_active"] or not period["is_active"] or period["ends_at"] <= datetime.now(UTC):
             raise NotFound("Map not found")
         taken = queries.taken_spots(conn, map_id, period["starts_at"], period["ends_at"])
+        kept = kept_spots(conn, period)
     groups = [
         {
             "id": g["id"], "label": g["label"], "pos_row": g["pos_row"], "pos_col": g["pos_col"],
@@ -167,7 +179,7 @@ def public_map(period_id: int, map_id: int) -> dict:
                 {
                     "id": s["id"], "label": s["label"], "row": s["row"], "col": s["col"],
                     "price_cents": g["price_cents"] or period["price_cents"],
-                    "state": "unavailable" if s["is_blocked"] else ("taken" if s["id"] in taken else "open"),
+                    "state": _spot_state(s, taken, kept, own_email(user)),
                 }
                 for s in g["spots"]
             ],
@@ -312,6 +324,7 @@ def hold_spots(body: HoldIn, request: Request) -> dict:
             raise Refusal("Online reservations are not available. Please contact city hall.")
         if not email and period["pay_later_days"] and get_smtp_config(conn):
             raise field_error("Enter an email address: paying later depends on a link that we email to you", "email")
+        refuse_kept(conn, period, body.spot_ids, user)
         if client_key:
             queries.lock_client(conn, client_key)
         household_key = _household_for(conn, period, user, wanted) if period["residents_only"] else ""
@@ -404,8 +417,7 @@ def confirm_link(token: str) -> str:
 
 def _is_own_address(user: dict | None, email: str) -> bool:
     """Whether the person signed in has proven that this address is theirs."""
-    own = ((user or {}).get("email") or "").strip().lower()
-    return bool(user and user.get("email_verified") and own and own == email)
+    return bool(email) and own_email(user) == email
 
 
 def _period_to_pay_later(conn: Conn, order: Row) -> Row:

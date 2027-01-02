@@ -22,7 +22,7 @@ from ...registry.module_parts import Account, AccountList, BackupTable, Billing,
 from ...registry import CivicModule
 from ...schema_changes.migration import Folded
 from ...text.search_words import SERVICE
-from . import account, orders, routes, schema, search, tools
+from . import account, migrations, orders, routes, schema, search, tools
 from .online_payments import SPOT_PAYMENTS
 from .reconciliation import SPOT_FEE_LINES
 
@@ -47,7 +47,7 @@ BACKUP_TABLES: list[BackupTable] = [
     ),
     (
         "spot_periods",
-        ["id", "name", "sales_open_at", "starts_at", "ends_at", "price_cents", "hold_minutes", "fields", "waiver_text", "address_required", "attachment_required", "attachment_label", "is_active", "created_at", "pay_later_days", "pay_later_instructions", "link_name", "sales_close_at", "residents_only", "household_limit"],
+        ["id", "name", "sales_open_at", "starts_at", "ends_at", "price_cents", "hold_minutes", "fields", "waiver_text", "address_required", "attachment_required", "attachment_label", "is_active", "created_at", "pay_later_days", "pay_later_instructions", "link_name", "sales_close_at", "residents_only", "household_limit", "renewals_from_id", "renewals_until", "renewals_most_seasons"],
         {"fields"},
         True,
     ),
@@ -79,6 +79,7 @@ MODULE = CivicModule(
     city_only=True,
     routers=[routes.router],
     tables=schema.TABLES,
+    migrations=migrations.MIGRATIONS,
     table_links=(
         TableLink("spot_maps", "permit_type_id", "permit_types"), TableLink("spot_bookings", "permit_id", "permits"),
     ),
