@@ -37,7 +37,10 @@ def _run(code, tmp_path, removed, **env):
     left_out = {str(APP / "modules" / name) for name in removed}
     copy = tmp_path / "api"
     shutil.copytree(
-        APP, copy / "app", ignore=lambda folder, names: [n for n in names if os.path.join(folder, n) in left_out]
+        APP, copy / "app", ignore=lambda folder, names: [
+            # test_security_guard.py makes folders named tmp… here, and takes them away while this copies.
+            n for n in names if os.path.join(folder, n) in left_out or n.startswith("tmp")
+        ],
     )
     result = subprocess.run(
         [sys.executable, "-c", code],
