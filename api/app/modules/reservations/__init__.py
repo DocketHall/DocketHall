@@ -18,7 +18,7 @@ from ...registry.module_parts import Account, AccountList, Alerts, BackupTable, 
 from ...registry import CivicModule
 from ...schema_changes.migration import Folded
 from ...text.search_words import SERVICE
-from . import pages, routes, schema, search, tools
+from . import migrations, pages, routes, schema, search, tools
 from .bookings import PUBLIC_BOOKINGS
 from .city_use import FACILITY_RENTALS
 from .online_payments import CALENDAR_PAYMENTS
@@ -40,6 +40,7 @@ BACKUP_TABLES: list[BackupTable] = [
             "notes", "fee_cents", "deposit_cents", "fee_note", "payment_status", "status", "approved_before_end", "staff_notes",
             "reviewed_by", "created_at", "updated_at",
             "contact_verified", "confirm_token_hash", "confirm_expires_at", "client_key",
+            "deposit_returned_cents", "deposit_settled_on", "deposit_reference", "deposit_kept_reason",
         ],
         set(),
         True,
@@ -80,6 +81,7 @@ MODULE = CivicModule(
     },
     routers=[routes.router],
     tables=schema.TABLES,
+    migrations=migrations.MIGRATIONS,
     folded=(Folded(("0001",), None),),
     backup_tables=BACKUP_TABLES,
     features=[

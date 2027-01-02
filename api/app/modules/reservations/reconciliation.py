@@ -28,11 +28,12 @@ _FEES = (
     "WITH s AS (SELECT * FROM jsonb_to_recordset(%s) "
     "AS c(item_type text, item_id bigint, session_id text, processed_at timestamptz)) "
     "SELECT r.reservation_number AS number, r.requester_name AS payer, r.facility_name AS what, r.fee_cents::bigint + r.deposit_cents AS cents, "
+    "COALESCE(r.deposit_returned_cents, 0) AS returned, "
     "r.payment_status, COALESCE(s.processed_at, r.created_at) AS counted_at, s.session_id "
     "FROM facility_reservations r LEFT JOIN s ON s.item_type = 'reservation' AND s.item_id = r.id "
     "WHERE r.payment_status = 'paid' OR r.status = 'approved' "
     "UNION ALL "
-    "SELECT r.registration_number, r.participant_name, p.title, r.fee_cents, "
+    "SELECT r.registration_number, r.participant_name, p.title, r.fee_cents, 0, "
     "r.payment_status, COALESCE(s.processed_at, r.created_at), s.session_id "
     "FROM program_registrations r JOIN recreation_programs p ON p.id = r.program_id "
     "LEFT JOIN s ON s.item_type = 'program_registration' AND s.item_id = r.id "
@@ -71,7 +72,8 @@ def _line(r: Row, cents: int) -> LedgerLine:
         payer_name=r["payer"],
         description=r["what"],
         billed_cents=cents,
-        collected_cents=cents if paid else 0,
+        # A deposit that was given back is no longer the city's.
+        collected_cents=cents - r["returned"] if paid else 0,
         outstanding_cents=cents if status == "unpaid" else 0,
         payment_status=status,
         paid_at=r["counted_at"] if paid else None,

@@ -79,6 +79,11 @@ export interface Reservation {
   updated_at: string;
   contact_verified: boolean;
   approved_before_end?: boolean;
+  /** What became of a deposit that was paid. Null until staff say so. */
+  deposit_returned_cents?: number | null;
+  deposit_settled_on?: string;
+  deposit_reference?: string;
+  deposit_kept_reason?: string;
   /** The staff list names the meeting or event that this request or booking collides with. */
   city_conflict?: string;
   holiday_note?: string;

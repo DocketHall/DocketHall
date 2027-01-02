@@ -238,6 +238,8 @@ agenda.doc_template_deleted
 
 [facility_reservations]
 calendar.reservation_delete
+calendar.reservation_deposit
+calendar.reservation_deposit_undo
 calendar.reservation_update
 
 [help_doc]

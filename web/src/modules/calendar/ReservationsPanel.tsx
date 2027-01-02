@@ -26,7 +26,7 @@ import WordOptions from '../../core/WordOptions.jsx';
 
 export default function ReservationsPanel({
   reservations, reservationsPg, statusFilter, changeStatusFilter, loading, loadError,
-  busyResId, patchReservation, setEditingRes,
+  busyResId, patchReservation, setEditingRes, setDepositRes,
 }: {
   reservations: Reservation[];
   reservationsPg: ReturnType<typeof usePagination<Reservation>>;
@@ -37,6 +37,7 @@ export default function ReservationsPanel({
   busyResId: number | null;
   patchReservation: ReturnType<typeof useReservationActions>['patchReservation'];
   setEditingRes: (reservation: Reservation) => void;
+  setDepositRes: (reservation: Reservation) => void;
 }) {
   return (
     <div className="card">
@@ -45,6 +46,7 @@ export default function ReservationsPanel({
         <select aria-label="Status Filter" value={statusFilter} onChange={(e) => changeStatusFilter(e.target.value)} className="inline-select">
           <option value="all">All Statuses</option>
           <WordOptions kind="reservation_status" only={['pending', 'approved', 'declined', 'cancelled', 'unconfirmed']} />
+          <option value="deposit_to_return">Deposit to return</option>
         </select>
       </div>
       <p className="muted small-text">Changing a payment status saves at once. Approving, declining, cancelling or restoring emails the person who asked.</p>
@@ -75,6 +77,7 @@ export default function ReservationsPanel({
                   busyResId={busyResId}
                   patchReservation={patchReservation}
                   setEditingRes={setEditingRes}
+                  setDepositRes={setDepositRes}
                 />
               ))}
           </tbody>

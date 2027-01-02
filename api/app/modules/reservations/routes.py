@@ -30,9 +30,9 @@ from ...messages.confirm_pages import email_link_page
 from ...refusals import Refusal
 from ...answers.paging import cut_page
 from ...registry import require_public_card_enabled
-from . import bookings, facilities, program_routes, reservation_requests, reservations
+from . import bookings, deposits, facilities, program_routes, reservation_requests, reservations
 from .answers import CreatedReservationOut, PublicFacilitiesOut, RentalPriceOut, ReservationLookupOut
-from .models import FacilityIn, FacilityPatch, PublicReservationIn, ReservationPatch
+from .models import DepositIn, FacilityIn, FacilityPatch, PublicReservationIn, ReservationPatch
 from .reservation_mail import reservation_when
 from ...answers import DeletedOut
 from .staff_answers import ReservationFacilityOut, ReservationOut
@@ -178,6 +178,18 @@ def delete_reservation(res_id: int, user: dict = Depends(require_permission("cal
     # audit-exempt: delete_reservation calls record_audit()
     reservations.delete_reservation(res_id, user["username"])
     return {"deleted": True, "id": res_id}
+
+
+@router.post("/reservations/{res_id}/deposit", response_model=ReservationOut, response_model_exclude_unset=True)
+def settle_deposit(res_id: int, body: DepositIn, user: dict = Depends(require_permission("calendar.manage"))):
+    # audit-exempt: deposits.settle calls record_audit()
+    return deposits.settle(res_id, body, user["username"])
+
+
+@router.delete("/reservations/{res_id}/deposit", response_model=ReservationOut, response_model_exclude_unset=True)
+def undo_deposit(res_id: int, user: dict = Depends(require_permission("calendar.manage"))):
+    # audit-exempt: deposits.undo calls record_audit()
+    return deposits.undo(res_id, user["username"])
 
 
 router.include_router(program_routes.router)

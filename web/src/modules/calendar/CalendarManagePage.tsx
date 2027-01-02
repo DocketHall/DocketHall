@@ -24,6 +24,7 @@ import ProgramsManageTab from './ProgramsManageTab.jsx';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { useFeature } from '../../core/features.js';
 import CalendarTabList from './CalendarTabList.jsx';
+import DepositDialog from './DepositDialog.jsx';
 import EventsPanel from './EventsPanel.jsx';
 import ReservationEditDialog from './ReservationEditDialog.jsx';
 import ReservationsPanel from './ReservationsPanel.jsx';
@@ -53,6 +54,7 @@ export default function CalendarManagePage() {
   const programs = useRows<ReservationProgramOut>(programsOpened ? '/api/calendar/programs' : null);
   const [statusFilter, setStatusFilter] = useState('all');
   const [editingRes, setEditingRes] = useState<Reservation | null>(null);
+  const [depositRes, setDepositRes] = useState<Reservation | null>(null);
   const heading = HEADINGS[tab] || 'Calendar & Events';
   usePageTitle(heading);
 
@@ -104,6 +106,7 @@ export default function CalendarManagePage() {
           busyResId={busyResId}
           patchReservation={patchReservation}
           setEditingRes={setEditingRes}
+          setDepositRes={setDepositRes}
         />
       ) : (
         <EventsPanel
@@ -114,6 +117,7 @@ export default function CalendarManagePage() {
         />
       )}
 
+      {depositRes && <DepositDialog key={depositRes.id} reservation={depositRes} onClose={() => setDepositRes(null)} />}
       {editingRes && (
         <ReservationEditDialog key={editingRes.id} reservation={editingRes} onClose={() => setEditingRes(null)} />
       )}

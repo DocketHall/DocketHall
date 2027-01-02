@@ -122,6 +122,11 @@ class ReservationOut(Answer):
     updated_at: str
     contact_verified: bool
     approved_before_end: bool
+    # What became of a deposit that was paid. Null until staff say so.
+    deposit_returned_cents: int | None
+    deposit_settled_on: str
+    deposit_reference: str
+    deposit_kept_reason: str
     city_conflict: str = LEFT_OUT
     holiday_note: str = LEFT_OUT
     other_requests: str = LEFT_OUT
