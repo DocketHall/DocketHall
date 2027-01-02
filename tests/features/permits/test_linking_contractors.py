@@ -25,6 +25,7 @@ TYPED = {"contractor_name": "Elm Builders, LLC", "contractor_license": "BC-77"}
 
 @pytest.fixture
 def permit(admin_client, applicant_client):
+    make_contractor(admin_client, business_name="Oak Electric")  # nobody means this one
     return make_permit(admin_client, applicant_client, **TYPED)
 
 
