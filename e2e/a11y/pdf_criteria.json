@@ -3,7 +3,7 @@
  "kinds": [
   {"id": "agenda_packet", "name": "Agenda packets", "samples": ["agenda_packet.pdf", "agenda_packet_*.pdf"]},
   {"id": "agenda_summary", "name": "Agenda summaries", "samples": ["agenda_summary.pdf"]},
-  {"id": "minutes", "name": "Meeting minutes", "samples": ["agenda_minutes*.pdf"]},
+  {"id": "minutes", "name": "Meeting minutes", "samples": ["agenda_minutes*.pdf", "minutes_from_word.pdf"]},
   {"id": "attachment", "name": "Attachments that DocketHall turns into PDFs", "samples": ["attachment_*.pdf"]},
   {"id": "legislative", "name": "Resolutions, ordinances, proclamations and memos", "samples": ["resolution.pdf", "ordinance.pdf", "proclamation.pdf", "memo.pdf"]},
   {"id": "code_book", "name": "The full city code", "samples": ["code_book.pdf"]},
