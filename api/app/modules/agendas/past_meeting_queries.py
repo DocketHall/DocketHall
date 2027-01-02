@@ -20,6 +20,7 @@ from datetime import date
 
 from ...db.locks import AdvisoryLock
 from ...db.rows import Conn, Row, returned_row
+from .finality import AGENDA_IS_OPEN
 
 AGENDA_COLUMNS = (
     "id, title, status, finalized_at, scheduled_publish_at, minutes_status, "
@@ -62,3 +63,22 @@ def next_position(conn: Conn, agenda_id: int) -> int:
     return returned_row(conn.execute(
         "SELECT COALESCE(MAX(position), 0) + 1 FROM agenda_items WHERE agenda_id = %s", (agenda_id,),
     ))[0]
+
+
+def meetings_to_publish(
+    conn: Conn, *, before: date, final_names: list[str], heading: int, ids: list[int] | None, limit: int | None, offset: int,
+) -> list[Row]:
+    """Open agendas of meetings before this day that hold an imported file. With `ids`, only those."""
+    return conn.execute(
+        "SELECT * FROM (SELECT a.id, a.title, a.body, a.meeting_date, a.status, a.finalized_at, a.minutes_status, "
+        "a.uploaded_packet_key, a.uploaded_packet_name, a.uploaded_minutes_key, a.uploaded_minutes_name, "
+        "LEFT(a.uploaded_packet_text, %s) AS packet_heading, LEFT(a.uploaded_minutes_text, %s) AS minutes_heading, "
+        "ARRAY(SELECT d.filename FROM agenda_items i JOIN agenda_documents d ON d.agenda_item_id = i.id "
+        "      WHERE i.agenda_id = a.id AND d.object_key LIKE '%%/imported/%%' ORDER BY d.position, d.id) AS attachments, "
+        "EXISTS (SELECT 1 FROM agenda_scan_queue q WHERE q.agenda_id = a.id) AS still_reading "
+        "FROM agendas a WHERE a.meeting_date < %s AND a.cancelled_at IS NULL AND a.scheduled_publish_at IS NULL "
+        "AND (%s::int[] IS NULL OR a.id = ANY(%s))) m "
+        f"WHERE {AGENDA_IS_OPEN} AND (uploaded_packet_key LIKE '%%/imported/%%' OR uploaded_minutes_key LIKE '%%/imported/%%' OR attachments <> '{{}}') "
+        "ORDER BY meeting_date, id LIMIT %s OFFSET %s",
+        (heading, heading, before, ids, ids, final_names, limit, offset),
+    ).fetchall()

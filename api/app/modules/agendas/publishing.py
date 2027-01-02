@@ -104,12 +104,13 @@ def ask_to_publish(conn: Conn, agenda: Row | dict, *, goes_out: datetime | None 
 
 
 def finalize_agenda(
-    conn: Conn, agenda_id: int, user: dict, *, status: str | None = None, by_staff: bool = True
+    conn: Conn, agenda_id: int, user: dict, *, status: str | None = None, by_staff: bool = True, quiet: bool = False, reason: str | None = None,
 ) -> tuple[dict, bool]:
     """Finalize an agenda and tell its readers, in the caller's transaction. Returns (agenda, newly_finalized).
 
     Staff are asked first. `by_staff` is False for the schedule, which they agreed to when they set it.
-    `status` defaults to the city's finalized category.
+    `status` defaults to the city's finalized category. With `quiet`, the caller has asked about many agendas at once and
+    nobody is emailed; `reason` is then what was typed for PDFs that fail the accessibility checks.
     """
     prev = queries.lock_agenda(conn, agenda_id)
     if not prev:
@@ -122,8 +123,8 @@ def finalize_agenda(
         require_meeting_date(prev["meeting_date"])
         require_image_descriptions(conn, agenda_id)
         require_media_accessibility(conn, agenda_id)
-        pdf_overrides = require_document_accessibility(conn, agenda_id, user)
-        note = ask_to_publish(conn, prev)
+        pdf_overrides = require_document_accessibility(conn, agenda_id, user, reason=reason)
+        note = "" if quiet else ask_to_publish(conn, prev)
     next_status = status or _finalized_category(conn)
     queries.update_agenda(conn, agenda_id, {"status": next_status, "finalized_at": NOW, "scheduled_publish_at": None})
     queries.forget_late_items(conn, agenda_id)
@@ -134,7 +135,7 @@ def finalize_agenda(
     record_audit(
         user["username"], "agenda.finalized", "agendas", agenda_id, f"Finalized agenda '{loaded['title']}'{f'. Short notice: {note}' if note else ''}", conn=conn
     )
-    _notify_finalized(loaded, user, conn=conn)
+    _notify_finalized(loaded, user, conn=conn, emails=not quiet)
     return loaded, True
 
 
@@ -149,22 +150,27 @@ def when_and_where(conn: Conn, agenda: Row | dict) -> str:
     return "\n".join(f"{label}: {value}" for label, value in known if value)
 
 
-def _notify_finalized(agenda: dict, user: dict, *, conn: Conn) -> None:
-    """Queue mail and webhooks about a newly finalized agenda."""
-    agenda_id = agenda["id"]
+def _tell_staff(conn: Conn, agenda: dict, user: dict) -> None:
     send_notification_email(
         "agendas_finalized",
         f"Agenda Published: {agenda['title']}",
         f"Agenda '{agenda['title']}' ({agenda['body']}, {in_words(agenda['meeting_date'])}) was published by {user['username']}.",
-        link_path=f"/app#agendas/{agenda_id}",
+        link_path=f"/app#agendas/{agenda['id']}",
         conn=conn,
         actor=user["username"],
     )
+
+
+def _notify_finalized(agenda: dict, user: dict, *, conn: Conn, emails: bool) -> None:
+    """Queue mail and webhooks about a newly finalized agenda."""
+    agenda_id = agenda["id"]
+    if emails:
+        _tell_staff(conn, agenda, user)
     announcements.announce(
         conn, TOPIC, agenda_id,
         f"New Meeting Agenda Published: {agenda['title']}",
         f"The agenda for {agenda['body']} ({agenda['title']}) has been published.\n\n{when_and_where(conn, agenda)}",
-        link_path=f"/#agendas/{agenda_id}",
+        link_path=f"/#agendas/{agenda_id}", emails=emails,
     )
     webhooks.dispatch_webhook_event("agenda.finalized", {"agenda_id": agenda_id, "status": "finalized"}, conn=conn)
 

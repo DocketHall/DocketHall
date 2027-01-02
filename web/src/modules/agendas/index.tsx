@@ -21,6 +21,7 @@ import type { CouncilSubmissionDetailOut } from '../../core/apiTypes/index.js';
 
 const AgendasListPage = React.lazy(() => import('./AgendasListPage.jsx'));
 const AgendaDetailPage = React.lazy(() => import('./AgendaDetailPage.jsx'));
+const PublishPastMeetingsPage = React.lazy(() => import('./pastMeetings/PublishPastMeetingsPage.jsx'));
 const ImportPastMeetingsPage = React.lazy(() => import('./pastMeetings/ImportPastMeetingsPage.jsx'));
 const AgendaPrefsPage = React.lazy(() => import('./AgendaPrefsPage.jsx'));
 const OrdinancesPage = React.lazy(() => import('./OrdinancesPage.jsx'));
@@ -50,6 +51,7 @@ const agendasModule = {
     // The members' form, for staff who enter a proposal: it belongs to the staff menu.
     { path: 'agendas/queue/propose', permission: 'agendas.manage', component: CouncilPage, props: { staffView: true } },
     { path: 'agendas/past-meetings', permission: 'agendas.manage', component: ImportPastMeetingsPage },
+    { path: 'agendas/past-meetings/publish', permission: 'agendas.manage', component: PublishPastMeetingsPage },
     {
       path: ['agendas', 'agendas/agendas', 'agendas/queue', 'agendas/queue/add', 'agendas/create'],
       permission: 'agendas.manage',

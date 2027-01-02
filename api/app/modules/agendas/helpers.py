@@ -218,7 +218,7 @@ def _read_agenda_pdf_bytes(object_key: str) -> bytes:
 
 
 def require_document_accessibility(
-    conn: Conn, agenda_id: int, user: dict, item_ids: list[int] | None = None
+    conn: Conn, agenda_id: int, user: dict, item_ids: list[int] | None = None, reason: str | None = None,
 ) -> list[tuple[int, str]]:
     """Enforce strict PDF accessibility checks on attached PDFs, of these items or of all, when publishing or scheduling an assembled agenda."""
     uploaded = conn.execute("SELECT uploaded_packet_key FROM agendas WHERE id = %s", (agenda_id,)).fetchone()
@@ -237,7 +237,7 @@ def require_document_accessibility(
         return []
     docs = [dict(zip(r.keys(), r, strict=True)) for r in rows]
     overrides, passed_ids = pdf_companions.require_pdfs_ready_to_publish(
-        conn, user, "agenda_document", docs, _read_agenda_pdf_bytes,
+        conn, user, "agenda_document", docs, _read_agenda_pdf_bytes, reason,
     )
     if passed_ids:
         conn.execute(

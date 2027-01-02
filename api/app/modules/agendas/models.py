@@ -258,5 +258,12 @@ class AgendaPreferencesIn(BaseModel):
     ordinance_notice_closing: str = Field(default="", max_length=2000)
 
 
+class PublishPastMeetingsIn(BaseModel):
+    agenda_ids: list[int] = Field(..., min_length=1, max_length=100)
+    approve_minutes: bool = False
+    # Why an administrator publishes PDFs that fail the accessibility checks.
+    reason: str = Field(default="", max_length=500)
+
+
 class PastFileNamesIn(BaseModel):
     names: list[Annotated[str, Field(min_length=1, max_length=500)]] = Field(..., min_length=1, max_length=200)

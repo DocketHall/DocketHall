@@ -37,6 +37,16 @@ Staff with permission to manage agendas.
 - Scanned pages are read in the background, which can take minutes for each file. A search then finds the words in packets and minutes. The history of the agenda says when pages could not be read.
 - A name or heading that looks like a closed meeting gets a warning. Not every closed meeting is found, so check the minutes yourself.
 
+## Publish many meetings at once
+
+1. On **Import Past Meetings**, select **Publish Past Meetings**.
+2. Open each meeting that you have not checked. A note marks those that look like closed meetings.
+3. Select **Select All**, or tick the meetings you want. **Select All** leaves out meetings that look closed and those whose scans are still being read.
+4. To show their minutes too, tick **Approve their minutes too, so that residents can read them**.
+5. Select **Publish**, read the question and confirm.
+
+Nobody is emailed. A meeting that cannot be published stays in the list with the reason.
+
 ## How to undo it
 
 Delete the draft agenda, or open its **PDFs** and remove the uploaded file.
