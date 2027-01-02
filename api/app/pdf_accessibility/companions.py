@@ -246,15 +246,37 @@ def check_draft_pdf_upload(
     }
 
 
+def _why_as_they_are(summary: str, names: list[str], problems: list[str], given: str | None) -> str:
+    """The administrator's reason for publishing PDFs that fail the checks: the one `given`, or else the answer to a question."""
+    if given is None:
+        given = ask_first(
+            "publish_unreadable",
+            f"Accept “{summary}” although some residents may not be able to read it?",
+            button="Accept the File",
+            danger=True,
+            reason="Why it must go out as it is",
+            because=[
+                *names,
+                *problems,
+                "It is better to correct it in the program that made it or publish a web version before publishing.",
+            ],
+        )
+    elif len(given.strip()) < MIN_REASON:
+        raise Unprocessable(f"These PDFs fail the accessibility checks: {', '.join(names)}. Give a reason to publish them as they are.")
+    return given.strip()
+
+
 def require_pdfs_ready_to_publish(
     conn: Conn,
     user: dict,
     source_type: str,
     docs: list[dict[str, Any]],
     fetch_bytes: Callable[[str], bytes],
+    given: str | None = None,
 ) -> tuple[list[tuple[int, str]], list[int]]:
     """Block publishing under strict policy while any attached PDF fails checks without a web version or exemption.
 
+    An administrator is asked for a reason, unless `given` is the one typed for many agendas at once, or "" for none.
     Returns ``(overrides_to_record, doc_ids_that_now_pass)``.
     """
     if get_pdf_settings_row(conn)["publish_policy"] != "strict" or not docs:
@@ -288,19 +310,7 @@ def require_pdfs_ready_to_publish(
                 "Fix the file, run Fix metadata and OCR or publish a Web version in PDF Accessibility, or ask an administrator to publish with a reason.",
             ]))
     summary = failing[0][0]["filename"] if len(failing) == 1 else f"{len(failing)} attached PDFs"
-    given = ask_first(
-        "publish_unreadable",
-        f"Accept “{summary}” although some residents may not be able to read it?",
-        button="Accept the File",
-        danger=True,
-        reason="Why it must go out as it is",
-        because=[
-            *names[:10],
-            *problems,
-            "It is better to correct it in the program that made it or publish a web version before publishing.",
-        ],
-    )
-    reason = given.strip()
+    reason = _why_as_they_are(summary, names[:10], problems, given)
     overrides = [
         (doc["id"], f"Accepted “{doc['filename']}”, which failed the accessibility checks: {reason}")
         for doc, _ in failing

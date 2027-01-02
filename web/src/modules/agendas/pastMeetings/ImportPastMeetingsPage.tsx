@@ -72,7 +72,12 @@ export default function ImportPastMeetingsPage({ onNavigate }: { onNavigate: (ha
       <PageHeader
         title="Import Past Meetings"
         subtitle="Add the agendas, packets and minutes of earlier meetings. They arrive as drafts, and nobody is emailed."
-        actions={<button type="button" className="btn sm" onClick={() => onNavigate('#agendas')}>Back to Agendas</button>}
+        actions={(
+          <>
+            <button type="button" className="btn sm" onClick={() => onNavigate('#agendas/past-meetings/publish')}>Publish Past Meetings</button>
+            <button type="button" className="btn sm" onClick={() => onNavigate('#agendas')}>Back to Agendas</button>
+          </>
+        )}
       />
       {prefs.error && <div className="card"><LoadError message={prefs.error} onRetry={prefs.reload} /></div>}
       {prefs.data && (

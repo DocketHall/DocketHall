@@ -596,3 +596,28 @@ class PastFileImportedOut(Answer):
     agenda_title: str
     added: bool
     notes: list[str]
+
+
+class PastMeetingWaitingOut(Answer):
+    """An imported meeting that is not public yet, with the names of its files."""
+
+    id: int
+    title: str
+    body: str
+    meeting_date: str
+    packet: str
+    minutes: str
+    attachments: int
+    minutes_approved: bool
+    may_be_closed: bool
+    still_reading: bool
+
+
+class PastMeetingRefusedOut(Answer):
+    id: int
+    problem: str
+
+
+class PastMeetingsPublishedOut(Answer):
+    published: int
+    refused: list[PastMeetingRefusedOut]
