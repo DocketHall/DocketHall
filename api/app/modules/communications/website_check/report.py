@@ -74,11 +74,13 @@ def report() -> dict:
 def check_again(url: str) -> dict:
     """Only an address that is on the website now: this is no way to ask other sites for anything else."""
     with pool.connection() as conn:
-        if url not in checking.outside_addresses(public_content(conn)):
-            raise NotFound("This link is not on the website any more")
-    problem = checking.problem_with(url)
+        # The address that is asked comes from the website, never from the request.
+        found = next((there for there in checking.outside_addresses(public_content(conn)) if there == url), None)
+    if found is None:
+        raise NotFound("This link is not on the website any more")
+    problem = checking.problem_with(found)
     with pool.connection() as conn:
-        queries.save_result(conn, url, problem)
+        queries.save_result(conn, found, problem)
     return {"problem": problem}
 
 
