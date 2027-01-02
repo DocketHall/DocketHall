@@ -49,7 +49,7 @@ it('shows each difference in its own table, for the month that is chosen', async
   expect(within(screen.getByRole('table', { name: 'Claims Without a Check' })).getByText('None')).toBeInTheDocument();
   expect(screen.getByText('301 to 303')).toBeInTheDocument();
   expect(within(screen.getByRole('table', { name: 'Paid Without a Claim' })).getByText('Payroll')).toBeInTheDocument();
-  expect(screen.getByLabelText('Month')).toHaveDisplayValue('October 2026');
+  expect(screen.getByLabelText('Month')).toHaveDisplayValue('Oct 2026');
   fireEvent.change(screen.getByLabelText('Month'), { target: { value: '2026-09' } });
   await waitFor(() => expect(mockApi.mock.lastCall[0]).toContain('month=2026-09'));
 });

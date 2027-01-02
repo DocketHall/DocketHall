@@ -17,7 +17,7 @@ from datetime import date
 
 from psycopg import sql
 
-from ...db.rows import Conn, Row
+from ...db.rows import Conn, Row, require_row
 from ...saving.writes import NOW, insert_row, update_row
 from ...text.search_words import each_word
 from .totals import WITH_TOTALS
@@ -77,13 +77,12 @@ def insert_decision(conn: Conn, approval_id: int, values: dict) -> int:
 
 def spent_around(conn: Conn, approval_id: int, day: date) -> tuple[int, int]:
     """What is spent in the month and in the quarter of this day."""
-    row = conn.execute(
+    row = require_row(conn.execute(
         "SELECT COALESCE(SUM(amount_cents) FILTER (WHERE date_trunc('month', invoiced_on) = date_trunc('month', %(day)s::date)), 0)::bigint AS in_month, "
         "  COALESCE(SUM(amount_cents) FILTER (WHERE date_trunc('quarter', invoiced_on) = date_trunc('quarter', %(day)s::date)), 0)::bigint AS in_quarter "
         "FROM spending_invoices WHERE approval_id = %(approval_id)s",
         {"day": day, "approval_id": approval_id},
-    ).fetchone()
-    assert row
+    ).fetchone())
     return row["in_month"], row["in_quarter"]
 
 
