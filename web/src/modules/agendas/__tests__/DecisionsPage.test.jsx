@@ -65,7 +65,7 @@ it('leads to a new spending approval, for those who may add one', async () => {
     <FeaturesContext.Provider value={features}><ToastProvider><DecisionsPage me={{ permissions }} /></ToastProvider></FeaturesContext.Provider>,
   );
   const shown = show({ spending: {} }, ['agendas.manage', 'spending.manage']);
-  const link = await screen.findByRole('link', { name: 'Add Spending Approval for Snow contract' });
+  const link = await screen.findByRole('link', { name: /^Add Spending Approval\s*for Snow contract$/ });
   const address = new URL(link.getAttribute('href'), 'http://localhost');
   expect(address.pathname).toBe('/app/spending');
   expect(Object.fromEntries(address.searchParams)).toEqual({ purpose: 'Snow contract', decided_on: '2026-06-09', reference: '2026-14, June, City Council' });
