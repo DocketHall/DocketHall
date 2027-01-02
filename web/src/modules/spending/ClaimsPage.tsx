@@ -16,7 +16,7 @@
  */
 
 import { useState } from 'react';
-import { formatDateOnly, hasPermission } from '../../core/api.js';
+import { hasPermission } from '../../core/api.js';
 import DataTable from '../../core/DataTable.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import FilterChips from '../../core/FilterChips.jsx';
