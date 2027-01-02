@@ -56,12 +56,13 @@ def test_each_person_sees_only_their_own_notes(admin_client, member, meeting):
 
 
 def test_an_emptied_note_is_deleted(member, meeting):
+    ok(member.put(url(meeting, meeting["items"][0]), json={"note": "How much salt?"}))
     ok(member.put(url(meeting), json={"note": "Call Lee"}))
     ok(member.put(url(meeting), json={"note": "Call Patel"}))
     assert notes(member, meeting)[0] == "Call Patel"
     ok(member.put(url(meeting), json={"note": "  "}))
-    assert notes(member, meeting)[0] == ""
-    assert sql("SELECT count(*) FROM agenda_member_notes") == (0,)
+    assert notes(member, meeting) == ("", ["How much salt?", ""])
+    assert sql("SELECT count(*) FROM agenda_member_notes") == (1,)
 
 
 def test_a_member_writes_no_note_on_a_draft_or_on_an_item_of_another_meeting(admin_client, member, meeting):
@@ -77,6 +78,7 @@ def test_a_member_writes_no_note_on_a_draft_or_on_an_item_of_another_meeting(adm
 def test_the_note_of_an_item_moves_with_it(admin_client, member, meeting):
     later = make_agenda(admin_client, "Other", title="July", meeting_date="2026-07-07")
     finalize(admin_client, later["id"])
+    ok(member.put(url(later), json={"note": "Call Lee"}))
     ok(member.put(url(meeting, meeting["items"][1]), json={"note": "Which trees?"}))
     sql("UPDATE agenda_items SET agenda_id = %s WHERE id = %s", later["id"], meeting["items"][1]["id"])
     assert notes(member, meeting) == ("", [""])
