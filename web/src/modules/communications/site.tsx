@@ -126,7 +126,7 @@ export default {
   },
   sectionIcons: {
     'blog-manage': 'blog', 'notices-manage': 'notices', 'directory-manage': 'directory', 'directory-manage/boards': 'council',
-    'directory-manage/faqs': 'audit', 'pages-manage': 'pages', 'pages-manage/fees': 'fees', 'forms-manage': 'forms',
+    'directory-manage/faqs': 'audit', 'pages-manage': 'pages', 'pages-manage/fees': 'fees', 'website-check': 'audit', 'forms-manage': 'forms',
     'newsletters-manage': 'newsletters',
   },
   actionLabels: { forms: 'Forms', blog: 'Blog', notices: 'Notices' },

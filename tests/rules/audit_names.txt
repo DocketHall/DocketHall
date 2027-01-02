@@ -114,6 +114,9 @@ directory.resource_create
 directory.resource_delete
 directory.resource_update
 
+[city_content_reviews]
+website.reviewed
+
 [city_directory_entries]
 directory.contact_create
 directory.contact_delete
