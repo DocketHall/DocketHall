@@ -33,6 +33,7 @@ NAMED = [
     ("/api/agendas/council", {"sub_id": "council_submissions", "doc_id": "council_submission_documents"}),
     ("/api/admin/tokens", {"token_id": "personal_access_tokens"}),
     ("/api/agendas/doc-templates", {"tpl_id": "document_templates"}),
+    ("/api/agendas/ordinances", {"ordinance_id": "agenda_ordinances"}),
     ("/api/agendas/templates", {"template_id": "agenda_templates"}),
     ("/api/agendas", {"agenda_id": "agendas", "item_id": "agenda_items", "doc_id": "agenda_documents",
                       "comment_id": "agenda_public_comments", "speaker_id": "agenda_speakers", "motion_id": "agenda_item_motions"}),
@@ -239,6 +240,7 @@ def one_of_each(owner, member) -> dict[str, object]:  # noqa: PLR0915
     new("agenda_speakers", agenda_id=agenda)
     new("agenda_item_motions", agenda_item_id=item)
     new("agenda_templates")
+    new("agenda_ordinances")
     new("document_templates")
     made["backlog_items"] = add("agenda_items")
     made["backlog_documents"] = add("agenda_documents", agenda_item_id=made["backlog_items"], filename="plan.pdf", object_key=_file(), **file)

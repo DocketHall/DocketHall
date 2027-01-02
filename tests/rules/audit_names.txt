@@ -12,6 +12,11 @@ agenda.late_file_added
 agenda.backlog_item_deleted
 agenda.item_deleted
 
+[agenda_ordinances]
+agenda.ordinance_created
+agenda.ordinance_deleted
+agenda.ordinance_updated
+
 [agenda_templates]
 agenda.template_deleted
 

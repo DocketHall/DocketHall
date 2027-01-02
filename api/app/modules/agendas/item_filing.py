@@ -24,6 +24,7 @@ from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...auth.roles import has_permission
 from ...refusals import Conflict, NotAllowed, NotFound, Refusal
+from ...values.civic_time import city_today
 from ...values.dates import day_text, parse_optional_date
 from ...db import pool
 from ...registry.offers import AdoptedText, ArchivedFile, ArchivedRecord, CodeAdoption, RecordsArchive
@@ -31,7 +32,7 @@ from ...db.rows import Conn, Row
 from ...storage import document_bucket, document_storage, remove_storage_objects
 from ...tenancy import tenant_object_key
 from ... import registry
-from . import item_document_queries, item_queries
+from . import item_document_queries, item_queries, ordinance_queries
 from .finality import is_council_finalized
 from .helpers import get_staff_user, log_agenda_event, touch_agenda
 from .models import AdoptToCodeIn
@@ -57,7 +58,7 @@ OUTCOME_UNRECORDED = (
 )
 
 
-def _why_not_adopted(minutes_action: str | None, roll_call: list | None, minutes_vote: str | None) -> str:
+def why_not_adopted(minutes_action: str | None, roll_call: list | None, minutes_vote: str | None) -> str:
     """Why the minutes do not allow adoption, or "". The clerk's action text wins over the votes."""
     action = minutes_action or ""
     if _NOT_PASSED_RE.match(action):
@@ -87,7 +88,7 @@ def _lock_passed_item(conn: Conn, agenda_id: int, item_id: int) -> Row:
     row = item_queries.lock_item_and_meeting(conn, agenda_id, item_id)
     if not row:
         raise NotFound("Agenda item not found")
-    if why := _why_not_adopted(row["minutes_action"], row["minutes_roll_call"], row["minutes_vote"]):
+    if why := why_not_adopted(row["minutes_action"], row["minutes_roll_call"], row["minutes_vote"]):
         raise Conflict(why)
     return row
 
@@ -131,6 +132,7 @@ def adopt_ordinance_to_code(
             edited_by=user["username"],
         )
 
+        ordinance_queries.note_code_updated(conn, ord_num, city_today(conn))
         # Approved minutes are the official record, so codifying must not change them.
         if row["minutes_status"] != "approved":
             item_queries.mark_adopted(conn, agenda_id, item_id, ord_num)

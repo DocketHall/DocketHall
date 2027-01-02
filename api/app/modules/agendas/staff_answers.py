@@ -20,7 +20,7 @@ from __future__ import annotations
 from ...answers import LEFT_OUT, Answer
 from .answers import RollCallVoteOut
 from ...site_settings.values import HomeBlogPosition, HomeBlogStyle
-from .values import (AgendaCommentStatus, DocumentApproval, DocumentType, MediaType, MinutesStatus, ReadinessFix, Recurrence, RevisionStatus, SpeakerStance, SpeakerStatus, SubmissionStatus, TemplateKind, TodoStatus, VoteNeeded)
+from .values import (AgendaCommentStatus, DocumentApproval, DocumentType, MediaType, MinutesStatus, ReadinessFix, Recurrence, RevisionStatus, SpeakerStance, SpeakerStatus, SubmissionStatus, TemplateKind, TodoStatus, VoteNeeded, OrdinanceOutcome, PublishAs)
 
 
 class UploadCheckOut(Answer):
@@ -375,6 +375,9 @@ class AgendaPreferencesOut(Answer):
     sections: list[str]
     categories: list[AgendaCategoryOut]
     posting_notice_hours: int
+    official_newspaper: str
+    hearing_notice_days: int
+    ordinance_notice_closing: str
 
 
 class AgendaTemplateItemOut(Answer):
@@ -523,3 +526,50 @@ class MinutesUploadedOut(Answer):
 class UploadedMinutesRemovedOut(Answer):
     has_uploaded_minutes: bool
     uploaded_minutes_name: str
+
+
+class OrdinanceStepOut(Answer):
+    label: str
+    done_on: str
+    due_on: str
+    late: bool
+
+
+class OrdinanceMeetingOut(Answer):
+    agenda_id: int
+    item_id: int
+    agenda_title: str
+    body: str
+    meeting_date: str
+    minutes_action: str
+    minutes_vote: str
+
+
+class OrdinanceOut(Answer):
+    """An ordinance the city is working on. A date is "" until it is known."""
+
+    id: int
+    number: str
+    title: str
+    code_section: str
+    summary: str
+    first_reading_on: str
+    hearing_on: str
+    hearing_notice_on: str
+    hearing_proof_on: str
+    adopted_on: str
+    publish_as: PublishAs
+    summary_approved_on: str
+    published_on: str
+    publication_proof_on: str
+    code_updated_on: str
+    outcome: OrdinanceOutcome
+    notes: str
+    steps: list[OrdinanceStepOut]
+    # What does not fit together, such as a notice printed too late.
+    problems: list[str]
+    meetings: list[OrdinanceMeetingOut]
+
+
+class OrdinanceNoticeOut(Answer):
+    text: str

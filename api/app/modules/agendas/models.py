@@ -253,4 +253,7 @@ class AgendaPreferencesIn(BaseModel):
     sections: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=lambda: list(list(DEFAULT_SECTIONS)), max_length=200)
     categories: list[AgendaCategoryIn] = Field(default_factory=lambda: [AgendaCategoryIn.model_validate(c) for c in DEFAULT_CATEGORIES], max_length=100)
     posting_notice_hours: int = Field(default=72, ge=0, le=720)
+    official_newspaper: str = Field(default="", max_length=500)
+    hearing_notice_days: int = Field(default=10, ge=0, le=365)
+    ordinance_notice_closing: str = Field(default="", max_length=2000)
 
