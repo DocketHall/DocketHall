@@ -192,6 +192,7 @@ describe('category settings', () => {
     type('State Surcharge ($)', '2.25');
     check('Auto-issue on payment');
     check('Require approved As-Built drawing before closing');
+    type('Only When the Project Meets One of These', 'New foundation\n\n Near a setback ');
     type('Approver Role', 'clerk');
     type('Applicant As-Built Checklist / Instructions', ' Final grades ');
     check('Owner');
@@ -201,7 +202,7 @@ describe('category settings', () => {
     expect(sentBodies(mockApi, 'PATCH', TYPE)).toEqual([{
       name: 'Building Permit', description: 'All buildings', kind: 'annual_license', expiration_rule: 'none', required_fields: ['property_address', 'parcel_id'],
       pricing_mode: 'fixed_instant', base_fee_cents: 1999, state_surcharge_cents: 225, auto_issue_on_payment: true,
-      requires_as_built: true, as_built_requirements_text: 'Final grades', as_built_approver_role: 'clerk',
+      requires_as_built: true, as_built_criteria: ['New foundation', 'Near a setback'], as_built_requirements_text: 'Final grades', as_built_approver_role: 'clerk',
     }]);
     expect(screen.queryByLabelText('Category Name (required)')).toBeNull();
   });

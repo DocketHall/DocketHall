@@ -65,6 +65,7 @@ def permit_type_dict(r: Row) -> dict:
         "state_surcharge_cents": int(r["state_surcharge_cents"] or 0),
         "auto_issue_on_payment": bool(r["auto_issue_on_payment"]),
         "requires_as_built": bool(r["requires_as_built"]),
+        "as_built_criteria": r["as_built_criteria"],
         "as_built_requirements_text": r["as_built_requirements_text"] or "",
         "as_built_approver_role": r["as_built_approver_role"] or "city_engineer",
         "decision_days": r["decision_days"],
@@ -106,7 +107,7 @@ def load_catalog(conn: Conn, active_only: bool) -> dict:
             "SELECT id, name, description, sort_order, is_active, kind, expiration_rule, "
             "       required_fields, custom_fields, workflow_template, "
             "       pricing_mode, base_fee_cents, state_surcharge_cents, auto_issue_on_payment, "
-            "       requires_as_built, as_built_requirements_text, as_built_approver_role, decision_days, decision_days_extended "
+            "       requires_as_built, as_built_criteria, as_built_requirements_text, as_built_approver_role, decision_days, decision_days_extended "
             "FROM permit_types {}ORDER BY sort_order ASC, name ASC"
         ).format(where)
     ).fetchall()

@@ -319,6 +319,7 @@ permit.status_changed
 permit.updated
 permits.agency_added
 permits.as_built_approve
+permits.as_built_decided
 permits.as_built_revision
 permits.certificate_override
 permits.condition_added

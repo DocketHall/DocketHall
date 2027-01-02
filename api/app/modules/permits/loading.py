@@ -36,6 +36,7 @@ from .status.emails import what_next
 from .inspections.visit_rules import closing_issues
 from .applications.whose_permit import entered_for_others
 from .review.agencies import outstanding
+from .review.as_built import as_built_need
 from .review.conditions import conditions_before
 from .review.reviewers import as_built_deciders, reviewers
 from ...text.words import words_for
@@ -99,6 +100,7 @@ def _unassessed_fee(r: Row, f_entries: list[dict], listed_fees: dict[int, str], 
 
 def _permit_fields(r: Row, include_internal: bool, type_info: dict, today: date, zone: ZoneInfo) -> dict:
     """The values that come from the permit row itself and its type."""
+    need = as_built_need(type_info, r)
     submitted = city_date_text(r["submitted_at"].isoformat() if r["submitted_at"] else "", zone)
     return {
         "id": r["id"],
@@ -151,7 +153,10 @@ def _permit_fields(r: Row, include_internal: bool, type_info: dict, today: date,
         "as_built_approved_at": r["as_built_approved_at"].isoformat() if r["as_built_approved_at"] else None,
         "parcel_verified": bool(r["parcel_verified_by"]),
         "assessment_final_date": r["assessment_final_date"].isoformat() if r["assessment_final_date"] else None,
-        "requires_as_built": bool(type_info.get("requires_as_built", False)),
+        "requires_as_built": need.required,
+        "as_built_undecided": need.undecided,
+        "as_built_criteria": type_info["as_built_criteria"] if type_info.get("requires_as_built") else [],
+        "as_built_criteria_met": r["as_built_criteria_met"] or [],
         "as_built_requirements_text": type_info.get("as_built_requirements_text", ""),
         "as_built_approver_role": type_info.get("as_built_approver_role", "city_engineer"),
         "as_built_approver_job": words_for("as_built_approver", type_info.get("as_built_approver_role") or "city_engineer"),

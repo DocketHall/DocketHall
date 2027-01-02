@@ -126,6 +126,7 @@ ALLOWED = """
     PATCH /api/permits/{permit_id}
     POST /api/permits/{permit_id}/agency-approvals
     PATCH /api/permits/{permit_id}/agency-approvals/{approval_id}
+    PUT /api/permits/{permit_id}/as-built/criteria
     POST /api/permits/{permit_id}/as-built/review
     POST /api/permits/{permit_id}/certificate-of-occupancy
     POST /api/permits/{permit_id}/conditions

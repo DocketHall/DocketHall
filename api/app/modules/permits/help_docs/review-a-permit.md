@@ -66,6 +66,15 @@ List each condition of the approval on its own, so that the permit waits for it.
 
 The applicant sees the list, and **What happens next** says what is still to be met. The permit PDF prints it. The text under **Conditions of Approval / Findings** in **Planning & Zoning** goes with the planning case and holds nothing. A renewal starts without the conditions of the permit before it.
 
+### Decide whether a project needs an as-built drawing
+
+Some categories ask for an as-built drawing only when the project meets one of the city's criteria. The permit is held until you decide.
+
+1. Open **Approvals & Conditions** and find **As-Built Drawing**.
+2. Check each one that the project meets, or none, and select **Save As-Built Decision**.
+
+With one or more checked, the applicant is asked for the drawing once the permit is issued, and the permit is not closed before it is approved. With none, no drawing is needed. You can change the decision until the permit is closed, but not to none once the drawing is approved.
+
 ### Print hearing letters for neighbors
 
 1. Open **Planning & Zoning** and enter the **Public Hearing Date**, **Hearing Time** and **Hearing Place**.
@@ -102,7 +111,7 @@ The permit goes back to **Approved** or **Issued**, as it was, and the bills tha
 - The permit PDF shows the expiration date, if there is one. An approval includes how to pay, when a fee is due.
 - A colleague you send it to is emailed a link. A **Submitted** permit moves to **Under Review**.
 - Approving a step starts the next one and emails its assignee.
-- Issuing sets the expiration date, if the category has an automatic one, and asks for an as-built drawing if the category requires it.
+- Issuing sets the expiration date, if the category has an automatic one, and asks for an as-built drawing if the permit needs one.
 - Under **More permit actions** you can open the receipt and, once issued or closed, the certificate: **Certificate of Occupancy PDF** for items marked **Gives occupancy certificate** in the catalog, and **Certificate of Completion PDF** for the others. **Permit PDF** is beside it.
 - If documents are missing or money is unpaid, the notice above the tabs says so.
 - If an inspection failed, is missing, or was cancelled and not done again, you must give a reason before the certificate is issued. After a permit is reinstated, that includes the inspections its revocation cancelled. The certificate then lists the results and does not say that the work passed. Your name and reason go in the audit log. The applicant can then download the same certificate. If an inspection fails after that, the certificate is no longer offered until you give a reason again. Before that, the applicant is offered it only if every inspection has passed. If the city turns off **Permit Inspections**, there are no certificates of occupancy.
@@ -117,7 +126,7 @@ Under **More details (status, fee, dates)**, set **Status** back and select **Sa
 
 ## If something goes wrong
 
-- "Approve permit … anyway?", "Issue permit … anyway?" or "Close permit … anyway?": the question lists everything in the way. A missing required document or an unfinished review step holds an approval. A prerequisite permit, the required approvals of other agencies, conditions to be met first, escrow and contractor compliance also hold the issue. An unpaid balance, conditions not met and unfinished inspections hold the closing. Settle them, or give a reason and go on. Staff can read the reason in the permit's activity log and the audit log; applicants cannot. Issuing the permit later asks again.
+- "Approve permit … anyway?", "Issue permit … anyway?" or "Close permit … anyway?": the question lists everything in the way. A missing required document or an unfinished review step holds an approval. A prerequisite permit, the required approvals of other agencies, conditions to be met first, an open decision about the as-built drawing, escrow and contractor compliance also hold the issue. An unpaid balance, conditions not met and unfinished inspections hold the closing. Settle them, or give a reason and go on. Staff can read the reason in the permit's activity log and the audit log; applicants cannot. Issuing the permit later asks again.
 - "Use these dates on permit …?": a date is possible but unlikely, such as a hearing after the deadline to decide. Check it, then go on or cancel.
 - "The deadline was …, and a notice sent after it extends nothing.": check the date of the notice. If the applicant agreed to more time, enter this permit's own number of days.
 - The default step, **Staff Review & Approval**, holds nothing until it is assigned to somebody. Other steps do until they are finished.
