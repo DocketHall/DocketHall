@@ -33,6 +33,10 @@ Staff with permission to manage agendas. Only an administrator can change minute
 
 A draft saves by itself when you pause or move on. **Save Attendance & Notes** and **Save Item Minutes** save at once. A further motion saves only when you select **Save Motion**.
 
+### One vote for the consent agenda
+
+When a section has "consent" in its name and two or more of its items have no vote yet, **Record One Vote for These Items** is next to its heading. Clear the box of each item that a member asked to discuss. Fill in who moved and seconded it and the votes, and select the button that records the vote. Each item then has that vote, and a note that it was decided in one motion. Record the vote on an item you left out on the item itself.
+
 ### When a motion needs more than the usual vote
 
 Most motions pass with more ayes than nays. If your law asks for more, choose it under **Vote Needed**, such as "Four-fifths of all members". You then type the result yourself, and DocketHall refuses "Passed" when there are too few ayes. "All members" are the filled seats listed for the board, or everyone named in the roll call when none are listed. Check your own law for which vote applies.
@@ -56,6 +60,7 @@ An administrator can select **Back to Draft**. That removes the minutes from pub
 
 - "Its minutes can be approved once it has taken place": the meeting date is still to come. If the date is wrong, correct it in the meeting details.
 - "This was changed after you opened it. Replace the other text with yours?": another person recorded it first. The question shows what is saved now. Choose **Cancel** to keep what you typed on the screen, or **Replace It** to save yours instead.
+- "already has a recorded vote": someone recorded a vote on that item in the meantime. Close the window and open it again.
 - "Approved minutes cannot be overwritten with an auto-generated draft": they are already approved.
 - "Only an administrator can modify approved minutes": ask an administrator.
 - "A motion passes only with more ayes than nays" or "The person who made the motion cannot also second it": correct the item's votes, result or names.
