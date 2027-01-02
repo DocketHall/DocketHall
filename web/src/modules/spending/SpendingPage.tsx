@@ -41,6 +41,9 @@ const SHOWN = [
   { id: 'closed', label: 'Closed' },
 ];
 
+/** What an empty list says when nothing was searched for. */
+const NONE: Record<string, string> = { '': 'No approvals yet.', open: 'No approvals are open.' };
+
 export default function SpendingPage({ me }: { me?: UserPayload | null }) {
   const showToast = useToast();
   const canManage = hasPermission(me, 'spending.manage');
@@ -72,7 +75,7 @@ export default function SpendingPage({ me }: { me?: UserPayload | null }) {
         />
         <FilterChips label="Show approvals" choices={SHOWN} value={show} onChange={setShow} />
       </div>
-      <ApprovalList list={list} onOpen={(id) => open(id)} />
+      <ApprovalList list={list} empty={(!words && NONE[show]) || 'No approvals match.'} onOpen={(id) => open(id)} />
     </div>
   );
 }
