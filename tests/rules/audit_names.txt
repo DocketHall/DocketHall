@@ -456,6 +456,9 @@ spending.approval_updated
 spending.exported
 spending.limit_changed
 
+[spending_claims]
+spending.claims_imported
+
 [spending_invoices]
 spending.invoice_added
 spending.invoice_deleted

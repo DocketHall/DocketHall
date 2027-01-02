@@ -57,6 +57,43 @@ class SpendingInvoiceOut(Answer):
     created_by: str
 
 
+class ClaimAccountOut(Answer):
+    code: str
+    amount: str
+
+
+class ClaimOut(Answer):
+    id: int
+    number: str
+    claimed_on: str
+    vendor: str
+    description: str
+    check_number: str
+    approved: bool
+    voided: bool
+    amount: str
+    accounts: list[ClaimAccountOut]
+    # The approval that it counts toward.
+    approval_id: int | None
+    approval_purpose: str
+    # It can still be counted toward one.
+    may_count: bool
+    # Other claims of the same vendor and amount a few weeks apart. They may be one bill that was entered twice.
+    alike: list[str]
+
+
+class ClaimsImportOut(Answer):
+    added: int
+    changed: int
+    unchanged: int
+    # Without those that were voided.
+    total: str
+    first_on: str
+    last_on: str
+    # Claims whose amount changed after they were counted toward an approval. Their invoice still has the old amount.
+    counted_differently: list[str]
+
+
 class SpendingApprovalDetailOut(SpendingApprovalOut):
     decisions: list[SpendingDecisionOut]
     invoices: list[SpendingInvoiceOut]
