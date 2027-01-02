@@ -298,7 +298,7 @@ def one_of_each(owner, member) -> dict[str, object]:  # noqa: PLR0915
     order = numbered("spot_orders", "order_number", f"S-{uid()}", period_id=season, buyer_email=owner["email"], attachment_key=_file(),
                      attachment_name="plan.pdf", hold_expires_at="2040-01-01", status="awaiting_payment")
     new("spot_bookings", order_id=order, spot_id=spot, ends_at="2040-07-01")
-    new("spot_waitlist", map_id=marina, joined_on="2026-01-01", email=owner["email"])
+    new("spot_waitlist", map_id=marina, joined_on="2026-01-01", email=member["email"])  # the owner buys a spot, which takes them off the list
 
     # city code
     new("code_revisions", section_id=(section := new("code_sections", chapter_id=new("code_chapters", is_published=False), is_published=False, body="Text.", object_key=_file())))
