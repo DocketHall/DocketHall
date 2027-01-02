@@ -31,8 +31,9 @@ Staff with permission to manage agendas.
 8. Fill in **Motion By** and **Second By**.
 9. For each member, press aye, nay, abstain or absent. **Vote Tally** fills in. Type the result in **Action / Outcome**. A result such as Passed or Approved is saved only with more ayes than nays: a tie fails. The same person cannot make and second a motion.
 10. Select **Save Vote & Action** or **Save & Next Item**.
-11. At the end, select **Adjourn**.
-12. Select **Compile Draft Minutes**.
+11. If the same item needs another motion, select **+ Another Motion**, fill it in and select **Save Motion**.
+12. At the end, select **Adjourn**.
+13. Select **Compile Draft Minutes**.
 
 ## What happens next
 
@@ -47,7 +48,7 @@ Select the item, change what is wrong and save again. Select **Live Board On** t
 ## If something goes wrong
 
 - "This was changed after you opened it. Replace the other text with yours?": two people were recording the same item. The question shows what is saved now. Choose **Cancel** to keep what you typed on the screen, or **Replace It** to save yours instead.
-- "A motion passes only with more ayes than nays": check the votes, or record another result, such as Failed. If your rules need more than a simple majority, the app does not check that for you.
+- "A motion passes only with more ayes than nays": check the votes, or record another result, such as Failed. If your rules need more than that, choose it under **Vote Needed** and the app checks it.
 - "The person who made the motion cannot also second it": change **Motion By** or **Second By**.
 - "Unsaved changes": save before you leave the page, or the entries are lost.
 - "Live Voting Board:" followed by an error: select **Try again**. Your recorded votes are saved separately.

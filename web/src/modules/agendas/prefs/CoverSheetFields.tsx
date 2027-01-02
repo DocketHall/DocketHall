@@ -16,6 +16,7 @@
  */
 
 import React from 'react';
+import Field from '../../../core/Field.jsx';
 import RequiredMark from '../../../core/RequiredMark.jsx';
 import { toTimeInputValue } from '../../../core/api.js';
 import type { PrefsAppForm } from './prefsFields.js';
@@ -78,6 +79,17 @@ export default function CoverSheetFields({ form, storedTime }: CoverSheetFieldsP
         {...form.register('posting_notice_hours')}
       />
     </div>
+
+    <h2 className="panel-title">Newspaper Notices</h2>
+    <Field label="Official Newspaper" className="gap-below">
+      <input placeholder="e.g. Springfield Press" {...form.register('official_newspaper')} />
+    </Field>
+    <Field label="Hearing Notice (days before the hearing, 0 disables)" required className="excerpt gap-below">
+      <input type="number" min={0} max={365} {...form.register('hearing_notice_days')} />
+    </Field>
+    <Field label="Closing Words of Ordinance Notices" className="gap-below" hint="Printed at the end of each notice, such as the law that it follows.">
+      <textarea rows={2} {...form.register('ordinance_notice_closing')} />
+    </Field>
     </>
   );
 }

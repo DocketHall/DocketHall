@@ -35,6 +35,9 @@ ALLOWED = """
     POST /api/agendas/doc-templates
     PATCH /api/agendas/doc-templates/{tpl_id}
     POST /api/agendas/next-meeting
+    POST /api/agendas/ordinances
+    PATCH /api/agendas/ordinances/{ordinance_id}
+    POST /api/agendas/past-meetings/read-names
     POST /api/agendas/public/{agenda_id}/comments
     POST /api/agendas/public/{agenda_id}/speakers
     PATCH /api/agendas/{agenda_id}
@@ -45,6 +48,8 @@ ALLOWED = """
     POST /api/agendas/{agenda_id}/items
     POST /api/agendas/{agenda_id}/items/reorder
     PATCH /api/agendas/{agenda_id}/items/{item_id}
+    POST /api/agendas/{agenda_id}/items/{item_id}/motions
+    PATCH /api/agendas/{agenda_id}/items/{item_id}/motions/{motion_id}
     POST /api/agendas/{agenda_id}/items/{item_id}/move
     POST /api/agendas/{agenda_id}/items/{item_id}/move-to-backlog
     POST /api/agendas/{agenda_id}/late-items

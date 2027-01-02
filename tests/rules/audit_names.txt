@@ -12,6 +12,11 @@ agenda.late_file_added
 agenda.backlog_item_deleted
 agenda.item_deleted
 
+[agenda_ordinances]
+agenda.ordinance_created
+agenda.ordinance_deleted
+agenda.ordinance_updated
+
 [agenda_templates]
 agenda.template_deleted
 
@@ -34,6 +39,7 @@ agenda.meeting_cancelled
 agenda.meeting_uncancelled
 agenda.minutes_approved
 agenda.minutes_reverted
+agenda.minutes_updated
 agenda.next_meeting_started
 agenda.past_file_added
 agenda.public_comment_submitted

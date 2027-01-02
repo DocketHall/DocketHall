@@ -53,6 +53,7 @@ describe('roll call', () => {
       minutes_motion_by: '',
       minutes_second_by: '',
       minutes_vote: '',
+      minutes_vote_needed: '',
       minutes_notes: '',
       ordinance_number: '',
       minutes_roll_call: [],

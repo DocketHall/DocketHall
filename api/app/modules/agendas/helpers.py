@@ -33,6 +33,7 @@ from ...pdf_accessibility import companions as pdf_companions
 from ...db.rows import Conn, Row, returned_row
 from ...site_settings.queries import load_city_name, load_site_settings
 from ...storage import AGENDA_FILE, document_bucket, get_object_or_404, read_object_limited, validate_document_upload
+from . import motion_queries
 from .finality import is_council_finalized
 from .office_files import MAX_PART_BYTES, MAX_PARTS, MAX_TOTAL_BYTES, OfficeFileTooLarge, is_readable_office_file
 from .schema import (
@@ -87,10 +88,20 @@ def first_category_name(conn: Conn) -> str:
     return (first.get("name") if isinstance(first, dict) else "") or "In Progress"
 
 
+def _outcome_parts(motion: dict) -> list[str]:
+    """What is recorded of an item's own motion or of a further one, for the log."""
+    fields = (("Action", "minutes_action"), ("Vote", "minutes_vote"), ("Motion", "minutes_motion_by"),
+              ("Second", "minutes_second_by"), ("Notes", "minutes_notes"))
+    parts = [f"{label}: {motion[name]}" for label, name in fields if motion.get(name)]
+    if roll_call := roll_call_words(motion["minutes_roll_call"]):
+        parts.append(f"Roll call: {roll_call}")
+    return parts
+
+
 def clear_item_minutes(conn: Conn, item_id: int) -> str:
     """Drop the outcome recorded for an item that leaves its meeting; return it as text for the log."""
     row = conn.execute(
-        "SELECT minutes_action, minutes_vote, minutes_motion_by, minutes_second_by, minutes_notes, minutes_roll_call "
+        "SELECT minutes_action, minutes_vote, minutes_motion_by, minutes_second_by, minutes_notes, minutes_roll_call, minutes_vote_needed "
         "FROM agenda_items WHERE id = %s FOR UPDATE",
         (item_id,),
     ).fetchone()
@@ -98,17 +109,16 @@ def clear_item_minutes(conn: Conn, item_id: int) -> str:
         return ""
     conn.execute(
         "UPDATE agenda_items SET minutes_action = '', minutes_vote = '', minutes_motion_by = '', "
-        "minutes_second_by = '', minutes_notes = '', minutes_roll_call = '[]'::jsonb, video_timestamp = '' "
+        "minutes_second_by = '', minutes_notes = '', minutes_roll_call = '[]'::jsonb, video_timestamp = '', "
+        "minutes_vote_needed = '' "
         "WHERE id = %s",
         (item_id,),
     )
-    parts = [
-        f"{label}: {value}"
-        for label, value in zip(("Action", "Vote", "Motion", "Second", "Notes"), row[:5], strict=True)
-        if value
-    ]
-    if roll_call := roll_call_words(row["minutes_roll_call"]):
-        parts.append(f"Roll call: {roll_call}")
+    motions = motion_queries.motions_of(conn, [item_id]).get(item_id, [])
+    motion_queries.delete_motions_of(conn, item_id)
+    parts = _outcome_parts(dict(zip(row.keys(), row, strict=True)))
+    for motion in motions:
+        parts.extend([f"Further motion: {motion['motion']}", *_outcome_parts(motion)])
     return "Recorded outcome cleared on move. " + "; ".join(parts) if parts else ""
 
 
@@ -348,7 +358,7 @@ def load_agenda(conn: Conn, agenda_id: int) -> dict | None:
         "SELECT id, position, title, description, section, presenter, "
         "       recommended_motion, fiscal_impact, revision_status, "
         "       minutes_action, minutes_motion_by, minutes_second_by, minutes_vote, minutes_notes, video_timestamp, "
-        "       minutes_roll_call, ordinance_number, added_late_at "
+        "       minutes_roll_call, minutes_vote_needed, ordinance_number, added_late_at "
         "FROM agenda_items WHERE agenda_id = %s ORDER BY position, id",
         (agenda_id,),
     ).fetchall()
@@ -369,6 +379,7 @@ def load_agenda(conn: Conn, agenda_id: int) -> dict | None:
     approved_versions = pdf_companions.with_web_version(conn, "agenda_document", pdf_ids)
     archived_ids = pdf_companions.archived_document_ids(conn, "agenda_document", pdf_ids) if pdf_ids else set()
 
+    motions = motion_queries.motions_of(conn, [it["id"] for it in item_rows])
     docs_by_item: dict[int, list[dict]] = {}
     for d in doc_rows:
         fname_l = d["filename"].lower()
@@ -430,6 +441,8 @@ def load_agenda(conn: Conn, agenda_id: int) -> dict | None:
             "minutes_notes": it["minutes_notes"],
             "video_timestamp": it["video_timestamp"],
             "minutes_roll_call": it["minutes_roll_call"] if isinstance(it["minutes_roll_call"], list) else [],
+            "minutes_vote_needed": it["minutes_vote_needed"],
+            "motions": motions.get(it["id"], []),
             "ordinance_number": it["ordinance_number"] or "",
             "added_late": it["added_late_at"] is not None,
             "documents": docs_by_item.get(it["id"], []),
@@ -504,7 +517,8 @@ def _load_agenda_settings(conn: Conn) -> dict:
     row = conn.execute(
         "SELECT include_item_cover_sheets, include_page_numbers, "
         "       meeting_location, meeting_time, other_notes, "
-        "       footer_disclosures, bodies, proposal_bodies, sections, categories, posting_notice_hours "
+        "       footer_disclosures, bodies, proposal_bodies, sections, categories, posting_notice_hours, "
+        "       official_newspaper, hearing_notice_days, ordinance_notice_closing "
         "FROM agenda_preferences WHERE id = 1"
     ).fetchone()
     if not row:
@@ -520,6 +534,9 @@ def _load_agenda_settings(conn: Conn) -> dict:
             "sections": list(DEFAULT_SECTIONS),
             "categories": [dict(c) for c in DEFAULT_CATEGORIES],
             "posting_notice_hours": 72,
+            "official_newspaper": "",
+            "hearing_notice_days": 10,
+            "ordinance_notice_closing": "",
         }
     raw_cats = row["categories"] if row["categories"] else DEFAULT_CATEGORIES
     cats = [
@@ -544,6 +561,9 @@ def _load_agenda_settings(conn: Conn) -> dict:
         "sections": list(row["sections"]) if row["sections"] is not None else list(DEFAULT_SECTIONS),
         "categories": cats,
         "posting_notice_hours": int(row["posting_notice_hours"]) if row["posting_notice_hours"] is not None else 72,
+        "official_newspaper": row["official_newspaper"],
+        "hearing_notice_days": row["hearing_notice_days"],
+        "ordinance_notice_closing": row["ordinance_notice_closing"],
     }
 
 

@@ -22,7 +22,7 @@ from pydantic import BaseModel, Field, field_validator
 
 from ...values.bounded_types import RequiredText, TypedDay, validate_jsonb_payload
 from .schema import DEFAULT_BODIES, DEFAULT_CATEGORIES, DEFAULT_PROPOSAL_BODIES, DEFAULT_SECTIONS
-from .values import MediaType, MinutesStatus, RevisionStatus, TemplateKind
+from .values import MediaType, MinutesStatus, RevisionStatus, TemplateKind, VoteNeeded
 from .values import Recurrence
 
 
@@ -119,32 +119,15 @@ class MoveToBacklogIn(BaseModel):
 VOTES = {"aye": "Aye", "nay": "Nay", "abstain": "Abstain", "absent": "Absent"}
 
 
-class ItemPatch(BaseModel):
-    title: RequiredText | None = Field(default=None, max_length=500)
-    description: str | None = Field(default=None, max_length=20000)
-    section: str | None = Field(default=None, max_length=120)
-    presenter: str | None = Field(default=None, max_length=500)
-    recommended_motion: str | None = Field(default=None, max_length=20000)
-    fiscal_impact: str | None = Field(default=None, max_length=500)
-    revision_status: RevisionStatus | None = None
+class VotePatch(BaseModel):
+    """What the minutes say of one motion: who moved it, who voted how, and what came of it."""
+
     minutes_action: str | None = Field(default=None, max_length=1000)
     minutes_motion_by: str | None = Field(default=None, max_length=20000)
     minutes_second_by: str | None = Field(default=None, max_length=1000)
     minutes_vote: str | None = Field(default=None, max_length=1000)
-    minutes_notes: str | None = Field(default=None, max_length=200000)
-    # What the public page can jump to: "12:30", "1:02:30", or seconds.
-    video_timestamp: str | None = Field(default=None, max_length=64)
     minutes_roll_call: list[dict[str, str]] | None = Field(default=None, max_length=100)
-    ordinance_number: str | None = Field(default=None, max_length=500)
-    direction: str | None = Field(default=None, max_length=64)
-    position: int | None = None
-
-    @field_validator("video_timestamp")
-    @classmethod
-    def _is_a_time_in_the_video(cls, value: str | None) -> str | None:
-        if value is None or re.fullmatch(r"([0-9]+(:[0-5]?[0-9]){0,2})?", value.strip()):
-            return value
-        raise ValueError("Enter a time in the video, such as 12:30 or 1:02:30")
+    minutes_vote_needed: VoteNeeded | None = None
 
     @field_validator("minutes_roll_call")
     @classmethod
@@ -161,6 +144,39 @@ class ItemPatch(BaseModel):
             if not entry["member"]:
                 raise ValueError("Enter the name of the member who voted")
         return cast
+
+
+class MotionIn(VotePatch):
+    """A further motion on an item, besides the one that the item itself keeps."""
+
+    motion: RequiredText = Field(..., max_length=2000)
+
+
+class MotionPatch(VotePatch):
+    motion: RequiredText | None = Field(default=None, max_length=2000)
+
+
+class ItemPatch(VotePatch):
+    title: RequiredText | None = Field(default=None, max_length=500)
+    description: str | None = Field(default=None, max_length=20000)
+    section: str | None = Field(default=None, max_length=120)
+    presenter: str | None = Field(default=None, max_length=500)
+    recommended_motion: str | None = Field(default=None, max_length=20000)
+    fiscal_impact: str | None = Field(default=None, max_length=500)
+    revision_status: RevisionStatus | None = None
+    minutes_notes: str | None = Field(default=None, max_length=200000)
+    # What the public page can jump to: "12:30", "1:02:30", or seconds.
+    video_timestamp: str | None = Field(default=None, max_length=64)
+    ordinance_number: str | None = Field(default=None, max_length=500)
+    direction: str | None = Field(default=None, max_length=64)
+    position: int | None = None
+
+    @field_validator("video_timestamp")
+    @classmethod
+    def _is_a_time_in_the_video(cls, value: str | None) -> str | None:
+        if value is None or re.fullmatch(r"([0-9]+(:[0-5]?[0-9]){0,2})?", value.strip()):
+            return value
+        raise ValueError("Enter a time in the video, such as 12:30 or 1:02:30")
 
 
 class SaveTemplateIn(BaseModel):
@@ -237,6 +253,9 @@ class AgendaPreferencesIn(BaseModel):
     sections: list[Annotated[str, Field(max_length=500)]] = Field(default_factory=lambda: list(list(DEFAULT_SECTIONS)), max_length=200)
     categories: list[AgendaCategoryIn] = Field(default_factory=lambda: [AgendaCategoryIn.model_validate(c) for c in DEFAULT_CATEGORIES], max_length=100)
     posting_notice_hours: int = Field(default=72, ge=0, le=720)
+    official_newspaper: str = Field(default="", max_length=500)
+    hearing_notice_days: int = Field(default=10, ge=0, le=365)
+    ordinance_notice_closing: str = Field(default="", max_length=2000)
 
 
 class PastFileNamesIn(BaseModel):

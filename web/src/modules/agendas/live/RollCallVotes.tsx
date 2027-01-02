@@ -22,19 +22,24 @@ import type { ItemMinutes } from '../rollCall.js';
 
 interface RollCallVotesProps {
   rollCall: RollCallVote[];
-  values: ItemMinutes;
+  values: Partial<ItemMinutes>;
   setValues: (patch: Partial<ItemMinutes>) => void;
   attendance?: string;
+  /** Which motion this is, where a screen has several. */
+  context?: string;
+  /** The result follows the votes too. */
+  fillOutcome?: boolean;
 }
 
-export default function RollCallVotes({ rollCall, values, setValues, attendance }: RollCallVotesProps) {
+export default function RollCallVotes({ rollCall, values, setValues, attendance, context = '', fillOutcome = false }: RollCallVotesProps) {
+  const suffix = context && `, ${context}`;
   return (
     <>
       {rollCall.length > 0 && (
         <div className="gap-below">
           <div className="between gap-below-sm">
             <div className="small-text"><h4 className="plain-heading">Roll-Call Vote</h4></div>
-            <button type="button" className="btn sm" onClick={() => setValues(allAyes(values, rollCall, attendance))}>All Ayes</button>
+            <button type="button" className="btn sm" aria-label={`All Ayes${suffix}`} onClick={() => setValues(allAyes(values, rollCall, attendance, { fillOutcome }))}>All Ayes</button>
           </div>
           <div className="stack-sm">
             {rollCall.map((rc) => (
@@ -46,9 +51,9 @@ export default function RollCallVotes({ rollCall, values, setValues, attendance 
                       key={vk}
                       type="button"
                       aria-pressed={rc.vote === vk}
-                      aria-label={`${rc.member}: vote ${vk}`}
+                      aria-label={`${rc.member}: vote ${vk}${suffix}`}
                       className={`btn sm${rc.vote === vk ? ' primary' : ''}`}
-                      onClick={() => setValues(voteChange(values, rollCall, rc.member, vk))}
+                      onClick={() => setValues(voteChange(values, rollCall, rc.member, vk, { fillOutcome }))}
                     >
                       {vk[0].toUpperCase() + vk.slice(1)}
                     </button>

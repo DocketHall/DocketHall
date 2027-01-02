@@ -22,8 +22,8 @@ from ...values.civic_time import city_today
 from ...db import pool
 from ...registry.offers import BodySeats
 from ...registry import find_offer
-from ...db.rows import Row
-from . import member_names, queries
+from ...db.rows import Conn, Row
+from . import member_names, motion_queries, queries
 from .helpers import load_preferences
 from .publishing import posting_deadline
 
@@ -87,13 +87,20 @@ def _voters(roll_calls: list) -> Iterator[str]:
                 yield str(entry.get("member") or "")
 
 
+def _seated(conn: Conn, body: str) -> list[str]:
+    seats = find_offer(BodySeats)
+    return seats.members(conn, body.strip()) if seats and body.strip() else []
+
+
+def seat_count(conn: Conn, body: str) -> int:
+    """How many people the city has listed on this council or board, or 0 when it has listed none."""
+    return len(_seated(conn, body))
+
+
 def body_seats(body: str) -> list[str]:
     """The people the city has listed on this council or board."""
-    seats = find_offer(BodySeats)
-    if not seats or not body.strip():
-        return []
     with pool.connection() as conn:
-        return seats.members(conn, body.strip())
+        return _seated(conn, body)
 
 
 def council_roster() -> list[str]:
@@ -114,6 +121,7 @@ def council_roster() -> list[str]:
 def ordinance_history(limit: int, offset: int) -> list[dict]:
     with pool.connection() as conn:
         rows = queries.ordinance_items(conn, limit, offset)
+        motions = motion_queries.motions_of(conn, [r["item_id"] for r in rows])
     return [
         {
             "item_id": r["item_id"],
@@ -124,6 +132,7 @@ def ordinance_history(limit: int, offset: int) -> list[dict]:
             "minutes_second_by": r["minutes_second_by"] or "",
             "minutes_vote": r["minutes_vote"] or "",
             "minutes_roll_call": r["minutes_roll_call"] if isinstance(r["minutes_roll_call"], list) else [],
+            "motions": motions.get(r["item_id"], []),
             "agenda_id": r["agenda_id"],
             "agenda_title": r["agenda_title"],
             "body": r["body"] or "",

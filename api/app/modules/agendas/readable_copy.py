@@ -61,18 +61,21 @@ def _agenda_header_lines(agenda: dict) -> list[str]:
     return lines
 
 
+def _vote_words(motion: dict) -> str:
+    return (
+        f"Action={motion.get('minutes_action') or '—'}, "
+        f"Motion={motion.get('minutes_motion_by') or '—'}, "
+        f"Second={motion.get('minutes_second_by') or '—'}, "
+        f"Vote={motion.get('minutes_vote') or '—'}"
+    )
+
+
 def _item_minutes_lines(it: dict) -> list[str]:
+    further = [f"- **Further motion:** {motion['motion']}: {_vote_words(motion)}" for motion in it["motions"]]
     if not any(it.get(k) for k in ("minutes_action", "minutes_motion_by", "minutes_second_by", "minutes_vote", "minutes_notes")):
-        return []
-    lines = [
-        f"- **Minutes:** Action={it.get('minutes_action') or '—'}, "
-        f"Motion={it.get('minutes_motion_by') or '—'}, "
-        f"Second={it.get('minutes_second_by') or '—'}, "
-        f"Vote={it.get('minutes_vote') or '—'}"
-    ]
-    if it.get("minutes_notes"):
-        lines.append(f"  - Notes: {it['minutes_notes']}")
-    return lines
+        return further
+    notes = [f"  - Notes: {it['minutes_notes']}"] if it.get("minutes_notes") else []
+    return [f"- **Minutes:** {_vote_words(it)}", *notes, *further]
 
 
 def _item_lines(it: dict, docs: list[dict]) -> list[str]:
@@ -114,7 +117,10 @@ def _write(tables: dict[str, list[dict]]) -> dict[str, str | bytes]:
     files: dict[str, str | bytes] = {}
     items_by_agenda: dict[int, list[dict]] = {}
     backlog_items: list[dict] = []
-    for it in tables["agenda_items"]:
+    motions: dict[int, list[dict]] = {}
+    for motion in sorted(tables["agenda_item_motions"], key=lambda m: (m["position"], m["id"])):
+        motions.setdefault(motion["agenda_item_id"], []).append(motion)
+    for it in ({**row, "motions": motions.get(row["id"], [])} for row in tables["agenda_items"]):
         if it["agenda_id"] is None:
             backlog_items.append(it)
         else:
@@ -182,8 +188,8 @@ def _write(tables: dict[str, list[dict]]) -> dict[str, str | bytes]:
 
 READABLE_COPY = ReadableCopy(
     tables=(
-        "agendas", "agenda_items", "agenda_documents", "agenda_status_log", "council_submissions", "agenda_templates",
-        "agenda_preferences",
+        "agendas", "agenda_items", "agenda_item_motions", "agenda_documents", "agenda_status_log", "council_submissions",
+        "agenda_templates", "agenda_preferences",
     ),
     write=_write,
 )
