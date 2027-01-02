@@ -117,4 +117,14 @@ CREATE TABLE agenda_document_texts (
 CREATE INDEX agenda_document_texts_search_idx ON agenda_document_texts USING GIN (search);
 """,
     ),
+    Migration(
+        "0009",
+        "when_ordinances_take_effect",
+        """
+-- Empty when the ordinance names no day of its own.
+ALTER TABLE agenda_ordinances ADD COLUMN effective_on DATE;
+-- How soon after an adoption the city code is brought up to date. 0: the city has no such rule.
+ALTER TABLE agenda_preferences ADD COLUMN code_update_days INTEGER NOT NULL DEFAULT 0;
+""",
+    ),
 )

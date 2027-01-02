@@ -518,7 +518,7 @@ def _load_agenda_settings(conn: Conn) -> dict:
         "SELECT include_item_cover_sheets, include_page_numbers, "
         "       meeting_location, meeting_time, other_notes, "
         "       footer_disclosures, bodies, proposal_bodies, sections, categories, posting_notice_hours, "
-        "       official_newspaper, hearing_notice_days, ordinance_notice_closing "
+        "       official_newspaper, hearing_notice_days, ordinance_notice_closing, code_update_days "
         "FROM agenda_preferences WHERE id = 1"
     ).fetchone()
     if not row:
@@ -537,6 +537,7 @@ def _load_agenda_settings(conn: Conn) -> dict:
             "official_newspaper": "",
             "hearing_notice_days": 10,
             "ordinance_notice_closing": "",
+            "code_update_days": 0,
         }
     raw_cats = row["categories"] if row["categories"] else DEFAULT_CATEGORIES
     cats = [
@@ -564,6 +565,7 @@ def _load_agenda_settings(conn: Conn) -> dict:
         "official_newspaper": row["official_newspaper"],
         "hearing_notice_days": row["hearing_notice_days"],
         "ordinance_notice_closing": row["ordinance_notice_closing"],
+        "code_update_days": row["code_update_days"],
     }
 
 

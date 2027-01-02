@@ -378,6 +378,7 @@ class AgendaPreferencesOut(Answer):
     official_newspaper: str
     hearing_notice_days: int
     ordinance_notice_closing: str
+    code_update_days: int
 
 
 class AgendaTemplateItemOut(Answer):
@@ -587,6 +588,7 @@ class OrdinanceOut(Answer):
     published_on: str
     publication_proof_on: str
     code_updated_on: str
+    effective_on: str
     outcome: OrdinanceOutcome
     notes: str
     steps: list[OrdinanceStepOut]

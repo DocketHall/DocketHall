@@ -256,6 +256,7 @@ class AgendaPreferencesIn(BaseModel):
     official_newspaper: str = Field(default="", max_length=500)
     hearing_notice_days: int = Field(default=10, ge=0, le=365)
     ordinance_notice_closing: str = Field(default="", max_length=2000)
+    code_update_days: int = Field(default=0, ge=0, le=365)
 
 
 class PublishPastMeetingsIn(BaseModel):

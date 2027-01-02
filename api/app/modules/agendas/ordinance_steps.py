@@ -48,8 +48,14 @@ def hearing_notice_problem(hearing_on: date | None, notice_on: date | None, noti
     return ""
 
 
-def steps(o: Mapping[str, Any], notice_days: int, today: date) -> list[dict]:
-    """What has to happen, in order. A step that does not apply to this ordinance is left out."""
+def steps(o: Mapping[str, Any], notice_days: int, today: date, code_days: int = 0) -> list[dict]:
+    """What has to happen, in order. A step that does not apply to this ordinance is left out.
+
+    The city code follows within `code_days` of the adoption. 0: the city has no such rule.
+    """
+    effective_on = o.get("effective_on")
+    in_effect = effective_on if effective_on and effective_on <= today else None
+    code_due = o["adopted_on"] + timedelta(days=code_days) if o["adopted_on"] and code_days > 0 else None
     notice_due = hearing_notice_due(o["hearing_on"], notice_days)
     held = o["hearing_on"] if o["hearing_on"] and o["hearing_on"] <= today else None
     wanted = (
@@ -61,7 +67,8 @@ def steps(o: Mapping[str, Any], notice_days: int, today: date) -> list[dict]:
         (o["publish_as"] == "summary", "Approve publishing a summary", o["summary_approved_on"], None),
         (True, "Publish the summary" if o["publish_as"] == "summary" else "Publish the ordinance", o["published_on"], None),
         (True, "File the proof of publication", o["publication_proof_on"], None),
-        (o["code_section"], "Update the city code", o["code_updated_on"], None),
+        (effective_on, "Take effect", in_effect, effective_on),
+        (o["code_section"], "Update the city code", o["code_updated_on"], code_due),
     )
     return [
         {"label": label, "done_on": day_text(done), "due_on": day_text(due), "late": bool(due and not done and due < today)}
@@ -80,4 +87,9 @@ def problems(o: Mapping[str, Any], passed_on: list[date], notice_days: int, toda
         found.append(f"The minutes record a passing vote on {days}. Enter the day it was adopted.")
     elif votes and o["adopted_on"] not in votes:
         found.append(f"It is entered as adopted on {in_words(o['adopted_on'])}, but the minutes record the passing vote on {days}.")
+    effective_on, published_on = o.get("effective_on"), o.get("published_on")
+    if effective_on and o["adopted_on"] and effective_on <= today and not published_on:
+        found.append(f"It was to take effect on {in_words(effective_on)}, but no publication is recorded.")
+    elif effective_on and published_on and published_on > effective_on:
+        found.append(f"It was published on {in_words(published_on)}, after the day it was to take effect, {in_words(effective_on)}.")
     return [problem for problem in found if problem]

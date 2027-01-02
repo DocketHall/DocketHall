@@ -90,6 +90,9 @@ export default function CoverSheetFields({ form, storedTime }: CoverSheetFieldsP
     <Field label="Closing Words of Ordinance Notices" className="gap-below" hint="Printed at the end of each notice, such as the law that it follows.">
       <textarea rows={2} {...form.register('ordinance_notice_closing')} />
     </Field>
+    <Field label="City Code Updated Within (days after adoption, 0 disables)" required className="excerpt gap-below">
+      <input type="number" min={0} max={365} {...form.register('code_update_days')} />
+    </Field>
     </>
   );
 }
