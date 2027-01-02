@@ -258,6 +258,7 @@ def test_the_lists_of_two_maps_are_apart(admin_client, dock):
     assert listed(made) == [("Ann", ""), ("Pat", "1"), ("Kim", "")]
     sell(admin_client, season, slips[0], person.email)
     assert (listed(made), listed(lake)) == ([("Ann", ""), ("Kim", "")], [("Sam", ""), ("Pat", "")])
+    assert mine(person, made)["mine"] is None
 
 
 def test_an_offer_is_for_one_season(admin_client, dock):
