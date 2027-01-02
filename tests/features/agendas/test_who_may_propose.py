@@ -86,4 +86,4 @@ def test_the_menu_offers_only_what_the_account_may_do(api_app):
     mine = set(ok(worker.get("/api/me"))["permissions"])
     modules = ok(worker.get("/api/modules"))["modules"]
     items = [i for m in modules if m["id"] == "agendas" for g in m["nav_groups"] for i in g["items"]]
-    assert [i["section"] for i in items if i["permission"] in mine] == ["finalized-agendas"]
+    assert [i["section"] for i in items if i["permission"] in mine] == ["finalized-agendas", "decisions"]
