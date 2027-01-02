@@ -26,6 +26,7 @@ from fastapi import APIRouter, Depends, Query
 from ...db import pool
 from ...db.rows import Conn
 from ...values.civic_time import city_today
+from . import item_queries, ordinance_queries
 from .helpers import get_staff_user
 from .staff_answers import NextNumberOut
 
@@ -54,10 +55,9 @@ def _may_be(title: str, kind: Numbered) -> bool:
 
 
 def _used(conn: Conn, kind: Numbered) -> list[str]:
-    rows = conn.execute("SELECT TRIM(ordinance_number) AS number, title FROM agenda_items WHERE ordinance_number <> ''").fetchall()
-    used = [row["number"] for row in rows if _may_be(row["title"], kind)]
+    used = [row["number"] for row in item_queries.numbered_items(conn) if _may_be(row["title"], kind)]
     if kind == "ordinance":
-        used += [row["number"] for row in conn.execute("SELECT TRIM(number) AS number FROM agenda_ordinances").fetchall()]
+        used += ordinance_queries.numbers(conn)
     return used
 
 
