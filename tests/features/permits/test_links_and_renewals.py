@@ -109,6 +109,7 @@ class LinksAndRenewalsTests(unittest.TestCase):
             "contractor_id": 3,
             "contractor_name": "Acme Builders",
             "contractor_license": "LIC-99",
+            "performed_by": "contractor",
             "project_description": "Deck",
             "estimated_value": "$5,000.00",
             "estimated_value_cents": 500000,
@@ -125,7 +126,7 @@ class LinksAndRenewalsTests(unittest.TestCase):
             workflow_template=[], pricing_mode="fixed_instant", base_fee_cents=5000, state_surcharge_cents=100,
             auto_issue_on_payment=False,
         )
-        u_row = row(id=2, name="Deck", fee_amount_cents=5000, fee_is_yearly=False, fee_formula="", upfront_fee_cents=None, escrow_cents=0)
+        u_row = row(id=2, name="Deck", fee_amount_cents=5000, fee_is_yearly=False, fee_formula="", upfront_fee_cents=None, escrow_cents=0, custom_fields=[])
         user = {"id": 7, "username": "alice", "role": "applicant", "permissions": ["permits.submit"]}
 
         class _RenewConn(_FakeConnBase):

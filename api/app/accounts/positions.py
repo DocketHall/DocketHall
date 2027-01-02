@@ -20,7 +20,7 @@ POSITIONS: tuple[tuple[str, str, str, tuple[str, ...]], ...] = (
     ("city_clerk", "City Clerk or Deputy Clerk", "admin_staff", ()),
     ("department_head", "Department Head", "non_admin_staff", ("agendas.submit",)),
     ("finance", "Treasurer or Finance", "non_admin_staff",
-     ("utilities.manage", "citations.manage", "records.view", "agendas.submit")),
+     ("utilities.manage", "citations.manage", "spending.manage", "spending.view", "records.view", "agendas.submit")),
     ("utility_billing", "Utility Billing Clerk", "non_admin_staff", ("utilities.manage",)),
     ("building_inspector", "Building Inspector", "non_admin_staff",
      ("permits.manage", "complaints.manage", "licensing.manage")),

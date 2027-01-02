@@ -21,6 +21,7 @@ from psycopg import sql
 from ....db.rows import Conn, Row, returned_row
 from ....saving.writes import insert_row
 from ....text.search_words import each_word
+from ..schema import FINISHED_PERMIT_STATUSES
 from .licenses import _CONTRACTOR_COLS
 
 # ------------------------------------------------------------------ registrations
@@ -59,6 +60,35 @@ def permits_of_contractor(conn: Conn, contractor_id: int, license_number: str, *
         "ORDER BY created_at DESC, id DESC LIMIT %s OFFSET %s",
         (contractor_id, license_number, license_number, limit, offset),
     ).fetchall()
+
+
+def names_of_contractors(conn: Conn) -> list[Row]:
+    """Every registration that somebody could mean, by name. A revoked one is left out."""
+    return conn.execute(
+        "SELECT id, business_name, license_number, status FROM contractor_licenses WHERE status <> 'revoked' ORDER BY business_name, id"
+    ).fetchall()
+
+
+def name_contractor(conn: Conn, permit_id: int, contractor_id: int) -> None:
+    """Put this registration on the permit, with its name and number."""
+    conn.execute(
+        "UPDATE permits SET contractor_id = c.id, contractor_name = c.business_name, contractor_license = c.license_number, "
+        "performed_by = 'contractor', updated_at = now() FROM contractor_licenses c WHERE permits.id = %s AND c.id = %s",
+        (permit_id, contractor_id),
+    )
+
+
+def permits_waiting_for(conn: Conn, license_number: str) -> list[int]:
+    """Open permits that only give this license number.
+
+    One that somebody is saving now is passed over, so that two saves never wait for each other. It counts as registered all
+    the same, by its number.
+    """
+    return [row["id"] for row in conn.execute(
+        "SELECT id FROM permits WHERE contractor_id IS NULL AND TRIM(contractor_license) <> '' "
+        "AND LOWER(TRIM(contractor_license)) = LOWER(TRIM(%s)) AND status <> ALL(%s) ORDER BY id FOR UPDATE SKIP LOCKED",
+        (license_number, list(FINISHED_PERMIT_STATUSES)),
+    ).fetchall()]
 
 
 def contractor_of_user(conn: Conn, user_id: int) -> Row | None:
