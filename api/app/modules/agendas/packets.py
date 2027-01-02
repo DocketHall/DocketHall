@@ -111,6 +111,8 @@ def _agenda_pdf_cache_key(agenda: dict, prefs: dict, kind: str) -> str:
                 "minutes_notes": it.get("minutes_notes"),
                 "minutes_roll_call": it.get("minutes_roll_call"),
                 "ordinance_number": it.get("ordinance_number"),
+                # Only where there are any, so that minutes approved before these existed keep their key.
+                **{name: it[name] for name in ("minutes_vote_needed", "motions") if it.get(name)},
                 "revision_status": it.get("revision_status"),
                 "documents": [
                     {

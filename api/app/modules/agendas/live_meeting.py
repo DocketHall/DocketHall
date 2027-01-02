@@ -41,7 +41,7 @@ from ...limits.rate_limit import get_client_ip
 from ...messages.receipts import send_receipt
 from ...registry import require_public_card_enabled
 from ...db.rows import Conn, Row
-from . import meeting_queries, speaker_queries
+from . import meeting_queries, motion_queries, speaker_queries
 from .finality import is_council_finalized
 from .helpers import get_staff_user
 from .participation import SIGNUP_CANCELLED, SIGNUP_CLOSED, meeting_of, speakers_open
@@ -294,7 +294,10 @@ def get_public_live_board(agenda_id: int, response: Response):
         speaker_rows = speaker_queries.speakers_now_or_next(conn, agenda_id)
         # Recorded votes are draft minutes: public only while the board is broadcasting or once approved.
         show_votes = bool(ag["live_board_active"]) or ag["minutes_status"] == "approved"
-        items = with_public_names(conn, [dict(zip(r.keys(), r, strict=True)) for r in item_rows]) if show_votes else item_rows
+        motions = motion_queries.motions_of(conn, [r["id"] for r in item_rows]) if show_votes else {}
+        items = with_public_names(
+            conn, [{**dict(zip(r.keys(), r, strict=True)), "motions": motions.get(r["id"], [])} for r in item_rows],
+        ) if show_votes else item_rows
 
     items_summary = []
     active_item = None
@@ -304,7 +307,7 @@ def get_public_live_board(agenda_id: int, response: Response):
         if not show_votes:
             shown = ("id", "position", "title", "section", "recommended_motion")
             r = {**{name: r[name] for name in shown}, "minutes_action": "", "minutes_motion_by": "",
-                 "minutes_second_by": "", "minutes_vote": "", "minutes_roll_call": []}
+                 "minutes_second_by": "", "minutes_vote": "", "minutes_roll_call": [], "motions": []}
         stored = r["minutes_roll_call"] if isinstance(r["minutes_roll_call"], list) else []
         rc = [entry for entry in stored if isinstance(entry, dict)]
         it_obj = {
@@ -318,6 +321,7 @@ def get_public_live_board(agenda_id: int, response: Response):
             "minutes_second_by": r["minutes_second_by"] or "",
             "minutes_vote": r["minutes_vote"] or "",
             "minutes_roll_call": rc,
+            "motions": r["motions"],
             "tally": _tally_roll_call(rc),
         }
         items_summary.append({

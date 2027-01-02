@@ -51,7 +51,12 @@ export default function OrdinanceHistory({ ordinancesErr, ordinances, loadOrdina
                 <td>{formatDateOnly(o.meeting_date, '—')} · {o.body}</td>
                 <td>{[o.minutes_motion_by, o.minutes_second_by].filter(Boolean).join(' / ') || '—'}</td>
                 <td>{o.minutes_vote || '—'}</td>
-                <td><Tag>{o.minutes_action || 'Pending'}</Tag></td>
+                <td>
+                  <Tag>{o.minutes_action || 'Pending'}</Tag>
+                  {(o.motions ?? []).map((m) => (
+                    <div key={m.id} className="small-text">{[m.motion, m.minutes_action, m.minutes_vote].filter(Boolean).join(' · ')}</div>
+                  ))}
+                </td>
               </tr>
             ))}
           </tbody>

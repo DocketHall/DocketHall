@@ -165,5 +165,5 @@ def test_the_passage_history_lists_ordinances_and_resolutions(admin_client):
     assert [i["title"] for i in items] == ["Rental rules", "A RESOLUTION", "Ordinance on fences"]
     assert items[0] == {
         "item_id": agenda["items"][3]["id"], "ordinance_number": "ORD-9", "title": "Rental rules", "minutes_action": "",
-        "minutes_motion_by": "", "minutes_second_by": "", "minutes_vote": "3-0", "minutes_roll_call": [],
+        "minutes_motion_by": "", "minutes_second_by": "", "minutes_vote": "3-0", "minutes_roll_call": [], "motions": [],
         "agenda_id": agenda["id"], "agenda_title": "June", "body": "City Council", "meeting_date": agenda["meeting_date"]}

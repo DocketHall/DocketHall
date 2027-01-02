@@ -77,6 +77,8 @@ def _meetings() -> dict[str, Editor]:
     return {
         "meeting and minutes": Editor("agendas", f"{url}/{{id}}", f"{url}/{{id}}", ("title", "minutes_attendance", "minutes_notes", "media_transcript", "scheduled_publish_at")),
         "agenda item": Editor("agenda_items", f"{url}/{{agendas}}", f"{url}/{{agendas}}/items/{{id}}", item),
+        "further motion": Editor("agenda_item_motions", f"{url}/{{agendas}}", f"{url}/{{agendas}}/items/{{agenda_items}}/motions/{{id}}", ("motion", "minutes_action", "minutes_motion_by", "minutes_roll_call")),
+        "ordinance": Editor("agenda_ordinances", f"{url}/ordinances?show=all", f"{url}/ordinances/{{id}}", ("title", "summary", "notes", "code_section")),
         "agenda paper": Editor("agenda_documents", f"{url}/{{agendas}}", f"{url}/{{agendas}}/items/{{agenda_items}}/documents/{{id}}", ("title", "alt_text")),
         "backlog item": Editor("backlog_items", f"{url}/backlog", f"{url}/backlog/{{id}}", ("title", "description", "recommended_motion")),
         "council proposal": Editor("council_submissions", f"{url}/council/submissions", f"{url}/council/submissions/{{id}}", ("title", "description", "recommended_motion")),

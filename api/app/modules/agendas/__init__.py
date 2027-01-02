@@ -58,7 +58,16 @@ BACKUP_TABLES: list[BackupTable] = [
             "recurrence", "recurrence_month", "source_agenda_id", "source_item_id", "folder",
             "completed_at", "minutes_action", "minutes_motion_by", "minutes_second_by",
             "minutes_vote", "minutes_notes", "video_timestamp",
-            "minutes_roll_call", "ordinance_number", "added_late_at",
+            "minutes_roll_call", "ordinance_number", "added_late_at", "minutes_vote_needed",
+        ],
+        {"minutes_roll_call"},
+        True,
+    ),
+    (
+        "agenda_item_motions",
+        [
+            "id", "agenda_item_id", "position", "motion", "minutes_action", "minutes_motion_by", "minutes_second_by",
+            "minutes_vote", "minutes_roll_call", "minutes_vote_needed", "created_at",
         ],
         {"minutes_roll_call"},
         True,
@@ -139,10 +148,23 @@ BACKUP_TABLES: list[BackupTable] = [
         True,
     ),
     (
+        "agenda_ordinances",
+        [
+            "id",
+            "number", "title", "code_section", "summary", "first_reading_on", "hearing_on", "hearing_notice_on",
+            "hearing_proof_on", "adopted_on", "publish_as", "summary_approved_on", "published_on",
+            "publication_proof_on", "code_updated_on", "outcome", "notes",
+            "created_at", "updated_at",
+        ],
+        set(),
+        True,
+    ),
+    (
         "agenda_preferences",
         [
             "id", "include_item_cover_sheets", "include_page_numbers", "meeting_location", "meeting_time",
             "other_notes", "footer_disclosures", "bodies", "proposal_bodies", "sections", "categories", "posting_notice_hours", "updated_at",
+            "official_newspaper", "hearing_notice_days", "ordinance_notice_closing",
         ],
         {"bodies", "proposal_bodies", "sections", "categories"},
         False,
@@ -183,6 +205,7 @@ MODULE = CivicModule(
             "items": [
                 {"section": "agendas", "label": "Manage Agendas", "permission": "agendas.manage"},
                 {"section": "agendas/queue", "label": "Proposals", "permission": "agendas.manage", "badge": "council_submissions", "feature": "council_submissions"},
+                {"section": "agendas/ordinances", "label": "Ordinances", "permission": "agendas.manage"},
                 {"section": "preferences-agenda", "label": "Agenda Preferences", "permission": "agendas.manage"},
             ],
         },

@@ -12,10 +12,75 @@
 #
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
-"""Changes to the tables of agendas after their first release. Each one's number goes on from the last."""
+
+"""Changes to the agenda tables of cities that already exist. The numbers go on after those folded into ``TABLES``."""
 from ...schema_changes.migration import Migration
 
-_SCAN_QUEUE = """
+MIGRATIONS: tuple[Migration, ...] = (
+    Migration(
+        "0004",
+        "several_motions_on_an_item",
+        """
+ALTER TABLE agenda_items ADD COLUMN minutes_vote_needed TEXT NOT NULL DEFAULT ''
+    CONSTRAINT agenda_items_minutes_vote_needed_allowed CHECK (minutes_vote_needed IN (
+        '', 'two_thirds_voting', 'majority_members', 'two_thirds_members', 'three_fourths_members', 'four_fifths_members'
+    ));
+CREATE TABLE agenda_item_motions (
+    id                  BIGSERIAL PRIMARY KEY,
+    agenda_item_id      BIGINT NOT NULL REFERENCES agenda_items(id) ON DELETE CASCADE,
+    position            INTEGER NOT NULL,
+    motion              TEXT NOT NULL,
+    minutes_action      TEXT NOT NULL DEFAULT '',
+    minutes_motion_by   TEXT NOT NULL DEFAULT '',
+    minutes_second_by   TEXT NOT NULL DEFAULT '',
+    minutes_vote        TEXT NOT NULL DEFAULT '',
+    minutes_roll_call   JSONB NOT NULL DEFAULT '[]'::jsonb,
+    minutes_vote_needed TEXT NOT NULL DEFAULT ''
+        CONSTRAINT agenda_item_motions_minutes_vote_needed_allowed CHECK (minutes_vote_needed IN (
+        '', 'two_thirds_voting', 'majority_members', 'two_thirds_members', 'three_fourths_members', 'four_fifths_members'
+    )),
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE INDEX agenda_item_motions_item_idx ON agenda_item_motions (agenda_item_id, position);
+""",
+    ),
+    Migration(
+        "0005",
+        "ordinances",
+        """
+CREATE TABLE agenda_ordinances (
+    id                  BIGSERIAL PRIMARY KEY,
+    number              TEXT NOT NULL,
+    title               TEXT NOT NULL,
+    code_section        TEXT NOT NULL DEFAULT '',
+    summary             TEXT NOT NULL DEFAULT '',
+    first_reading_on    DATE,
+    hearing_on          DATE,
+    hearing_notice_on   DATE,
+    hearing_proof_on    DATE,
+    adopted_on          DATE,
+    publish_as          TEXT NOT NULL DEFAULT 'full'
+        CONSTRAINT agenda_ordinances_publish_as_allowed CHECK (publish_as IN ('full', 'summary')),
+    summary_approved_on DATE,
+    published_on        DATE,
+    publication_proof_on DATE,
+    code_updated_on     DATE,
+    outcome             TEXT NOT NULL DEFAULT ''
+        CONSTRAINT agenda_ordinances_outcome_allowed CHECK (outcome IN ('', 'withdrawn', 'not_adopted')),
+    notes               TEXT NOT NULL DEFAULT '',
+    created_at          TIMESTAMPTZ NOT NULL DEFAULT now(),
+    updated_at          TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX agenda_ordinances_number_idx ON agenda_ordinances (LOWER(number));
+ALTER TABLE agenda_preferences ADD COLUMN official_newspaper TEXT NOT NULL DEFAULT '';
+ALTER TABLE agenda_preferences ADD COLUMN hearing_notice_days INTEGER NOT NULL DEFAULT 10;
+ALTER TABLE agenda_preferences ADD COLUMN ordinance_notice_closing TEXT NOT NULL DEFAULT '';
+""",
+    ),
+    Migration(
+        "0006",
+        "scan_reading_queue",
+        """
 CREATE TABLE agenda_scan_queue (
     agenda_id       BIGINT NOT NULL REFERENCES agendas(id) ON DELETE CASCADE,
     kind            TEXT NOT NULL CONSTRAINT agenda_scan_queue_kind_allowed CHECK (kind IN ('packet', 'minutes')),
@@ -24,8 +89,6 @@ CREATE TABLE agenda_scan_queue (
     attempts        INTEGER NOT NULL DEFAULT 0,
     PRIMARY KEY (agenda_id, kind)
 );
-"""
-
-MIGRATIONS: tuple[Migration, ...] = (
-    Migration("0006", "scan_reading_queue", _SCAN_QUEUE),
+""",
+    ),
 )

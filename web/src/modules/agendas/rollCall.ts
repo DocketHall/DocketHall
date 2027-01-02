@@ -21,7 +21,7 @@ const nameKey = (name: string) => String(name || '').trim().toLowerCase();
 
 /** The minutes fields of an item, by API field name. */
 export type ItemMinutes = Pick<AgendaItem, 'minutes_action' | 'minutes_motion_by' | 'minutes_second_by' | 'minutes_vote'
-  | 'minutes_notes' | 'ordinance_number' | 'minutes_roll_call'>;
+  | 'minutes_notes' | 'ordinance_number' | 'minutes_roll_call' | 'minutes_vote_needed'>;
 
 /** One row per member: the roster plus anyone with a recorded vote. */
 export function rollCallRows(votes: RollCallVote[] | null | undefined, members: string[] | null | undefined) {
@@ -62,9 +62,12 @@ function outcomeText(votes: RollCallVote[]) {
   return n.aye > n.nay ? 'Passed' : 'Failed';
 }
 
-interface Outcome { minutes_vote?: string; minutes_action?: string }
+interface Outcome { minutes_vote?: string; minutes_action?: string; minutes_vote_needed?: string }
 
-/** The tally, and the outcome if `fillOutcome`, follow the votes until the clerk types something else. */
+/**
+ * The tally, and the outcome if `fillOutcome`, follow the votes until the clerk types something else. When the motion needs
+ * more than the usual vote, the clerk says what came of it, and the server checks that.
+ */
 function votesChange(values: Outcome, rows: RollCallVote[], next: RollCallVote[], fillOutcome: boolean) {
   const before = rows.filter((r) => r.vote);
   const after = next.filter((r) => r.vote);
@@ -72,7 +75,7 @@ function votesChange(values: Outcome, rows: RollCallVote[], next: RollCallVote[]
   const tally = values.minutes_vote || '';
   if (!tally || tally === tallyText(before) || tally === shortTally(before)) patch.minutes_vote = tallyText(after);
   const action = values.minutes_action || '';
-  if (fillOutcome && (!action || action === outcomeText(before))) patch.minutes_action = outcomeText(after);
+  if (fillOutcome && !values.minutes_vote_needed && (!action || action === outcomeText(before))) patch.minutes_action = outcomeText(after);
   return patch;
 }
 
@@ -103,6 +106,7 @@ export function itemMinutes(item: AgendaItem | null | undefined): ItemMinutes {
     minutes_notes: item?.minutes_notes || '',
     ordinance_number: item?.ordinance_number || '',
     minutes_roll_call: Array.isArray(item?.minutes_roll_call) ? item.minutes_roll_call : [],
+    minutes_vote_needed: item?.minutes_vote_needed || '',
   };
 }
 

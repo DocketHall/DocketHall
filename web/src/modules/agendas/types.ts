@@ -21,6 +21,7 @@ import type {
   AgendaDetailOut,
   AgendaDocumentOut,
   AgendaItemOut,
+  AgendaMotionOut,
   AgendaOut,
   AgendaPreferencesOut,
   AgendaReadinessOut,
@@ -54,6 +55,9 @@ export type RollCallVote = RollCallVoteOut;
 
 /** An item on an agenda, with what the minutes record about it. */
 export type AgendaItem = AgendaItemOut;
+
+/** A further motion on an item, besides the one the item keeps. */
+export type AgendaMotion = AgendaMotionOut;
 
 export type AgendaLogEntry = AgendaActivityLogOut;
 

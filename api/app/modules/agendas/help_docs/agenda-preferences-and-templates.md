@@ -24,6 +24,7 @@ Staff with permission to manage agendas. Agendas must be turned on.
 1. Open [**Agenda Preferences**](/app/preferences-agenda).
 2. On **Cover Sheet & Timing**, choose whether packets have item cover sheets and page numbers. Fill in **City Name**, **Meeting Location**, **Meeting Time** and any standing notes or footer text.
 3. In **Open-Meeting Posting Notice Window**, enter the number of hours your city requires. Enter 0 to turn the warning off. It cannot be left empty.
+   Under **Newspaper Notices**, fill in the newspaper and how many days before a hearing its notice must be printed. [Ordinances](track-an-ordinance.md) use them.
 4. Select **Save Preferences**.
 5. Open **Bodies, Sections & Categories**. Add boards with **Add Body** and headings with **Add Section**. Under **Bodies that take proposals**, check each board that members can propose agenda items to. At first, those are the boards with "council" in their name.
 6. Under **Agenda Categories**, keep at least one category marked **Final**. Moving an agenda into a **Final** category publishes it. After that, items can no longer be added or removed, and a change to an item's wording marks the agenda Amended.

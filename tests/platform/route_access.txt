@@ -200,6 +200,11 @@ PATCH /api/agendas/doc-templates/{tpl_id}
 GET /api/agendas/next-meeting
 POST /api/agendas/next-meeting
 GET /api/agendas/ordinance-history
+GET /api/agendas/ordinances
+POST /api/agendas/ordinances
+DELETE /api/agendas/ordinances/{ordinance_id}
+PATCH /api/agendas/ordinances/{ordinance_id}
+GET /api/agendas/ordinances/{ordinance_id}/notices/{kind}
 POST /api/agendas/past-meetings/files
 POST /api/agendas/past-meetings/read-names
 GET /api/agendas/preferences
@@ -224,6 +229,9 @@ POST /api/agendas/{agenda_id}/items
 POST /api/agendas/{agenda_id}/items/reorder
 DELETE /api/agendas/{agenda_id}/items/{item_id}
 PATCH /api/agendas/{agenda_id}/items/{item_id}
+POST /api/agendas/{agenda_id}/items/{item_id}/motions
+DELETE /api/agendas/{agenda_id}/items/{item_id}/motions/{motion_id}
+PATCH /api/agendas/{agenda_id}/items/{item_id}/motions/{motion_id}
 POST /api/agendas/{agenda_id}/items/{item_id}/documents
 DELETE /api/agendas/{agenda_id}/items/{item_id}/documents/{doc_id}
 PATCH /api/agendas/{agenda_id}/items/{item_id}/documents/{doc_id}

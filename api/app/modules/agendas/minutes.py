@@ -73,8 +73,8 @@ def _attendance_from_roll_calls(items: list[dict]) -> str:
     """Who the roll calls show as there, and as away: present means present for at least one vote."""
     present: dict[str, None] = {}
     absent: dict[str, None] = {}
-    for item in items:
-        for entry in item.get("minutes_roll_call") or []:
+    for voted_on in (motion for item in items for motion in (item, *(item.get("motions") or []))):
+        for entry in voted_on.get("minutes_roll_call") or []:
             member, vote = str(entry.get("member") or "").strip(), entry.get("vote")
             if member and vote:
                 (absent if vote == "absent" else present)[member] = None
