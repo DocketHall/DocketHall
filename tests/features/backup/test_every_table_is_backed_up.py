@@ -39,6 +39,8 @@ LEFT_OUT = {
     "agenda_packet_queue",
     # Sizes of agenda PDFs: a missing one is noted again when somebody opens the PDF.
     "agenda_pdf_sizes",
+    # Scans waiting to be read: one that still waited is then found by its meeting and not by its words.
+    "agenda_scan_queue",
 }
 
 

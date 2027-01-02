@@ -74,7 +74,7 @@ export default function OrdinanceDialog({ ordinance, onClose, onSaved }: Ordinan
             <input {...form.register('number')} />
           </Field>
           <Field label="Title" required>
-            <input placeholder="An ordinance amending…" {...form.register('title')} />
+            <input maxLength={900} placeholder="An ordinance amending…" {...form.register('title')} />
           </Field>
           <Field label="City Code Section" hint="Leave it empty if the ordinance does not change the city code.">
             <input placeholder="e.g. Section 302.055" {...form.register('code_section')} />
