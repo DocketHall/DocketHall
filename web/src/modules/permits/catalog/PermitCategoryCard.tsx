@@ -24,11 +24,18 @@ import CategoryHeader from './CategoryHeader.jsx';
 import CategoryEditForm from './CategoryEditForm.jsx';
 import PermitItemsTable from './PermitItemsTable.jsx';
 import NewPermitItemForm from './NewPermitItemForm.jsx';
+import type { CustomField } from '../detailTypes.js';
 import type { PermitCategoryProps } from './usePermitCategory.js';
+
+const saveQuestions = (url: string) => async (next: CustomField[], was: CustomField[]) => {
+  await api(url, { method: 'PATCH', body: JSON.stringify({ custom_fields: next }), opened: { custom_fields: was } });
+  await refresh('/api/permits');
+};
 
 export default function PermitCategoryCard(props: PermitCategoryProps) {
   const { permitType, uses, showToast } = props;
   const { expanded, toggle, editingCategory, editCategory, closeCategory, editingUseId, editUse, closeUse } = usePermitCategory(props);
+  const editedItem = uses.find((use) => use.id === editingUseId);
   return (
     <div className="panel box-pad gap-below">
       <CategoryHeader
@@ -42,15 +49,9 @@ export default function PermitCategoryCard(props: PermitCategoryProps) {
 
           {/* These save on their own, so they stay outside the category form. */}
           <CustomFieldsEditor
-            permitType={permitType}
-            onSave={async (next, was) => {
-              await api(`/api/permits/admin/types/${permitType.id}`, {
-                method: 'PATCH',
-                body: JSON.stringify({ custom_fields: next }),
-                opened: { custom_fields: was },
-              });
-              await refresh('/api/permits');
-            }}
+            title="Custom Form Questions"
+            questions={permitType.custom_fields}
+            onSave={saveQuestions(`/api/permits/admin/types/${permitType.id}`)}
           />
           <WorkflowTemplateEditor
             permitType={permitType}
@@ -69,6 +70,18 @@ export default function PermitCategoryCard(props: PermitCategoryProps) {
       {expanded && (
         <>
           <PermitItemsTable permitType={permitType} uses={uses} showToast={showToast} editingId={editingUseId} onEdit={editUse} onClose={closeUse} />
+          {/* Saved on their own too, so they stay below the row being edited. */}
+          {editedItem && (
+            <div className="subpanel" role="group" aria-label={`Questions for ${editedItem.name}`}>
+              <p>Asked only on an application for <strong>{editedItem.name}</strong>, after the questions of the category.</p>
+              <CustomFieldsEditor
+                key={editedItem.id}
+                title="Questions for This Item"
+                questions={editedItem.custom_fields}
+                onSave={saveQuestions(`/api/permits/admin/uses/${editedItem.id}`)}
+              />
+            </div>
+          )}
           <NewPermitItemForm permitTypeId={permitType.id} sortOrder={uses.length + 1} />
         </>
       )}

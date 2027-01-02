@@ -15,12 +15,19 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
+import type { CustomField } from './detailTypes.js';
+
 interface YesNoAnswer {
   answer?: string;
   explanation?: string;
 }
 
 type ImperviousAnswer = Record<string, { existing?: string; proposed?: string; change?: string }>;
+
+/** What an application is asked beyond the standard fields: the questions of its category, then those of its item. */
+export function questionsFor(kind?: { custom_fields?: CustomField[] | null } | null, item?: { custom_fields?: CustomField[] | null } | null) {
+  return [...(kind?.custom_fields || []), ...(item?.custom_fields || [])];
+}
 
 /** An answer to one of a permit type's own questions, in words. Empty when it was not answered. */
 export function answerText(field: { type?: string | null }, answer: unknown) {

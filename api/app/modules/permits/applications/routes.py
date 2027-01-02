@@ -237,7 +237,7 @@ def resubmit_corrected_permit(
             raise Refusal("The city has not asked for changes to this application")
         t_row = queries.type_to_resubmit(conn, cur.get("permit_type_id"))
         if t_row:
-            validate_submission_fields(t_row, queries.price_columns(conn, cur["permit_use_id"]), cur)
+            validate_submission_fields(t_row, queries.use_to_resubmit(conn, cur["permit_use_id"]), cur)
             require_reply_contact(cur, user)
         if not is_mgr:
             refuse_unchanged_resubmission(conn, cur, user)

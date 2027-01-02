@@ -75,7 +75,7 @@ def permit_type_dict(r: Row) -> dict:
 
 ITEM_COLUMNS = sql.SQL(
     "id, permit_type_id, name, description, fee_amount_cents, fee_is_yearly, fee_note, fee_formula, requires_plans, requires_coi, requires_survey, "
-    "gives_occupancy, sort_order, is_active, gl_account_code, upfront_fee_cents, escrow_cents, extra_documents"
+    "gives_occupancy, sort_order, is_active, gl_account_code, upfront_fee_cents, escrow_cents, extra_documents, custom_fields"
 )
 
 
@@ -84,7 +84,7 @@ def catalog_item(row: Row) -> dict:
     return {
         **{name: row[name] for name in (
             "id", "permit_type_id", "name", "description", "fee_note", "fee_formula", "sort_order", "gl_account_code",
-            "upfront_fee_cents", "extra_documents", "requires_plans", "requires_coi", "requires_survey", "gives_occupancy", "is_active",
+            "upfront_fee_cents", "extra_documents", "custom_fields", "requires_plans", "requires_coi", "requires_survey", "gives_occupancy", "is_active",
         )},
         "fee_amount": ListedFee.of(row).text,
         "fee_text": ListedFee.of(row).in_words(row["fee_note"]),

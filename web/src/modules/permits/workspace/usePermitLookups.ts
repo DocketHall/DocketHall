@@ -20,7 +20,8 @@ import { useMemo } from 'react';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
 import { listOf, together, useLoaded } from '../../../core/loaded.js';
 import { useApi } from '../../../core/useApi.js';
-import type { CustomField, PermitDetail } from '../detailTypes.js';
+import { questionsFor } from '../customAnswers.js';
+import type { PermitDetail } from '../detailTypes.js';
 import type {
   AssignableStaffOut,
   CatalogOut,
@@ -29,7 +30,6 @@ import type {
   RegisteredContractorOut,
 } from '../../../core/apiTypes/index.js';
 
-const NO_FIELDS: CustomField[] = [];
 const NO_NAMES: string[] = [];
 
 const loadRegistered = (address: string) => fetchAllPages<RegisteredContractorOut>(address, { firstPageBare: true });
@@ -54,10 +54,13 @@ export function usePermitLookups(permit: PermitDetail, isManager: boolean | unde
   const config = useApi<PaymentConfigOut>('/api/payments/config');
 
   const linkCandidates = useMemo(() => listOf(linkable.data).filter((r) => r.id !== permit.id), [linkable.data, permit.id]);
+  const customFieldDefs = useMemo(() => questionsFor(
+    catalog.data?.types?.find((x) => x.id === permit.permit_type_id), catalog.data?.uses?.find((x) => x.id === permit.permit_use_id),
+  ), [catalog.data, permit.permit_type_id, permit.permit_use_id]);
   return {
     staffUsers: listOf(staff.data),
     registeredContractors: listOf(registered.data),
-    customFieldDefs: catalog.data?.types?.find((x) => x.id === permit.permit_type_id)?.custom_fields ?? NO_FIELDS,
+    customFieldDefs,
     linkCandidates,
     outsideAgencies: catalog.data?.settings?.outside_agencies ?? NO_NAMES,
     ...waysToPay(isManager, catalog.data?.settings, config.data),

@@ -74,4 +74,12 @@ MIGRATIONS: tuple[Migration, ...] = (
         ALTER TABLE permits ADD COLUMN as_built_criteria_met JSONB;
         """,
     ),
+    Migration(
+        "0012",
+        "item_questions",
+        """
+        -- Asked after the questions of the item's category, which stay where they are.
+        ALTER TABLE permit_uses ADD COLUMN custom_fields JSONB NOT NULL DEFAULT '[]'::jsonb;
+        """,
+    ),
 )

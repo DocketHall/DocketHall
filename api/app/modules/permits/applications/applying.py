@@ -44,7 +44,7 @@ from ..fees.value_fees import SURCHARGE_DESCRIPTION, CatalogPrice, add_value_fee
 from ..contractors.licenses import check_contractor_compliance, refuse_expired_insurance, resolve_contractor_link
 from ..review.reviewers import Reviewer, reviewer_of_step
 from ..review.workflow import seed_permit_workflow_steps
-from ..catalog.custom_fields import REQUIRED_FIELD_LABELS, clean_custom_data, validate_custom_data
+from ..catalog.custom_fields import REQUIRED_FIELD_LABELS, clean_custom_data, questions_of, validate_custom_data
 from ..models import PermitCreateIn
 from ....messages import webhooks
 from ....values.phone_numbers import validate_optional_phone
@@ -98,9 +98,8 @@ def validate_submission_fields(t_row: Row, u_row: Row | None, payload: dict) -> 
         if not val:
             lbl = REQUIRED_FIELD_LABELS.get(fld, fld)
             raise field_error(f"{lbl} is required for {t_row['name']}", fld)
-    custom_fields = list(t_row["custom_fields"]) if isinstance(t_row["custom_fields"], list) else []
     custom_data = clean_custom_data(payload.get("custom_data"))
-    validate_custom_data(custom_fields, custom_data, t_row["name"])
+    validate_custom_data(questions_of(t_row, u_row), custom_data, t_row["name"])
     return custom_data
 
 

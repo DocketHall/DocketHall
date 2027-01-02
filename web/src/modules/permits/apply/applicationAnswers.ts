@@ -16,7 +16,7 @@
  */
 
 import { moneyText } from '../../../core/money.js';
-import { answerText } from '../customAnswers.js';
+import { answerText, questionsFor } from '../customAnswers.js';
 import { certification } from './applicationLabels.js';
 import { permitName, prerequisiteChoices } from './prerequisites.js';
 import type { PermitType, PermitUse } from '../detailTypes.js';
@@ -27,7 +27,7 @@ const PERFORMED_BY: Record<string, string> = { contractor: 'Performed by Contrac
 
 type Answer = [string, string | undefined];
 
-interface Shown { labels: Labels; selectedType?: PermitType | null; showProperty: boolean; draft: Draft | null; linkCandidates: LinkCandidate[] }
+interface Shown { labels: Labels; selectedType?: PermitType | null; selectedUse?: PermitUse | null; showProperty: boolean; draft: Draft | null; linkCandidates: LinkCandidate[] }
 
 function contractorAnswers({ performed_by, contractor_name, contractor_license }: Application, labels: Labels): Answer[] {
   return [
@@ -37,14 +37,14 @@ function contractorAnswers({ performed_by, contractor_name, contractor_license }
   ];
 }
 
-function projectAnswers(application: Application, { labels, selectedType, showProperty, draft, linkCandidates }: Shown): Answer[] {
+function projectAnswers(application: Application, { labels, selectedType, selectedUse, showProperty, draft, linkCandidates }: Shown): Answer[] {
   const prerequisite = prerequisiteChoices(draft, linkCandidates).find((c) => String(c.id) === application.prerequisite_permit_id);
   return [
     [labels.project_description, application.project_description],
     ...(showProperty ? [[labels.estimated_value, moneyText(application.estimated_value)]] satisfies Answer[] : []),
     [labels.project_name, application.project_name],
     ...(draft?.correcting ? [] : [[labels.prerequisite_permit_id, prerequisite ? permitName(prerequisite) : '']] satisfies Answer[]),
-    ...(selectedType?.custom_fields || []).map((f): Answer => [f.label, answerText(f, application.custom_data?.[f.key])]),
+    ...questionsFor(selectedType, selectedUse).map((f): Answer => [f.label, answerText(f, application.custom_data?.[f.key])]),
   ];
 }
 
@@ -54,7 +54,7 @@ function projectAnswers(application: Application, { labels, selectedType, showPr
  */
 export function applicationAnswers(
   application: Application,
-  { labels, selectedType, selectedUse, showProperty, forSomeoneElse, draft, linkCandidates }: Shown & { selectedUse?: PermitUse | null; forSomeoneElse: boolean },
+  { labels, selectedType, selectedUse, showProperty, forSomeoneElse, draft, linkCandidates }: Shown & { forSomeoneElse: boolean },
 ): { id: string; title: string; fixed?: boolean; answers: Answer[] }[] {
   const files = [
     ...(draft?.documents || []).map((d): Answer => [d.item || d.category, d.name]),
@@ -85,7 +85,7 @@ export function applicationAnswers(
       title: 'Owner and Contractor',
       answers: [[labels.owner_name, application.owner_name] satisfies Answer, ...contractorAnswers(application, labels)],
     }] : []),
-    { id: 'project', title: 'Project', answers: projectAnswers(application, { labels, selectedType, showProperty, draft, linkCandidates }) },
+    { id: 'project', title: 'Project', answers: projectAnswers(application, { labels, selectedType, selectedUse, showProperty, draft, linkCandidates }) },
     { id: 'documents', title: 'Supporting Documents', answers: files.length ? files : [['Files', ''] satisfies Answer] },
     { id: 'certification', title: 'Certification', answers: [[certification(forSomeoneElse), application.accepted_terms ? 'Yes' : 'No']] },
   ];

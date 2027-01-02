@@ -287,6 +287,27 @@ describe('form questions', () => {
     await waitFor(() => expect(screen.getByLabelText('Question / Field Label')).toHaveValue(''));
   });
 
+  it('adds one that is asked for one item only', async () => {
+    const url = `${USES}/${deck.id}`;
+    const catalog = serveCatalog({ uses: [{ ...deck, custom_fields: [depth] }, garage] }, {
+      [`PATCH ${url}`]: (o) => {
+        catalog.uses = catalog.uses.map((u) => (u.id === deck.id ? { ...u, ...JSON.parse(o.body) } : u));
+        return catalog.uses[0];
+      },
+    });
+    await show();
+    click('Expand Building');
+    expect(screen.getByText('1 question of its own')).toBeInTheDocument();
+    click('Edit permit type Deck');
+    expect(screen.getByText('Questions for This Item (1)')).toBeInTheDocument();
+    type('Question / Field Label', 'How high?');
+    click('+ Add Question');
+    expect(await screen.findByText('Questions for This Item (2)')).toBeInTheDocument();
+    const added = { key: 'how_high', section: 'Additional Questions', label: 'How high?', type: 'text', required: false, help_text: '' };
+    expect(sentBodies(mockApi, 'PATCH', url)).toEqual([{ custom_fields: [depth, added] }]);
+    expect(questions()).toEqual([]);
+  });
+
   it('changes a question without changing its key, which links the answers already given', async () => {
     serveCatalog({ types: [{ ...building, custom_fields: [lot, depth] }] });
     await openEditor();
