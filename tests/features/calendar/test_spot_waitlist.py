@@ -239,6 +239,38 @@ def test_staff_change_and_remove_people(admin_client, dock):
     assert [w["name"] for w in ok(admin_client.get(f"{SPOTS}/maps/{made}/waitlist"))] == ["Sam"]
 
 
+def test_the_lists_of_two_maps_are_apart(admin_client, dock):
+    made, season, slips = dock
+    lake = ok(admin_client.post(f"{SPOTS}/maps", json={"name": "Lake", "waitlist": "everyone"}), 201)["id"]
+    person = resident()
+    add(admin_client, lake, name="Sam", joined_on="2024-05-01")
+    add(admin_client, lake, name="Pat", email=person.email)
+    sell(admin_client, season, slips[2], "ann@example.com")
+    add(admin_client, made, name="Ann", email="ann@example.com", joined_on="2024-05-01")  # waits for a second slip
+    entry = add(admin_client, made, name="Pat", email=person.email)["id"]
+    add(admin_client, made, name="Kim", email="kim@example.com")
+    assert [(mine(person, m)["waiting"], mine(person, m)["mine"]["place"]) for m in (made, lake)] == [(3, 2), (2, 2)]
+    ok(offer(admin_client, entry, season, slips[0]))
+
+    def listed(of):
+        return [(w["name"], w["spot"]) for w in ok(admin_client.get(f"{SPOTS}/maps/{of}/waitlist"))]
+
+    assert listed(made) == [("Ann", ""), ("Pat", "1"), ("Kim", "")]
+    sell(admin_client, season, slips[0], person.email)
+    assert (listed(made), listed(lake)) == ([("Ann", ""), ("Kim", "")], [("Sam", ""), ("Pat", "")])
+
+
+def test_an_offer_is_for_one_season(admin_client, dock):
+    made, season, slips = dock
+    later = ok(admin_client.post(f"{SPOTS}/periods", json={
+        "name": "Next", "sales_open_at": f"{day(-30)}T08:00", "starts_at": f"{day(230)}T00:00", "ends_at": f"{day(300)}T23:59",
+        "price_cents": 4000, "map_ids": [made]}), 201)["id"]
+    person = resident()
+    ok(offer(admin_client, add(admin_client, made, email=person.email)["id"], season, slips[0]))
+    assert states(person, season, made) == ["yours", "kept", "kept"]
+    assert states(person, later, made) == ["kept"] * 3
+
+
 def test_a_map_without_a_list_takes_nobody(admin_client, dock):
     made, _, _ = dock
     ok(admin_client.patch(f"{SPOTS}/maps/{made}", json={"waitlist": ""}))
