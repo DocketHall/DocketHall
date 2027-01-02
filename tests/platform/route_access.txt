@@ -671,6 +671,8 @@ GET /api/agendas/council/targets +token
 
 [any of: agendas.manage, agendas.submit, agendas.view]
 GET /api/agendas/council +token
+GET /api/agendas/decisions +token
+GET /api/agendas/decisions.csv +token
 GET /api/agendas/{agenda_id}/minutes.pdf +token
 GET /api/agendas/{agenda_id}/minutes.pdf/compliance +token
 GET /api/agendas/{agenda_id}/packet.pdf +token

@@ -535,6 +535,26 @@ class OrdinanceStepOut(Answer):
     late: bool
 
 
+class DecisionOut(Answer):
+    """A motion with its result. ``votes`` is "" where the minutes do not say who voted how."""
+
+    agenda_id: int
+    item_id: int
+    motion_id: int | None
+    agenda_title: str
+    body: str
+    meeting_date: str
+    number: str
+    title: str
+    motion: str
+    minutes_action: str
+    minutes_motion_by: str
+    minutes_second_by: str
+    minutes_vote: str
+    votes: str
+    minutes_approved: bool
+
+
 class OrdinanceMeetingOut(Answer):
     agenda_id: int
     item_id: int
