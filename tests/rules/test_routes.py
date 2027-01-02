@@ -58,6 +58,9 @@ AUTH_DEP_NAMES = {
     "require_all_permissions",
     "require_licensing_staff",
     "get_staff_user",
+    "get_agenda_manager",
+    "get_agenda_worker",
+    "get_board_worker",
     "get_agenda_viewer_user",
     "get_council_or_staff_user",
     "require_ai_user",
@@ -131,6 +134,7 @@ PUBLIC_ROUTES: set[tuple[str, str]] = {
     # Public Calendar, Facility Reservations & Programs
     ("GET", "/api/calendar/public"),
     ("GET", "/api/calendar/public/ics"),
+    ("GET", "/api/calendar/public/feed.ics"),
     ("GET", "/api/calendar/facilities/public"),
     ("GET", "/api/calendar/facilities/public/{fac_id}/price"),
     ("GET", "/api/calendar/reservations/public/confirm"),
@@ -142,6 +146,7 @@ PUBLIC_ROUTES: set[tuple[str, str]] = {
     ("POST", "/api/calendar/programs/{program_id}/register"),
     # Public spot reservations (the unguessable order number is the credential)
     ("GET", "/api/calendar/spots/public"),
+    ("GET", "/api/calendar/spots/public/maps/{map_id}/waitlist"),
     ("GET", "/api/calendar/spots/public/periods/{period_id}/maps/{map_id}"),
     ("POST", "/api/calendar/spots/public/orders"),
     ("GET", "/api/calendar/spots/public/orders/{order_number}"),
