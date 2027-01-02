@@ -15,7 +15,8 @@
 """What the name of an old meeting file says: the day, the board, and whether it is the agenda or the minutes.
 
 Cities name these files by hand, so the names differ. Whatever a name does not say, or says in two ways, is left
-empty for a person to fill in. Nothing here reads the file or the database.
+empty for a person to fill in, or for the heading of the document, which is read by the same rules. Nothing here
+opens the file or the database.
 """
 from __future__ import annotations
 
@@ -34,6 +35,8 @@ LOOKS_CLOSED = "This looks like a closed meeting. Check that the public may see 
 
 # How much of the start of some minutes is their heading.
 HEADING = 600
+# How much of a heading is its title.
+_TITLE = 200
 
 _MONTHS = {name.lower(): n for names in (calendar.month_name, calendar.month_abbr) for n, name in enumerate(names) if n} | {"sept": 9}
 _MONTH = f"(?P<month>{'|'.join(sorted(_MONTHS, key=len, reverse=True))})"
@@ -49,10 +52,13 @@ _WRITTEN_DAYS = [re.compile(_START + pattern + _END) for pattern in (
     r"(?P<year>(?:19|20)\d\d)(?P<month>\d\d)(?P<day>\d\d)",
     r"(?P<month>\d\d)(?P<day>\d\d)(?P<year>(?:19|20)\d\d)",
 )]
-_THREE_PAIRS = re.compile(r"(?<!\d)(?<!\d )(\d\d) (\d\d) (\d\d)(?! ?\d)")
+# A last "-1" is what a website adds to the name of a file that it already has.
+_THREE_PAIRS = re.compile(r"(?<!\d)(?<!\d )(\d\d?) (\d\d?) (\d\d)(?= \d$|(?! ?\d))")
 
 _SPECIAL = re.compile(r"\b(special|emergency)\b")
 _CLOSED = re.compile(r"\b(closed|executive) (session|meeting|minutes)\b")
+# Not "3 minutes", which a speaker gets, and not "approval of minutes", which many agendas list.
+_MINUTES_TITLE = re.compile(r"\bminutes (of|from|for) the\b|\bmeeting minutes\b")
 _PART = re.compile(r"\bpart \d+( of \d+)?\b")
 # Words that the names of many boards have in common.
 _COMMON = {"and", "board", "city", "commission", "committee", "county", "of", "the", "town", "township", "village"}
@@ -91,8 +97,9 @@ def _days_in(words: str, today: date) -> Iterator[date | None]:
         for found in pattern.finditer(words):
             month = found["month"]
             yield _day(int(found["year"]), _MONTHS.get(month) or int(month), int(found["day"]))
-    for a, b, c in _THREE_PAIRS.findall(words):  # 26.05.12 or 05-12-26: taken only if it can be read in one way
-        yield _day(_full_year(int(a), today), int(b), int(c))
+    for a, b, c in _THREE_PAIRS.findall(words):  # 26.05.12 or 5-12-26: taken only if it can be read in one way
+        if len(a) == 2:
+            yield _day(_full_year(int(a), today), int(b), int(c))
         yield _day(_full_year(int(c), today), int(a), int(b))
 
 
@@ -133,12 +140,38 @@ def looks_closed(text: str) -> bool:
 
 
 def read_name(name: str, bodies: list[str], today: date) -> NameReading:
-    stem, ext = os.path.splitext(os.path.basename(name))
+    """What the name says. Folders before it, as in "Parks/2019 Minutes/May 8.pdf", say the board and the kind if the name does not."""
+    *folders, file_name = name.split("/")
+    stem, ext = os.path.splitext(file_name)
     words = _plain(stem)
+    around = [_plain(folder) for folder in reversed(folders)]
     return NameReading(
-        meeting_date=_meeting_day(words, today), body=_board(words, bodies), file_kind=_kind(words, ext.lower()),
+        meeting_date=_meeting_day(words, today),
+        body=next(filter(None, (_board(said, bodies) for said in (words, *around))), ""),
+        file_kind=next(filter(None, (_kind(said, ext.lower()) for said in (words, *around))), None),
         special=is_special(stem), notes=[LOOKS_CLOSED] if looks_closed(stem) else [],
         problem=OLD_WORD_FILE if ext.lower() == ".doc" else "",
+    )
+
+
+def _heading(text: str) -> str:
+    return " ".join(text.split())[:HEADING]
+
+
+def heading_day(text: str, today: date) -> date | None:
+    """The day that the heading of an agenda or of minutes gives, if it gives only one."""
+    return _meeting_day(_plain(_heading(text)), today)
+
+
+def read_heading(name: str, text: str, bodies: list[str], today: date) -> NameReading:
+    """What the document says at its start, for a file whose name does not say enough."""
+    heading = _heading(text)
+    words = _plain(heading)
+    minutes, agenda = bool(_MINUTES_TITLE.search(words)), bool(re.search(r"\bagenda\b", words))
+    return NameReading(
+        meeting_date=_meeting_day(words, today), body=_board(words, bodies),
+        file_kind=None if minutes == agenda else "minutes" if minutes else _kind("agenda", os.path.splitext(name.lower())[1]),
+        special=is_special(heading[:_TITLE]), notes=[LOOKS_CLOSED] if looks_closed(heading) else [], problem="",
     )
 
 

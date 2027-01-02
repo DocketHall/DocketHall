@@ -29,7 +29,7 @@ import { useApi } from '../../../core/useApi.js';
 import { counted } from '../../../core/words.js';
 import type { AgendaPreferencesOut } from '../../../core/apiTypes/index.js';
 import PastFilesTable, { KINDS } from './PastFilesTable.jsx';
-import { isReady, isWaiting, usePastFiles } from './usePastFiles.js';
+import { canLookInside, isReady, isWaiting, usePastFiles } from './usePastFiles.js';
 
 // Lets a button pick a whole folder; React's types do not list `directory`
 const FOLDER_PICKER = { webkitdirectory: '', directory: '' };
@@ -38,13 +38,14 @@ const FOLDER_PICKER = { webkitdirectory: '', directory: '' };
 export default function ImportPastMeetingsPage({ onNavigate }: { onNavigate: (hash: string) => void }) {
   const showToast = useToast();
   const prefs = useApi<AgendaPreferencesOut>('/api/agendas/preferences', { fallback: 'The boards could not be loaded.' });
-  const { files, progress, add, change, fillEmpty, importReady, remove } = usePastFiles();
+  const { files, progress, looking, add, change, lookInside, fillEmpty, importReady, remove } = usePastFiles();
   const [reading, setReading] = useState(false);
   const [readError, setReadError] = useState('');
   const [reason, setReason] = useState('');
   const waiting = files.filter(isWaiting);
   const ready = files.filter(isReady);
-  const busy = reading || Boolean(progress);
+  const unclear = files.filter(canLookInside);
+  const busy = reading || Boolean(progress) || Boolean(looking);
   const bodies = prefs.data?.bodies || [];
   useUnsavedChanges(waiting.length > 0);
 
@@ -83,7 +84,7 @@ export default function ImportPastMeetingsPage({ onNavigate }: { onNavigate: (ha
       {prefs.data && (
         <div className="card">
           <p className="flush-top">
-            The date, the board and the kind of each file are read from its name. Check them before you import. Parts of one packet and Word files are attachments.
+            The date, the board and the kind of each file are read from its name, and the board and the kind also from its folder. Check them before you import. Parts of one packet and Word files are attachments.
           </p>
           <div className="actions gap-below">
             <FileButton kind="agenda_archive" multiple busy={busy} onChange={pick}>Choose Files</FileButton>
@@ -92,6 +93,14 @@ export default function ImportPastMeetingsPage({ onNavigate }: { onNavigate: (ha
           {readError && <p role="alert" className="error-msg">{readError}</p>}
           {files.length > 0 && (
             <>
+              {(unclear.length > 0 || looking) && (
+                <div className="actions gap-below">
+                  <BusyButton type="button" className="btn" busy={Boolean(looking)} disabled={busy} onClick={lookInside}>
+                    Look Inside {counted(unclear.length, 'File')}
+                  </BusyButton>
+                  <span className="muted">Fills empty boxes from the first page of the PDF.</span>
+                </div>
+              )}
               <div className="row gap-below">
                 <Field label="Board for files that do not say">
                   <select id="past-fill-body" value="" disabled={busy} onChange={(e) => fillEmpty('body', e.target.value)}>
@@ -115,9 +124,10 @@ export default function ImportPastMeetingsPage({ onNavigate }: { onNavigate: (ha
               </div>
               <PastFilesTable files={files} bodies={bodies} busy={busy} onChange={change} onRemove={remove} onNavigate={onNavigate} />
               <LiveStatus className="muted">
-                {progress
+                {looking && `Looking inside ${looking.done + 1} of ${counted(looking.of, 'file')}. Keep this page open.`}
+                {!looking && (progress
                   ? `Importing ${Math.min(progress.done + 1, progress.of)} of ${counted(progress.of, 'file')}. Keep this page open.`
-                  : `${ready.length} of ${counted(waiting.length, 'waiting file')} ready to import.`}
+                  : `${ready.length} of ${counted(waiting.length, 'waiting file')} ready to import.`)}
               </LiveStatus>
               <div className="actions">
                 <BusyButton type="button" className="btn primary" busy={busy} disabled={!ready.length} onClick={send}>
