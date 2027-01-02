@@ -53,5 +53,6 @@ Remove the copied items, or move them back. For a PDF, open **PDFs** and select 
 
 ## Related
 
+- [Import past meetings](import-past-meetings.md)
 - [Build an agenda and packet](build-an-agenda.md)
 - [Write, approve and publish minutes](write-and-approve-minutes.md)

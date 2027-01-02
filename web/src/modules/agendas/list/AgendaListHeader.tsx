@@ -33,6 +33,9 @@ export default function AgendaListHeader({ title, onNewAgenda, onOpenGuide, onNa
         <button type="button" className="btn sm" onClick={() => onNavigate('#preferences-agenda')}>
           Boards &amp; Templates
         </button>
+        <button type="button" className="btn sm" onClick={() => onNavigate('#agendas/past-meetings')}>
+          Import Past Meetings
+        </button>
         <button type="button" className="btn sm" onClick={onOpenGuide}>
           Clerk &amp; Council Quick Guide
         </button>
