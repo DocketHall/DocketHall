@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Website & Communications module (Blog, Notices/Bids/Jobs, Directory/FAQs, City Pages, Forms/Polls)."""
-from . import blog, directory, fees, forms, migrations, newsletters, notices, pages, parts, tools
+from . import blog, directory, fees, forms, migrations, newsletters, notices, pages, parts, tools, website_check
 from .directory.seats import BODY_SEATS
 from .directory.queries import CITY_DEPARTMENTS, official_names
 from ...registry.module_parts import (
@@ -114,6 +114,8 @@ BACKUP_TABLES: list[BackupTable] = [
         set(),
         True,
     ),
+    ("city_link_checks", ["url", "problem", "failures", "failed_since", "checked_at"], set(), False),
+    ("city_content_reviews", ["content", "reviewed_by", "reviewed_at"], set(), False),
     (
         "city_forms",
         [
@@ -177,7 +179,7 @@ MODULE = CivicModule(
         "starter": {"blog": True, "bids": False, "jobs": False, "resources": False, "newsletters": False},
         "standard": {"blog": True, "bids": True, "jobs": True, "resources": True, "newsletters": False},
     },
-    routers=[notices.router, directory.router, pages.router, fees.router, forms.router, blog.router, newsletters.router],
+    routers=[notices.router, directory.router, pages.router, fees.router, forms.router, blog.router, newsletters.router, website_check.router],
     tables="".join(part.TABLES for part in (notices_schema, directory_schema, pages_schema, forms_schema, blog_schema)),
     add_demo_data=_add_demo_data,
     migrations=migrations.MIGRATIONS,
@@ -211,6 +213,7 @@ MODULE = CivicModule(
                 {"section": "directory-manage/faqs", "label": "Public FAQs", "permission": "directory.manage"},
                 {"section": "pages-manage", "label": "City Pages & Quick Links", "permission": "pages.manage"},
                 {"section": "pages-manage/fees", "label": "Fee Schedule", "permission": "pages.manage"},
+                {"section": "website-check", "label": "Website Check", "permission": "pages.manage"},
                 {"section": "forms-manage", "label": "Forms & Opinion Polls", "permission": "forms.manage"},
                 {"section": "newsletters-manage", "label": "Newsletters & Groups", "permission": "newsletters.manage", "feature": "newsletters"},
             ],
@@ -226,6 +229,7 @@ MODULE = CivicModule(
         ("POST", "/api/blog/public/posts/*/comments$", 20, 60),
         ("GET", "/api/pages/public", 60, 60),
         ("GET", "/api/fees/public", 60, 60),
+        ("POST", "/api/website-check/links", 30, 60),
         ("GET", "/api/directory/public", 60, 60),
     ],
     public=PublicSite(
@@ -281,6 +285,7 @@ MODULE = CivicModule(
         ),
     ),
     jobs=Jobs(
+        daily={"website_links": website_check.check_some_links},
         minute={
             "scheduled_notices": notices.run_scheduled_publishing,
             "scheduled_blog_posts": blog.run_scheduled_publishing,

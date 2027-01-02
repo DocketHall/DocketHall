@@ -76,7 +76,7 @@ End-to-end permitting without third-party add-ons:
 - **Photo Gallery (`gallery`)**: Public photo albums.
 - **Ask City Hall (`ai_assistant`)**: AI assistant for residents and staff. A person confirms every change it proposes.
 - **Pick-a-Spot Reservations** (a module given to [particular cities](SELF_HOSTING.md#modules-made-for-one-city)): Residents choose numbered spots from a diagram (storage racks, pavilions, seats), pay online or by check, and get a permit when the map calls for one.
-- **Website & Communications (`communications`)**: City Blog with RSS (`/api/blog/rss.xml`), Public Notices/Bids/Jobs, Custom Pages & Quick Links, a Fee Schedule that reads each fee from where it is charged, Dynamic Forms & Opinion Polls, and City Directory & FAQs.
+- **Website & Communications (`communications`)**: City Blog with RSS (`/api/blog/rss.xml`), Public Notices/Bids/Jobs, Custom Pages & Quick Links, a Fee Schedule that reads each fee from where it is charged, a weekly check for broken links and old pages, Dynamic Forms & Opinion Polls, and City Directory & FAQs.
 - **Utility Billing (`utilities`) & Municipal Citations (`citations`)**: Manage water/sewer/trash bills, municipal code/parking citations, online payments, and hearing/contest requests.
 
 | Utility & Citation Billing | Mobile-Responsive Workspace |

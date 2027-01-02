@@ -21,6 +21,7 @@ const BlogManagePage = React.lazy(() => import('./blog/BlogManagePage.jsx'));
 const NoticesManagePage = React.lazy(() => import('./notices/NoticesManagePage.jsx'));
 const DirectoryManagePage = React.lazy(() => import('./directory/DirectoryManagePage.jsx'));
 const PagesManagePage = React.lazy(() => import('./pages/PagesManagePage.jsx'));
+const WebsiteCheckPage = React.lazy(() => import('./websiteCheck/WebsiteCheckPage.jsx'));
 const FormsManagePage = React.lazy(() => import('./forms/FormsManagePage.jsx'));
 const NewslettersManagePage = React.lazy(() => import('./newsletters/NewslettersManagePage.jsx'));
 
@@ -36,6 +37,7 @@ const communicationsModule = {
     { path: 'notices-manage/:tab?', permission: 'notices.manage', component: NoticesManagePage },
     { path: 'directory-manage/:tab?', permission: 'directory.manage', component: DirectoryManagePage },
     { path: 'pages-manage/:tab?', permission: 'pages.manage', component: PagesManagePage },
+    { path: 'website-check', permission: 'pages.manage', component: WebsiteCheckPage },
     { path: ['forms-manage/:tab?', 'forms-manage/:id/submissions'], permission: 'forms.manage', component: FormsManagePage },
     { path: 'newsletters-manage/:tab?', permission: 'newsletters.manage', component: NewslettersManagePage },
   ],

@@ -35,4 +35,27 @@ CREATE TABLE city_fees (
 );
 """,
     ),
+    Migration(
+        "0003",
+        "website_check",
+        """
+-- What the last look at each outside address on the website found. An address that is no longer on it is deleted.
+CREATE TABLE city_link_checks (
+    url          TEXT PRIMARY KEY,
+    -- What is wrong with it, in words. '' while it works, or when the other site does not say.
+    problem      TEXT NOT NULL DEFAULT '',
+    -- How many looks in a row found it broken, and since when.
+    failures     INTEGER NOT NULL DEFAULT 0,
+    failed_since TIMESTAMPTZ,
+    checked_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+
+-- Who last said that an old page, answer or entry is still right. Its name is that of its form, such as page-12.
+CREATE TABLE city_content_reviews (
+    content     TEXT PRIMARY KEY,
+    reviewed_by TEXT NOT NULL,
+    reviewed_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+""",
+    ),
 )

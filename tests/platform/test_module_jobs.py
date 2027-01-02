@@ -24,13 +24,15 @@ from app import background, registry
 
 PERMITS_DAILY = ["compliance_digest", "recurring_renewals"]
 SPOTS_DAILY = ["abandoned_attachments"]
-MODULES_DAILY = [*PERMITS_DAILY, *SPOTS_DAILY]
+WEBSITE_DAILY = ["website_links"]
+MODULES_DAILY = [*PERMITS_DAILY, *SPOTS_DAILY, *WEBSITE_DAILY]
 EVERY_MINUTE = ["scheduled_agendas", "scheduled_notices", "scheduled_blog_posts", "waiting_form_answers"]
 QUEUES = ["waiting_packets", "waiting_scans", "unread_attachments"]
 SHARED_BEFORE = ["expired_sessions", "sla_escalation_digest", "late_fees_and_delinquency"]
 SHARED_AFTER = ["scheduled_offsite_backup", "retention_policies"]
 # What each daily run is recorded as.
-LABELS = [*SHARED_BEFORE, *(f"permits.{name}" for name in PERMITS_DAILY), *(f"spots.{name}" for name in SPOTS_DAILY), *SHARED_AFTER]
+LABELS = [*SHARED_BEFORE, *(f"permits.{name}" for name in PERMITS_DAILY), *(f"spots.{name}" for name in SPOTS_DAILY),
+          *(f"communications.{name}" for name in WEBSITE_DAILY), *SHARED_AFTER]
 
 
 class Jobs:
@@ -103,7 +105,7 @@ def test_a_label_is_used_by_one_job(jobs):
 def test_a_module_switched_on_does_not_start_its_daily_jobs_at_once(jobs):
     jobs.on.remove("permits")
     background.run_daily_jobs_for_all_tenants()
-    assert jobs.take() == [*SHARED_BEFORE, *SPOTS_DAILY, *SHARED_AFTER]
+    assert jobs.take() == [*SHARED_BEFORE, *SPOTS_DAILY, *WEBSITE_DAILY, *SHARED_AFTER]
     jobs.on.append("permits")
     background.run_daily_jobs_for_all_tenants()
     assert jobs.take() == []

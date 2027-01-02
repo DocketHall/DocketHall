@@ -55,6 +55,7 @@ CODE_SOURCE = Service("municipal code source", 10)
 SMS = Service("text message service", 8, retries=0)
 WEBHOOK = Service("webhook", 5, retries=0)
 ALERT = Service("error alert webhook", 5, retries=0)
+LINK_CHECK = Service("website that a page links to", 8, retries=0)
 PRINT_MAIL = Service("print-and-mail service", 20, retries=0)
 
 

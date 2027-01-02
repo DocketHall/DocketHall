@@ -462,6 +462,9 @@ GET /api/notices/{notice_id}/responses
 GET /api/notices/{notice_id}/responses.csv
 
 [any of: pages.manage] +token
+GET /api/website-check
+POST /api/website-check/links
+POST /api/website-check/reviews
 GET /api/fees
 POST /api/fees
 DELETE /api/fees/{fee_id}
