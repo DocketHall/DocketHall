@@ -24,7 +24,7 @@ import { validationError } from '../../../core/http.js';
 import AnswerTypeOptions from './AnswerTypeOptions.jsx';
 import EditQuestionForm from './EditQuestionForm.jsx';
 import { VARIANCE_TEMPLATE_FIELDS } from './constants.js';
-import type { CustomField, PermitType } from '../detailTypes.js';
+import type { CustomField } from '../detailTypes.js';
 import { counted } from '../../../core/words.js';
 
 const BLANK: { section: string; type: CustomField['type']; label: string; required: boolean } = { section: '', type: 'text', label: '', required: false };
@@ -33,10 +33,10 @@ const keyFor = (label: string, number: number) => (
   label.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 40) || `field_${number}`
 );
 
-export default function CustomFieldsEditor({ permitType, onSave }: {
-  permitType: PermitType; onSave: (next: CustomField[], was: CustomField[]) => Promise<unknown>;
+export default function CustomFieldsEditor({ title, questions, onSave }: {
+  title: string; questions?: CustomField[] | null; onSave: (next: CustomField[], was: CustomField[]) => Promise<unknown>;
 }) {
-  const fields = Array.isArray(permitType.custom_fields) ? permitType.custom_fields : [];
+  const fields = questions || [];
   const [editingKey, setEditingKey] = useState<string | null>(null);
   // The next question is often in the same section and answered the same way.
   const [blank, setBlank] = useState(BLANK);
@@ -67,7 +67,7 @@ export default function CustomFieldsEditor({ permitType, onSave }: {
   return (
     <div className="divided stack-md">
       <div className="between">
-        <strong>Custom Form Questions ({fields.length})</strong>
+        <strong>{title} ({fields.length})</strong>
         <button
           type="button"
           className="btn sm"

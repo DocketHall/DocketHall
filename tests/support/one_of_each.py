@@ -65,7 +65,8 @@ NAMED = [
     ("/api/permits/uses", {"use_id": "permit_uses"}),
     ("/api/permits/surveys", {"survey_id": "property_surveys"}),
     ("/api/permits", {"permit_id": "permits", "doc_id": "permit_documents", "entry_id": "permit_fee_entries", "insp_id": "permit_inspections",
-                      "link_id": "permit_links", "step_id": "permit_workflow_steps"}),
+                      "link_id": "permit_links", "step_id": "permit_workflow_steps", "approval_id": "permit_agency_approvals",
+                      "condition_id": "permit_conditions"}),
     ("/api/records", {"req_id": "public_records_requests", "request_number": "public_records_requests.request_number",
                       "doc_id": "repository_documents", "file_id": "repository_files"}),
     ("/api/residency/verified", {"request_id": "ended_verifications"}),
@@ -307,6 +308,8 @@ def one_of_each(owner, member) -> dict[str, object]:  # noqa: PLR0915
     new("permit_inspections", permit_id=permit)
     new("permit_links", source_permit_id=permit, target_permit_id=linked)
     new("permit_workflow_steps", permit_id=permit)
+    new("permit_agency_approvals", permit_id=permit)
+    new("permit_conditions", permit_id=permit)
     new("permit_ai_reviews", permit_id=permit, check_type="completeness")
     new("property_surveys", property_id=numbered("permit_parcels", "parcel_id", f"PID-{uid()}"), object_key=_file(), filename="plan.pdf")
     paper("contractor_documents", contractor_id=new("contractor_licenses", coi_object_key=_file(), coi_filename="plan.pdf"))

@@ -57,6 +57,8 @@ _STORED_IN = {
     "permits_as_built_status": "as_built_status",
     "permit_types_as_built_approver_role": "as_built_approver",
     "permit_workflow_steps_status": "review_step_status",
+    "permit_conditions_kind": "condition_kind",
+    "permit_conditions_hold_step": "hold_step",
     "permit_inspections_result": "inspection_result",
     "permit_fee_entries_entry_type": "fee_entry",
     "permit_fee_entries_category": "fee_category",

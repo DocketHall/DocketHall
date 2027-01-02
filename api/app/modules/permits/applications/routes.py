@@ -35,7 +35,7 @@ from ..notices import build_payment_context, notify_permit_staff
 from .whose_permit import resolve_applicant_email
 from ..fees.totals import permit_payment_received
 from ..fees.value_fees import recharge_after_value_change
-from ..contractors.licenses import next_contractor_link, refuse_expired_insurance
+from ..contractors.licenses import next_contractor_link, refuse_expired_insurance, who_does_the_work
 from ..status.changes import move_permit, reopen_on_applicant_resubmission, withdraw_by_applicant
 from ..edits import ask_about_changes, changed_fields, check_changed_details, describe_form_changes, field_names, moved_property, with_answers
 from ..queries import lock_permit
@@ -117,7 +117,9 @@ def _write_draft(
     next_email = _stripped(body.applicant_email)
     email_changed = next_email is not None and next_email != (cur.get("applicant_email") or "")
 
-    next_cid, next_cname, next_clicense = next_contractor_link(conn, body, cur, user)
+    performed_by, (next_cid, next_cname, next_clicense) = who_does_the_work(
+        body.performed_by, cur["performed_by"], next_contractor_link(conn, body, cur, user), t_row["kind"],
+    )
     next_custom = clean_custom_data(with_answers(cur["custom_data"], body.custom_data) or cur["custom_data"])
     queries.update_draft(conn, permit_id, {
         "permit_type_id": t_row["id"],
@@ -139,6 +141,7 @@ def _write_draft(
         "contractor_id": next_cid,
         "contractor_name": next_cname,
         "contractor_license": next_clicense,
+        "performed_by": performed_by,
         "project_description": _stripped(body.project_description),
         "value_sent": body.estimated_value is not None,
         "estimated_value_cents": read_cents(body.estimated_value),
@@ -151,7 +154,7 @@ def _write_draft(
 _DRAFT_AUDIT_FIELDS = (
     "permit_type_name", "permit_use_name", "fee_amount", "applicant_name", "applicant_email", "applicant_phone",
     "property_address", "building_name", "suite_name", "parcel_id", "owner_name", "contractor_id",
-    "contractor_name", "contractor_license", "project_description", "estimated_value", "project_name",
+    "contractor_name", "contractor_license", "performed_by", "project_description", "estimated_value", "project_name",
     "accepted_terms",
 )
 
@@ -237,7 +240,7 @@ def resubmit_corrected_permit(
             raise Refusal("The city has not asked for changes to this application")
         t_row = queries.type_to_resubmit(conn, cur.get("permit_type_id"))
         if t_row:
-            validate_submission_fields(t_row, queries.price_columns(conn, cur["permit_use_id"]), cur)
+            validate_submission_fields(t_row, queries.use_to_resubmit(conn, cur["permit_use_id"]), cur)
             require_reply_contact(cur, user)
         if not is_mgr:
             refuse_unchanged_resubmission(conn, cur, user)

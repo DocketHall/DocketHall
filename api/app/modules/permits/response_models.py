@@ -21,7 +21,7 @@ Only the fields listed here are sent; see ``app.answers``.
 from __future__ import annotations
 
 from ...answers import LEFT_OUT, PublicAnswer
-from .values import (ApproverRole, CustomFieldType, ExpirationRule, PermitKind, PermitStatus, PricingMode)
+from .values import (ApproverRole, ContractorRegistration, CustomFieldType, ExpirationRule, PermitKind, PermitStatus, PricingMode)
 
 
 class ValuationBracketOut(PublicAnswer):
@@ -53,6 +53,7 @@ class PortalSettingsOut(PublicAnswer):
     payment_instructions: str
     payment_url: str
     valuation_brackets: list[ValuationBracketOut]
+    outside_agencies: list[str]
 
 
 class PermitTypeOut(PublicAnswer):
@@ -70,8 +71,10 @@ class PermitTypeOut(PublicAnswer):
     state_surcharge_cents: int
     auto_issue_on_payment: bool
     requires_as_built: bool
+    as_built_criteria: list[str]
     as_built_requirements_text: str
     as_built_approver_role: ApproverRole
+    contractor_registration: ContractorRegistration
     decision_days: int | None
     decision_days_extended: int | None
     comes_with_purchase: bool
@@ -101,6 +104,7 @@ class PermitUseOut(PublicAnswer):
     requires_survey: bool
     gives_occupancy: bool
     extra_documents: list[ChecklistDocumentOut]
+    custom_fields: list[CustomFieldOut]
     sort_order: int
     is_active: bool
     upfront_fee_cents: int | None

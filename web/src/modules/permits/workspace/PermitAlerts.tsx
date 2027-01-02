@@ -17,6 +17,7 @@
 
 
 import React from 'react';
+import { useFeature } from '../../../core/features.js';
 import { NOT_ISSUED_STATUSES } from '../statuses.js';
 import type { PermitDetail } from '../detailTypes.js';
 import { inWords } from '../../../core/words.js';
@@ -24,7 +25,19 @@ import { inWords } from '../../../core/words.js';
 /** Staff see the missing documents in the Next step panel, with everything else that is in the way. A draft has no such panel. */
 const inNextStep = (permit: PermitDetail, isManager?: boolean) => isManager && permit.status !== 'draft';
 
-/** Why it was revoked, documents still owed, and permits that must be approved first. */
+/** For a category that warns staff about a contractor who is not registered. Where one is required, the permit is held instead. */
+function ContractorAlert({ permit }: { permit: PermitDetail }) {
+  const contractorsOn = useFeature('permits', 'contractors');
+  const wanted = permit.contractor_registration === 'warn' && permit.contractor_standing === 'not_registered';
+  if (!contractorsOn || !wanted || !NOT_ISSUED_STATUSES.includes(permit.status)) return null;
+  return (
+    <div className="notice warning">
+      <strong>Contractor not registered:</strong> {permit.contractor_name || permit.contractor_license || 'No contractor is named'}. You can still issue this permit.
+    </div>
+  );
+}
+
+/** Why it was revoked, documents and approvals of other agencies still owed, and permits that must be approved first. */
 export default function PermitAlerts({ permit, tab, setTab, isManager }: {
   permit: PermitDetail; tab: string; setTab: (tab: string) => void; isManager?: boolean;
 }) {
@@ -45,6 +58,15 @@ export default function PermitAlerts({ permit, tab, setTab, isManager }: {
           {tab !== 'documents' && <button type="button" className="btn sm" onClick={() => setTab('documents')}>Go to Documents</button>}
         </div>
       )}
+
+      {(permit.outstanding_agencies || []).length > 0 && NOT_ISSUED_STATUSES.includes(permit.status) && !inNextStep(permit, isManager) && (
+        <div className="between notice warning">
+          <span><strong>Waiting for other agencies:</strong> {permit.outstanding_agencies.join(', ')}. The permit is not issued until the city has their approval.</span>
+          {tab !== 'approvals' && <button type="button" className="btn sm" onClick={() => setTab('approvals')}>Go to Approvals &amp; Conditions</button>}
+        </div>
+      )}
+
+      {isManager && <ContractorAlert permit={permit} />}
 
       {(permit.unmet_prerequisites || []).length > 0 && (
         <div

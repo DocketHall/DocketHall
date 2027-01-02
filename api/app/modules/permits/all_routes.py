@@ -20,6 +20,7 @@ from .applications.routes import router as application_router
 from .catalog.routes import router as catalog_router
 from .inspections.certificates import router as certificates_router
 from .compliance.programs import router as compliance_router
+from .contractors.linking import router as contractor_linking_router
 from .contractors.routes import router as contractors_router
 from .documents.documents import router as documents_router
 from .fees.receipt import router as fee_receipt_router
@@ -31,6 +32,8 @@ from .messages import router as messages_router
 from .reports.operational import router as operational_report_router
 from .parcels.views import router as parcel_views_router
 from .parcels.records import router as parcels_router
+from .review.agency_routes import router as agency_router
+from .review.condition_routes import router as conditions_router
 from .review.public_hearing import router as public_hearing_router
 from .renewals.reminder_routes import router as reminders_router
 from .renewals.renewing import permit_router as renew_router, router as renewals_router
@@ -51,7 +54,10 @@ for _part in (
     parcels_router,
     imports_router,
     contractors_router,
+    contractor_linking_router,
     workflow_router,
+    agency_router,
+    conditions_router,
     inspections_router,
     messages_router,
     renew_router,

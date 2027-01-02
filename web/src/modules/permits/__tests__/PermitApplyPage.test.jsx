@@ -365,10 +365,35 @@ describe('filling in an application', () => {
     await submitWithoutDocuments();
     await message('Permit PRM-88 submitted');
     expect(sent()).toEqual([{
-      permit_type_id: 1, permit_use_id: 11, ...Object.fromEntries(values.map(([, key, value]) => [key, value])), contractor_id: null,
+      permit_type_id: 1, permit_use_id: 11, ...Object.fromEntries(values.map(([, key, value]) => [key, value])), contractor_id: null, performed_by: 'contractor',
       custom_data: { depth: '4 ft' }, accepted_terms: true, prerequisite_permit_id: 41, save_as_draft: false,
     }]);
     expect(onNavigate).toHaveBeenCalledWith('#my-permits');
+  });
+
+  it('asks the questions of the chosen item after those of its category', async () => {
+    const height = { key: 'height', section: '', label: 'Height', type: 'text', required: false, help_text: '' };
+    const uses = catalog.uses.map((use) => (use.id === 11 ? { ...use, custom_fields: [height] } : use));
+    await show({ 'GET /api/permits/catalog': { ...catalog, uses } });
+    type(/^Depth/, '4 ft');
+    type(/^Height/, '6 ft');
+    type(/^Applicant Full Name/, 'Pat');
+    type(/^Land Address/, '5 Elm St');
+    fireEvent.click(screen.getByRole('checkbox', { name: /^I certify/ }));
+    click('Check Your Answers');
+    const project = within(screen.getByRole('region', { name: 'Project' }));
+    expect(project.getAllByRole('definition').map((d) => d.textContent).slice(-2)).toEqual(['4 ft', '6 ft']);
+    send();
+    await submitWithoutDocuments();
+    await message('Permit PRM-88 submitted');
+    expect(sent()[0].custom_data).toEqual({ depth: '4 ft', height: '6 ft' });
+  });
+
+  it('does not ask the questions of another item', async () => {
+    const uses = catalog.uses.map((use) => (use.id === 12 ? { ...use, custom_fields: [{ key: 'height', label: 'Height', type: 'text' }] } : use));
+    await show({ 'GET /api/permits/catalog': { ...catalog, uses } });
+    expect(screen.getByLabelText(/^Depth/)).toBeInTheDocument();
+    expect(screen.queryByLabelText(/^Height/)).toBeNull();
   });
 
   it('keeps what was typed when it is refused', async () => {
@@ -738,7 +763,7 @@ describe('filling in an application', () => {
       type(/^Contractor Name/, 'Elm Co');
       type(/^Contractor State License/, 'GC-9');
       click('Save Draft');
-      await waitFor(() => expect(sent()).toEqual([expect.objectContaining({ contractor_id: null, contractor_name: 'Elm Co', contractor_license: 'GC-9' })]));
+      await waitFor(() => expect(sent()).toEqual([expect.objectContaining({ contractor_id: null, contractor_name: 'Elm Co', performed_by: 'contractor', contractor_license: 'GC-9' })]));
       await message('saved');
     });
   });
