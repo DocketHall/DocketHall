@@ -46,7 +46,7 @@ export default function BoardEditorsCard() {
 
   return (
     <div className="card">
-      <h2>Who Manages a Board&apos;s Agendas</h2>
+      <h2>Who Manages a Board&rsquo;s Agendas</h2>
       <p className="muted flush-top">
         For people who have the permission to manage the agendas of their own boards, such as the secretary of a committee. An administrator gives it
         under <strong>Manage Users</strong>. They build, publish and write minutes for the boards checked here, and no others.
