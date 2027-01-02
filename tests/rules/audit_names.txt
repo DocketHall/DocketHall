@@ -29,6 +29,7 @@ agenda.cloned
 agenda.comment_deleted
 agenda.comment_moderated
 agenda.created
+agenda.decisions_exported
 agenda.deleted
 agenda.details_amended
 agenda.finalized
