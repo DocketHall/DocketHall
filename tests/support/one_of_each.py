@@ -107,6 +107,8 @@ def requests_that_say_enough(made) -> dict[str, dict]:
         "PATCH /api/pdf/remediation-requests/{request_id}": {"status": "in_progress"},
         "POST /api/agendas/public/{agenda_id}/comments": {"body": "Please fix the road."},
         "POST /api/agendas/public/{agenda_id}/speakers": {"speaker_name": "Pat Doe", **contact},
+        "PUT /api/agendas/{agenda_id}/my-note": {"note": "Ask about the cost."},
+        "PUT /api/agendas/{agenda_id}/items/{item_id}/my-note": {"note": "Ask about the cost."},
         "POST /api/permits/{permit_id}/send-for-review": {"user_ids": [1]},
         "POST /api/permits/{permit_id}/fees/calculate": {"valuation_dollars": 1000, "add_to_ledger": True},
         "POST /api/ai/permits/{permit_id}/evaluate": {"check_type": "completeness"},
@@ -238,6 +240,9 @@ def one_of_each(owner, member) -> dict[str, object]:  # noqa: PLR0915
     made["meeting_papers"] = add("agenda_documents", agenda_item_id=other_item, filename="plan.pdf", object_key=_file(), **file)
     new("agenda_public_comments", agenda_id=agenda, author_user_id=owner["id"])
     new("agenda_speakers", agenda_id=agenda)
+    numbered("agenda_member_notes", "agenda_id", agenda, user_id=member["id"])
+    add("agenda_member_notes", agenda_item_id=item, user_id=member["id"])
+    made["agenda_member_notes.agenda_item_id"] = item
     new("agenda_item_motions", agenda_item_id=item)
     new("agenda_templates")
     new("agenda_ordinances")

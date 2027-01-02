@@ -658,3 +658,26 @@ class PastMeetingRefusedOut(Answer):
 class PastMeetingsPublishedOut(Answer):
     published: int
     refused: list[PastMeetingRefusedOut]
+
+
+class ItemWithNoteOut(Answer):
+    agenda_item_id: int
+    section: str
+    title: str
+    recommended_motion: str
+    note: str
+
+
+class PacketNotesOut(Answer):
+    """A meeting with the private notes of the person who asks."""
+
+    agenda_id: int
+    title: str
+    body: str
+    meeting_date: str
+    note: str
+    items: list[ItemWithNoteOut]
+
+
+class NoteSavedOut(Answer):
+    note: str

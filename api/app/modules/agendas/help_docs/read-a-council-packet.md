@@ -28,6 +28,14 @@ The agenda must be published. Agendas still being prepared are not shown here.
 6. Select **Minutes** for the minutes. **Minutes (Draft)** means they are not approved yet.
 7. If there is a recording, select **Watch Video** or **Listen Audio**.
 
+### Write private notes
+
+1. On [**Published Agendas**](/app/finalized-agendas), select **My Notes** beside the meeting.
+2. Write under **My Note**, for the whole meeting or for one item. A packet that the city uploaded as one file may have no items here.
+3. Select **Save Note** for each note you changed.
+
+No other person sees your notes in DocketHall, not even an administrator. The audit log does not mention them, and the search and the assistant do not read them. But they are in the city's backups, which an administrator can open, and a request for public records may reach them. To delete a note, empty the box and select **Save Note**.
+
 ## What happens next
 
 - Reading does not change anything or tell anyone.

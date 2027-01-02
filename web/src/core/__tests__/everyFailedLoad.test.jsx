@@ -15,7 +15,7 @@ const FOLDERS = import.meta.glob('../../modules/*/index.tsx', { eager: true });
 const routes = Object.values(FOLDERS).flatMap((mod) => (mod.default || mod).routes || []);
 
 const ADDRESSES = [
-  'agendas', 'agendas/3', 'agendas/queue/propose', 'agendas/ordinances', 'agendas/decisions', 'decisions', 'agendas/past-meetings', 'agendas/past-meetings/publish', 'backlog', 'preferences-agenda', 'finalized-agendas', 'council',
+  'agendas', 'agendas/3', 'agendas/queue/propose', 'agendas/ordinances', 'agendas/decisions', 'decisions', 'agendas/past-meetings', 'agendas/past-meetings/publish', 'backlog', 'preferences-agenda', 'finalized-agendas', 'finalized-agendas/3', 'council',
   'calendar-manage', 'calendar-manage/events', 'calendar-manage/programs', 'preferences-calendar', 'citations-manage',
   'codification-admin', 'codification-admin/sections/3',
   'blog-manage', 'blog-manage/categories', 'blog-manage/categories/3', 'blog-manage/comments', 'blog-manage/settings',

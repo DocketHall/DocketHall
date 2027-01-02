@@ -206,7 +206,7 @@ def _restore_table(
     for row in rows:
         if (
             not has_users
-            and tname in ("permit_watchers", "user_notification_resolutions")
+            and tname in ("agenda_member_notes", "permit_watchers", "user_notification_resolutions")
             and row.get("user_id") not in user_id_map
         ):
             continue

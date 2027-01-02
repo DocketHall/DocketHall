@@ -685,6 +685,9 @@ GET /api/agendas/{agenda_id}/minutes.pdf/compliance +token
 GET /api/agendas/{agenda_id}/packet.pdf +token
 GET /api/agendas/{agenda_id}/packet-print.pdf +token
 GET /api/agendas/{agenda_id}/packet.pdf/compliance +token
+GET /api/agendas/{agenda_id}/my-notes +no-token
+PUT /api/agendas/{agenda_id}/my-note +no-token
+PUT /api/agendas/{agenda_id}/items/{item_id}/my-note +no-token
 
 [any of: blog.manage, pages.manage, settings.manage] +token
 PUT /api/branding/home-text
