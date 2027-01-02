@@ -26,6 +26,7 @@ from ....audit import record_audit
 from ....auth.config import require_not_demo_mode
 from ....refusals import NotFound, Refusal
 from ....values.web_addresses import web_address
+from ....values.civic_time import city_today
 from ....values.dates import parse_optional_date, require_order
 from ....subscriptions.announcements import ask_to_make_public
 from ....saving.ask_first import ask_to_delete
@@ -35,6 +36,7 @@ from .models import (
     ResourceIn, ResourcePatch,
 )
 from . import queries
+from .terms import term_state
 from ....db import pool
 from ....values.field_errors import field_error
 from ....answers.paging import cut_pages
@@ -209,9 +211,14 @@ def _term(body: BoardMemberIn | BoardMemberPatch) -> dict[str, date | None]:
     }
 
 
+def _for_staff(r: Row, today: date) -> dict:
+    return {**shown.seat(r), "term_state": term_state(r, today)}
+
+
 def seats() -> list[dict]:
     with pool.connection() as conn:
-        return [shown.seat(r) for r in queries.all_seats(conn)]
+        today = city_today(conn)
+        return [_for_staff(r, today) for r in queries.all_seats(conn)]
 
 
 def _check_holder(seat: dict | Row) -> None:
@@ -227,7 +234,7 @@ def add_seat(body: BoardMemberIn, actor: str) -> dict:
     _check_holder(values)
     _check_term(values["term_start"], values["term_end"])
     with pool.connection() as conn:
-        result = shown.seat(queries.insert_seat(conn, values))
+        result = _for_staff(queries.insert_seat(conn, values), city_today(conn))
         record_audit(actor, "directory.board_create", "city_board_members", result["id"], f"{result['board_name']}: {result['seat_name'] or result['member_name']}", conn=conn)
         return result
 
@@ -241,7 +248,7 @@ def change_seat(seat_id: int, body: BoardMemberPatch, actor: str) -> dict:
             _check_holder(row)
         if {"term_start", "term_end"} & changes.keys():
             _check_term(row["term_start"], row["term_end"])
-        result = shown.seat(row)
+        result = _for_staff(row, city_today(conn))
         record_audit(actor, "directory.board_update", "city_board_members", seat_id, f"Updated board seat #{seat_id}", conn=conn)
         return result
 

@@ -16,7 +16,9 @@
 
 """What the website and communications add to the shared pages: search, figures, the bell and My Account."""
 from ...values.slugs import is_id
+from ...auth.roles import has_permission
 from .blog.notifications import blog_comment_items
+from .directory.terms import term_items
 from ...text.search_words import INFORMATION, RECORD
 from ...values.civic_time import CITY_TODAY_SQL
 from .notices.categories import off_notice_categories
@@ -239,7 +241,7 @@ def public_figures(conn: Conn) -> list[dict]:
 
 
 def action_items(bell: Bell) -> list[ActionItem]:
-    """Form submissions, blog comments and notice responses."""
+    """Form submissions, blog comments, notice responses and terms on a board that end."""
     if bell.is_resident:
         return []
     items: list[ActionItem] = []
@@ -249,6 +251,8 @@ def action_items(bell: Bell) -> list[ActionItem]:
         items += blog_comment_items(bell)
     if table_exists(bell.cur, "city_notice_responses") and bell.shows("notices_responses", "notices.manage"):
         items += notice_response_items(bell)
+    if table_exists(bell.cur, "city_board_members") and has_permission(bell.user, "directory.manage"):
+        items += term_items(bell)
     return items
 
 

@@ -19,7 +19,10 @@ The assistant uses it too. Callers check permission and input, and write their o
 """
 from __future__ import annotations
 
+from datetime import date
+
 from ....text.search_words import containing, each_word
+from ....registry.notification_items import Bell
 from ....registry.offers import CityDepartments
 from ....saving.writes import NOW, insert_row, update_row
 from ....db.rows import Conn, Row, returned_row
@@ -182,6 +185,13 @@ def all_seats(conn: Conn) -> list[Row]:
     return conn.execute(
         f"SELECT {SEAT_COLS} FROM city_board_members ORDER BY board_name ASC, sort_order ASC, id ASC"
     ).fetchall()
+
+
+def terms_ending_by(bell: Bell, last: date) -> list[Row]:
+    """Seats that somebody holds and whose term ends by that day or has ended, the latest first."""
+    return bell.rows_waiting(
+        f"SELECT {SEAT_COLS} FROM city_board_members WHERE NOT is_vacant AND term_end <= %s ORDER BY term_end DESC, id", (last,)
+    )
 
 
 def insert_seat(conn: Conn, values: dict) -> Row:

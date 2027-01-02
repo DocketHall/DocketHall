@@ -52,6 +52,22 @@ describe('editing', () => {
     });
   });
 
+  it('marks the terms that end soon or have ended', async () => {
+    const before = rows.boards;
+    const seat = { ...before[0], is_vacant: false, term_state: '' };
+    rows.boards = [
+      { ...seat, id: 2, member_name: 'Ann' },
+      { ...seat, id: 3, member_name: 'Ben', term_end: '2099-01-01', term_state: 'ending' },
+      { ...seat, id: 4, member_name: 'Cam', term_end: '2001-01-01', term_state: 'ended' },
+    ];
+    show('boards');
+    const row = async (name) => (await screen.findByText(name)).closest('tr');
+    expect(await row('Ben')).toHaveTextContent('Term Ends Soon');
+    expect(await row('Cam')).toHaveTextContent('Term Ended');
+    expect(await row('Ann')).not.toHaveTextContent('Term End');
+    rows.boards = before;
+  });
+
   it('offers every location detail, keeps an unlisted category and saves only changes', async () => {
     show('locations');
     fireEvent.click(await screen.findByRole('button', { name: 'Edit location Old Mill' }));
