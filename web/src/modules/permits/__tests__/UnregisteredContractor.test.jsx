@@ -85,6 +85,7 @@ describe('a contractor who is not registered', () => {
     answers['POST /api/permits/4/invite-contractor'] = { told: 'elm@example.com was emailed.' };
     show();
     fireEvent.click(await button('Email an Invitation'));
+    expect(screen.getByLabelText(/Contractor's Email/)).toHaveFocus();
     fireEvent.change(screen.getByLabelText(/Contractor's Email/), { target: { value: 'elm@example.com' } });
     fireEvent.click(await button('Send Invitation'));
     await button('Email an Invitation');

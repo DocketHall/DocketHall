@@ -22,6 +22,7 @@ import { EMAIL_LENGTH } from '../../../core/contactLimits.js';
 import Field from '../../../core/Field.jsx';
 import Form from '../../../core/Form.jsx';
 import { useAppForm } from '../../../core/form.js';
+import { holdFocus } from '../../../core/holdFocus.js';
 import { useToast } from '../../../core/toast.jsx';
 import { useApi } from '../../../core/useApi.js';
 import { inWords } from '../../../core/words.js';
@@ -38,7 +39,7 @@ function InvitationForm({ permitId, onClose }: { permitId: number; onClose: () =
   return (
     <Form of={form} className="row row-end">
       <Field label="Contractor's Email" required className="field-md">
-        <input type="email" maxLength={EMAIL_LENGTH} autoComplete="off" {...form.register('email')} />
+        <input autoFocus type="email" maxLength={EMAIL_LENGTH} autoComplete="off" {...form.register('email')} />
       </Field>
       <BusyButton type="submit" className="btn sm primary" busy={form.busy}>Send Invitation</BusyButton>
       <button type="button" className="btn sm" onClick={onClose}>Cancel</button>
@@ -56,12 +57,20 @@ export default function UnregisteredContractor({ permit, onUpdated }: { permit: 
   const { data } = useApi<ContractorMatchesOut>(`${address}/contractor-matches`);
   const named = Boolean(permit.contractor_name && permit.contractor_license);
 
+  const closeInvitation = () => {
+    const restore = holdFocus();
+    setInviting(false);
+    restore();
+  };
+
   const change = async (name: string, done: string, send: () => Promise<PermitDetailOut>) => {
+    const restore = holdFocus();
     setBusy(name);
     try {
       const updated = await send();
       showToast(done, 'ok');
       onUpdated?.(updated);
+      restore();
     } catch (err) {
       // api() rejects with an Error.
       showToast((err as Error).message, 'error');
@@ -87,7 +96,7 @@ export default function UnregisteredContractor({ permit, onUpdated }: { permit: 
           </BusyButton>
         </div>
       ))}
-      {inviting ? <InvitationForm permitId={permit.id} onClose={() => setInviting(false)} /> : (
+      {inviting ? <InvitationForm permitId={permit.id} onClose={closeInvitation} /> : (
         <div className="actions">
           {data?.can_register && named && !data.matches.some((match) => match.same_license) && (
             <BusyButton
