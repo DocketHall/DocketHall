@@ -59,7 +59,7 @@ BACKUP_TABLES: list[BackupTable] = [
     ),
     (
         "spot_orders",
-        ["id", "order_number", "period_id", "buyer_name", "buyer_email", "buyer_phone", "buyer_address", "total_cents", "status", "payment_status", "payment_method", "payment_ref", "hold_expires_at", "attachment_key", "attachment_name", "waiver_text", "waiver_accepted_at", "details_completed_at", "created_by", "created_at", "paid_at", "client_key", "confirm_token_hash", "household_key"],
+        ["id", "order_number", "period_id", "buyer_name", "buyer_email", "buyer_phone", "buyer_address", "total_cents", "status", "payment_status", "payment_method", "payment_ref", "hold_expires_at", "attachment_key", "attachment_name", "waiver_text", "waiver_accepted_at", "details_completed_at", "created_by", "created_at", "paid_at", "client_key", "confirm_token_hash", "household_key", "price_reason"],
         set(),
         True,
     ),

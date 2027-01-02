@@ -156,6 +156,7 @@ class SpotOrderOut(Answer):
     payment_status: OrderPaymentStatus
     payment_method: str
     payment_ref: str
+    price_reason: str
     has_attachment: bool
     attachment_name: str
     created_at: str

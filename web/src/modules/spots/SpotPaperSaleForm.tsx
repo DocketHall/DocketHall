@@ -21,6 +21,8 @@ import RequiredMark from '../../core/RequiredMark.jsx';
 import BusyButton from '../../core/BusyButton.jsx';
 import Field from '../../core/Field.jsx';
 import Form from '../../core/Form.jsx';
+import { amountError } from '../../core/amountFields.js';
+import { readCents } from '../../core/money.js';
 import { api } from '../../core/api.js';
 import { useAppForm } from '../../core/form.js';
 import { refresh } from '../../core/loaded.js';
@@ -33,7 +35,7 @@ import { EMAIL_LENGTH, PHONE_LENGTH } from '../../core/contactLimits.js';
 import { counted } from '../../core/words.js';
 
 const EMPTY_SALE: PaperSale = {
-  name: '', email: '', phone: '', address: '', payment_method: 'check', payment_ref: '', application_received: false, answers: {},
+  name: '', email: '', phone: '', address: '', payment_method: 'check', payment_ref: '', reduced_price: '', price_reason: '', application_received: false, answers: {},
 };
 
 /**
@@ -51,11 +53,13 @@ export default function SpotPaperSaleForm({ period, chosen, spotLabels, onSold }
     values: EMPTY_SALE,
     blankAfter: true,
     guarded: chosen.length > 0,
-    send: async ({ answers: typed, ...sale }) => {
+    send: async ({ answers: typed, reduced_price, ...sale }) => {
+      const wrong = amountError({ reduced_price_cents: reduced_price });
+      if (wrong) throw wrong;
       try {
         return await api<SpotOrderOut>('/api/calendar/spots/orders', {
           method: 'POST',
-          body: { ...sale, period_id: period.id, spot_ids: chosen, answers: Object.fromEntries(chosen.filter((id) => typed[id]).map((id) => [id, typed[id]])) },
+          body: { ...sale, reduced_price_cents: readCents(reduced_price), price_reason: reduced_price ? sale.price_reason : '', period_id: period.id, spot_ids: chosen, answers: Object.fromEntries(chosen.filter((id) => typed[id]).map((id) => [id, typed[id]])) },
         });
       } catch (err) {
         void refresh('/api/calendar/spots'); // somebody else may have taken a spot
@@ -68,7 +72,8 @@ export default function SpotPaperSaleForm({ period, chosen, spotLabels, onSold }
       await refresh('/api/calendar/spots');
     },
   });
-  const [method, answers] = useWatch({ control: form.control, name: ['payment_method', 'answers'] });
+  const [method, answers, reduced] = useWatch({ control: form.control, name: ['payment_method', 'answers', 'reduced_price'] });
+  const free = readCents(reduced) === 0;
   if (!chosen.length) return null;
 
   return (
@@ -95,9 +100,19 @@ export default function SpotPaperSaleForm({ period, chosen, spotLabels, onSold }
               <WordOptions kind="payment_method" only={['check', 'cash']} />
             </select>
           </Field>
-          <Field label={method === 'check' ? 'Check number' : 'Receipt number'} required={method === 'check'}>
+          <Field label={method === 'check' ? 'Check number' : 'Receipt number'} required={method === 'check' && !free}>
             <input maxLength={128} {...form.register('payment_ref')} />
           </Field>
+        </div>
+        <div className="field-row">
+          <Field label="Reduced price per spot ($)" hint="Only if your fee rules allow it. 0 = free. Blank = the usual price.">
+            <input inputMode="decimal" data-field="reduced_price_cents" {...form.register('reduced_price')} />
+          </Field>
+          {reduced && (
+            <Field label="Why the price is reduced" hint="Name the rule, and leave out private details such as income." required>
+              <input maxLength={200} {...form.register('price_reason')} />
+            </Field>
+          )}
         </div>
         {period.fields.length > 0 && chosen.map((id, i) => (
           <fieldset key={id} className="form-section">

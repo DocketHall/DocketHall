@@ -133,6 +133,9 @@ class StaffOrderIn(HoldIn):
     address: NameStr = ""
     payment_method: Literal["check", "cash"] = "check"
     payment_ref: ShortStr = ""
+    # A lower price for each spot, or 0, and why. Without it the price of the season counts.
+    reduced_price_cents: int | None = Field(default=None, ge=0, le=10_000_000)
+    price_reason: str = Field(default="", max_length=200)
     application_received: bool = False
     answers: dict[int, dict[str, ShortStr]] = Field(default_factory=dict, max_length=MAX_SPOTS_PER_ORDER)
 

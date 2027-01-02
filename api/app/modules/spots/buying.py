@@ -108,13 +108,19 @@ def clean_answers(fields: list[dict], answers: dict, *, asked_for: int, spot_lab
 
 def create_held_order(
     conn: Conn, body: HoldIn, period: Row, *, hold_until: datetime, created_by: str, client_key: str = "",
-    household_key: str = "",
+    household_key: str = "", reduced_to: int | None = None, price_reason: str = "",
 ) -> tuple[int, str]:
-    """Add an order and hold its spots. Returns its id and number. Raises 409 when any spot is already taken."""
+    """Add an order and hold its spots. Returns its id and number. Raises 409 when any spot is already taken.
+
+    ``reduced_to`` is what staff ask for each spot instead of its price.
+    """
     spot_ids = sorted(set(body.spot_ids))
     spots = queries.spots_for_sale(conn, period["id"], period["price_cents"], spot_ids)
     if len(spots) != len(spot_ids) or any(s["is_blocked"] or not s["is_active"] for s in spots):
         raise Conflict("One of those spots is not available")
+    if reduced_to is not None and any(reduced_to >= s["price_cents"] for s in spots):
+        raise field_error("A reduced price must be lower than the price of every spot chosen", "reduced_price_cents")
+    prices = {s["id"]: s["price_cents"] if reduced_to is None else reduced_to for s in spots}
 
     expire_holds(conn)
     # The order number is the buyer's only credential, so it must not be guessable.
@@ -122,15 +128,15 @@ def create_held_order(
     order_id = queries.insert_order(conn, {
         "order_number": number, "period_id": period["id"], "buyer_name": body.name,
         "buyer_email": body.email.lower(), "buyer_phone": body.phone,
-        "total_cents": sum(s["price_cents"] for s in spots), "hold_expires_at": hold_until, "created_by": created_by,
-        "client_key": client_key, "household_key": household_key,
+        "total_cents": sum(prices.values()), "hold_expires_at": hold_until, "created_by": created_by,
+        "client_key": client_key, "household_key": household_key, "price_reason": price_reason,
     })
     for spot in spots:
         try:
             with conn.transaction():
                 queries.insert_booking(conn, {
                     "order_id": order_id, "spot_id": spot["id"], "starts_at": period["starts_at"],
-                    "ends_at": period["ends_at"], "price_cents": spot["price_cents"],
+                    "ends_at": period["ends_at"], "price_cents": prices[spot["id"]],
                 })
         except (ExclusionViolation, DeadlockDetected):
             raise Conflict(f"Spot {spot['label']} was just taken") from None
