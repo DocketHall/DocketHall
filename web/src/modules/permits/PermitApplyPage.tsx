@@ -42,9 +42,10 @@ import { applicationLabels, certification } from './apply/applicationLabels.js';
 import { askedOfApplicant, missingDocuments } from './apply/missingDocuments.js';
 import { useAnswerCheck } from './apply/useAnswerCheck.js';
 import { useAnswers } from './apply/application.js';
+import { withOwnDetails } from './apply/ownDetails.js';
 import { useApplicationForm } from './apply/useApplicationForm.js';
 import { useContractorCheck } from './apply/useContractorCheck.js';
-import { useApplicationLists, useOwnDetails, useStartingAnswers } from './apply/useLoadApplication.js';
+import { useApplicationLists, useOwnDetails, useOwnerOfAddress, useStartingAnswers } from './apply/useLoadApplication.js';
 import { useSurveyNotice } from './apply/useSurveyNotice.js';
 import type { Application, Draft, QueuedDoc } from './apply/application.js';
 import type { ContractorCheck } from './detailTypes.js';
@@ -127,11 +128,12 @@ export default function PermitApplyPage({ fromQueue, onNavigate, me = null }: Pe
     contact: initialContact, catalog, ...namedBy(link),
   });
   const [checking, setChecking] = useState(false); // the answers are shown before they are sent
-  const { form, save } = useApplicationForm({ start, setStart, draft, setDraft, forSomeoneElse, fromQueue, setChecking, onNavigate });
+  const complete = (values: Application) => withOwnDetails(values, { draft, catalog, contact: initialContact });
+  const { form, save } = useApplicationForm({ start, setStart, draft, setDraft, forSomeoneElse, fromQueue, setChecking, onNavigate, complete });
   const { attach, register, busy, error } = form;
   useOwnDetails({ form, me, wanted: !forSomeoneElse, contractorsOn, setStart });
 
-  const answers = useAnswers(form);
+  const answers = complete(useAnswers(form));
   const surveyNotice = useSurveyNotice(answers.property_address, answers.parcel_id);
   const { contractorCheck, checkLicense } = useContractorCheck(answers, contractorsOn);
   const { selectedType, selectedUse, availableUses, isAnnualLicense, isReq, contractorInsures } = useSelection(catalog, answers);
@@ -139,6 +141,7 @@ export default function PermitApplyPage({ fromQueue, onNavigate, me = null }: Pe
   // The email of the applicant's own account is a way to reply.
   const needsContact = Boolean(me) && !forSomeoneElse && !me?.email;
   const showProperty = !isAnnualLicense || PROPERTY_FIELDS.some(isReq);
+  useOwnerOfAddress({ form, me, draft, asked: showProperty, name: initialContact.name, address: answers.property_address });
   const labels = applicationLabels(isAnnualLicense);
   const fields = { form, answers, isReq, labels, isAnnualLicense };
   const correcting = Boolean(draft?.correcting);
