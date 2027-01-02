@@ -21,7 +21,7 @@ from __future__ import annotations
 
 from collections import Counter
 
-from fastapi import APIRouter, Depends, File, HTTPException, Response, UploadFile
+from fastapi import APIRouter, Depends, File, Response, UploadFile
 from pydantic import BaseModel
 
 from ...answers.paging import Limit, Offset, Search, cut_page
@@ -66,7 +66,7 @@ def _claims_in(data: bytes) -> list[Claim]:
     try:
         return read_claims(run_job(WORKER, "placed_words", data, only=TITLE, max_words=_MOST_WORDS)[0])
     except PdfJobError as exc:
-        raise HTTPException(exc.status_code, str(exc)) from exc
+        raise Refusal(str(exc), status_code=exc.status_code) from exc
     except ValueError as exc:  # a rule of the reader, such as a password
         raise Refusal(str(exc)) from exc
 
