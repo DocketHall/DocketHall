@@ -18,6 +18,7 @@
 GET /api/mcp
 DELETE /api/mcp
 POST /api/docs/feedback
+GET /api/agendas/boards/public
 GET /api/agendas/public
 GET /api/agendas/public/{agenda_id}
 GET /api/agendas/public/{agenda_id}/captions.vtt

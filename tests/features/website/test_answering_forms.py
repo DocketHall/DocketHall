@@ -395,6 +395,9 @@ def test_the_link_of_a_closed_form_says_that_it_has_closed(admin_client, anon_cl
     assert res.status_code == status
     if status == 200:
         assert res.json() == {"title": "Survey", "closed_on": "2020-01-02"}
+    slug = sql("SELECT slug FROM city_forms WHERE id = %s", form)[0]
+    by_name = anon_client.get(f"/api/forms/public/{slug}/closed")
+    assert (by_name.status_code, by_name.json()) == (res.status_code, res.json())
 
 
 def test_the_spreadsheet_has_the_notes_of_staff(admin_client, anon_client):

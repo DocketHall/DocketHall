@@ -52,6 +52,13 @@ describe('FormsPublicTab', () => {
     expect(screen.queryByText('That form was not found.')).toBeNull();
   });
 
+  it('opens a form by its name in the address', async () => {
+    routes['/api/forms/public'] = reply([{ ...form, slug: 'records' }]);
+    render(<FormsPublicTab initialItemId="records" />);
+    expect(await screen.findByRole('button', { name: 'Close' })).toBeInTheDocument();
+    expect(screen.queryByText('That form was not found.')).toBeNull();
+  });
+
   it('says that the poll in the address has closed', async () => {
     routes['/api/forms/public'] = reply([poll]);
     routes['/api/forms/public/7/closed'] = reply({ title: 'Bridge name poll', closed_on: '2026-03-02' });

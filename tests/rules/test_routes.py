@@ -112,6 +112,7 @@ PUBLIC_ROUTES: set[tuple[str, str]] = {
     ("GET", "/api/ai/public/status"),
     ("POST", "/api/ai/public/command/stream"),
     # Public Agendas
+    ("GET", "/api/agendas/boards/public"),
     ("GET", "/api/agendas/public"),
     ("GET", "/api/agendas/public/speaker-signups/cancel"),
     ("POST", "/api/agendas/public/speaker-signups/cancel"),

@@ -30,8 +30,14 @@ import { useCommentDraft } from './public/useCommentDraft.js';
 import { parseTimestampSeconds } from './public/media.js';
 import type { UserPayload } from '../../core/types.js';
 import type { PublicAgenda } from './types.js';
+import type { BoardAddressOut } from '../../core/apiTypes/index.js';
+import { usePublicApi } from '../../core/usePublicApi.js';
+import { listOf } from '../../core/loaded.js';
+import type { MeetingFilter } from './public/useAgendaList.js';
 import type { Media } from './public/MeetingRecording.jsx';
 import type { RequireAuth } from './public/useCommentDraft.js';
+import LoadError from '../../core/LoadError.jsx';
+import BoardLinks from './public/BoardLinks.jsx';
 import NotFoundNote from '../../core/NotFoundNote.jsx';
 
 interface AgendasPublicTabProps {
@@ -39,6 +45,32 @@ interface AgendasPublicTabProps {
   onRequireAuth?: RequireAuth;
   initialItemId?: string | number | null;
   onItemChange?: (slug: string) => void;
+}
+
+/** The board that the address names, as in /agendas/planning-commission, and the filter of the list. A number names one meeting. */
+function useBoardFilter(initialItemId: string | number | null) {
+  const address = String(initialItemId || '');
+  const named = Boolean(address) && !Number(address);
+  const { data, error, reload } = usePublicApi<BoardAddressOut[]>('/api/agendas/boards/public', {
+    ifRefused: [], fallback: 'The boards could not be loaded.',
+  });
+  const boards = listOf(data);
+  const board = named ? boards.find((b) => b.slug === address) : undefined;
+  const [typed, setTyped] = useState(NO_FILTER);
+  // A board chosen in the list counts until another address is opened. It does not change the address: that would be
+  // a new page for somebody who only changed a field. The links above the list are for that.
+  const [picked, setPicked] = useState<{ address: string; body: string } | null>(null);
+  const body = picked?.address === address ? picked.body : board?.name || '';
+  return {
+    boards, name: board?.name, slug: board?.slug || '', reload,
+    unknown: named && Boolean(data) && !board, failed: named && !data ? error : '',
+    filter: useMemo(() => ({ ...typed, body }), [typed, body]),
+    setFilter: (next: MeetingFilter) => {
+      setTyped(next);
+      if (next.body !== body) setPicked({ address, body: next.body });
+    },
+    dropChoice: () => setPicked(null),
+  };
 }
 
 export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = '', onItemChange }: AgendasPublicTabProps) {
@@ -53,10 +85,13 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
   // The hook only focuses what the ref holds, and allows for it holding nothing.
   const detailHeadingRef = useViewFocus(selectedAgendaId, { fallbackRef: listHeadingRef, focusOnMount: true });
   const mediaHeadingRef = useViewFocus(activeMedia ? `${activeMedia.id}:${mediaStartSec}` : null);
-  usePageTitle(selectedAgendaId ? agendaDetail?.title : null);
+  const board = useBoardFilter(initialItemId);
+  const { filter } = board;
+  usePageTitle(selectedAgendaId ? agendaDetail?.title : board.name);
   const list = useAgendaList();
   const companions = useCompanions();
-  const [filter, setFilter] = useState(NO_FILTER);
+  // The board whose meetings were listed when one of them was opened.
+  const [cameFrom, setCameFrom] = useState('');
   const filtered = useMemo(() => filterMeetings(list.agendas, filter), [list.agendas, filter]);
   // The meetings to come are all shown; only the earlier ones are paged.
   const past = useMemo(() => filtered.filter((a) => !a.upcoming), [filtered]);
@@ -70,19 +105,24 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
 
   return (
     <div className="card">
-      {detail.missing && <NotFoundNote what="meeting" />}
+      {board.failed && <LoadError message={board.failed} onRetry={board.reload} />}
+      {board.unknown && <NotFoundNote what="board" />}
+      {detail.missing && Boolean(Number(initialItemId)) && <NotFoundNote what="meeting" />}
+      {!selectedAgendaId && (
+        <BoardLinks boards={board.boards} current={board.slug} onOpen={(slug) => { board.dropChoice(); onItemChange?.(slug); }} />
+      )}
       {!selectedAgendaId && (
         <AgendaList
           list={list}
           filter={filter}
-          onFilter={setFilter}
+          onFilter={board.setFilter}
           filtered={filtered}
           pg={pg}
           headingRef={listHeadingRef}
           companions={companions}
           playingId={activeMedia?.id}
           onPlay={(meeting) => play(meeting)}
-          onOpen={(id) => { openAgendaDetail(id); onItemChange?.(String(id)); }}
+          onOpen={(id) => { setCameFrom(board.slug); openAgendaDetail(id); onItemChange?.(String(id)); }}
           me={me}
         />
       )}
@@ -100,7 +140,7 @@ export default function AgendasPublicTab({ me, onRequireAuth, initialItemId = ''
           headingRef={detailHeadingRef}
           onBack={() => {
             setSelectedAgendaId(null);
-            onItemChange?.('');
+            onItemChange?.(cameFrom);
           }}
           onLiveBoard={() => setLiveBoardOpen(true)}
           onJump={(meeting: PublicAgenda, timestamp: string) => play(meeting, parseTimestampSeconds(timestamp))}

@@ -71,10 +71,10 @@ def public_forms() -> list[dict]:
         return [_form_dict(r, results=shown_results(conn, r)) for r in queries.open_forms(conn, city_today(conn))]
 
 
-def closed_form(form_id: int) -> dict:
+def closed_form(key: str) -> dict:
     """What to say to somebody who opens the link of a form or poll that has ended."""
     with pool.connection() as conn:
-        form = queries.closed_form(conn, form_id, city_today(conn))
+        form = queries.closed_form(conn, key, city_today(conn))
     if not form:
         raise NotFound("Form or poll not found")
     return {"title": form["title"], "closed_on": form["closes_at"].isoformat()}

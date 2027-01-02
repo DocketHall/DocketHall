@@ -134,6 +134,11 @@ def finalized_agenda_list(conn: Conn, limit: int, offset: int) -> list[Row]:
     ).fetchall()
 
 
+def bodies_with_published_agendas(conn: Conn) -> list[str]:
+    rows = conn.execute(f"SELECT DISTINCT a.body FROM agendas a WHERE {AGENDA_IS_FINALIZED} AND a.body <> '' ORDER BY a.body").fetchall()
+    return [r["body"] for r in rows]
+
+
 def council_usernames(conn: Conn) -> list[str]:
     rows = conn.execute(
         "SELECT username FROM users WHERE is_active = TRUE AND role = 'council_member' ORDER BY username"

@@ -32,7 +32,7 @@ To read answers, select **Responses** on the form's row. Set each status to **Ne
 
 ## What happens next
 
-- The form appears on the [public forms page](/forms).
+- The form appears on the [public forms page](/forms). Its own address is under its title in the list, and stays the same when you change the title.
 - A person who gives an email address gets a confirmation, if email is set up.
 - Staff chosen under the **Email Notifications** tab are told about submissions, not necessarily once for each one.
 - Each response is forwarded in its own email. When more than ten arrive in five minutes, the rest wait and are sent together, at most one email every ten minutes. **Responses** marks those as "Waiting to be forwarded by email".

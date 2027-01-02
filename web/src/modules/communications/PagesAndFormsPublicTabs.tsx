@@ -461,17 +461,19 @@ function ActiveFormPanel({ form, me, headingRef, onResults, onClose }: ActiveFor
 export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }: TabProps) {
   const { data, loading, error: loadError, reload, change } = usePublicApi<PublicFormOut[]>('/api/forms/public');
   const forms = listOf(data);
-  const [activeFormId, setActiveFormId] = useState<number | null>(() => Number(initialItemId) || null);
-  useEffect(() => { setActiveFormId(Number(initialItemId) || null); }, [initialItemId]);
+  // The number of the open form, or its name in the address.
+  const [opened, setOpened] = useState(initialItemId);
+  useEffect(() => { setOpened(initialItemId); }, [initialItemId]);
 
-  const activeForm = forms.find((f) => f.id === activeFormId) || null;
+  const activeForm = forms.find((f) => String(f.id) === opened) || forms.find((f) => f.slug === opened) || null;
+  const activeFormId = activeForm?.id ?? (Number(opened) || null);
   const formHeadingRef = useViewFocus(activeFormId, { ready: Boolean(activeForm) });
   usePageTitle(activeForm?.title);
 
   /** The page follows the address, which stays as it is when somebody keeps what they were typing. */
   const show = (id: number | null) => {
     if (onItemChange) onItemChange(id ? String(id) : '');
-    else setActiveFormId(id);
+    else setOpened(id ? String(id) : '');
   };
 
   const openForm = (id: number) => {
@@ -486,7 +488,7 @@ export function FormsPublicTab({ me = null, initialItemId = '', onItemChange }: 
         <p className="muted gap-below flush-top">
           Submit city applications, data requests, and vote in community polls.
         </p>
-        {initialItemId && !loading && !loadError && !forms.some((f) => String(f.id) === initialItemId) && (
+        {initialItemId && !loading && !loadError && !forms.some((f) => String(f.id) === initialItemId || f.slug === initialItemId) && (
           <MissingForm id={initialItemId} />
         )}
         <FormList loading={loading} loadError={loadError} forms={forms} activeFormId={activeFormId} onRetry={reload} onOpen={openForm} />
