@@ -17,16 +17,16 @@
 
 from fastapi import Request
 
-from ..auth.roles import does_staff_work
+from ..auth.roles import uses_staff_assistant
 from ..auth.sessions import require_session_authenticated
 from ..refusals import NotAllowed
 from ..registry import is_module_enabled
 
 
 def require_ai_user(request: Request) -> dict:
-    """A signed-in person who works for the city. A token has its own way to the same tools, at /api/mcp."""
+    """A signed-in person who works for the city, or a council member who was given it. A token has its own way to the same tools, at /api/mcp."""
     user = require_session_authenticated(request)
-    if not does_staff_work(user):
+    if not uses_staff_assistant(user):
         raise NotAllowed("Staff or administrator access required")
     return user
 

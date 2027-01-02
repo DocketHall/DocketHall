@@ -52,6 +52,7 @@ class MeOut(Answer):
     managed_hosting: bool
     can_manage_infra: bool
     does_staff_work: bool
+    uses_staff_assistant: bool
     has_workspace: bool
     browses_as_resident: bool
     min_password_length: int

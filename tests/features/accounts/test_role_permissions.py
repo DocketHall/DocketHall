@@ -101,6 +101,15 @@ def test_what_the_browser_is_told_of_an_account(role, extra, staff_work, workspa
     assert auth_roles.browses_as_resident(user) is as_resident
 
 
+@pytest.mark.parametrize(("role", "extra", "has_it"), [
+    ("admin", [], True), ("admin_staff", [], True), ("non_admin_staff", [], False), ("non_admin_staff", ["permits.manage"], True),
+    ("council_member", ["permits.manage"], False), ("council_member", ["assistant.use"], True),
+    ("applicant", ["assistant.use"], False), ("read_only", ["assistant.use"], False),
+])
+def test_who_gets_the_staff_assistant(role, extra, has_it):
+    assert auth_roles.uses_staff_assistant({"role": role, "permissions": auth_roles.effective_permissions(role, extra)}) is has_it
+
+
 def test_a_session_says_what_the_browser_needs(admin_client, applicant_client):
     for client, workspace, length in ((admin_client, True, 12), (applicant_client, False, 8)):
         me = client.get("/api/me").json()
