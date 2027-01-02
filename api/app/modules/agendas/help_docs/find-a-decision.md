@@ -1,0 +1,45 @@
+---
+slug: find-a-decision
+title: Find what was decided, and who voted how
+category: Agendas & Meetings
+audience: staff
+type: howto
+sort_order: 346
+routes: [decisions]
+needs: [agendas]
+---
+
+Search every motion with a recorded result, across all meetings.
+
+## Who can do this
+
+Staff who manage agendas, and council members who can view published agendas. Council members see the decisions of published meetings, also while the minutes are a draft.
+
+## Before you start
+
+Record the result of each motion in the minutes. A motion without a result is not listed.
+
+## Steps
+
+1. Open **Decisions** in the menu.
+2. Type in **Search**: a vendor, a resolution number, a member or any other word of the item or the motion.
+3. Choose a **Board** to see only its decisions.
+4. Tick **Only where the vote of each member is not recorded** to find minutes that say only how many voted for it.
+5. Select **Minutes** to read the minutes of that meeting, or **Download Spreadsheet** for the list as you see it.
+
+## What happens next
+
+The list is made from the minutes. When you correct a motion in the minutes, it changes here too.
+
+## How to undo it
+
+Looking something up changes nothing. To correct a decision, correct its motion in the minutes.
+
+## If something goes wrong
+
+- A decision is missing: its motion has no result in the minutes, or the meeting was imported as a PDF. For imported meetings, use the search on the home page.
+
+## Related
+
+- [Write and approve minutes](write-and-approve-minutes.md)
+- [Track an ordinance and its notices](track-an-ordinance.md)

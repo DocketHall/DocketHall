@@ -217,6 +217,7 @@ MODULE = CivicModule(
             "permission": "agendas.view",
             "items": [
                 {"section": "finalized-agendas", "label": "Published Agendas", "permission": "agendas.view"},
+                {"section": "decisions", "label": "Decisions", "permission": "agendas.view"},
                 {"section": "council", "label": "Propose Agenda Item", "permission": "agendas.submit", "feature": "council_submissions"},
             ],
         },
