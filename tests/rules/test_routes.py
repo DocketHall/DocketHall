@@ -168,6 +168,7 @@ PUBLIC_ROUTES: set[tuple[str, str]] = {
     ("GET", "/api/complaints/work-orders/public-lookup"),
     # Public Directory, Forms, Gallery, Notices, Pages, Permits, Records, Subscriptions
     ("GET", "/api/directory/public"),
+    ("GET", "/api/fees/public"),
     ("GET", "/api/forms/public"),
     ("GET", "/api/forms/public/{form_id}/closed"),
     ("POST", "/api/forms/public/{form_id}/submit"),
@@ -364,6 +365,7 @@ class RoutesTests(unittest.TestCase):
             "/api/pages",
             "/api/calendar",
             "/api/directory",
+            "/api/fees",
             "/api/forms",
             "/api/notices",
             "/api/public",

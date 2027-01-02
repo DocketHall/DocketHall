@@ -12,7 +12,7 @@ Write information pages for the website and add shortcuts to common tasks.
 
 ## Who can do this
 
-Staff with the **Manage City Info Pages & Quick Links** permission. The website and communications module must be turned on under [**Manage Modules**](/app/modules).
+Staff with the **Manage City Info Pages, Quick Links & Fee Schedule** permission. The website and communications module must be turned on under [**Manage Modules**](/app/modules).
 
 ## Before you start
 
@@ -52,5 +52,6 @@ Edit the page or link and clear the published or visible box. **Delete**, on its
 
 ## Related
 
+- [Publish the fee schedule](publish-the-fee-schedule.md)
 - [Post news, notices, bids and jobs](post-news-notices-bids-jobs.md)
 - [Create forms and opinion polls](create-forms-and-polls.md)

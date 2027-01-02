@@ -20,7 +20,7 @@ from ...registry.module_parts import (
 )
 from ...registry import CivicModule
 from ...schema_changes.migration import Folded
-from . import all_routes, licensing_tools, migrations, pages, schema, tools
+from . import all_routes, fee_lines, licensing_tools, migrations, pages, schema, tools
 from .review import ai_review_routes
 from .parcels.address_records import ADDRESS_RECORDS
 from .reports.operational import run_daily_compliance_digest
@@ -326,6 +326,7 @@ MODULE = CivicModule(
         cards=(PublicCard("permits", "/permits"),),
         search=pages.search,
         figures=pages.public_figures,
+        fees=fee_lines.fees,
         performance=pages.PERFORMANCE,
     ),
     account=Account(

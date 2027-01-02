@@ -76,6 +76,8 @@ _SHOWN_WITHOUT_ASKING = {
     "modules/communications/directory/routes.py:update_contact": "an entry of the directory",
     "modules/communications/directory/routes.py:update_location": "a place on the map",
     "modules/communications/directory/routes.py:update_resource": "a community resource",
+    "modules/communications/fees/routes.py:create_fee": "a line of the fee schedule",
+    "modules/communications/fees/routes.py:update_fee": "a line of the fee schedule",
     "modules/communications/pages/routes.py:create_quick_link": "a quick link",
     "modules/communications/pages/routes.py:update_quick_link": "a quick link",
     "modules/gallery/routes.py:create_album": "a new album, which has no photos yet",

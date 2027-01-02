@@ -22,6 +22,7 @@ from .directory.terms import term_items
 from ...text.search_words import INFORMATION, RECORD
 from ...values.civic_time import CITY_TODAY_SQL
 from .notices.categories import off_notice_categories
+from .fees import queries as fee_queries
 from .forms import form_submission_items
 from ...registry.module_parts import AccountPage, LinkPreview
 from .blog.queries import PUBLIC_POSTS
@@ -68,6 +69,14 @@ def _search_pages(conn: Conn, words: str) -> list[dict]:
             "href": r["url"],
         })
     return results
+
+
+def _search_fees(conn: Conn, words: str) -> list[dict]:
+    """The fees that staff list. Each module finds what it charges for itself."""
+    return [
+        {"module_id": "fees", "tier": INFORMATION, "module_label": "Fee", "title": r["name"], "subtitle": r["fee"], "tab": "fees"}
+        for r in fee_queries.fees_matching(conn, words)
+    ]
 
 
 def _search_notices(conn: Conn, words: str) -> list[dict]:
@@ -218,6 +227,8 @@ def search(conn: Conn, words: str) -> list[dict]:
     results: list[dict] = []
     if is_public_card_enabled("pages"):
         results += _search_pages(conn, words)
+    if is_public_card_enabled("fees"):
+        results += _search_fees(conn, words)
     if is_public_card_enabled("notices"):
         results += _search_notices(conn, words)
     if is_public_card_enabled("blog") and is_feature_enabled("communications", "blog"):

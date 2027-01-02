@@ -51,6 +51,7 @@ NAMED = [
     ("/api/directory", {"board_id": "city_board_members", "contact_id": "city_directory_entries", "faq_id": "city_faqs",
                         "loc_id": "city_locations", "resource_id": "city_community_resources"}),
     ("/api/docs", {"slug": "core_help_guides.slug"}),
+    ("/api/fees", {"fee_id": "city_fees"}),
     ("/api/forms", {"form_id": "city_forms", "sub_id": "city_form_submissions"}),
     ("/api/gallery", {"album_id": "photo_albums", "album_ref": "photo_albums", "photo_id": "photo_items"}),
     ("/api/integrations", {"message_id": "core_outbox", "webhook_id": "outbound_webhooks"}),
@@ -266,6 +267,7 @@ def one_of_each(owner, member) -> dict[str, object]:  # noqa: PLR0915
     job = new("city_notices", category="job", is_published=False, attachment_key=_file(), attachment_filename="plan.pdf")
     new("city_notice_responses", notice_id=job)
     new("city_pages")
+    new("city_fees")
     new("city_quick_links", url="https://example.com/")
     album = new("photo_albums", is_public=False)
     new("photo_items", album_id=album, object_key=_file("a.png"), content_type="image/png")

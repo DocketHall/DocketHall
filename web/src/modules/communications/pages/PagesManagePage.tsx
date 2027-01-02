@@ -24,12 +24,13 @@ import { useApi } from '../../../core/useApi.js';
 import { useToast } from '../../../core/toast.jsx';
 import { useTab } from '../../../core/address.js';
 
-const PAGES_TABS = ['pages', 'links'];
+const PAGES_TABS = ['pages', 'links', 'fees'];
 import BusyButton from '../../../core/BusyButton.jsx';
 import { useKeepFocus } from '../../../core/useKeepFocus.js';
 import { usePageTitle } from '../../../core/pageTitle.js';
 import InfoPagesTab from './InfoPagesTab.jsx';
 import QuickLinksTab from './QuickLinksTab.jsx';
+import FeesTab from '../fees/FeesTab.jsx';
 import { counted } from '../../../core/words.js';
 import type { QuickLinkOut, SeededPagesOut, StaffPageOut } from '../../../core/apiTypes/index.js';
 
@@ -46,7 +47,7 @@ export default function PagesManagePage() {
   const showToast = useToast();
 
   // Keyed by tab, which the address decides.
-  usePageTitle(({ pages: 'Info Pages', links: 'Quick Links' } as Record<string, string>)[tab]);
+  usePageTitle(({ pages: 'Info Pages', links: 'Quick Links', fees: 'Fee Schedule' } as Record<string, string>)[tab]);
 
   return (
     <section ref={keepRef} id="section-pages-manage">
@@ -92,12 +93,15 @@ export default function PagesManagePage() {
         tabs={[
           ['pages', `City Info Pages (${pages.length})`],
           ['links', `Quick Links (${links.length})`],
+          ['fees', 'Fee Schedule'],
         ]}
       />
 
       {tab === 'pages' && <InfoPagesTab pages={pages} />}
 
       {tab === 'links' && <QuickLinksTab links={links} />}
+
+      {tab === 'fees' && <FeesTab />}
     </section>
   );
 }

@@ -22,7 +22,7 @@ from ...registry.module_parts import Account, AccountList, BackupTable, Billing,
 from ...registry import CivicModule
 from ...schema_changes.migration import Folded
 from ...text.search_words import SERVICE
-from . import account, migrations, orders, routes, schema, search, tools
+from . import account, fee_lines, migrations, orders, routes, schema, search, tools
 from .online_payments import SPOT_PAYMENTS
 from .reconciliation import SPOT_FEE_LINES
 
@@ -122,7 +122,7 @@ MODULE = CivicModule(
     # The attachment, sent with the order number (8 MB files). nginx_rate_limits.conf has a limit for it too.
     public_uploads=[(r"^/api/calendar/spots/public/orders/[^/]+/details/?$", 9 * 1024 * 1024)],
     account=Account(lists=(AccountList("spot_orders", account.account_orders, account.order_totals),)),
-    public=PublicSite(search=search.search, search_tier=SERVICE),
+    public=PublicSite(search=search.search, search_tier=SERVICE, fees=fee_lines.fees),
     assistant_tools=tools.TOOLS,
     billing=Billing(
         payables=SPOT_PAYMENTS,
