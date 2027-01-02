@@ -18,6 +18,7 @@
 from __future__ import annotations
 
 from ....answers import Answer
+from .terms import TermState
 
 
 class DirectoryContactOut(Answer):
@@ -43,6 +44,7 @@ class StaffBoardMemberOut(Answer):
     email: str
     term_start: str
     term_end: str
+    term_state: TermState
     is_vacant: bool
     is_public: bool
     sort_order: int

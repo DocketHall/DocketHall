@@ -30,7 +30,9 @@ To change a seat, select **Edit**, make your changes and select **Save Seat**.
 
 ## What happens next
 
-Visible seats appear on the [public directory](/directory). Nobody is emailed, and DocketHall does not warn you when a term ends.
+Visible seats appear on the [public directory](/directory). Nobody is emailed.
+
+From 60 days before a term ends, the seat shows **Term Ends Soon**, and after the last day **Term Ended**. Both also appear under the notification bell of staff who can change the roster. The member stays on the roster until you change the seat, as many cities let members serve until somebody is appointed.
 
 ## How to undo it
 
@@ -40,6 +42,7 @@ Edit the seat and clear **Visible on Public Portal**, or select **Delete** on it
 
 - "Board / Commission: This is required": fill in the name.
 - "Enter the member's name, or mark the seat as vacant": every seat needs one or the other.
+- **Term Ended** stays on a seat: enter the new **Term End**, put in the new member, or mark the seat as vacant.
 - A member still shows after leaving: edit the seat and check **Vacant Seat (Seeking Applicants)**.
 
 ## Related

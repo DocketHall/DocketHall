@@ -106,7 +106,10 @@ export default function BoardsTab({ boards }: { boards: BoardSeat[] }) {
               <tr key={b.id}>
                 <td><strong>{b.board_name}</strong><div className="muted small-text">{b.seat_name || 'Member'}</div></td>
                 <td>{b.is_vacant ? <Tag tone="warn">Vacant Seat</Tag> : (b.member_name || '—')}</td>
-                <td className="small-text">{formatDateOnly(b.term_start, '—')} &rarr; {formatDateOnly(b.term_end, '—')}</td>
+                <td className="small-text">
+                  {formatDateOnly(b.term_start, '—')} &rarr; {formatDateOnly(b.term_end, '—')}
+                  {b.term_state && <div><Tag tone="warn">{b.term_state === 'ended' ? 'Term Ended' : 'Term Ends Soon'}</Tag></div>}
+                </td>
                 <td>
                   <RowActions label={`More actions for ${b.board_name} seat ${b.seat_name || b.member_name || 'member'}`}>
                     <button type="button" className="btn sm" aria-label={`Edit ${b.board_name} seat ${b.seat_name || b.member_name || 'member'}`} onClick={() => open(b)}>Edit</button>
