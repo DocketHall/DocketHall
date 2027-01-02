@@ -43,10 +43,10 @@ def test_a_program_fee_is_settled_the_same_way(admin_client, anon_client):
     url = f"{PROGRAMS}/registrations/{sql('SELECT id FROM program_registrations')[0]}"
     question = asked(admin_client.patch(url, json={"payment_status": "paid"}))
     assert (question["title"], question["because"]) == (
-        f"Mark program registration {place} as paid?", ["A payment of $25.00 is recorded.", "No email address was given, so tell them yourself."])
+        f"Mark program registration {place} as paid?", ["A payment of $25.00 is recorded.", "No email address was given or confirmed, so tell them yourself."])
     assert asked(admin_client.patch(url, json={"payment_status": "waived"}))["title"] == f"Waive program registration {place}?"
     told = ok(agree(admin_client, "PATCH", url, json={"payment_status": "paid"}))["told"]
-    assert told == "No email address was given, so tell them yourself."
+    assert told == "No email address was given or confirmed, so tell them yourself."
     assert ok(admin_client.patch(url, json={"payment_status": "paid"}))["payment_status"] == "paid"
 
 

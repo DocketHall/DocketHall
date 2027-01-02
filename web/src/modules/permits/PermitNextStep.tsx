@@ -198,9 +198,7 @@ function NextStepPanel({ next, permit, within, onUpdated, onOpenFees, onOpenTab 
       <div className="between wraps">
         <div>
           <strong>Next step</strong>: {nextStepText(next, permit, clear)}
-          {['approve', 'issue', 'waiting'].includes(next.kind) && (permit.applicant_email
-            ? ' The applicant is emailed when you go on.'
-            : ' No email address was given, so tell the applicant yourself.')}
+          {['approve', 'issue', 'waiting'].includes(next.kind) && left.answer?.told && ` ${left.answer.told}`}
           {unassessed && ` This item lists a fee of ${unassessed}, and none has been assessed. Add it under Fees & Escrow if it applies.`}
           {permit.fee_on_bill && ` ${permit.fee_on_bill.text}`}
         </div>

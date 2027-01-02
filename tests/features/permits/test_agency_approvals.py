@@ -20,7 +20,7 @@ import pytest
 
 from tests.support.days import day
 from tests.support.payments import make_permit, ok, sql, uid
-from tests.support.permits import attach, permit_with_status, set_status
+from tests.support.permits import attach, pdf_text, permit_with_status, set_status
 from tests.support.questions import agree, question
 
 URL = "/api/permits"
@@ -202,6 +202,23 @@ def test_a_city_sets_the_agencies_to_choose_from(admin_client):
 def test_a_name_is_needed(admin_client, permit):
     assert admin_client.post(f"{URL}/{permit['id']}/agency-approvals", json={"agency": "  "}).status_code == 422
     assert admin_client.post(f"{URL}/999999/agency-approvals", json={"agency": uid()}).status_code == 404
+
+
+def test_the_permit_pdf_lists_the_approvals(admin_client, applicant_client, permit):
+    def printed():
+        return pdf_text(applicant_client.get(f"{URL}/{permit['id']}/pdf").content)
+
+    assert "ApprovalsofOtherAgencies" not in printed()
+    add(admin_client, permit, "Lakes <and> Rivers")
+    add(admin_client, permit, "County", is_required=False)
+    add(admin_client, permit, "Watershed District", received_on="2026-01-05", approval_number="W<7>", expires_on="2099-01-06")
+    add(admin_client, permit, "State", received_on="2026-01-07", expires_on="2026-01-08")
+    text = printed()
+    for line in (
+        "Approvals of Other Agencies", "Lakes <and> Rivers (Not Received)", "County (Not Required)",
+        "Watershed District (Received 5 Jan 2026, permit number W<7>, expires 6 Jan 2099)", "State (Received 7 Jan 2026, expired 8 Jan 2026)",
+    ):
+        assert line.replace(" ", "") in text, text
 
 
 def test_a_demonstration_site_keeps_its_approvals(admin_client, permit, monkeypatch):

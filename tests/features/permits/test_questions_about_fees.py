@@ -43,11 +43,11 @@ def test_a_refund_asks_and_says_that_no_money_moves(admin_client, permit, paid, 
 
 def test_a_payment_says_whether_the_applicant_got_a_receipt(admin_client, permit):
     url, _, pid = permit
-    assert _add(admin_client, pid, "payment", 40)["told"] == "No email address was given, so tell them yourself."
+    assert _add(admin_client, pid, "payment", 40)["told"] == "No email address was given or confirmed, so tell them yourself."
     fee = _add(admin_client, pid, "fee", 50)
     assert fee["told"] == ""  # no money came in
     paid = ok(admin_client.patch(f"{url}/fees/{fee['fee_entries'][-1]['id']}", json={"status": "paid", "amount_paid_dollars": 50}))
-    assert paid["told"] == "No email address was given, so tell them yourself."
+    assert paid["told"] == "No email address was given or confirmed, so tell them yourself."
 
 
 def test_removing_an_entry_asks(admin_client, permit):

@@ -124,7 +124,7 @@ def test_the_answer_says_whether_the_payer_was_told():
 
     made, issued = execute_tool("create_citation", {"payer_name": "Pat", "description": "Parking", "amount_due": "50"}, ADMIN)
     ref = made["reference_number"]
-    nobody = "No email address was given, so tell them yourself."
+    nobody = "No email address was given or confirmed, so tell them yourself."
     assert issued["summary"] == f"Issued citation {ref} ($50.00) to Pat. {nobody}"
     changed = execute_tool("update_bill", {"reference_number": ref, "notes": "Called"}, ADMIN)[1]
     assert changed["summary"] == f"Updated {ref}"

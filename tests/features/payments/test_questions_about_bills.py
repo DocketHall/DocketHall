@@ -73,7 +73,7 @@ def test_staff_are_asked_to_tell_a_payer_who_gets_no_email(admin_client, status)
     assert ok(agree(admin_client, "PATCH", url(unmailed), json={"payment_status": status}))["told"].startswith("No email was sent")
     mail_settings()
     nobody = make_bill(admin_client, payer_email="")
-    missing = "No email address was given, so tell them yourself."
+    missing = "No email address was given or confirmed, so tell them yourself."
     assert asked(admin_client.patch(url(nobody), json={"payment_status": status}))["because"][1] == missing
     assert ok(agree(admin_client, "PATCH", url(nobody), json={"payment_status": status}))["told"] == missing
 
@@ -123,7 +123,7 @@ def test_an_upheld_contest_can_be_decided_again_so_nothing_is_asked(admin_client
 
 def test_a_new_bill_and_a_payment_say_whether_the_payer_was_emailed(admin_client, bill):
     body = {"bill_type": "misc", "payer_name": "Pat", "amount_due": "5"}
-    assert ok(admin_client.post(BILLS, json=body), 201)["told"] == "No email address was given, so tell them yourself."
+    assert ok(admin_client.post(BILLS, json=body), 201)["told"] == "No email address was given or confirmed, so tell them yourself."
     assert ok(admin_client.post(BILLS, json={**body, "payer_email": PAT}), 201)["told"] == f"{PAT} was emailed."
     assert ok(admin_client.post(BILLS, json={**body, "payer_email": PAT, "send_email": False}), 201)["told"] == ""
     assert pay(admin_client, bill, "10")["told"] == f"{PAT} was emailed."
@@ -192,7 +192,7 @@ def test_clearing_the_fine_of_a_case_asks_before_its_citation_is_waived(admin_cl
     question = asked(admin_client.patch(path, json={"citation_amount": ""}))
     assert question["title"].startswith("Remove the fine of $50.00 from complaint ")
     line, told = question["because"]
-    assert told == "No email address was given, so tell them yourself."
+    assert told == "No email address was given or confirmed, so tell them yourself."
     assert line.startswith("Its citation CIT-") and line.endswith(" is waived, so $50.00 will no longer be owed.")
     assert ok(admin_client.get(path))["citation_amount"] == "$50.00"
 

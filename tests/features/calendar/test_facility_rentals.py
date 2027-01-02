@@ -301,7 +301,7 @@ def test_ending_a_reservation_asks_first_and_says_who_is_told(admin_client, mail
 
 
 def test_an_ordinary_approval_asks_nothing_and_says_whether_the_renter_was_emailed(admin_client, mail):
-    for email, told in (("pat@example.com", "pat@example.com was emailed."), ("", "No email address was given, so tell them yourself.")):
+    for email, told in (("pat@example.com", "pat@example.com was emailed."), ("", "No email address was given or confirmed, so tell them yourself.")):
         made = make_reservation(status="pending", email=email)
         assert ok(admin_client.patch(f"{URL}/reservations/{made['id']}", json={"status": "approved"}))["told"] == told
         assert ok(admin_client.patch(f"{URL}/reservations/{made['id']}", json={"staff_notes": "Called"}))["told"] == ""
@@ -557,7 +557,7 @@ def test_whoever_still_counts_on_a_deleted_reservation_is_told(admin_client, mai
 
 
 @pytest.mark.parametrize(("email", "on", "line"), [
-    ("", True, "No email address was given, so tell them yourself."),
+    ("", True, "No email address was given or confirmed, so tell them yourself."),
     ("pat@example.com", False, "Outgoing email is not set up, so tell them yourself.")])
 def test_the_question_does_not_promise_an_email_that_cannot_go(admin_client, email, on, line):
     if on:

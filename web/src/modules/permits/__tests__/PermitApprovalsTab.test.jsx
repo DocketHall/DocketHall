@@ -49,6 +49,8 @@ it('says what each agency sent', async () => {
   expect(row('County')).toHaveTextContent('Received');
   expect(row('County')).not.toHaveTextContent('Required');
   expect(row('County')).toHaveTextContent('C-7');
+  expect(row('County')).toHaveTextContent('Expires 2 Apr 2027');
+  expect(row('DNR')).not.toHaveTextContent('Expires');
 });
 
 it('adds an agency, from the list of the city or another', async () => {

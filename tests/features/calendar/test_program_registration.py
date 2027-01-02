@@ -799,7 +799,7 @@ def test_taking_a_place_away_asks_first_and_giving_one_does_not(admin_client, ma
         "The next person on the waitlist gets the place and is emailed at once."])
     assert (status(first), status(second)) == ("confirmed", "waitlisted")
     other = question(admin_client.patch(f"{URL}/registrations/{second['id']}", json={"status": "cancelled"}))
-    assert other["because"][1:] == ["No email address was given, so tell them yourself."]
+    assert other["because"][1:] == ["No email address was given or confirmed, so tell them yourself."]
     ok(agree(admin_client, "PATCH", url, json={"status": "cancelled"}))
     sql("UPDATE recreation_programs SET capacity = 2 WHERE id = %s", number)
     assert ok(admin_client.patch(url, json={"status": "confirmed"}))["status"] == "confirmed"

@@ -43,7 +43,7 @@ def do_everything(admin, permit):
 
 def test_with_no_address_for_the_applicant_nobody_is_told_instead(admin_client, clerk, sent):
     permit = make_permit(admin_client, clerk, applicant_phone="555-010-0100")
-    assert do_everything(admin_client, permit)["told"] == "No email address was given, so tell them yourself."
+    assert do_everything(admin_client, permit)["told"] == "No email address was given or confirmed, so tell them yourself."
     assert to(sent, clerk.user["email"]) == []
 
 

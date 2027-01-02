@@ -82,7 +82,7 @@ def test_every_visit_still_to_come_is_counted(admin_client, permit):
 def test_the_question_says_who_must_be_told_by_hand_and_no_visits_when_there_are_none(admin_client, permit):
     sql("UPDATE permits SET applicant_email = '' WHERE id = %s", permit["id"])
     _, because = asked(admin_client.patch(permit["url"], json={"status": "withdrawn"}))
-    assert because[0] == "No email address was given, so tell them yourself."
+    assert because[0] == "No email address was given or confirmed, so tell them yourself."
     assert not any("still to come will be cancelled" in line for line in because)
 
 
@@ -94,7 +94,7 @@ def test_a_denial_without_a_reason_is_refused_before_anything_is_asked(admin_cli
 def test_an_ordinary_step_does_not_ask_and_says_who_was_emailed(admin_client, permit, sent):
     assert ok(admin_client.patch(permit["url"], json={"status": "under_review"}))["told"] == TOLD
     sql("UPDATE permits SET applicant_email = '', applicant_user_id = NULL WHERE id = %s", permit["id"])
-    assert ok(admin_client.patch(permit["url"], json={"status": "needs_info", "review_notes": "Add a plan."}))["told"] == "No email address was given, so tell them yourself."
+    assert ok(admin_client.patch(permit["url"], json={"status": "needs_info", "review_notes": "Add a plan."}))["told"] == "No email address was given or confirmed, so tell them yourself."
     assert "told" not in ok(admin_client.patch(permit["url"], json={"project_description": "Smaller shed"}))
 
 
@@ -296,7 +296,7 @@ def test_approving_a_contractor_says_whether_they_were_emailed(admin_client, sen
     assert ok(admin_client.patch(url, json={"status": "active"}))["told"] == "oak@example.com was emailed."
     assert "told" not in ok(admin_client.patch(url, json={"notes": "Called"}))
     _, url = contractor(admin_client, license_number="L-2", status="pending", email="")
-    assert ok(admin_client.patch(url, json={"status": "active"}))["told"] == "No email address was given, so tell them yourself."
+    assert ok(admin_client.patch(url, json={"status": "active"}))["told"] == "No email address was given or confirmed, so tell them yourself."
 
 
 def test_a_contractor_is_warned_before_their_approval_is_lost(admin_client, applicant_client):

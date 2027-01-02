@@ -17,6 +17,7 @@
 
 import pytest
 
+from tests.support.mail import collect
 from tests.support.payments import make_permit, ok, sql, uid
 from tests.support.permits import attach, set_status
 from tests.support.questions import agree, question
@@ -101,6 +102,19 @@ def test_a_license_is_not_closed_when_the_work_is_done(admin_client, permit):
     set_status(permit, "issued")
     sql("UPDATE permits SET permit_kind = 'annual_license' WHERE id = %s RETURNING id", permit["id"])
     assert left(admin_client, permit) == ("", [])
+
+
+def test_staff_read_whether_the_applicant_is_emailed(admin_client, permit, monkeypatch):
+    def told():
+        return ok(admin_client.get(f"/api/permits/{permit['id']}/next"))["told"]
+
+    collect(monkeypatch)
+    sql("UPDATE permits SET applicant_email = 'pat@example.com', applicant_email_set_by = 'admin' WHERE id = %s RETURNING id", permit["id"])
+    assert told() == "pat@example.com is emailed when you go on."
+    # Typed by the applicant, whose own address is not confirmed.
+    sql("UPDATE permits SET applicant_email_set_by = '' WHERE id = %s RETURNING id", permit["id"])
+    sql("UPDATE users SET email_verified = FALSE WHERE id = (SELECT applicant_user_id FROM permits WHERE id = %s) RETURNING id", permit["id"])
+    assert told() == "No email address was given or confirmed, so tell them yourself."
 
 
 def test_only_staff_are_told_what_is_left(anon_client, applicant_client, permit):

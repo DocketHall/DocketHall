@@ -134,14 +134,14 @@ function AgencyApprovals({ isManager, ...tab }: Tab & { isManager?: boolean }) {
           <DataTable aria-label="Agency approvals">
             <thead>
               <tr>
-                <th scope="col">Agency</th><th scope="col">Status</th><th scope="col">Received</th><th scope="col">Agency Permit Number</th><th scope="col">Expires</th>
+                <th scope="col">Agency</th><th scope="col">Status</th><th scope="col">Received</th><th scope="col">Agency Permit Number</th>
                 {isManager && <th scope="col">Actions</th>}
               </tr>
             </thead>
             <tbody>
               {approvals.map((approval) => (editing === approval.id ? (
                 <tr key={approval.id}>
-                  <td colSpan={6}><ApprovalForm {...tab} approval={approval} onClose={() => setEditing(null)} /></td>
+                  <td colSpan={5}><ApprovalForm {...tab} approval={approval} onClose={() => setEditing(null)} /></td>
                 </tr>
               ) : (
                 <tr key={approval.id}>
@@ -150,9 +150,11 @@ function AgencyApprovals({ isManager, ...tab }: Tab & { isManager?: boolean }) {
                     <StatusBadge kind="agency_approval" status={approval.state} />
                     {approval.is_required && approval.state !== 'received' && <span className="muted"> Required</span>}
                   </td>
-                  <td>{approval.received_on ? formatDateOnly(approval.received_on) : '—'}</td>
+                  <td>
+                    {approval.received_on ? formatDateOnly(approval.received_on) : '—'}
+                    {approval.expires_on && <div className="muted">Expires {formatDateOnly(approval.expires_on)}</div>}
+                  </td>
                   <td>{approval.approval_number || '—'}</td>
-                  <td>{approval.expires_on ? formatDateOnly(approval.expires_on) : '—'}</td>
                   {isManager && <td><ApprovalActions permit={permit} approval={approval} onEdit={() => setEditing(approval.id)} onUpdated={onUpdated} /></td>}
                 </tr>
               )))}
