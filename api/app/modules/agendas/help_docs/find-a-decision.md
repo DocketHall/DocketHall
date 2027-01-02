@@ -5,7 +5,7 @@ category: Agendas & Meetings
 audience: staff
 type: howto
 sort_order: 346
-routes: [agendas/decisions, decisions]
+routes: [decisions]
 needs: [agendas]
 ---
 
