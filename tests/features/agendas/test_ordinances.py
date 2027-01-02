@@ -166,11 +166,11 @@ def test_changes_and_deletion_reach_only_one_and_are_logged(admin_client):
     assert logged == ["agenda.ordinance_created"] * 2 + ["agenda.ordinance_updated", "agenda.ordinance_deleted"]
     for method in ("PATCH", "DELETE"):
         assert admin_client.request(method, f"{URL}/{first['id']}", json={}).status_code == 404
-    assert admin_client.get(f"{URL}/{first['id']}/notices/hearing").status_code == 404
+    assert admin_client.get(f"{URL}/{first['id']}/notice?kind=hearing").status_code == 404
 
 
 def test_only_staff_who_manage_agendas_see_them(anon_client):
-    for method, url in (("GET", URL), ("POST", URL), ("PATCH", f"{URL}/1"), ("DELETE", f"{URL}/1"), ("GET", f"{URL}/1/notices/hearing")):
+    for method, url in (("GET", URL), ("POST", URL), ("PATCH", f"{URL}/1"), ("DELETE", f"{URL}/1"), ("GET", f"{URL}/1/notice?kind=hearing")):
         assert anon_client.request(method, url, json={}).status_code == 401
 
 
@@ -182,19 +182,19 @@ def test_the_notices_are_written_from_the_record(admin_client):
     sql("UPDATE site_settings SET office_address = E'1 Main St\\nElm'")
     ordinance = add(admin_client, publish_as="summary", hearing_on="2026-06-20")
     url = f"{URL}/{ordinance['id']}"
-    hearing = ok(admin_client.get(f"{url}/notices/hearing"))["text"]
+    hearing = ok(admin_client.get(f"{url}/notice?kind=hearing"))["text"]
     assert "will hold a public hearing on 20 Jun 2026 at 6:45 PM at 1 Main St on proposed Ordinance 2026-04." in hearing
-    missing = admin_client.get(f"{url}/notices/adoption")
+    missing = admin_client.get(f"{url}/notice?kind=adoption")
     assert missing.status_code == 400
     assert "the day it was adopted and the summary and the day the council approved publishing a summary" in missing.json()["detail"]
     ok(admin_client.patch(url, json={"adopted_on": "2026-06-20", "summary_approved_on": "2026-06-20", "summary": "It sets standards.",
                                      "published_on": "2026-07-01"}))
-    text = ok(admin_client.get(f"{url}/notices/adoption"))["text"]
+    text = ok(admin_client.get(f"{url}/notice?kind=adoption"))["text"]
     assert "On 20 Jun 2026, City of Elm adopted Ordinance 2026-04. It sets standards." in text
     assert "only a summary" in text and "read at 1 Main St Elm" in text
     assert text.endswith("Summary complies with state law.\n\nPublished in the Elm Press on 1 Jul 2026.")
     ok(admin_client.patch(url, json={"publish_as": "full"}))
-    assert "[Put the full text of the ordinance here.]" in ok(admin_client.get(f"{url}/notices/adoption"))["text"]
+    assert "[Put the full text of the ordinance here.]" in ok(admin_client.get(f"{url}/notice?kind=adoption"))["text"]
 
 
 def test_adopting_an_item_into_the_code_completes_that_step(admin_client):

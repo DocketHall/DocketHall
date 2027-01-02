@@ -61,8 +61,8 @@ describe('the ordinances page', () => {
       [`${URL}?show=all&limit=500&offset=0`]: [ordinance(1), ordinance(2), ordinance(3, { outcome: 'withdrawn' })],
       [`POST ${URL}`]: ordinance(4),
       [`PATCH ${URL}/2`]: ordinance(2),
-      [`${URL}/1/notices/hearing`]: { text: 'NOTICE OF PUBLIC HEARING' },
-      [`${URL}/2/notices/adoption`]: new Error('Enter the summary first.'),
+      [`${URL}/1/notice?kind=hearing`]: { text: 'NOTICE OF PUBLIC HEARING' },
+      [`${URL}/2/notice?kind=adoption`]: new Error('Enter the summary first.'),
     };
     serveApi(mockApi, routes);
   });

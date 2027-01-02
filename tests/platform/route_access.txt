@@ -204,7 +204,7 @@ GET /api/agendas/ordinances
 POST /api/agendas/ordinances
 DELETE /api/agendas/ordinances/{ordinance_id}
 PATCH /api/agendas/ordinances/{ordinance_id}
-GET /api/agendas/ordinances/{ordinance_id}/notices/{kind}
+GET /api/agendas/ordinances/{ordinance_id}/notice
 POST /api/agendas/past-meetings/files
 POST /api/agendas/past-meetings/read-names
 GET /api/agendas/preferences
