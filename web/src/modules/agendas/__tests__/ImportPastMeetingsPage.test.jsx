@@ -28,6 +28,7 @@ const GUESS = { meeting_date: '2012-05-08', body: 'City Council', file_kind: 'pa
 let guesses;
 let sent;
 let importOne;
+let lookInside;
 
 beforeEach(() => {
   sent = [];
@@ -38,6 +39,7 @@ beforeEach(() => {
     if (path === '/api/agendas/preferences') return { bodies: ['City Council', 'Parks Committee'] };
     if (path.endsWith('/read-names')) return { files: JSON.parse(opts.body).names.map((name) => ({ name, ...GUESS, ...guesses[name] })) };
     const fields = Object.fromEntries(opts.body);
+    if (path.endsWith('/read-heading')) return lookInside(fields.file.name);
     sent.push({ ...fields, file: fields.file.name });
     return importOne(fields.file.name);
   });
@@ -100,4 +102,21 @@ it('names why a file was refused, sends the others, and can send it again', asyn
   fireEvent.click(screen.getByRole('button', { name: 'Import 1 File' }));
   expect(await within(row('a.pdf')).findByText('Check this')).toBeTruthy();
   expect(sent.map((s) => s.file)).toEqual(['a.pdf', 'b.pdf', 'a.pdf']);
+});
+
+it('looks inside the PDFs with an empty box, and keeps what the name or a person said', async () => {
+  const empty = { meeting_date: '', body: '', file_kind: null };
+  guesses = { '001.pdf': { ...empty, body: 'Parks Committee' }, '002.pdf': empty, 'c.docx': empty };
+  lookInside = (name) => {
+    if (name === '002.pdf') throw new Error('This PDF is damaged');
+    return { name, ...GUESS, file_kind: 'minutes', special: true, notes: ['Looks closed'] };
+  };
+  await choose('001.pdf', '002.pdf', 'c.docx', 'd.pdf');
+  fireEvent.click(screen.getByRole('button', { name: 'Look Inside 2 Files' }));
+  expect(await within(row('002.pdf')).findByText('This PDF is damaged')).toBeTruthy();
+  expect(screen.getByLabelText('Meeting date of 001.pdf').value).toBe('2012-05-08');
+  expect(screen.getByLabelText('Board of 001.pdf').value).toBe('Parks Committee');
+  expect(screen.getByLabelText('What 001.pdf is').value).toBe('minutes');
+  expect(screen.getByLabelText('Meeting type of 001.pdf').value).toBe('special');
+  expect(within(row('001.pdf')).getByText('Looks closed')).toBeTruthy();
 });

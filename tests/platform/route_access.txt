@@ -207,6 +207,7 @@ PATCH /api/agendas/ordinances/{ordinance_id}
 GET /api/agendas/ordinances/{ordinance_id}/notice
 POST /api/agendas/past-meetings/files
 POST /api/agendas/past-meetings/publish
+POST /api/agendas/past-meetings/read-heading
 POST /api/agendas/past-meetings/read-names
 GET /api/agendas/past-meetings/waiting
 GET /api/agendas/preferences

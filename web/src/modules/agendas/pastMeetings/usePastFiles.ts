@@ -45,6 +45,8 @@ const NAMES_AT_ONCE = 200;
 
 export const isReady = (f: PastFile) => !f.problem && !f.imported && Boolean(f.meeting_date && f.body && f.file_kind);
 export const isWaiting = (f: PastFile) => !f.problem && !f.imported;
+/** A PDF with an empty box, whose first page may say what its name does not. */
+export const canLookInside = (f: PastFile) => isWaiting(f) && !isReady(f) && f.file.name.toLowerCase().endsWith('.pdf');
 
 const sameFile = (a: File, b: File) => a.name === b.name && a.size === b.size && a.lastModified === b.lastModified
   && a.webkitRelativePath === b.webkitRelativePath;
@@ -52,7 +54,8 @@ const sameFile = (a: File, b: File) => a.name === b.name && a.size === b.size &&
 async function guessesFor(files: File[]): Promise<PastFileGuessOut[]> {
   const found: PastFileGuessOut[] = [];
   for (let at = 0; at < files.length; at += NAMES_AT_ONCE) {
-    const names = files.slice(at, at + NAMES_AT_ONCE).map((f) => f.name);
+    // A folder that was picked comes with the folders inside it, whose names can say the board or the kind.
+    const names = files.slice(at, at + NAMES_AT_ONCE).map((f) => (f.webkitRelativePath || f.name).slice(-500));
     found.push(...(await api<PastFileGuessesOut>('/api/agendas/past-meetings/read-names', { method: 'POST', body: JSON.stringify({ names }) })).files);
   }
   return found;
@@ -62,6 +65,7 @@ async function guessesFor(files: File[]): Promise<PastFileGuessOut[]> {
 export function usePastFiles() {
   const [files, setFiles] = useState<PastFile[]>([]);
   const [progress, setProgress] = useState<{ done: number; of: number } | null>(null);
+  const [looking, setLooking] = useState<{ done: number; of: number } | null>(null);
   const nextId = useRef(1);
 
   const change = (id: number, changes: Partial<PastFile>) => setFiles((all) => all.map((f) => (f.id === id ? { ...f, ...changes } : f)));
@@ -74,6 +78,29 @@ export function usePastFiles() {
     }));
     nextId.current += rows.length;
     setFiles((all) => [...all, ...rows]);
+  };
+
+  /** Read the start of each PDF with an empty box. What a person or the name has said stays. */
+  const lookInside = async () => {
+    const unclear = files.filter(canLookInside);
+    for (const [n, { id, file }] of unclear.entries()) {
+      setLooking({ done: n, of: unclear.length });
+      try {
+        const said = await uploadFile<PastFileGuessOut>('/api/agendas/past-meetings/read-heading', file);
+        setFiles((all) => all.map((f) => (f.id === id ? {
+          ...f,
+          meeting_date: f.meeting_date || said.meeting_date,
+          body: f.body || said.body,
+          file_kind: f.file_kind || (said.file_kind ?? ''),
+          special: f.special || said.special,
+          notes: [...new Set([...f.notes, ...said.notes])],
+          refused: '',
+        } : f)));
+      } catch (err) {
+        change(id, { refused: (err as Error).message }); // what a failed request throws is an Error
+      }
+    }
+    setLooking(null);
   };
 
   /** Give a board or a kind to the files that have none. */
@@ -107,5 +134,5 @@ export function usePastFiles() {
     return { sent: ready.length - failed.length, failed: failed.length };
   };
 
-  return { files, progress, add, change, fillEmpty, importReady, remove: (id: number) => setFiles((all) => all.filter((f) => f.id !== id)) };
+  return { files, progress, looking, add, change, lookInside, fillEmpty, importReady, remove: (id: number) => setFiles((all) => all.filter((f) => f.id !== id)) };
 }

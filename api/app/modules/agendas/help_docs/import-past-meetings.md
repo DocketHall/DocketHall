@@ -24,10 +24,11 @@ Staff with permission to manage agendas.
 
 1. Open [**Manage Agendas**](/app/agendas) and select **Import Past Meetings**.
 2. Select **Choose Files** or **Choose a Folder**.
-3. Check each line. The date, the board and the kind come from the name of the file. What the name does not say is left empty.
-4. To fill the empty boxes of all files at once, use **Board for files that do not say** and **Kind for files that do not say**.
-5. Select **Leave Out** for a file that you do not want.
-6. Select **Import** and keep the page open until it is done. Files with an empty box stay in the list.
+3. Check each line. The date, the board and the kind come from the name of the file. If the name does not say the board or the kind, the names of its folders are used. What neither says is left empty.
+4. Select **Look Inside** to fill empty boxes from the first page of each PDF. This also works for scans, and takes a few seconds for each file. Check what it filled in.
+5. To fill the empty boxes of all files at once, use **Board for files that do not say** and **Kind for files that do not say**.
+6. Select **Leave Out** for a file that you do not want.
+7. Select **Import** and keep the page open until it is done. Files with an empty box stay in the list.
 
 ### Publish many meetings at once
 
@@ -53,6 +54,7 @@ Delete the draft agenda, or open its **PDFs** and remove the uploaded file.
 
 ## If something goes wrong
 
+- "The file itself says" another day: the date in the heading is not the one you gave. The file was added. Open the agenda and correct its date if it is wrong.
 - "This meeting already has its packet": nothing was replaced. Import the second file as an attachment to keep both.
 - "Was already on" an agenda: the same file was imported before, so it was not added again.
 - "has 2 agendas for" a day: open the right agenda and add the file there.

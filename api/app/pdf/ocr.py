@@ -16,6 +16,7 @@
 """Reading the text and layout of a PDF, with OCR for scanned pages."""
 from __future__ import annotations
 
+from collections.abc import Collection
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 import logging
@@ -510,10 +511,13 @@ def _apply_ocr_results(out: Extraction, flagged: list[tuple[int, str]], results:
 
 def _ocr_scanned_pages(
     out: Extraction, raw_bytes: bytes, pages: list[dict], *,
-    enable_ocr: bool, ocr_slot_held: bool, language: str, with_words: bool,
+    enable_ocr: bool, ocr_slot_held: bool, language: str, with_words: bool, ocr_pages: Collection[int] | None,
 ) -> None:
     """Replace the text of scanned pages with OCR, or record why they could not be read."""
-    flagged = _pages_to_ocr(pages)
+    scanned = _pages_to_ocr(pages)
+    flagged = [(i, why) for i, why in scanned if ocr_pages is None or i + 1 in ocr_pages]
+    if not_asked := [i + 1 for i, _ in scanned if ocr_pages is not None and i + 1 not in ocr_pages]:
+        out.note_unread(not_asked, "they look scanned and were not asked for.")
     if not flagged:
         return
     out.stamped = {i + 1 for i, reason in flagged if reason == "stamped"}
@@ -554,13 +558,15 @@ def extract_pdf_document(
     ocr_slot_held: bool = False,
     language: str = "",
     with_words: bool = False,
+    ocr_pages: Collection[int] | None = None,
 ) -> dict:
     """Extract per-page text, layout metadata, PDF TOC, and optional Tesseract OCR fallback.
 
     ``unread_pages`` lists the 1-based pages whose text is missing or unreliable; each is also
     named in ``warnings``. Pass ``ocr_slot_held=True`` when the caller already holds the OCR slot.
     ``language`` is the document's language tag. With ``with_words``, ``ocr_words`` maps each
-    0-based OCR page to its words (boxes in PDF points of the displayed page).
+    0-based OCR page to its words (boxes in PDF points of the displayed page). ``ocr_pages`` are the 1-based
+    pages that OCR may read; without it, all.
 
     The file itself is read only in separate processes; see ``run_job`` for what this raises.
     """
@@ -568,7 +574,7 @@ def extract_pdf_document(
     pages = _read_text_layer(out, raw_bytes)
     _ocr_scanned_pages(
         out, raw_bytes, pages,
-        enable_ocr=enable_ocr, ocr_slot_held=ocr_slot_held, language=language, with_words=with_words,
+        enable_ocr=enable_ocr, ocr_slot_held=ocr_slot_held, language=language, with_words=with_words, ocr_pages=ocr_pages,
     )
     return out.result()
 

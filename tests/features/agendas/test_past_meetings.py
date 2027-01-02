@@ -21,7 +21,7 @@ from PIL import Image, ImageDraw, ImageFont
 
 from app.db import pool
 from app.modules.agendas import scan_queue
-from app.modules.agendas.file_names import LOOKS_CLOSED, read_name
+from app.modules.agendas.file_names import LOOKS_CLOSED, heading_day, read_heading, read_name
 from tests.support.agendas import finalize, get_agenda, make_agenda, patch_agenda
 from tests.support.integrations import audits, staff, stored
 from tests.support.office import archive
@@ -47,6 +47,10 @@ def read(name, boards=BOARDS):
     ("February-14-2012-Regular-Meeting-Part-3-of-3.pdf", date(2012, 2, 14), "", "attachment"),
     ("Planning agenda 3rd Sept. 2014.docx", date(2014, 9, 3), "Planning Commission", "attachment"),
     ("minutes_20190709.PDF", date(2019, 7, 9), "", "minutes"),
+    ("City-Council-Agenda-Packet-26.04.14-1.pdf", date(2026, 4, 14), "City Council", "packet"),
+    ("Draft-Minutes-5.28.26.pdf", date(2026, 5, 28), "", "minutes"),
+    ("Old site/Planning Commission/2019 Minutes/May 8, 2019.pdf", date(2019, 5, 8), "Planning Commission", "minutes"),
+    ("Parks/Council minutes/05-28-2019 agenda.pdf", date(2019, 5, 28), "City Council", "packet"),
     ("07-09-2019 parks minutes.pdf", date(2019, 7, 9), "Parks Committee", "minutes"),
 ])
 def test_a_name_suggests_the_day_the_board_and_the_kind(name, day, body, kind):
@@ -59,6 +63,9 @@ def test_a_name_suggests_the_day_the_board_and_the_kind(name, day, body, kind):
     "05-06-12 agenda.pdf",  # May or June, 2012 or 2005
     "February-30-2012.pdf",
     "Minutes June 1 2010 and July 6 2010.pdf",
+    "08_08_26-City-Council-Meeting-Agenda.pdf",  # 2026 or 2008
+    "1.2.3.26 agenda.pdf",
+    "May 8 2012/agenda.pdf",  # a folder can hold many days
     "Agenda July 7 2026.pdf",  # not over yet
     "Resolution 120190709.pdf",
     "scan0042.pdf",
@@ -79,6 +86,30 @@ def test_a_name_shows_a_special_or_closed_meeting_and_an_old_word_file():
     assert (special.meeting_date, special.special) == (date(2010, 8, 16), True)
     assert read("Closed-Session-Minutes-May-1-2012.pdf").notes == [LOOKS_CLOSED]
     assert "save it as a PDF" in read("May-8-2012.doc").problem
+
+
+AGENDA = """          REGULAR MEETING OF CITY COUNCIL
+              City of Birchwood Village
+        Tuesday, May 12th, 2026 at 6:45 PM
+   AGENDA      Public Forum: speakers get 3 minutes"""
+
+
+@pytest.mark.parametrize(("text", "day", "body", "kind", "special"), [
+    (AGENDA, date(2026, 5, 12), "City Council", "packet", False),
+    ("MINUTES OF THE SPECIAL MEETING OF THE PLANNING COMMISSION September 4th, 2025 6:45 P.M.", date(2025, 9, 4), "Planning Commission", "minutes", True),
+    ("Agenda. Approval of the minutes of the May 5, 2025 meeting and of June 2, 2025", None, "", None, False),
+    ("Minutes of the council " + "x " * 400 + "May 12, 2026 special agenda", None, "City Council", "minutes", False),
+    ("Agenda " + "x " * 150 + "a special permit", None, "", "packet", False),
+    ("", None, "", None, False),
+])
+def test_the_heading_of_a_document_says_what_its_name_does_not(text, day, body, kind, special):
+    found = read_heading("001.-Packet.pdf", text, BOARDS, TODAY)
+    assert (found.meeting_date, found.body, found.file_kind, found.special) == (day, body, kind, special)
+    assert heading_day(text, TODAY) == day and not found.notes
+
+
+def test_a_heading_shows_a_closed_meeting():
+    assert read_heading("a.pdf", "Closed session of the council", BOARDS, TODAY).notes == [LOOKS_CLOSED]
 
 
 @pytest.fixture(autouse=True)
@@ -127,6 +158,32 @@ def test_the_names_are_read_with_the_boards_of_the_city(clerk):
     [found] = ok(clerk.post(f"{ROUTE}/read-names", json={"names": ["Council-Minutes-June-9-2020.pdf"]}))["files"]
     assert found == {"name": "Council-Minutes-June-9-2020.pdf", "meeting_date": "2020-06-09", "body": "City Council",
                      "file_kind": "minutes", "special": False, "notes": [], "problem": ""}
+
+
+def look_inside(client, raw, name="001.-Packet.pdf"):
+    return client.post(f"{ROUTE}/read-heading", files={"file": (name, raw, "application/octet-stream")})
+
+
+def test_a_scan_is_looked_into_for_its_day_and_nothing_is_saved(clerk):
+    files = stored()
+    found = ok(look_inside(clerk, scan("City Council minutes of the meeting of May 8, 2012")))
+    assert (found["name"], found["meeting_date"], found["body"]) == ("001.-Packet.pdf", "2012-05-08", "City Council")
+    assert stored() == files and not rows("SELECT 1 FROM agendas WHERE meeting_date = '2012-05-08'")
+
+
+def test_only_a_pdf_is_looked_into_and_only_by_staff_who_manage_agendas(clerk, anon_client, monkeypatch):
+    assert look_inside(clerk, word_file(), "a.docx").status_code == 400
+    assert look_inside(anon_client, a_pdf()).status_code == 401 and look_inside(staff("agendas.view"), a_pdf()).status_code == 403
+    monkeypatch.setattr("app.auth.config.is_demo_mode", lambda: True)
+    assert look_inside(clerk, a_pdf()).status_code == 403
+
+
+def test_a_file_that_gives_another_day_is_added_with_a_warning(clerk, monkeypatch):
+    monkeypatch.setattr("app.modules.agendas.past_meetings.extract_pdf_text", lambda _raw: "Agenda of June 12, 2012")
+    added = ok(send(clerk))
+    assert added["added"] and "12 Jun 2012" in added["notes"][0]
+    assert "12 Jun 2012" in history(added["agenda_id"])[-1]
+    assert ok(send(clerk, meeting_date="2012-06-12"))["notes"] == []
 
 
 def test_the_files_of_one_meeting_share_a_draft_that_nobody_is_told_of(clerk, api_client):

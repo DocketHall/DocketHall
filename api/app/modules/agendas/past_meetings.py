@@ -32,6 +32,7 @@ from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...db import pool
 from ...db.rows import Conn, Row
+from ...pdf.ocr import extract_pdf_document
 from ...pdf_accessibility import companions as pdf_companions
 from ...refusals import Conflict, Refusal
 from ...storage import AGENDA_ARCHIVE, document_bucket, document_storage, read_upload, staged_object
@@ -41,13 +42,13 @@ from ...values.civic_time import city_today
 from ...values.dates import in_words
 from ...values.field_errors import field_error
 from . import item_document_queries, meeting_queries, past_meeting_queries, pdf_sizes, queries, scan_queue
-from .file_names import HEADING, LOOKS_CLOSED, OLD_WORD_FILE, is_special, looks_closed, read_name
+from .file_names import HEADING, LOOKS_CLOSED, OLD_WORD_FILE, NameReading, heading_day, is_special, looks_closed, read_heading, read_name
 from .finality import is_final
 from .helpers import get_staff_user, load_preferences, log_agenda_event, touch_agenda, validate_doc
 from .models import PastFileNamesIn
 from .schema import extract_pdf_text
 from .services import require_configured_body
-from .staff_answers import PastFileGuessesOut, PastFileImportedOut
+from .staff_answers import PastFileGuessesOut, PastFileGuessOut, PastFileImportedOut
 from .starting import first_category
 from .values import PastFileKind
 
@@ -63,13 +64,32 @@ def read_past_file_names(body: PastFileNamesIn, _: dict = Depends(get_staff_user
     """What the names of these files say. Nothing is saved."""
     with pool.connection() as conn:
         bodies, today = load_preferences(conn)["bodies"], city_today(conn)
-    guesses = [(name, read_name(name, bodies, today)) for name in body.names]
+    return {"files": [_guess(name, read_name(name, bodies, today)) for name in body.names]}
+
+
+def _guess(name: str, said: NameReading) -> dict:
     return {
-        "files": [{
-            "name": name, "meeting_date": str(guess.meeting_date or ""), "body": guess.body, "file_kind": guess.file_kind,
-            "special": guess.special, "notes": guess.notes, "problem": guess.problem,
-        } for name, guess in guesses],
+        "name": name, "meeting_date": str(said.meeting_date or ""), "body": said.body, "file_kind": said.file_kind,
+        "special": said.special, "notes": said.notes, "problem": said.problem,
     }
+
+
+@router.post("/past-meetings/read-heading", response_model=PastFileGuessOut)
+def read_past_file_heading(file: UploadFile = File(...), _: dict = Depends(get_staff_user)):
+    """What the document itself says at its start, for a file whose name does not say enough. Nothing is saved."""
+    require_not_demo_mode("Importing past meetings")
+    raw = read_upload(file, AGENDA_ARCHIVE)
+    name, _media_type = validate_doc(file.filename or "", raw)
+    if not name.lower().endswith(".pdf"):
+        raise Refusal("Only a PDF can be read here. Fill in the empty boxes yourself.")
+    with pool.connection() as conn:
+        bodies, today = load_preferences(conn)["bodies"], city_today(conn)
+    # A scan is read for its first page alone, which takes seconds and not minutes.
+    return _guess(name, read_heading(name, extract_pdf_text(raw) or _first_page(raw), bodies, today))
+
+
+def _first_page(raw: bytes) -> str:
+    return "".join(extract_pdf_document(raw, ocr_pages=[1])["pages_text"][:1])
 
 
 def _read_file(file: UploadFile, kind: PastFileKind) -> tuple[bytes, str, str]:
@@ -150,13 +170,16 @@ def import_past_file(
     digest = hashlib.sha256(raw).hexdigest()
     with pool.connection() as conn:
         require_configured_body(load_preferences(conn), body)
-        if meeting_date > city_today(conn):
+        today = city_today(conn)
+        if meeting_date > today:
             raise field_error("This day has not come yet. Start an agenda for a coming meeting instead.", "meeting_date")
         if already := past_meeting_queries.agenda_with_import(conn, digest):
             return _already_there(already)
         check = _check(conn, user, file_kind, raw, name, reason)
     text = extract_pdf_text(raw) if file_kind != "attachment" else ""
     closed = looks_closed(name) or looks_closed(text[:HEADING])
+    other_day = heading_day(text, today)
+    differs = f"The file itself says {in_words(other_day)}. Check the date of this meeting." if other_day and other_day != meeting_date else ""
 
     # The key holds the digest, by which the same file is known when it is imported again.
     key = tenant_object_key(f"agendas/imported/{digest}-{uuid.uuid4().hex[:8]}{os.path.splitext(name.lower())[1]}")
@@ -188,9 +211,9 @@ def import_past_file(
             scan_queue.add(conn, agenda_id, file_kind, key)
         pdf_companions.record_override(conn, user, source, source_id, check)
         note = f"Imported '{name}' as {'an attachment' if file_kind == 'attachment' else f'the {file_kind}'}"
-        log_agenda_event(conn, agenda_id, "past_file_added", user["username"], f"{note}. {LOOKS_CLOSED}" if closed else note)
+        log_agenda_event(conn, agenda_id, "past_file_added", user["username"], ". ".join(filter(None, (note, LOOKS_CLOSED if closed else "", differs))))
         record_audit(user["username"], "agenda.past_file_added", "agendas", agenda_id, note, conn=conn)
-    notes = [*([LOOKS_CLOSED] if closed else []), *([_HIDES] if hides else [])]
+    notes = [*([LOOKS_CLOSED] if closed else []), *([differs] if differs else []), *([_HIDES] if hides else [])]
     return {"agenda_id": agenda_id, "agenda_title": agenda["title"], "added": True, "notes": notes}
 
 
