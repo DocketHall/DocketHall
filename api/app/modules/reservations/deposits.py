@@ -65,7 +65,7 @@ def _checked(conn: Conn, row: Row, body: DepositIn) -> dict:
     }
 
 
-def _what_happened(row: Row, settled: dict) -> str:
+def _what_happened(row: Row, settled: dict | Row) -> str:
     """Such as "$150.00 of the $200.00 deposit was given back, and the city kept $50.00"."""
     returned, deposit = settled["deposit_returned_cents"], row["deposit_cents"]
     if returned == deposit:
