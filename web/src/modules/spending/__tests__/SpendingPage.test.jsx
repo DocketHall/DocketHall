@@ -24,13 +24,13 @@ const mockApi = vi.fn();
 vi.mock('../../../core/api.js', async (importOriginal) => ({ ...(await importOriginal()), api: (await import('../../../test/checkAnswer.js')).checked((...args) => mockApi(...args)) }));
 
 const ROW = {
-  id: 7, purpose: 'Resurface Oak Street', vendor: 'Example Paving', account_code: '101', ends_on: '2026-04-30', ended: true, status: 'open',
-  approved_on: '2026-03-10', decided_on: '2026-03-10', reference: 'Resolution 12', limit: '$1,000.00', spent: '$1,001.00', left: '-$1.00',
+  id: 7, purpose: 'Resurface Oak Street', vendor: 'Example Paving', account_code: '101', code: 'AUTH-PW-01', ends_on: '2026-04-30', ended: true, status: 'open',
+  approved_on: '2026-03-10', decided_on: '2026-03-10', reference: 'Resolution 12', limit: '$1,000.00', month_limit: '$400.00', quarter_limit: '', spent: '$1,001.00', left: '-$1.00',
   percent: 100, level: 'over', invoice_count: 1,
 };
 const DETAIL = {
   ...ROW,
-  decisions: [{ id: 1, decided_on: '2026-03-10', reference: 'Resolution 12', limit: '$1,000.00', created_by: 'pat' }],
+  decisions: [{ id: 1, decided_on: '2026-03-10', reference: 'Resolution 12', limit: '$1,000.00', month_limit: '$400.00', quarter_limit: '$900.00', created_by: 'pat' }],
   invoices: [{ id: 3, number: 'A-1', invoiced_on: '2026-04-01', amount: '$1,001.00', note: 'First half', permit_number: 'P-9', past_reason: 'It could not wait', created_by: 'pat' }],
 };
 const CLERK = { permissions: ['spending.view', 'spending.manage'] };
@@ -89,11 +89,14 @@ describe('the list', () => {
     type(/Date Approved/, '2026-03-10');
     type(/Motion or Resolution/, 'Motion 2');
     type(/^Limit/, '500');
+    type(/^Most per Month/, '$50');
+    type(/^Authorization Code/, 'AUTH-PW-02');
     fireEvent.click(screen.getByLabelText('No limit was set'));
     expect(screen.queryByLabelText(/^Limit/)).not.toBeInTheDocument();
     press('Save Approval');
     await waitFor(() => expect(sent('POST')).toEqual([['/api/spending/approvals', {
-      purpose: 'Salt', vendor: 'Example Salt', account_code: '', ends_on: '', decided_on: '2026-03-10', reference: 'Motion 2', limit: '', no_limit: true,
+      purpose: 'Salt', vendor: 'Example Salt', account_code: '', code: 'AUTH-PW-02', ends_on: '', decided_on: '2026-03-10', reference: 'Motion 2', limit: '', no_limit: true,
+      month_limit: '$50', quarter_limit: '',
     }]]));
     await waitFor(() => expect(window.location.pathname).toBe('/app/spending/7'));
   });
@@ -104,7 +107,8 @@ describe('one approval', () => {
     show('/app/spending/7', VIEWER);
     expect(await screen.findByText('Past the approval: It could not wait')).toBeInTheDocument();
     expect(screen.getByText('Recovered from permit P-9')).toBeInTheDocument();
-    expect(screen.getByText(/: Resolution 12/)).toBeInTheDocument();
+    expect(screen.getByText(/: Resolution 12/)).toHaveTextContent('$1,000.00, at most $400.00 a month and $900.00 a quarter');
+    expect(screen.getByText('AUTH-PW-01 · Example Paving')).toBeInTheDocument();
     for (const name of ['Add Invoice', 'Record Decision', 'Close Approval', 'Delete invoice A-1', 'Edit Details']) {
       expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
     }
@@ -123,7 +127,7 @@ describe('one approval', () => {
     type(/Motion or Resolution/, 'Motion 4', within(screen.getByRole('region', { name: 'Limit Decisions' })));
     type(/New Limit/, '1500');
     press('Record Decision');
-    await waitFor(() => expect(sent('POST')[1]).toEqual(['/api/spending/approvals/7/decisions', { decided_on: '2026-05-12', reference: 'Motion 4', limit: '1500', no_limit: false }]));
+    await waitFor(() => expect(sent('POST')[1]).toEqual(['/api/spending/approvals/7/decisions', { decided_on: '2026-05-12', reference: 'Motion 4', limit: '1500', no_limit: false, month_limit: '$400.00', quarter_limit: '' }]));
   });
 
   it('takes nothing while it is closed, and can be reopened', async () => {

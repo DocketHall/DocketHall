@@ -24,6 +24,7 @@ import { formatDateOnly } from '../../core/format.js';
 import { refresh } from '../../core/loaded.js';
 import { useToast } from '../../core/toast.jsx';
 import type { SpendingApprovalDetailOut } from '../../core/apiTypes/index.js';
+import { limitWords } from './limitWords.js';
 import DecisionFields, { EMPTY_DECISION, decisionSent } from './DecisionFields.jsx';
 
 /** Every decision about the limit, newest first. The newest one holds. */
@@ -34,21 +35,22 @@ export default function LimitDecisions({ approval, canChange }: { approval: Spen
       <ul className="flush">
         {approval.decisions.map((decision) => (
           <li key={decision.id}>
-            <strong>{decision.limit || 'No limit set'}</strong>, {formatDateOnly(decision.decided_on)}: {decision.reference}
+            <strong>{limitWords(decision)}</strong>, {formatDateOnly(decision.decided_on)}: {decision.reference}
           </li>
         ))}
       </ul>
-      {canChange && <DecisionForm approvalId={approval.id} />}
+      {canChange && <DecisionForm approval={approval} />}
     </section>
   );
 }
 
-function DecisionForm({ approvalId }: { approvalId: number }) {
+function DecisionForm({ approval }: { approval: SpendingApprovalDetailOut }) {
   const showToast = useToast();
   const form = useAppForm({
-    values: EMPTY_DECISION,
+    // The shorter limits stay as they are unless somebody changes them.
+    values: { ...EMPTY_DECISION, month_limit: approval.month_limit, quarter_limit: approval.quarter_limit },
     blankAfter: true,
-    send: (values) => api<SpendingApprovalDetailOut>(`/api/spending/approvals/${approvalId}/decisions`, { method: 'POST', body: JSON.stringify(decisionSent(values)) }),
+    send: (values) => api<SpendingApprovalDetailOut>(`/api/spending/approvals/${approval.id}/decisions`, { method: 'POST', body: JSON.stringify(decisionSent(values)) }),
     done: async () => {
       showToast('Decision recorded', 'ok');
       await refresh('/api/spending');

@@ -23,6 +23,7 @@ import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
 import { LoadMore } from '../../core/LoadMore.jsx';
 import type { LoadedPages } from '../../core/loaded.js';
 import type { SpendingApprovalOut } from '../../core/apiTypes/index.js';
+import { limitWords } from './limitWords.js';
 import ApprovalBadges from './ApprovalBadges.jsx';
 
 export default function ApprovalList({ list, empty, onOpen }: { list: LoadedPages<SpendingApprovalOut>; empty: string; onOpen: (id: number) => void }) {
@@ -47,10 +48,10 @@ export default function ApprovalList({ list, empty, onOpen }: { list: LoadedPage
           <tbody>
             {list.items.map((approval) => (
               <tr key={approval.id}>
-                <td><button type="button" className="link-btn" onClick={() => onOpen(approval.id)}>{approval.purpose}</button></td>
+                <td><button type="button" className="link-btn" onClick={() => onOpen(approval.id)}>{approval.purpose}</button>{approval.code && <div className="muted small-text">{approval.code}</div>}</td>
                 <td>{approval.vendor}</td>
                 <td className="nowrap">{formatDateOnly(approval.approved_on)}</td>
-                <td>{approval.limit || 'No limit set'}</td>
+                <td>{limitWords(approval)}</td>
                 <td>{approval.spent}{approval.percent !== null && ` (${approval.percent}%)`}</td>
                 <td>{approval.left || '—'}</td>
                 <td><ApprovalBadges approval={approval} /></td>

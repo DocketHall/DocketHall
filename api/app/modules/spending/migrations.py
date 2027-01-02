@@ -68,4 +68,17 @@ CREATE INDEX spending_payments_day_idx ON spending_payments (paid_on);
 CREATE INDEX spending_claims_check_idx ON spending_claims (lower(check_number));
 """,
     ),
+    Migration(
+        "0003",
+        "codes_and_shorter_limits",
+        """
+-- What the council calls it in a schedule of what may be spent in a year, such as AUTH-GG-01.
+ALTER TABLE spending_approvals ADD COLUMN code TEXT NOT NULL DEFAULT '';
+-- The most in one month or quarter of the calendar, beside the limit for all of it.
+ALTER TABLE spending_decisions ADD COLUMN month_limit_cents BIGINT
+    CONSTRAINT spending_decisions_month_limit_cents_check CHECK (month_limit_cents > 0);
+ALTER TABLE spending_decisions ADD COLUMN quarter_limit_cents BIGINT
+    CONSTRAINT spending_decisions_quarter_limit_cents_check CHECK (quarter_limit_cents > 0);
+""",
+    ),
 )
