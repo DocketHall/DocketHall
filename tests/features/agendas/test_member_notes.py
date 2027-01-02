@@ -61,7 +61,7 @@ def test_an_emptied_note_is_deleted(member, meeting):
     assert notes(member, meeting)[0] == "Call Patel"
     ok(member.put(url(meeting), json={"note": "  "}))
     assert notes(member, meeting)[0] == ""
-    assert sql("SELECT count(*) FROM agenda_member_notes") == [(0,)]
+    assert sql("SELECT count(*) FROM agenda_member_notes") == (0,)
 
 
 def test_a_member_writes_no_note_on_a_draft_or_on_an_item_of_another_meeting(admin_client, member, meeting):
@@ -71,7 +71,7 @@ def test_a_member_writes_no_note_on_a_draft_or_on_an_item_of_another_meeting(adm
     assert member.put(url(draft, draft["items"][0]), json={"note": "x"}).status_code == 404
     assert member.put(url(meeting, draft["items"][0]), json={"note": "x"}).status_code == 404
     assert notes(admin_client, draft) == ("", [""])
-    assert sql("SELECT count(*) FROM agenda_member_notes") == [(0,)]
+    assert sql("SELECT count(*) FROM agenda_member_notes") == (0,)
 
 
 def test_the_note_of_an_item_moves_with_it(admin_client, member, meeting):
@@ -88,4 +88,4 @@ def test_notes_come_back_with_a_backup(admin_client, member, meeting):
     archive = download_archive(admin_client)
     sql("DELETE FROM agenda_member_notes")
     ok(restore(admin_client, archive))
-    assert sql("SELECT note FROM agenda_member_notes") == [("Call Lee",)]
+    assert sql("SELECT note FROM agenda_member_notes") == ("Call Lee",)
