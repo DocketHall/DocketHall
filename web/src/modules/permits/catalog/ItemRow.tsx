@@ -19,6 +19,7 @@ import { api, formatMoney } from '../../../core/api.js';
 import { refresh } from '../../../core/loaded.js';
 import RowActions from '../../../core/RowActions.jsx';
 import { openInstead } from '../../../core/useEditAddress.js';
+import { counted } from '../../../core/words.js';
 import type { PermitUse } from '../detailTypes.js';
 
 function chargedText(u: PermitUse) {
@@ -32,7 +33,10 @@ export default function ItemRow({ u, onEdit }: { u: PermitUse; onEdit: (use: Per
   const escrowOnlyInText = !u.escrow_cents && /\$[\d,.]+[^$;()]*\bescrow\b/i.test(u.fee_note || '');
   return (
     <tr>
-      <td>{u.name}</td>
+      <td>
+        {u.name}
+        {(u.custom_fields || []).length > 0 && <div className="muted help-text">{counted(u.custom_fields.length, 'question')} of its own</div>}
+      </td>
       <td>
         {u.fee_text || '—'}
         <div className="muted help-text">

@@ -56,7 +56,7 @@ const garage = { ...deck, id: 8, name: 'Garage', fee_amount: '', fee_text: '', g
 const tier = { max_valuation: 5000, base_fee: 50, excess_over: 0, rate_per_unit: 0, unit_size: 1000, round_up_fraction: false };
 const portal = {
   general_instructions: 'Apply before you build.', required_documents_note: 'Site plan', fee_schedule_url: '', fee_schedule_label: 'Fees',
-  payment_instructions: 'Pay at the counter', payment_url: '', valuation_brackets: [tier],
+  payment_instructions: 'Pay at the counter', payment_url: '', valuation_brackets: [tier], outside_agencies: ['DNR'],
 };
 
 const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
@@ -192,6 +192,7 @@ describe('category settings', () => {
     type('State Surcharge ($)', '2.25');
     check('Auto-issue on payment');
     check('Require approved As-Built drawing before closing');
+    type('Only When the Project Meets One of These', 'New foundation\n\n Near a setback ');
     type('Approver Role', 'clerk');
     type('Applicant As-Built Checklist / Instructions', ' Final grades ');
     check('Owner');
@@ -201,7 +202,7 @@ describe('category settings', () => {
     expect(sentBodies(mockApi, 'PATCH', TYPE)).toEqual([{
       name: 'Building Permit', description: 'All buildings', kind: 'annual_license', expiration_rule: 'none', required_fields: ['property_address', 'parcel_id'],
       pricing_mode: 'fixed_instant', base_fee_cents: 1999, state_surcharge_cents: 225, auto_issue_on_payment: true,
-      requires_as_built: true, as_built_requirements_text: 'Final grades', as_built_approver_role: 'clerk',
+      requires_as_built: true, as_built_criteria: ['New foundation', 'Near a setback'], as_built_requirements_text: 'Final grades', as_built_approver_role: 'clerk',
     }]);
     expect(screen.queryByLabelText('Category Name (required)')).toBeNull();
   });
@@ -284,6 +285,27 @@ describe('form questions', () => {
     expect(await screen.findByText('Is there a ditch?')).toBeInTheDocument();
     expect(questions()).toEqual([[lot, { key: 'is_there_a_ditch', section: 'Drainage', label: 'Is there a ditch?', type: 'yes_no_explain', required: true, help_text: '' }]]);
     await waitFor(() => expect(screen.getByLabelText('Question / Field Label')).toHaveValue(''));
+  });
+
+  it('adds one that is asked for one item only', async () => {
+    const url = `${USES}/${deck.id}`;
+    const catalog = serveCatalog({ uses: [{ ...deck, custom_fields: [depth] }, garage] }, {
+      [`PATCH ${url}`]: (o) => {
+        catalog.uses = catalog.uses.map((u) => (u.id === deck.id ? { ...u, ...JSON.parse(o.body) } : u));
+        return catalog.uses[0];
+      },
+    });
+    await show();
+    click('Expand Building');
+    expect(screen.getByText('1 question of its own')).toBeInTheDocument();
+    click('Edit permit type Deck');
+    expect(screen.getByText('Questions for This Item (1)')).toBeInTheDocument();
+    type('Question / Field Label', 'How high?');
+    click('+ Add Question');
+    expect(await screen.findByText('Questions for This Item (2)')).toBeInTheDocument();
+    const added = { key: 'how_high', section: 'Additional Questions', label: 'How high?', type: 'text', required: false, help_text: '' };
+    expect(sentBodies(mockApi, 'PATCH', url)).toEqual([{ custom_fields: [depth, added] }]);
+    expect(questions()).toEqual([]);
   });
 
   it('changes a question without changing its key, which links the answers already given', async () => {
@@ -628,11 +650,12 @@ describe('portal settings', () => {
     type('Fee Schedule URL (optional PDF or webpage)', '/files/fees.pdf');
     type('Payment Instructions', 'Pay online');
     type('External Payment URL (optional)', 'https://pay.example.com/');
+    type('Other Agencies That Approve Permits', 'DNR\n\n County ');
     click('Save Portal Settings');
     await message('Portal settings saved.');
     expect(sentBodies(mockApi, 'PUT', SETTINGS)).toEqual([{
       general_instructions: 'Apply first.', required_documents_note: 'Survey', fee_schedule_label: 'Fee list', fee_schedule_url: '/files/fees.pdf',
-      payment_instructions: 'Pay online', payment_url: 'https://pay.example.com/', valuation_brackets: [tier],
+      payment_instructions: 'Pay online', payment_url: 'https://pay.example.com/', valuation_brackets: [tier], outside_agencies: ['DNR', 'County'],
     }]);
   });
 

@@ -34,3 +34,18 @@ it('writes the status of a prerequisite in words', () => {
   expect(screen.getByText(/PRM-41/)).toHaveTextContent('Under Review');
   expect(screen.queryByText(/under_review/)).toBeNull();
 });
+
+it('tells the applicant which agencies the permit waits for, until it is issued', () => {
+  const setTab = vi.fn();
+  const permit = { status: 'submitted', outstanding_agencies: ['DNR', 'County (expired)'] };
+  const { rerender } = render(<PermitAlerts permit={permit} tab="overview" setTab={setTab} />);
+  expect(screen.getByText(/Waiting for other agencies/).parentElement).toHaveTextContent('DNR, County (expired)');
+  screen.getByRole('button', { name: 'Go to Approvals & Conditions' }).click();
+  expect(setTab).toHaveBeenCalledWith('approvals');
+  rerender(<PermitAlerts permit={permit} tab="approvals" setTab={setTab} />);
+  expect(screen.queryByRole('button')).toBeNull();
+  rerender(<PermitAlerts permit={permit} isManager tab="overview" setTab={setTab} />);
+  expect(screen.queryByText(/Waiting for other agencies/)).toBeNull();
+  rerender(<PermitAlerts permit={{ ...permit, status: 'issued' }} tab="overview" setTab={setTab} />);
+  expect(screen.queryByText(/Waiting for other agencies/)).toBeNull();
+});

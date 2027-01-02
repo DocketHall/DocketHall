@@ -99,11 +99,11 @@ def test_the_public_catalog_says_what_applying_costs(admin_client, anon_client):
 
 def test_each_item_has_its_own_price(admin_client):
     from app.db import pool
-    from app.modules.permits.applications.queries import price_columns
+    from app.modules.permits.applications.queries import use_to_resubmit
 
     ids = [choice(admin_client, use={"fee_formula": text})["permit_use_id"] for text in ("$20", FORMULA)]
     with pool.connection() as conn:
-        assert [price_columns(conn, use)["fee_formula"] for use in ids] == ["$20.00", "$50.00 + $8.00 per $1,000.00 of value"]
+        assert [use_to_resubmit(conn, use)["fee_formula"] for use in ids] == ["$20.00", "$50.00 + $8.00 per $1,000.00 of value"]
 
 
 def test_staff_set_the_fee_when_the_formula_comes_to_less_than_nothing(admin_client, applicant_client):

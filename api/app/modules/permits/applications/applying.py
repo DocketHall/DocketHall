@@ -41,10 +41,11 @@ from .whose_permit import link_counter_applications, resolve_applicant_email
 from ..fees.totals import remove_quoted_fee_entry, sync_permit_fee_totals
 from ..fees.catalog_fees import VALUATION_MODE, asks_value
 from ..fees.value_fees import SURCHARGE_DESCRIPTION, CatalogPrice, add_value_fee, catalog_price
-from ..contractors.licenses import check_contractor_compliance, refuse_expired_insurance, resolve_contractor_link
+from ..values import PerformedBy
+from ..contractors.licenses import ContractorLink, check_contractor_compliance, refuse_expired_insurance, resolve_contractor_link, who_does_the_work
 from ..review.reviewers import Reviewer, reviewer_of_step
 from ..review.workflow import seed_permit_workflow_steps
-from ..catalog.custom_fields import REQUIRED_FIELD_LABELS, clean_custom_data, validate_custom_data
+from ..catalog.custom_fields import REQUIRED_FIELD_LABELS, clean_custom_data, questions_of, validate_custom_data
 from ..models import PermitCreateIn
 from ....messages import webhooks
 from ....values.phone_numbers import validate_optional_phone
@@ -98,9 +99,8 @@ def validate_submission_fields(t_row: Row, u_row: Row | None, payload: dict) -> 
         if not val:
             lbl = REQUIRED_FIELD_LABELS.get(fld, fld)
             raise field_error(f"{lbl} is required for {t_row['name']}", fld)
-    custom_fields = list(t_row["custom_fields"]) if isinstance(t_row["custom_fields"], list) else []
     custom_data = clean_custom_data(payload.get("custom_data"))
-    validate_custom_data(custom_fields, custom_data, t_row["name"])
+    validate_custom_data(questions_of(t_row, u_row), custom_data, t_row["name"])
     return custom_data
 
 
@@ -225,7 +225,8 @@ class _Checked:
 
     ptype: Row
     use: Row
-    contractor: tuple[int | None, str, str]  # registration, name, license
+    contractor: ContractorLink
+    performed_by: PerformedBy
     project_name: str
     custom_data: dict
 
@@ -276,10 +277,11 @@ def _check_application(conn: Conn, body: PermitCreateIn, user: dict, is_mgr: boo
     contractor = resolve_contractor_link(
         conn, body.contractor_id, body.contractor_name, body.contractor_license, chosen_by=user
     )
+    performed_by, contractor = who_does_the_work(body.performed_by, "", contractor, ptype["kind"])
     # Staff may still record who is doing the work: issuing the permit has its own check.
     if not body.save_as_draft and not is_mgr:
         refuse_expired_insurance(conn, contractor[0])
-    return _Checked(ptype, use, contractor, _project_name(conn, body, user), custom_data)
+    return _Checked(ptype, use, contractor, performed_by, _project_name(conn, body, user), custom_data)
 
 
 def _save_application(conn: Conn, body: PermitCreateIn, checked: _Checked, user: dict, is_mgr: bool) -> tuple[int, str]:
@@ -304,6 +306,7 @@ def _save_application(conn: Conn, body: PermitCreateIn, checked: _Checked, user:
         "contractor_id": contractor_id,
         "contractor_name": contractor_name,
         "contractor_license": contractor_license,
+        "performed_by": checked.performed_by,
         "project_description": body.project_description.strip(),
         "estimated_value_cents": read_cents(body.estimated_value),
         "accepted_terms": body.accepted_terms,
@@ -366,7 +369,7 @@ def apply_for_permit(
 
 _CORRECTABLE_FIELDS = (
     "applicant_name", "applicant_email", "applicant_phone", "property_address", "building_name", "suite_name",
-    "parcel_id", "owner_name", "contractor_name", "contractor_license", "project_description", "estimated_value",
+    "parcel_id", "owner_name", "contractor_name", "contractor_license", "performed_by", "project_description", "estimated_value",
     "project_name", "custom_data",
 )
 

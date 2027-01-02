@@ -6,6 +6,7 @@
 import React from 'react';
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
+import PermitAlerts from '../workspace/PermitAlerts.jsx';
 import ApplicantSummary from '../workspace/ApplicantSummary.jsx';
 
 const permit = { id: 42, status: 'submitted', applicant_name: 'Jane Resident', contractor_name: 'North Builders', contractor_license: 'GC-1' };
@@ -60,4 +61,38 @@ describe('a compliant contractor’s standing on a permit', () => {
     expect(screen.getByText('Licensed')).toBeInTheDocument();
     expect(screen.queryByText(/Insured/)).toBeNull();
   });
+});
+
+describe('who does the work', () => {
+  const show = (over) => render(<ApplicantSummary permit={{ ...permit, contractor_name: 'Elm Co', contractor_license: '', ...over }} isManager contractorCheck={null} confirmParcel={() => {}} />);
+  const line = () => screen.getByText('Contractor:').parentElement;
+
+  it.each([['registered', 'Registered'], ['pending', 'Pending review'], ['not_registered', 'Not registered']])('says when a contractor is %s', (standing, words) => {
+    show({ contractor_standing: standing });
+    expect(line()).toHaveTextContent(`Contractor: Elm Co (Lic: —)${words}`);
+  });
+
+  it('says that the owner does it', () => {
+    show({ contractor_standing: 'owner', contractor_name: '' });
+    expect(line()).toHaveTextContent(/^Contractor: Owner doing the work$/);
+  });
+});
+
+describe('the warning about a contractor who is not registered', () => {
+  const alerts = (over, isManager = true) => render(
+    <PermitAlerts permit={{ status: 'approved', contractor_name: 'Elm Co', contractor_registration: 'warn', contractor_standing: 'not_registered', ...over }} isManager={isManager} tab="overview" setTab={() => {}} />,
+  );
+  const warning = () => screen.queryByText('Contractor not registered:');
+
+  it('is for staff, before the permit is issued, where the city asked for it', () => {
+    alerts({});
+    expect(warning().parentElement).toHaveTextContent('Contractor not registered: Elm Co. You can still issue this permit.');
+  });
+
+  it.each([[{ contractor_registration: 'not_needed' }], [{ contractor_registration: 'required' }], [{ contractor_standing: 'registered' }], [{ status: 'issued' }], [{}, false]])(
+    'is not shown for %o', (over, isManager) => {
+      alerts(over, isManager);
+      expect(warning()).toBeNull();
+    },
+  );
 });

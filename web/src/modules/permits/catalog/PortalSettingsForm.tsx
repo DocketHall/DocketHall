@@ -21,19 +21,25 @@ import BusyButton from '../../../core/BusyButton.jsx';
 import Form from '../../../core/Form.jsx';
 import { useAppForm } from '../../../core/form.js';
 import { useToast } from '../../../core/toast.jsx';
+import { linesOf } from './lines.js';
 import type { PortalSettingsOut } from '../../../core/apiTypes/index.js';
 
 const SAVED_TEXT = 'Portal settings saved.';
+
+const asSent = <T extends { outside_agencies: string }>(values: T) => ({
+  ...values,
+  outside_agencies: linesOf(values.outside_agencies),
+});
 
 export default function PortalSettingsForm({ settings, onSaved }: { settings: PortalSettingsOut; onSaved: (settings: PortalSettingsOut) => void }) {
   const showToast = useToast();
   const [saved, setSaved] = useState(false);
   const form = useAppForm({
     // The request replaces every setting, so the fee brackets go with it.
-    values: settings,
+    values: { ...settings, outside_agencies: (settings.outside_agencies || []).join('\n') },
     send: (values, { opened }) => {
       setSaved(false);
-      return api<PortalSettingsOut>('/api/permits/admin/settings', { method: 'PUT', body: JSON.stringify(values), opened });
+      return api<PortalSettingsOut>('/api/permits/admin/settings', { method: 'PUT', body: JSON.stringify(asSent(values)), opened: asSent(opened) });
     },
     done: (updated) => {
       onSaved(updated);
@@ -52,6 +58,11 @@ export default function PortalSettingsForm({ settings, onSaved }: { settings: Po
         <div className="field form-row">
           <label htmlFor="permitcatalogadminpage-required-documents-checklist">Required Documents Checklist</label>
           <textarea id="permitcatalogadminpage-required-documents-checklist" rows={3} {...form.register('required_documents_note')} />
+        </div>
+        <div className="field form-row">
+          <label htmlFor="outside_agencies">Other Agencies That Approve Permits</label>
+          <textarea id="outside_agencies" rows={3} aria-describedby="outside-agencies-hint" {...form.register('outside_agencies')} />
+          <small id="outside-agencies-hint" className="muted">One on each line, such as a watershed district. Staff choose from these on a permit, and can type another.</small>
         </div>
         <div className="row form-row">
           <div className="field field-grow">

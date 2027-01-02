@@ -72,6 +72,8 @@ class CivicModule:
     # Made for particular cities. A city neither has it nor sees it on its Modules screen until it is given
     # to that city with ``python -m app.city_modules``.
     city_only: bool = False
+    # False for one that a city switches on when it wants it. A demo site shows everything.
+    starts_on: bool = True
     # The starting sets of modules that include it (``MODULE_PRESETS``), with its switches in each.
     presets: dict[str, dict[str, bool]] = field(default_factory=dict)
 
@@ -158,10 +160,10 @@ def register_module(mod: CivicModule) -> None:
 
 
 def _default_enabled_set() -> set[str]:
-    """Modules a city starts with: ``ENABLED_MODULES``, or every module in ``modules/__init__.py``."""
+    """Modules a city starts with: ``ENABLED_MODULES``, or every module in ``modules/`` that starts on."""
     raw = env_settings.enabled_modules
     if raw is None:
-        return set(_REGISTERED)
+        return {m.id for m in _REGISTERED.values() if m.starts_on or is_demo_mode()}
     return {m.strip() for m in raw.split(",") if m.strip()}
 
 

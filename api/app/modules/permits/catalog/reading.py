@@ -27,12 +27,13 @@ from ..schema import _DEFAULT_PORTAL_SETTINGS
 def load_settings(conn: Conn) -> dict:
     row = conn.execute(
         "SELECT general_instructions, required_documents_note, fee_schedule_url, "
-        "       fee_schedule_label, payment_instructions, payment_url, valuation_brackets "
+        "       fee_schedule_label, payment_instructions, payment_url, valuation_brackets, outside_agencies "
         "FROM permit_portal_settings WHERE id = 1"
     ).fetchone()
     if not row:
         out = dict(_DEFAULT_PORTAL_SETTINGS)
         out["valuation_brackets"] = normalize_valuation_brackets(out.get("valuation_brackets"))
+        out["outside_agencies"] = []
         return out
     return {
         "general_instructions": row["general_instructions"],
@@ -42,6 +43,7 @@ def load_settings(conn: Conn) -> dict:
         "payment_instructions": row["payment_instructions"],
         "payment_url": row["payment_url"],
         "valuation_brackets": normalize_valuation_brackets(row["valuation_brackets"]),
+        "outside_agencies": row["outside_agencies"],
     }
 
 
@@ -63,8 +65,10 @@ def permit_type_dict(r: Row) -> dict:
         "state_surcharge_cents": int(r["state_surcharge_cents"] or 0),
         "auto_issue_on_payment": bool(r["auto_issue_on_payment"]),
         "requires_as_built": bool(r["requires_as_built"]),
+        "as_built_criteria": r["as_built_criteria"],
         "as_built_requirements_text": r["as_built_requirements_text"] or "",
         "as_built_approver_role": r["as_built_approver_role"] or "city_engineer",
+        "contractor_registration": r["contractor_registration"],
         "decision_days": r["decision_days"],
         "decision_days_extended": r["decision_days_extended"],
     }
@@ -72,7 +76,7 @@ def permit_type_dict(r: Row) -> dict:
 
 ITEM_COLUMNS = sql.SQL(
     "id, permit_type_id, name, description, fee_amount_cents, fee_is_yearly, fee_note, fee_formula, requires_plans, requires_coi, requires_survey, "
-    "gives_occupancy, sort_order, is_active, gl_account_code, upfront_fee_cents, escrow_cents, extra_documents"
+    "gives_occupancy, sort_order, is_active, gl_account_code, upfront_fee_cents, escrow_cents, extra_documents, custom_fields"
 )
 
 
@@ -81,7 +85,7 @@ def catalog_item(row: Row) -> dict:
     return {
         **{name: row[name] for name in (
             "id", "permit_type_id", "name", "description", "fee_note", "fee_formula", "sort_order", "gl_account_code",
-            "upfront_fee_cents", "extra_documents", "requires_plans", "requires_coi", "requires_survey", "gives_occupancy", "is_active",
+            "upfront_fee_cents", "extra_documents", "custom_fields", "requires_plans", "requires_coi", "requires_survey", "gives_occupancy", "is_active",
         )},
         "fee_amount": ListedFee.of(row).text,
         "fee_text": ListedFee.of(row).in_words(row["fee_note"]),
@@ -104,7 +108,8 @@ def load_catalog(conn: Conn, active_only: bool) -> dict:
             "SELECT id, name, description, sort_order, is_active, kind, expiration_rule, "
             "       required_fields, custom_fields, workflow_template, "
             "       pricing_mode, base_fee_cents, state_surcharge_cents, auto_issue_on_payment, "
-            "       requires_as_built, as_built_requirements_text, as_built_approver_role, decision_days, decision_days_extended "
+            "       requires_as_built, as_built_criteria, as_built_requirements_text, as_built_approver_role, contractor_registration, "
+            "       decision_days, decision_days_extended "
             "FROM permit_types {}ORDER BY sort_order ASC, name ASC"
         ).format(where)
     ).fetchall()

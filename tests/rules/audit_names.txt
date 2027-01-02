@@ -278,6 +278,14 @@ payment.reversal_resolved
 [pdf_remediation_request]
 pdf.remediation_request_update
 
+[permit_agency_approvals]
+permits.agency_deleted
+permits.agency_updated
+
+[permit_conditions]
+permits.condition_deleted
+permits.condition_updated
+
 [permit_documents]
 permits.document_supersede_toggled
 
@@ -315,9 +323,13 @@ permit.created
 permit.deleted
 permit.status_changed
 permit.updated
+permits.agency_added
 permits.as_built_approve
+permits.as_built_decided
 permits.as_built_revision
 permits.certificate_override
+permits.condition_added
+permits.contractor_invited
 permits.daily_digest
 permits.document_deleted
 permits.document_uploaded
@@ -435,6 +447,17 @@ sla.run_digest
 
 [sla_rule]
 sla.update_rule
+
+[spending_approvals]
+spending.approval_created
+spending.approval_deleted
+spending.approval_updated
+spending.exported
+spending.limit_changed
+
+[spending_invoices]
+spending.invoice_added
+spending.invoice_deleted
 
 [spot_bookings]
 spot_booking.cancelled

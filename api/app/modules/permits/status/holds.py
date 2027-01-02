@@ -23,6 +23,7 @@ from dataclasses import dataclass
 
 
 from ....refusals import Refusal
+from ....registry import is_feature_enabled
 from ....saving.ask_first import ask_first
 from ....audit import record_audit
 from ....values.money import format_cents
@@ -58,6 +59,15 @@ def _prerequisites(permit: dict) -> list[Hold]:
     return [Hold(f"A permit that must come first is not approved: {numbers}.", "overview")] if numbers else []
 
 
+def _agencies(permit: dict) -> list[Hold]:
+    names = ", ".join(permit["outstanding_agencies"])
+    return [Hold(f"Approvals of other agencies have not been received: {names}.", "approvals")] if names else []
+
+
+def _conditions(unmet: list[str]) -> list[Hold]:
+    return [Hold(f"Conditions are not met: {'; '.join(unmet)}.", "approvals")] if unmet else []
+
+
 def _escrow(permit: dict) -> list[Hold]:
     due = permit["fee_summary"]["escrow_due_cents"]
     return [Hold(f"An escrow deposit of {format_cents(due)} has not been received.", "fees")] if due > 0 else []
@@ -66,7 +76,13 @@ def _escrow(permit: dict) -> list[Hold]:
 def _contractor(conn: Conn, permit: dict) -> list[Hold]:
     check = check_contractor_compliance(conn, permit["contractor_license"], contractor_id=permit["contractor_id"])
     failed = check["matched"] and not check["compliant"]
-    return [Hold(f"The contractor fails the compliance check: {'; '.join(check['issues'])}.", "overview")] if failed else []
+    if failed:
+        return [Hold(f"The contractor fails the compliance check: {'; '.join(check['issues'])}.", "overview")]
+    # Without the registry nobody could register.
+    if permit["contractor_registration"] != "required" or permit["contractor_standing"] != "not_registered" or not is_feature_enabled("permits", "contractors"):
+        return []
+    name = permit["contractor_name"] or permit["contractor_license"]
+    return [Hold(f"The contractor is not registered with the city: {name}." if name else "No contractor is named.", "overview")]
 
 
 def _balance(permit: dict) -> list[Hold]:
@@ -87,14 +103,18 @@ def _as_built(permit: dict) -> list[Hold]:
     return [Hold(AS_BUILT_NEEDED, "documents")]
 
 
+def _as_built_decision(permit: dict) -> list[Hold]:
+    return [Hold("It is not decided whether the project needs an as-built drawing.", "approvals")] if permit["as_built_undecided"] else []
+
+
 def _holds(conn: Conn, permit: dict, new_status: str) -> list[Hold]:
     if new_status == "closed":
-        return _balance(permit) + [Hold(issue, "inspections") for issue in permit["closing_inspection_issues"]]
+        return _balance(permit) + _conditions(permit["conditions_before_closing"]) + _as_built_decision(permit) + [Hold(issue, "inspections") for issue in permit["closing_inspection_issues"]]
     if new_status not in ("approved", "issued"):
         return []
     held = _documents(permit) + _review(permit)
     if new_status == "issued":
-        held += _prerequisites(permit) + _escrow(permit) + _contractor(conn, permit)
+        held += _prerequisites(permit) + _agencies(permit) + _conditions(permit["conditions_before_issue"]) + _as_built_decision(permit) + _escrow(permit) + _contractor(conn, permit)
         # An unpaid fee alone does not hold a permit: the applicant is told of it when the permit is issued.
         held += _balance(permit) if held else []
     return held
@@ -127,7 +147,7 @@ def what_is_left(conn: Conn, permit: dict) -> dict:
 
 def unfinished_business(permit: dict) -> list[str]:
     """What a certificate does not wait for, but staff should know before they give one out."""
-    return [hold.text for hold in _documents(permit) + _balance(permit)]
+    return [hold.text for hold in _documents(permit) + _balance(permit) + _conditions(permit["conditions_before_closing"])]
 
 
 _VERBS = {"approved": "Approve", "issued": "Issue", "closed": "Close"}

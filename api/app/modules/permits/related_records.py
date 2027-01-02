@@ -15,12 +15,16 @@
 
 """What hangs off a set of permits, each read in one query and grouped by permit."""
 
+from datetime import date
+
 from ...values.dates import day_text
 from ...people.public_names import STAFF_BYLINE, names_for_public
 from ...db.rows import Conn
 from ...text.stand_ins import same_person
 from .fees.totals import ListedFee
 from .inspections.visit_rules import state_words, visit_state
+from .review.agencies import approval_state
+from .review.conditions import condition_state
 
 
 _ANOTHER_APPLICANTS_PERMIT = {
@@ -200,6 +204,44 @@ def workflow_steps_by_permit(conn: Conn, ids: list[int], include_internal: bool)
     return wf_by_permit
 
 
+def agency_approvals_by_permit(conn: Conn, ids: list[int], today: date) -> dict[int, list[dict]]:
+    """What other agencies must approve or have approved, by permit."""
+    rows = conn.execute(
+        "SELECT id, permit_id, agency, is_required, received_on, approval_number, expires_on "
+        "FROM permit_agency_approvals WHERE permit_id = ANY(%s) ORDER BY id ASC",  # harmless: rows are grouped by permit and only the asked permits are read out, so more rows change nothing
+        (ids,),
+    ).fetchall()
+    found: dict[int, list[dict]] = {}
+    for r in rows:
+        found.setdefault(r["permit_id"], []).append({
+            "id": r["id"],
+            "agency": r["agency"],
+            "is_required": r["is_required"],
+            "received_on": day_text(r["received_on"]),
+            "approval_number": r["approval_number"],
+            "expires_on": day_text(r["expires_on"]),
+            "state": approval_state(r, today),
+        })
+    return found
+
+
+def conditions_by_permit(conn: Conn, ids: list[int]) -> dict[int, list[dict]]:
+    """Conditions and documents to record, by permit."""
+    rows = conn.execute(
+        "SELECT id, permit_id, kind, description, hold_step, met_on, document_number "
+        "FROM permit_conditions WHERE permit_id = ANY(%s) ORDER BY id ASC",  # harmless: rows are grouped by permit and only the asked permits are read out, so more rows change nothing
+        (ids,),
+    ).fetchall()
+    found: dict[int, list[dict]] = {}
+    for r in rows:
+        found.setdefault(r["permit_id"], []).append({
+            **{name: r[name] for name in ("id", "kind", "description", "hold_step", "document_number")},
+            "met_on": day_text(r["met_on"]),
+            "state": condition_state(r),
+        })
+    return found
+
+
 def occupancy_uses(conn: Conn, use_ids: list[int]) -> set[int]:
     """The permit items whose certificate is one of occupancy."""
     rows = conn.execute("SELECT id FROM permit_uses WHERE id = ANY(%s) AND gives_occupancy", (use_ids,)).fetchall()
@@ -330,20 +372,23 @@ def watchers_by_permit(conn: Conn, ids: list[int]) -> dict[int, list[dict]]:
 
 
 def type_settings_by_id(conn: Conn, type_ids: list[int]) -> dict[int, dict]:
-    """The as-built settings and the days to decide of these permit types."""
+    """The as-built and contractor settings and the days to decide of these permit types."""
     if not type_ids:
         return {}
     type_meta: dict[int, dict] = {}
     t_meta_rows = conn.execute(
-        "SELECT id, requires_as_built, as_built_requirements_text, as_built_approver_role, decision_days, decision_days_extended "
+        "SELECT id, requires_as_built, as_built_criteria, as_built_requirements_text, as_built_approver_role, contractor_registration, "
+        "       decision_days, decision_days_extended "
         "FROM permit_types WHERE id = ANY(%s)",
         (type_ids,),
     ).fetchall()
     for tm in t_meta_rows:
         type_meta[tm["id"]] = {
             "requires_as_built": bool(tm["requires_as_built"]),
+            "as_built_criteria": tm["as_built_criteria"],
             "as_built_requirements_text": tm["as_built_requirements_text"] or "",
             "as_built_approver_role": tm["as_built_approver_role"] or "city_engineer",
+            "contractor_registration": tm["contractor_registration"],
             "decision_days": tm["decision_days"],
             "decision_days_extended": tm["decision_days_extended"],
         }

@@ -487,6 +487,15 @@ GET /api/permits/reports/summary.csv
 DELETE /api/permits/surveys/{survey_id}
 GET /api/permits/staff-users
 PATCH /api/permits/{permit_id}
+GET /api/permits/{permit_id}/contractor-matches
+POST /api/permits/{permit_id}/invite-contractor
+POST /api/permits/{permit_id}/agency-approvals
+DELETE /api/permits/{permit_id}/agency-approvals/{approval_id}
+PATCH /api/permits/{permit_id}/agency-approvals/{approval_id}
+POST /api/permits/{permit_id}/conditions
+DELETE /api/permits/{permit_id}/conditions/{condition_id}
+PATCH /api/permits/{permit_id}/conditions/{condition_id}
+PUT /api/permits/{permit_id}/as-built/criteria
 POST /api/permits/{permit_id}/as-built/review
 POST /api/permits/{permit_id}/certificate-of-occupancy
 PATCH /api/permits/{permit_id}/documents/{doc_id}/supersede
@@ -518,6 +527,19 @@ DELETE /api/records/{doc_id}
 PATCH /api/records/{doc_id}
 POST /api/records/{doc_id}/files
 DELETE /api/records/{doc_id}/files/{file_id}
+
+[any of: spending.manage] +token
+POST /api/spending/approvals
+DELETE /api/spending/approvals/{approval_id}
+PATCH /api/spending/approvals/{approval_id}
+POST /api/spending/approvals/{approval_id}/decisions
+POST /api/spending/approvals/{approval_id}/invoices
+DELETE /api/spending/approvals/{approval_id}/invoices/{invoice_id}
+
+[any of: spending.manage, spending.view] +token
+GET /api/spending/approvals
+GET /api/spending/approvals.csv
+GET /api/spending/approvals/{approval_id}
 
 [any of: settings.manage] +token
 GET /api/docs/feedback
@@ -717,6 +739,7 @@ GET /api/permits/compliance-programs/{prog_id}/certificate
 POST /api/permits/compliance-programs/{prog_id}/record-inspection
 GET /api/permits/contractors
 POST /api/permits/contractors
+POST /api/permits/{permit_id}/register-contractor
 POST /api/permits/contractors/import-csv
 GET /api/permits/contractors/import-template.csv
 POST /api/permits/contractors/send-reminders
