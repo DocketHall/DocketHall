@@ -51,21 +51,24 @@ def _published(names: dict[str, str], recorded: str | None, unnamed: str) -> str
     return recorded or ""
 
 
+def _with_names(names: dict[str, str], item: dict) -> dict:
+    shown = dict(item)
+    if "presenter" in item:
+        shown["presenter"] = _published(names, item["presenter"], "")
+    for field in ("minutes_motion_by", "minutes_second_by"):
+        if field in item:
+            shown[field] = _published(names, item[field], UNNAMED_MEMBER)
+    if isinstance(item.get("minutes_roll_call"), list):
+        shown["minutes_roll_call"] = [
+            {**vote, "member": _published(names, str(vote.get("member") or ""), UNNAMED_MEMBER)}
+            for vote in item["minutes_roll_call"] if isinstance(vote, dict)
+        ]
+    if "motions" in item:
+        shown["motions"] = [_with_names(names, motion) for motion in item["motions"]]
+    return shown
+
+
 def with_public_names(conn: Conn, items: list[dict]) -> list[dict]:
-    """The same agenda items, with names where a sign-in name was recorded."""
+    """The same agenda items and their motions, with names where a sign-in name was recorded."""
     names = names_by_sign_in(conn)
-    changed = []
-    for item in items:
-        shown = dict(item)
-        if "presenter" in item:
-            shown["presenter"] = _published(names, item["presenter"], "")
-        for field in ("minutes_motion_by", "minutes_second_by"):
-            if field in item:
-                shown[field] = _published(names, item[field], UNNAMED_MEMBER)
-        if isinstance(item.get("minutes_roll_call"), list):
-            shown["minutes_roll_call"] = [
-                {**vote, "member": _published(names, str(vote.get("member") or ""), UNNAMED_MEMBER)}
-                for vote in item["minutes_roll_call"] if isinstance(vote, dict)
-            ]
-        changed.append(shown)
-    return changed
+    return [_with_names(names, item) for item in items]

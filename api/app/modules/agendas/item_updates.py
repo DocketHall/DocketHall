@@ -25,6 +25,7 @@ from ...refusals import NotFound, Refusal
 from . import item_queries, queries
 from .finality import is_final, require_minutes_unlocked
 from .helpers import get_staff_user, load_agenda, log_agenda_event, touch_agenda
+from .listings import seat_count
 from .models import ItemPatch
 from .vote_rules import require_sound_vote
 from .staff_answers import AgendaDetailOut
@@ -33,13 +34,14 @@ router = APIRouter()
 
 _MINUTES_FIELDS = (
     "minutes_action", "minutes_motion_by", "minutes_second_by", "minutes_vote", "minutes_notes", "minutes_roll_call",
+    "minutes_vote_needed",
 )
 _TEXT_FIELDS = (
     "title", "description", "section", "presenter", "recommended_motion", "fiscal_impact",
     "minutes_action", "minutes_motion_by", "minutes_second_by", "minutes_vote", "minutes_notes",
     "video_timestamp", "ordinance_number",
 )
-_STORED_FIELDS = (*_TEXT_FIELDS, "revision_status", "minutes_roll_call")
+_STORED_FIELDS = (*_TEXT_FIELDS, "revision_status", "minutes_roll_call", "minutes_vote_needed")
 # A change to any of these amends the agenda, not only its minutes.
 _AGENDA_FIELDS = (
     "title", "description", "section", "presenter", "recommended_motion", "fiscal_impact", "revision_status",
@@ -69,7 +71,9 @@ def _changed_columns(body: ItemPatch) -> dict:
         name: value.strip() if value is not None else None
         for name, value in ((name, getattr(body, name)) for name in _TEXT_FIELDS)
     }
-    sent.update(revision_status=body.revision_status, minutes_roll_call=roll_call_json)
+    sent.update(
+        revision_status=body.revision_status, minutes_roll_call=roll_call_json, minutes_vote_needed=body.minutes_vote_needed,
+    )
     return {name: value for name, value in sent.items() if value is not None}
 
 
@@ -127,7 +131,7 @@ def change_item(conn: Conn, agenda_id: int, item_id: int, body: ItemPatch, user:
     if body.model_dump(exclude={"video_timestamp"}, exclude_none=True):
         require_minutes_unlocked(ag_row, user)
     _require_place_kept(conn, ag_row, cur, body)
-    require_sound_vote(body, cur)
+    require_sound_vote(body, cur, lambda: seat_count(conn, ag_row["body"]))
 
     if _sent(body, _STORED_FIELDS):
         queries.update_item(conn, item_id, _changed_columns(body))
