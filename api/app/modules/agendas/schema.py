@@ -21,6 +21,7 @@ import re
 from dataclasses import dataclass
 
 from ...processes.separate_process import WORKER, run_job
+from .pages_text import joined
 from ...db.rows import Conn
 
 logger = logging.getLogger(__name__)
@@ -357,11 +358,11 @@ CREATE TABLE agenda_pdf_sizes (
 """
 
 def extract_pdf_text(data: bytes, max_chars: int = 500_000) -> str:
-    """Extract plain text from PDF bytes, capped at max_chars."""
+    """Extract plain text from PDF bytes, capped at max_chars. ``pages_text.py`` says how the pages are told apart."""
     if not data:
         return ""
     try:
-        return run_job(WORKER, "plain_text", data, max_chars=max_chars)[0].strip()[:max_chars]
+        return joined(run_job(WORKER, "plain_text", data, max_chars=max_chars)[0].split("\f"))[:max_chars]
     except Exception:
         logger.warning("Could not read the text of a PDF", exc_info=True)
         return ""

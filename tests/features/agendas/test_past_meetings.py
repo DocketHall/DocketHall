@@ -21,8 +21,9 @@ import pytest
 from PIL import Image, ImageDraw, ImageFont
 
 from app.db import pool
-from app.modules.agendas import past_meetings, scan_queue
+from app.modules.agendas import meeting_queries, past_meetings, scan_queue
 from app.modules.agendas.file_names import LOOKS_CLOSED, heading_day, read_heading, read_name
+from app.modules.agendas.pages_text import joined, with_pages
 from tests.support.agendas import finalize, get_agenda, make_agenda, patch_agenda
 from tests.support.integrations import audits, staff, stored
 from tests.support.office import archive
@@ -374,7 +375,7 @@ def test_the_words_of_a_replaced_scan_are_not_kept(waiting, ocr):
 
 
 def test_a_scan_that_keeps_failing_is_given_up_on_and_the_history_says_so(waiting, monkeypatch):
-    def broken(_raw):
+    def broken(_raw, **_):
         raise RuntimeError("no luck")
 
     monkeypatch.setattr(scan_queue, "extract_pdf_document", broken)
@@ -387,8 +388,60 @@ def test_a_scan_that_keeps_failing_is_given_up_on_and_the_history_says_so(waitin
 
 
 def test_a_scan_waits_while_ocr_is_busy(waiting, monkeypatch):
-    monkeypatch.setattr(scan_queue, "extract_pdf_document", lambda _raw: {"pages_text": [""], "used_ocr": False, "unread_pages": [1]})
+    monkeypatch.setattr(scan_queue, "extract_pdf_document", lambda _raw, **_: {"pages_text": [""], "used_ocr": False, "unread_pages": [1]})
     assert scan_queue.read_next_scan() == 0 and [r[0] for r in in_queue()] == [1]
+
+
+def read_as(monkeypatch, *answers):
+    """Let the next readings answer this. Returns the pages that each one was asked for."""
+    asked, left = [], list(answers)
+
+    def extract(_raw, ocr_pages=None):
+        asked.append(ocr_pages)
+        pages, unread = left.pop(0)
+        return {"pages_text": pages, "used_ocr": True, "unread_pages": unread}
+
+    monkeypatch.setattr(scan_queue, "extract_pdf_document", extract)
+    return asked
+
+
+def minutes_text(agenda):
+    return sql("SELECT uploaded_minutes_text FROM agendas WHERE id = %s", agenda)[0]
+
+
+def test_a_long_scan_is_read_in_parts_and_its_pages_stay_in_order(waiting, monkeypatch):
+    asked = read_as(
+        monkeypatch,
+        (["one", "", "typed", "", ""], [2, 4, 5]),
+        # Page 1 was read before, so this time it is not asked for.
+        (["", "two", "typed", "", ""], [1, 4, 5]),
+        (["", "", "typed", "four", ""], [1, 2, 5]),
+        (["", "", "typed", "", ""], [1, 2, 4, 5]),
+    )
+    assert scan_queue.read_next_scan() == 1 and minutes_text(waiting) == "one\f\ftyped" and in_queue()
+    assert scan_queue.read_next_scan() == 1 and minutes_text(waiting) == "one\ftwo\ftyped" and in_queue()
+    scan_queue.read_next_scan()
+    scan_queue.read_next_scan()  # page 5 is asked for once more, and cannot be read
+    assert asked == [None, [2, 4, 5], [4, 5], [5]]
+    assert minutes_text(waiting) == "one\ftwo\ftyped\ffour" and not in_queue()
+    assert "1 page of the minutes could not be read" in history(waiting)[-1]
+    assert sum("Read the scanned pages" in note for note in history(waiting)) == 1
+
+
+def test_a_file_that_replaces_a_long_scan_is_read_from_its_start(waiting, monkeypatch):
+    read_as(monkeypatch, (["one", ""], [2]))
+    scan_queue.read_next_scan()
+    assert rows("SELECT pages_left FROM agenda_scan_queue") == [([2],)]
+    with pool.connection() as conn:
+        scan_queue.add(conn, waiting, "minutes", "agendas/other.pdf")
+    assert rows("SELECT pages_left FROM agenda_scan_queue") == [([],)]
+
+
+def test_pages_are_put_into_a_text_where_they_belong():
+    assert with_pages("", {3: "c"}) == "\f\fc"
+    assert with_pages("a\f\fc", {2: " b\x00\fb "}) == "a\fb b\fc"
+    assert with_pages("a", {}) == "a" and joined(["", " ", ""]) == ""
+    assert len(joined(["x" * 600_000])) == 500_000
 
 
 @pytest.fixture()
@@ -412,3 +465,11 @@ def test_a_scan_that_waits_lets_nothing_else_start_sooner(others, monkeypatch):
     monkeypatch.setattr(scan_queue, "extract_pdf_document", lambda _raw, **_: {"pages_text": [""], "used_ocr": False, "unread_pages": [1]})
     assert scan_queue.read_next_scan() == 0
     assert rows("SELECT agenda_id, kind FROM agenda_scan_queue WHERE next_attempt_at > now() + interval '12 hours' ORDER BY kind") == others
+
+
+def test_the_next_part_of_a_long_scan_is_kept_for_that_scan_only(waiting, others, monkeypatch):
+    read_as(monkeypatch, (["one", ""], [2]))
+    assert scan_queue.read_next_scan() == 1
+    assert rows("SELECT agenda_id, kind FROM agenda_scan_queue WHERE pages_left = '{}' ORDER BY kind") == others
+    with pool.connection() as conn:  # where the next part goes on
+        assert [meeting_queries.uploaded_text(conn, agenda, "minutes") for agenda in (waiting, others[0][0])] == ["one", "kept"]

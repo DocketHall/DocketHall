@@ -139,6 +139,12 @@ def save_scanned_text(conn: Conn, agenda_id: int, kind: Literal["packet", "minut
     ).rowcount == 1
 
 
+def uploaded_text(conn: Conn, agenda_id: int, kind: Literal["packet", "minutes"]) -> str:
+    _, _, text_col = _UPLOADED_PDF_COLS[kind]
+    row = conn.execute(sql.SQL("SELECT {} FROM agendas WHERE id = %s").format(sql.Identifier(text_col)), (agenda_id,)).fetchone()
+    return row[0] if row else ""
+
+
 def clear_uploaded_pdf(conn: Conn, agenda_id: int, kind: Literal["packet", "minutes"]) -> None:
     key_col, name_col, text_col = _UPLOADED_PDF_COLS[kind]
     conn.execute(
