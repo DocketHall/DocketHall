@@ -87,7 +87,7 @@ function MotionForm({ address, name, motion, members, attendance, onSaved, onClo
     <div className="box-pad surface gap-below" role="group" aria-label={name}>
       <Form of={form}>
         <Field label="Motion" required>
-          <input placeholder="e.g. Publish a summary of the ordinance" {...form.register('motion')} />
+          <input autoFocus={!motion} placeholder="e.g. Publish a summary of the ordinance" {...form.register('motion')} />
         </Field>
         <div className="row gap-below">
           <Field label="Motion By" className="field-sm">
