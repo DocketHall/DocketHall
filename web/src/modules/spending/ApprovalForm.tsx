@@ -28,14 +28,16 @@ import DecisionFields, { EMPTY_DECISION, decisionSent } from './DecisionFields.j
 const EMPTY = { purpose: '', vendor: '', account_code: '', ends_on: '', ...EMPTY_DECISION };
 
 /** Adds an approval, or changes `approval`: anything but its limit, which only another decision changes. */
-export default function ApprovalForm({ approval, onSaved }: {
+export default function ApprovalForm({ approval, start, onSaved }: {
   approval?: SpendingApprovalDetailOut;
+  /** What a link to this form filled in. */
+  start?: Partial<typeof EMPTY>;
   onSaved: (saved: SpendingApprovalDetailOut) => void;
 }) {
   const form = useAppForm({
     values: approval
       ? { ...EMPTY, purpose: approval.purpose, vendor: approval.vendor, account_code: approval.account_code, ends_on: approval.ends_on }
-      : EMPTY,
+      : { ...EMPTY, ...start },
     record: approval?.id,
     blankAfter: !approval,
     send: (values, { changes, opened }) => (approval

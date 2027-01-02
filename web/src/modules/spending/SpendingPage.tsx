@@ -15,8 +15,8 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useState } from 'react';
-import { useOpenRecord } from '../../core/address.js';
+import { useEffect, useState } from 'react';
+import { useOpenRecord, useSetQuery } from '../../core/address.js';
 import { hasPermission } from '../../core/api.js';
 import CreatePanel from '../../core/CreatePanel.jsx';
 import CsvLink from '../../core/CsvLink.jsx';
@@ -41,6 +41,13 @@ const SHOWN = [
   { id: 'closed', label: 'Closed' },
 ];
 
+/** What a link, such as one from a decision of the council, fills in on the form for a new approval. */
+function filledIn() {
+  const query = new URLSearchParams(window.location.search);
+  const named = (name: string, most: number) => (query.get(name) || '').slice(0, most);
+  return { purpose: named('purpose', 300), decided_on: named('decided_on', 10), reference: named('reference', 300) };
+}
+
 /** What an empty list says when nothing was searched for. */
 const NONE: Record<string, string> = { '': 'No approvals yet.', open: 'No approvals are open.' };
 
@@ -51,6 +58,10 @@ export default function SpendingPage({ me }: { me?: UserPayload | null }) {
   const [show, setShow] = useState('open');
   const [typed, setTyped] = useState('');
   const words = useSettled(typed.trim(), 150);
+  const [start] = useState(filledIn);
+  const setQuery = useSetQuery();
+  // It is in the form now. In the address it would fill in the next one too.
+  useEffect(() => { if (start.purpose) setQuery({ purpose: '', decided_on: '', reference: '' }); }, [start, setQuery]);
   const query = String(new URLSearchParams({ show, q: words }));
   const list = usePages<SpendingApprovalOut>(openId ? null : `/api/spending/approvals?${query}`, 100, { keep: true });
   usePageTitle('Spending Approvals');
@@ -64,8 +75,8 @@ export default function SpendingPage({ me }: { me?: UserPayload | null }) {
         actions={<CsvLink className="btn" href={`/api/spending/approvals.csv?${query}`}>Export CSV</CsvLink>}
       />
       {canManage && (
-        <CreatePanel label="+ Add Approval">
-          <ApprovalForm onSaved={(made) => { showToast('Approval added', 'ok'); open(made.id, { saved: true }); }} />
+        <CreatePanel label="+ Add Approval" startOpen={Boolean(start.purpose)}>
+          <ApprovalForm start={start} onSaved={(made) => { showToast('Approval added', 'ok'); open(made.id, { saved: true }); }} />
         </CreatePanel>
       )}
       <div className="card cluster-tight">

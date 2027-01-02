@@ -16,11 +16,12 @@
  */
 
 import React, { useDeferredValue, useState } from 'react';
-import { formatDateOnly } from '../../core/api.js';
+import { formatDateOnly, hasPermission } from '../../core/api.js';
 import CsvLink from '../../core/CsvLink.jsx';
 import DataTable from '../../core/DataTable.jsx';
 import EmptyState from '../../core/EmptyState.jsx';
 import Field from '../../core/Field.jsx';
+import { useModuleOn } from '../../core/features.js';
 import { listOf } from '../../core/loaded.js';
 import LoadError from '../../core/LoadError.jsx';
 import LoadingSkeleton from '../../core/LoadingSkeleton.jsx';
@@ -28,11 +29,18 @@ import PageHeader from '../../core/PageHeader.jsx';
 import SearchForm from '../../core/SearchForm.jsx';
 import { SEARCH_LENGTH } from '../../core/searchWords.js';
 import Tag from '../../core/Tag.jsx';
+import type { UserPayload } from '../../core/types.js';
 import { useRows } from '../../core/useApi.js';
 import { inWords } from '../../core/words.js';
 import type { DecisionOut } from '../../core/apiTypes/index.js';
 
-function DecisionRow({ decision: d }: { decision: DecisionOut }) {
+/** The form for a new approval, with what the minutes say already filled in. */
+function approvalAddress(d: DecisionOut) {
+  const reference = [d.number || 'Motion', d.agenda_title, d.body].filter(Boolean).join(', ');
+  return `/app/spending?${new URLSearchParams({ purpose: d.title, decided_on: d.meeting_date, reference })}`;
+}
+
+function DecisionRow({ decision: d, canApprove }: { decision: DecisionOut; canApprove: boolean }) {
   const meeting = `${d.agenda_title}, ${formatDateOnly(d.meeting_date, 'no date')}`;
   return (
     <tr>
@@ -64,6 +72,7 @@ function DecisionRow({ decision: d }: { decision: DecisionOut }) {
             {[d.minutes_motion_by && `Moved by ${d.minutes_motion_by}`, d.minutes_second_by && `seconded by ${d.minutes_second_by}`].filter(Boolean).join(', ')}
           </div>
         )}
+        {canApprove && <a href={approvalAddress(d)} className="small-text">Add Spending Approval<span className="sr-only"> for {d.title}</span></a>}
       </td>
       <td>{d.votes || <span className="muted">Not recorded by member</span>}</td>
     </tr>
@@ -71,7 +80,8 @@ function DecisionRow({ decision: d }: { decision: DecisionOut }) {
 }
 
 /** Every motion with its result, from the minutes of all meetings. */
-export default function DecisionsPage() {
+export default function DecisionsPage({ me }: { me?: UserPayload | null }) {
+  const canApprove = useModuleOn('spending') && hasPermission(me, 'spending.manage');
   const [words, setWords] = useState('');
   const [body, setBody] = useState('');
   const [unnamed, setUnnamed] = useState(false);
@@ -124,7 +134,7 @@ export default function DecisionsPage() {
           <div id="decisions-results" className="scroll-x" role="region" aria-label="Decisions" tabIndex={0}>
             <DataTable aria-label="Decisions">
               <thead><tr><th>Meeting</th><th>Item</th><th>Motion</th><th>Result</th><th>Votes</th></tr></thead>
-              <tbody>{decisions.map((d) => <DecisionRow key={`${d.item_id}-${d.motion_id ?? 0}`} decision={d} />)}</tbody>
+              <tbody>{decisions.map((d) => <DecisionRow key={`${d.item_id}-${d.motion_id ?? 0}`} decision={d} canApprove={canApprove} />)}</tbody>
             </DataTable>
           </div>
         )}

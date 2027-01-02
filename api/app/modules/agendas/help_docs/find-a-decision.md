@@ -28,6 +28,8 @@ Record the result of each motion in the minutes. A motion without a result is no
 5. Tick **Only with a follow-up that is not done** to see what is still to be carried out.
 6. Select **Minutes** to read the minutes of that meeting, or **Download Spreadsheet** for the list as you see it.
 
+When the city uses spending approvals, staff who manage them see **Add Spending Approval** beside each decision. It opens the form with the purpose, the day and the motion filled in. Add the vendor and the limit.
+
 ## What happens next
 
 The list is made from the minutes. When you correct a motion in the minutes, it changes here too.

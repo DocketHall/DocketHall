@@ -72,6 +72,15 @@ describe('the list', () => {
     expect(await screen.findByText('No approvals match.')).toBeInTheDocument();
   });
 
+  it('opens the form with what a decision of the council filled in', async () => {
+    show('/app/spending?purpose=Snow+contract&decided_on=2026-06-09&reference=2026-14%2C+June');
+    expect(await screen.findByLabelText(/^What It Is For/)).toHaveValue('Snow contract');
+    expect(screen.getByLabelText(/^Date Approved/)).toHaveValue('2026-06-09');
+    expect(screen.getByLabelText(/^Motion or Resolution/)).toHaveValue('2026-14, June');
+    expect(screen.getByRole('button', { name: 'Close Form' })).toBeInTheDocument();
+    await waitFor(() => expect(window.location.search).toBe(''));
+  });
+
   it('sends no limit when the box is checked, also after one was typed', async () => {
     show('/app/spending');
     press('+ Add Approval');
