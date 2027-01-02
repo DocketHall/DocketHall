@@ -51,6 +51,7 @@ GET /api/calendar/programs/public
 GET /api/calendar/programs/registrations/public-lookup
 POST /api/calendar/programs/{program_id}/register
 GET /api/calendar/public
+GET /api/calendar/public/feed.ics
 GET /api/calendar/public/ics
 POST /api/calendar/reservations/public
 GET /api/calendar/reservations/public-lookup
