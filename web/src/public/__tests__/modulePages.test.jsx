@@ -26,7 +26,7 @@ describe('the cards on the home page', () => {
   it('come from the modules that are on, in one order', () => {
     expect(ids(ALL, new Set(), { ai_assistant: { public_front_page: true } }, [PAGE])).toEqual([
       'agendas', 'permits', 'codification', 'records', 'complaints', 'calendar', 'reserve', 'notices', 'blog', 'gallery',
-      'directory', 'forms', 'pages', 'garden_plots', 'utilities', 'citations', 'assistant',
+      'directory', 'fees', 'forms', 'pages', 'garden_plots', 'utilities', 'citations', 'assistant',
     ]);
     expect(ids(['permits'], new Set(), {})).toEqual(['permits']);
     expect(ids(ALL, new Set(['reservations', 'blog']), {})).not.toEqual(expect.arrayContaining(['reserve']));

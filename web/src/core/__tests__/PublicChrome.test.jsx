@@ -65,7 +65,7 @@ describe('PublicFooter', () => {
     const under = (heading) => within(screen.getByRole('heading', { name: heading }).parentElement).getAllByRole('link').map((a) => a.textContent);
     render(<PublicFooter branding={{}} isTabAllowed={(tab) => tab !== 'permits'} features={{ records: { foia_requests: false } }} />);
     expect(under('City Government')).toEqual(['Agendas & Minutes', 'City Code', 'Public Records', 'Document Archive']);
-    expect(under('City Services')).toEqual(['Reservations & Rentals', 'Forms & Polls', 'Report an Issue']);
+    expect(under('City Services')).toEqual(['Reservations & Rentals', 'Forms & Polls', 'Fee Schedule', 'Report an Issue']);
   });
 
   it('lists 911 and the city numbers, dialling only plain phone numbers', () => {
