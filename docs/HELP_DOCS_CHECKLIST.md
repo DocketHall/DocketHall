@@ -274,6 +274,7 @@ Work in the order below. Each group can be its own pull request. A tick means th
 - [x] News, notices, bids and jobs
 - [x] Directory, locations, boards and commissions, public FAQs
 - [x] City pages and quick links
+- [x] The fee schedule
 - [x] Forms and opinion polls
 - [x] Albums and photos
 - [x] City events and programs

@@ -22,6 +22,7 @@ import { reply, serveFetch } from '../../test/fetch.js';
 import PermitsPublicTab from '../../modules/permits/PermitsPublicTab.jsx';
 import RecordsPublicTab from '../../modules/records/RecordsPublicTab.jsx';
 import PayBillsPublicTab from '../PayBillsPublicTab.jsx';
+import FeesPublicTab from '../../modules/communications/fees/FeesPublicTab.jsx';
 import TransparencyPublicTab from '../transparency/TransparencyPublicTab.jsx';
 import ComplaintsPublicTab from '../../modules/complaints/ComplaintsPublicTab.jsx';
 import DirectoryPublicTab from '../../modules/communications/directory/DirectoryPublicTab.jsx';
@@ -43,6 +44,7 @@ describe('public lists that cannot be loaded', () => {
     ['records', () => <RecordsPublicTab />, 'GET /api/records/public'],
     ['permits', () => <PermitsPublicTab />, null],
     ['transparency', () => <TransparencyPublicTab />, null],
+    ['fees', () => <FeesPublicTab />, null],
     ['directory', () => <DirectoryPublicTab />, null],
     ['notices', () => <NoticesPublicTab />, null],
   ])('%s: a failed load offers a retry instead of looking empty', async (_name, ui, route) => {

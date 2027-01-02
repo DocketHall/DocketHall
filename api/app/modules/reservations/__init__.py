@@ -18,7 +18,7 @@ from ...registry.module_parts import Account, AccountList, Alerts, BackupTable, 
 from ...registry import CivicModule
 from ...schema_changes.migration import Folded
 from ...text.search_words import SERVICE
-from . import migrations, pages, routes, schema, search, tools
+from . import fee_lines, migrations, pages, routes, schema, search, tools
 from .bookings import PUBLIC_BOOKINGS
 from .city_use import FACILITY_RENTALS
 from .online_payments import CALENDAR_PAYMENTS
@@ -113,7 +113,7 @@ MODULE = CivicModule(
         ("GET", "/api/calendar/reservations/public-lookup", 60, 60),
         ("GET", "/api/calendar/facilities/public/*/price$", 60, 60),
     ],
-    public=PublicSite(cards=(PublicCard("reservations", "/reserve"),), search=search.search, search_tier=SERVICE),
+    public=PublicSite(cards=(PublicCard("reservations", "/reserve"),), search=search.search, search_tier=SERVICE, fees=fee_lines.fees),
     account=Account(lists=(AccountList("reservations", pages.account_reservations, pages.reservation_totals),), items=pages.account_registrations),
     alerts=Alerts(
         webhooks={"program.registered": "Parks & Rec Program Registration"},

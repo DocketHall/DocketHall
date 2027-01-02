@@ -14,7 +14,7 @@
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 
 """Website & Communications module (Blog, Notices/Bids/Jobs, Directory/FAQs, City Pages, Forms/Polls)."""
-from . import blog, directory, forms, newsletters, notices, pages, parts, tools
+from . import blog, directory, fees, forms, migrations, newsletters, notices, pages, parts, tools
 from .directory.seats import BODY_SEATS
 from .directory.queries import CITY_DEPARTMENTS, official_names
 from ...registry.module_parts import (
@@ -109,6 +109,12 @@ BACKUP_TABLES: list[BackupTable] = [
         True,
     ),
     (
+        "city_fees",
+        ["id", "category", "name", "fee", "note", "sort_order", "is_public", "created_at", "updated_at"],
+        set(),
+        True,
+    ),
+    (
         "city_forms",
         [
             "id", "slug", "title", "form_kind", "description", "fields",
@@ -171,16 +177,17 @@ MODULE = CivicModule(
         "starter": {"blog": True, "bids": False, "jobs": False, "resources": False, "newsletters": False},
         "standard": {"blog": True, "bids": True, "jobs": True, "resources": True, "newsletters": False},
     },
-    routers=[notices.router, directory.router, pages.router, forms.router, blog.router, newsletters.router],
+    routers=[notices.router, directory.router, pages.router, fees.router, forms.router, blog.router, newsletters.router],
     tables="".join(part.TABLES for part in (notices_schema, directory_schema, pages_schema, forms_schema, blog_schema)),
     add_demo_data=_add_demo_data,
+    migrations=migrations.MIGRATIONS,
     folded=(Folded(("0001",), None),),
     backup_tables=BACKUP_TABLES,
     permissions=[
         {"key": "blog.manage", "label": "Manage Blog Categories, Posts & Comments"},
         {"key": "notices.manage", "label": "Manage City News, Public Notices, Bids & Jobs"},
         {"key": "directory.manage", "label": "Manage Staff/Council Directory & Public FAQs"},
-        {"key": "pages.manage", "label": "Manage City Info Pages & Quick Links"},
+        {"key": "pages.manage", "label": "Manage City Info Pages, Quick Links & Fee Schedule"},
         {"key": "forms.manage", "label": "Manage Custom Forms, Polls & Submissions"},
         {"key": "newsletters.manage", "label": "Manage Newsletters, Digests & Group Emails"},
     ],
@@ -203,6 +210,7 @@ MODULE = CivicModule(
                 {"section": "directory-manage/boards", "label": "Boards & Commissions", "permission": "directory.manage"},
                 {"section": "directory-manage/faqs", "label": "Public FAQs", "permission": "directory.manage"},
                 {"section": "pages-manage", "label": "City Pages & Quick Links", "permission": "pages.manage"},
+                {"section": "pages-manage/fees", "label": "Fee Schedule", "permission": "pages.manage"},
                 {"section": "forms-manage", "label": "Forms & Opinion Polls", "permission": "forms.manage"},
                 {"section": "newsletters-manage", "label": "Newsletters & Groups", "permission": "newsletters.manage", "feature": "newsletters"},
             ],
@@ -217,6 +225,7 @@ MODULE = CivicModule(
         ("GET", "/api/blog/rss.xml", 30, 60),
         ("POST", "/api/blog/public/posts/*/comments$", 20, 60),
         ("GET", "/api/pages/public", 60, 60),
+        ("GET", "/api/fees/public", 60, 60),
         ("GET", "/api/directory/public", 60, 60),
     ],
     public=PublicSite(
@@ -225,6 +234,7 @@ MODULE = CivicModule(
             PublicCard("notices", "/notices", preview=parts.preview_notice),
             PublicCard("blog", "/blog", preview=parts.preview_post),
             PublicCard("pages", preview=parts.preview_page),
+            PublicCard("fees", "/fees"),
             PublicCard("forms", preview=parts.preview_form),
             PublicCard("bids"),
             PublicCard("jobs"),

@@ -30,7 +30,7 @@ export async function askToConfirm(page, address) {
 export const STATES = [
   ...pages('public', [
     '/', '/codification', '/blog', '/calendar', '/directory', '/agendas', '/permits', '/records', '/complaints', '/notices',
-    '/forms', '/pages', '/gallery', '/pay', '/utilities', '/citations', '/transparency', '/assistant', '/help', '/reserve',
+    '/fees', '/forms', '/pages', '/gallery', '/pay', '/utilities', '/citations', '/transparency', '/assistant', '/help', '/reserve',
     '/pages/accessibility-statement',
   ]),
   {
@@ -64,7 +64,7 @@ export const STATES = [
     '/app/my-permits', '/app/properties', '/app/field-inspector', '/app/permits-reports', '/app/preferences-permits',
     '/app/complaints-manage', '/app/complaints-file', '/app/my-complaints', '/app/complaints-log',
     '/app/preferences-complaints', '/app/records-repo', '/app/calendar-manage', '/app/calendar-manage/reservations', '/app/preferences-calendar',
-    '/app/blog-manage', '/app/notices-manage', '/app/directory-manage', '/app/pages-manage', '/app/forms-manage',
+    '/app/blog-manage', '/app/notices-manage', '/app/directory-manage', '/app/pages-manage', '/app/pages-manage/fees', '/app/forms-manage',
     '/app/contractors', '/app/compliance-programs', '/app/renewals', '/app/citations-manage',
     '/app/gallery-manage', '/app/spending', '/app/claims', '/app/records-repo/foia', '/app/complaints-manage/work_orders', '/app/complaints-manage/assets', '/app/spots',
     '/app/directory-manage/boards', '/app/directory-manage/faqs', '/app/utilities-manage/accounts', '/app/utilities-manage/batch',

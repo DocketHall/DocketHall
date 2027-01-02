@@ -26,6 +26,8 @@ from tests.support.questions import agree
 # Where it used to be saved, or refused in words of its own.
 PLACES = [
     ("/api/pages", {"title": "Trails", "is_public": False}, "title"),
+    ("/api/fees", {"name": "Copies", "fee": "$0.25"}, "name"),
+    ("/api/fees", {"name": "Copies", "fee": "$0.25"}, "fee"),
     ("/api/pages/quick-links", {"label": "Pay a bill", "url": "/pay"}, "label"),
     ("/api/forms", {"title": "Block party", "is_public": False}, "title"),
     ("/api/directory/contacts", {"name": "Clerk"}, "name"),

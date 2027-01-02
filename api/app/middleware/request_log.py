@@ -58,6 +58,7 @@ _SHORT_CACHE_PATHS = frozenset({
     "/api/blog/public",
     "/api/gallery/public/albums",
     "/api/pages/public",
+    "/api/fees/public",
     "/api/directory/public",
     "/api/docs/public",
     "/api/subscriptions/topics",

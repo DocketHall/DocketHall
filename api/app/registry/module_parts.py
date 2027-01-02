@@ -467,6 +467,25 @@ class PublicCard:
     preview: Callable[[Conn, str], LinkPreview | None] | None = None
 
 
+@dataclass(frozen=True)
+class FeeLine:
+    """One fee on the city's fee schedule, in the words that the module's own screens use."""
+
+    name: str
+    fee: str
+    note: str = ""
+    # The page where it is charged.
+    path: str = ""
+
+
+@dataclass(frozen=True)
+class FeeGroup:
+    """What the city charges for one kind of thing."""
+
+    title: str
+    lines: list[FeeLine]
+
+
 @dataclass(frozen=True, kw_only=True)
 class PublicSite:
     """What a module adds to the city's website."""
@@ -481,6 +500,9 @@ class PublicSite:
     search_tier: int = ORDINARY
     # Lines on the transparency page, each with a ``label``, a whole-number ``value`` and the ``tab`` it opens.
     figures: Callable[[Conn], list[dict]] | None = None
+    # What the module charges the public, for the fee schedule. Not asked while the section of the home page with the
+    # module's id is hidden.
+    fees: Callable[[Conn], list[FeeGroup]] | None = None
     # A table on the performance page. Its fields must also be in ``PerformanceOut`` (search_models.py).
     performance: PerformanceReport | None = None
     # What staff still have to correct in what the module tells residents about accessibility.

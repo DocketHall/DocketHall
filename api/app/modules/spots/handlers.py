@@ -16,19 +16,11 @@
 from __future__ import annotations
 
 from ...values.civic_time import city_timezone
-from ...values.money import format_cents
-from ...db.rows import Conn, Row
 from ...registry.tool_call import ToolCall, ToolResult
 from . import periods, queries
+from .fee_lines import price_of_spot
 
 _MOST_PERIODS = 30  # harmless: no city has near this many seasons at once
-
-
-def _price(conn: Conn, period: Row, map_ids: list[int]) -> str:
-    """What a spot costs. A group of spots may have its own price."""
-    cents = sorted({g["price_cents"] or period["price_cents"] for i in map_ids for g in queries.groups_on_map(conn, i)})
-    low, high = (cents[0], cents[-1]) if cents else (period["price_cents"], period["price_cents"])
-    return format_cents(low) if low == high else f"{format_cents(low)} to {format_cents(high)}"
 
 
 def list_spot_rentals_tool(call: ToolCall) -> ToolResult:
@@ -45,7 +37,7 @@ def list_spot_rentals_tool(call: ToolCall) -> ToolResult:
         rentals.append({
             "name": season["name"],
             "what": [{"name": m["name"], "description": m["description"]} for m in shown],
-            "price_per_spot": _price(conn, row, [m["id"] for m in shown]),
+            "price_per_spot": price_of_spot(conn, row, [m["id"] for m in shown]),
             "sales_open_at": season["sales_open_at"],
             "sales_close_at": season["sales_close_at"],
             "use_starts_at": season["starts_at"],

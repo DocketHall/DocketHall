@@ -41,6 +41,7 @@ def _website() -> dict[str, Editor]:
     listed = {
         "page": ("city_pages", "/api/pages", "title summary body"),
         "quick link": ("city_quick_links", "/api/pages/quick-links", "label description"),
+        "fee of the city": ("city_fees", "/api/fees", "name fee note"),
         "contact": ("city_directory_entries", "/api/directory/contacts", "name notes"),
         "question and answer": ("city_faqs", "/api/directory/faqs", "answer question"),
         "community resource": ("city_community_resources", "/api/directory/resources", "name description"),

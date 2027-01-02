@@ -124,6 +124,11 @@ directory.faq_create
 directory.faq_delete
 directory.faq_update
 
+[city_fees]
+fees.create
+fees.delete
+fees.update
+
 [city_form_submissions]
 form.submission_pdf
 form.submission_update

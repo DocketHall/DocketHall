@@ -22,6 +22,7 @@ import type { Features } from '../../core/features.js';
 const BlogPublicTab = lazy(() => import('./blog/BlogPublicTab.jsx'));
 const NoticesPublicTab = lazy(() => import('./notices/NoticesPublicTab.jsx'));
 const DirectoryPublicTab = lazy(() => import('./directory/DirectoryPublicTab.jsx'));
+const FeesPublicTab = lazy(() => import('./fees/FeesPublicTab.jsx'));
 const FormsPublicTab = lazy(() => import('./PagesAndFormsPublicTabs.jsx').then((m) => ({ default: m.FormsPublicTab })));
 const PagesPublicTab = lazy(() => import('./PagesAndFormsPublicTabs.jsx').then((m) => ({ default: m.PagesPublicTab })));
 
@@ -90,6 +91,10 @@ export default {
         </>
       ),
     },
+    fees: {
+      color: 'var(--cd-teal-600)', bg: 'var(--cd-teal-50)', border: 'var(--cd-teal-200)',
+      glyph: <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />,
+    },
     forms: {
       color: 'var(--cd-pink-600)', bg: 'var(--cd-pink-50)', border: 'var(--cd-pink-200)',
       glyph: (
@@ -121,7 +126,7 @@ export default {
   },
   sectionIcons: {
     'blog-manage': 'blog', 'notices-manage': 'notices', 'directory-manage': 'directory', 'directory-manage/boards': 'council',
-    'directory-manage/faqs': 'audit', 'pages-manage': 'pages', 'forms-manage': 'forms',
+    'directory-manage/faqs': 'audit', 'pages-manage': 'pages', 'pages-manage/fees': 'fees', 'forms-manage': 'forms',
     'newsletters-manage': 'newsletters',
   },
   actionLabels: { forms: 'Forms', blog: 'Blog', notices: 'Notices' },
@@ -165,6 +170,16 @@ export default {
       props: ({ slug, onSelect, features }: SitePage) => ({ features, initialItemId: slug, onItemChange: onSelect }),
     },
     {
+      id: 'fees',
+      order: 115,
+      label: 'Fee Schedule',
+      description: 'See what the city charges for permits, rentals, programs and other services.',
+      actionLabel: 'View Fees →',
+      category: 'city_info',
+      Page: FeesPublicTab,
+      props: () => ({}),
+    },
+    {
       id: 'forms',
       opensItems: true,
       order: 120,
@@ -191,6 +206,7 @@ export default {
     { column: 'City Hall', order: 10, label: 'Directory & Contacts', tab: 'directory' },
     { column: 'City Hall', order: 20, label: 'City Info & Quick Links', tab: 'pages' },
     { column: 'City Services', order: 40, label: 'Forms & Polls', tab: 'forms' },
+    { column: 'City Services', order: 45, label: 'Fee Schedule', tab: 'fees' },
     { column: 'News & Community', order: 10, label: 'News & Blog', tab: 'blog' },
     { column: 'News & Community', order: 20, label: (features: Features) => (features.communications?.bids === false ? 'Notices' : 'Notices & Bids'), tab: 'notices' },
   ],

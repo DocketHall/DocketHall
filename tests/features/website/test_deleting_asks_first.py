@@ -38,6 +38,7 @@ def _insert(table, **values):
     ("directory/boards", {"board_name": "Parks", "seat_name": "Chair", "member_name": "Lee"}, "Delete Lee from Parks?"),
     ("directory/boards", {"board_name": "Parks", "seat_name": "Chair", "is_vacant": True}, "Delete Chair from Parks?"),
     ("directory/locations", {"name": "Hall"}, "Delete the location “Hall”?"),
+    ("fees", {"name": "Copies", "fee": "$0.25"}, "Delete the fee “Copies”?"),
     ("pages/quick-links", {"label": "Pay", "url": "https://example.com/pay"}, "Delete the quick link “Pay”?"),
     ("calendar/events", {"title": "Parade", "event_date": "2099-07-04"}, "Delete “Parade” from the calendar?"),
 ])

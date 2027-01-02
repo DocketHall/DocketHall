@@ -84,6 +84,7 @@ POST /api/complaints/{complaint_id}/documents
 POST /api/demo-login
 GET /api/directory/public
 GET /api/docs/public
+GET /api/fees/public
 GET /api/forms/public
 GET /api/forms/public/{form_id}/closed
 POST /api/forms/public/{form_id}/submit
@@ -461,6 +462,10 @@ GET /api/notices/{notice_id}/responses
 GET /api/notices/{notice_id}/responses.csv
 
 [any of: pages.manage] +token
+GET /api/fees
+POST /api/fees
+DELETE /api/fees/{fee_id}
+PATCH /api/fees/{fee_id}
 GET /api/pages
 POST /api/pages
 POST /api/pages/accessibility-statement/use-current-template
