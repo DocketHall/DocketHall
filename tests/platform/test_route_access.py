@@ -112,8 +112,9 @@ def test_every_route_says_what_a_token_may_do():
 
 
 def test_every_permission_opens_something(api_app):
+    # assistant.use opens the assistant only to a council member; see test_the_assistant_is_for_staff.
     # complaints.view_private only shows more of what complaints.manage opens; mcp.use is Bearer-only.
-    assert _all_permissions() - {p for s in BY_PERMISSION for some in _permissions(s) for p in some} == {"complaints.log", "complaints.view_private", "mcp.use"}
+    assert _all_permissions() - {p for s in BY_PERMISSION for some in _permissions(s) for p in some} == {"assistant.use", "complaints.log", "complaints.view_private", "mcp.use"}
 
 
 def test_a_visitor_can_use_only_what_is_for_everyone(admitted, anon_client):
@@ -131,6 +132,8 @@ def test_the_assistant_is_for_staff(admitted, applicant_client):
         assert admitted(nobody, "staff") == set()
     for somebody in (staff("utilities.manage"), staff("agendas.submit"), staff(role="admin_staff")):
         assert admitted(somebody, "staff") == _listed("staff")
+    assistant = {name for name in _listed("staff") if "/api/ai/" in name}
+    assert assistant and admitted(staff("assistant.use", role="council_member"), "staff") == assistant
 
 
 @pytest.mark.parametrize("section", BY_PERMISSION)

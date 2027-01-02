@@ -17,6 +17,8 @@
 
 import { lazy } from 'react';
 
+const ChecksPage = lazy(() => import('./ChecksPage.jsx'));
+const ClaimsPage = lazy(() => import('./ClaimsPage.jsx'));
 const SpendingPage = lazy(() => import('./SpendingPage.jsx'));
 
 const spendingModule = {
@@ -24,6 +26,8 @@ const spendingModule = {
   prefNavItems: [],
   routes: [
     { path: 'spending/:id?', permission: ['spending.view', 'spending.manage'], component: SpendingPage },
+    { path: 'claims', permission: ['spending.view', 'spending.manage'], component: ClaimsPage },
+    { path: 'checks', permission: ['spending.view', 'spending.manage'], component: ChecksPage },
   ],
 };
 

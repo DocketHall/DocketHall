@@ -158,13 +158,14 @@ describe('changing agenda settings', () => {
     fill('Official Newspaper', ' Oakridge Press ');
     fill(/^Hearing Notice \(days before the hearing/, '14');
     fill('Closing Words of Ordinance Notices', 'As the law asks.');
+    fill(/^City Code Updated Within/, '20');
     save();
     expect(await screen.findByText('Preferences saved.', onPage)).toBeInTheDocument();
     await waitFor(() => expect(spoken()).toHaveTextContent('Preferences saved.'));
     expect(sentBodies(mockApi, 'PUT', PREFS)).toEqual([{
       include_item_cover_sheets: false, include_page_numbers: true, meeting_location: 'Library', meeting_time: '19:30',
       other_notes: 'Three minutes each', footer_disclosures: 'Ask for aids', posting_notice_hours: 0,
-      official_newspaper: 'Oakridge Press', hearing_notice_days: 14, ordinance_notice_closing: 'As the law asks.',
+      official_newspaper: 'Oakridge Press', hearing_notice_days: 14, ordinance_notice_closing: 'As the law asks.', code_update_days: 20,
     }]);
     save();
     expect(await screen.findByText('No changes to save.', onPage)).toBeInTheDocument();

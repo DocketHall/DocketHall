@@ -28,11 +28,13 @@ interface CreatePanelProps {
   label: ReactNode;
   editing?: boolean;
   savedCount?: number;
+  /** Open from the start, for a link that brings something to fill in. */
+  startOpen?: boolean;
   children?: ReactNode;
 }
 
-export default function CreatePanel({ label, editing = false, savedCount = 0, children }: CreatePanelProps) {
-  const [open, setOpen] = useState(false);
+export default function CreatePanel({ label, editing = false, savedCount = 0, startOpen = false, children }: CreatePanelProps) {
+  const [open, setOpen] = useState(startOpen);
   const [lastCount, setLastCount] = useState(savedCount);
   const [wasEditing, setWasEditing] = useState(editing);
   const panelRef = useRef<HTMLDivElement>(null);

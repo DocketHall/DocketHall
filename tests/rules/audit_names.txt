@@ -29,6 +29,7 @@ agenda.cloned
 agenda.comment_deleted
 agenda.comment_moderated
 agenda.created
+agenda.decisions_exported
 agenda.deleted
 agenda.details_amended
 agenda.finalized
@@ -456,9 +457,15 @@ spending.approval_updated
 spending.exported
 spending.limit_changed
 
+[spending_claims]
+spending.claims_imported
+
 [spending_invoices]
 spending.invoice_added
 spending.invoice_deleted
+
+[spending_payments]
+spending.payments_imported
 
 [spot_bookings]
 spot_booking.cancelled

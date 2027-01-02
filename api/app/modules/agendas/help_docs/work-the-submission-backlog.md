@@ -29,7 +29,7 @@ Have the agenda you want to fill. You can also create one while accepting a prop
 6. To place a backlog item, choose an agenda in its **Add to Agenda…** list and select **Add**.
 7. Select **Mark Done** when nothing more is needed.
 
-You can also make a follow-up from an agenda item with **Create Todo** in its ⋯ menu. To enter a proposal yourself, select **+ Submit Proposal**; **Back to Proposals** returns you to the list.
+You can also make a follow-up from an agenda item with **Create Todo** in its ⋯ menu. Under **Who Sees It**, choose whether council members see it under **Decisions**. Later, use **Show to Council** or **Hide from Council** on the to-do. To enter a proposal yourself, select **+ Submit Proposal**; **Back to Proposals** returns you to the list.
 
 ## What happens next
 

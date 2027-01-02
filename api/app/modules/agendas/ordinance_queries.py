@@ -23,11 +23,11 @@ from ...saving.writes import NOW, insert_row, update_row
 
 DAYS = (
     "first_reading_on", "hearing_on", "hearing_notice_on", "hearing_proof_on", "adopted_on", "summary_approved_on",
-    "published_on", "publication_proof_on", "code_updated_on",
+    "published_on", "publication_proof_on", "code_updated_on", "effective_on",
 )
 _COLUMNS = (
     "id, number, title, code_section, summary, first_reading_on, hearing_on, hearing_notice_on, hearing_proof_on, adopted_on, "
-    "publish_as, summary_approved_on, published_on, publication_proof_on, code_updated_on, outcome, notes"
+    "publish_as, summary_approved_on, published_on, publication_proof_on, code_updated_on, effective_on, outcome, notes"
 )
 _UNDER_WAY = (
     "outcome = '' AND (adopted_on IS NULL OR published_on IS NULL OR publication_proof_on IS NULL "
@@ -93,3 +93,8 @@ def note_code_updated(conn: Conn, number: str, day: date) -> None:
         "UPDATE agenda_ordinances SET code_updated_on = %s, updated_at = now() WHERE LOWER(number) = LOWER(%s) AND code_updated_on IS NULL",
         (day, number.strip()),
     )
+
+
+def numbers(conn: Conn) -> list[str]:
+    """The number of every ordinance on the checklist."""
+    return [row["number"] for row in conn.execute("SELECT TRIM(number) AS number FROM agenda_ordinances").fetchall()]

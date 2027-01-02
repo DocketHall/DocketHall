@@ -24,7 +24,7 @@ NAMES_AN_ID = re.compile(r"(^|_)ids?$")
 
 # The first line whose address begins the route's address and that has the field says which record it names, as in one_of_each.py.
 NAMED = [
-    ("/api/agendas", {"agenda_id": "agendas", "agenda_ids": "agendas", "agenda_item_id": "agenda_items", "item_ids": "agenda_items", "live_item_id": "agenda_items",
+    ("/api/agendas", {"agenda_id": "agendas", "agenda_ids": "waiting_meeting", "agenda_item_id": "agenda_items", "item_ids": "agenda_items", "live_item_id": "agenda_items",
                       "source_agenda_id": "agendas", "source_item_id": "agenda_items", "target_agenda_id": "other_agenda",
                       "target_item_id": "agenda_items", "template_id": "agenda_templates", "chapter_id": "code_chapters"}),
     ("/api/blog", {"category_id": "blog_categories", "post_id": "blog_posts"}),
@@ -43,6 +43,7 @@ NAMED = [
     ("/api/permits", {"contractor_id": "contractor_licenses", "inspection_id": "permit_inspections", "permit_type_id": "permit_types",
                       "permit_use_id": "permit_uses", "prerequisite_permit_id": "other_permit", "related_permit_id": "other_permit",
                       "step_id": "permit_workflow_steps", "user_id": "staff", "user_ids": "staff"}),
+    ("/api/spending", {"approval_id": "spending_approvals"}),
     ("/api/utilities", {"account_id": "utility_accounts"}),
 ]
 

@@ -20,7 +20,7 @@ from ...values.civic_time import clock_in_words
 from ...values.dates import in_words
 from ...registry.module_parts import AssistantTool, PublicSection
 from ...registry.tool_helpers import rest_action
-from . import handlers
+from . import decision_tools, handlers
 
 
 def _create_todo_title(a: dict) -> str:
@@ -161,6 +161,24 @@ TOOLS: list[AssistantTool] = [
         changes_data=False,
         public=True,
         public_section=SECTION,
+    ),
+    AssistantTool(
+        name="search_decisions",
+        description="Find what was decided: each motion with its result, who moved and seconded it, how each member voted, and the "
+                    "follow-ups. Use it for who voted how, when something was approved, and what is still to be done. It has the minutes "
+                    "written in DocketHall; for imported PDFs use search_agendas as well. Give the meeting date and the minutes_link, and "
+                    "say that minutes are a draft when minutes_are_approved is false. Never work out a vote that is not recorded.",
+        handler=decision_tools.search_decisions_tool,
+        permissions=("agendas.manage", "agendas.view"),
+        parameters={
+            "type": "OBJECT",
+            "properties": {
+                "query": {"type": "STRING", "description": "Words that are all in the item, the motion or the names, such as a vendor, a member or a resolution number. Few words find more"},
+                "body": {"type": "STRING", "description": "Only this governing body, by its exact name, e.g. 'City Council'"},
+                "only_unfinished": {"type": "BOOLEAN", "description": "Only those with a follow-up that is not done"},
+            },
+        },
+        changes_data=False,
     ),
     AssistantTool(
         name="finalize_agenda",

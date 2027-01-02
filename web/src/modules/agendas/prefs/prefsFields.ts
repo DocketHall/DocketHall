@@ -20,7 +20,7 @@ import { toTimeInputValue } from '../../../core/api.js';
 import type { AppForm } from '../../../core/form.js';
 import type { AgendaPreferences } from '../types.js';
 
-type Counts = 'posting_notice_hours' | 'hearing_notice_days';
+type Counts = 'posting_notice_hours' | 'hearing_notice_days' | 'code_update_days';
 
 /** Preferences as the server sends them, or as typed: the notice hours and days are then text. */
 type PrefsInput = Partial<Omit<AgendaPreferences, Counts>> & Partial<Record<Counts, number | string>>;
@@ -43,6 +43,7 @@ export function toPayload(prefs: PrefsInput) {
     posting_notice_hours: Number(prefs.posting_notice_hours ?? 72),
     official_newspaper: (prefs.official_newspaper || '').trim(),
     hearing_notice_days: Number(prefs.hearing_notice_days ?? 10),
+    code_update_days: Number(prefs.code_update_days ?? 0),
     ordinance_notice_closing: (prefs.ordinance_notice_closing || '').trim(),
   };
 }
@@ -50,7 +51,10 @@ export function toPayload(prefs: PrefsInput) {
 /** Preferences as the form holds them. */
 export function toValues(prefs: AgendaPreferences) {
   const payload = toPayload(prefs);
-  return { ...payload, posting_notice_hours: String(payload.posting_notice_hours), hearing_notice_days: String(payload.hearing_notice_days) };
+  return {
+    ...payload, posting_notice_hours: String(payload.posting_notice_hours), hearing_notice_days: String(payload.hearing_notice_days),
+    code_update_days: String(payload.code_update_days),
+  };
 }
 
 export type PrefsValues = ReturnType<typeof toValues>;

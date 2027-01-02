@@ -30,6 +30,7 @@ export function usePublicCalendar(month: string, { single, onlyFacility }: { sin
     // When a month fails, the facilities stay, so that a request in progress is not lost, but not the events of another month.
     items: listOf(single || (stale && !asking) ? undefined : data?.items),
     slots: listOf(data?.booked_slots),
+    boards: listOf(data?.boards),
     facilities: useMemo(() => listOf(data?.facilities).filter((f) => !single || f.id === onlyFacility), [data, single, onlyFacility]),
     loading,
     error: loading ? '' : error,

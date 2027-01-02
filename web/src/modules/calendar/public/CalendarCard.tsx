@@ -20,6 +20,7 @@ import LoadError from '../../../core/LoadError.jsx';
 import NotFoundNote from '../../../core/NotFoundNote.jsx';
 import { formatDateOnly, formatTime } from '../../../core/api.js';
 import LoadingSkeleton from '../../../core/LoadingSkeleton.jsx';
+import FollowCalendar from './FollowCalendar.jsx';
 import MonthGrid from './MonthGrid.jsx';
 import { kindLabel } from './labels.js';
 import { monthLabel, shiftMonth } from './months.js';
@@ -112,7 +113,7 @@ function MonthEvents({ items }: { items?: CalendarItem[] }) {
   );
 }
 
-export default function CalendarCard({ month, onMonth, date, onDate, items, loading, error, onRetry, noSuchDay, showReservations }: {
+export default function CalendarCard({ month, onMonth, date, onDate, items, loading, error, onRetry, noSuchDay, showReservations, boards }: {
   month: string;
   onMonth: (month: string) => void;
   /** The day picked, or ''. */
@@ -124,6 +125,8 @@ export default function CalendarCard({ month, onMonth, date, onDate, items, load
   onRetry: () => unknown;
   noSuchDay: boolean;
   showReservations: boolean;
+  /** Those whose meetings can be followed by themselves. */
+  boards: string[];
 }) {
   useResultAnnouncement(month, loading || error ? null : `Showing ${monthLabel(month)}`);
 
@@ -156,6 +159,7 @@ export default function CalendarCard({ month, onMonth, date, onDate, items, load
       )}
 
       <MonthEvents items={items} />
+      <FollowCalendar boards={boards} />
     </div>
   );
 }

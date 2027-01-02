@@ -29,6 +29,7 @@ from .items import router as items_router
 from .captions import router as captions_router
 from .comments import router as comments_router
 from .live_meeting import router as live_meeting_router
+from .member_notes import router as member_notes_router
 from .minutes import router as minutes_router
 from .past_meetings import router as past_meetings_router
 from .past_publishing import router as past_publishing_router
@@ -42,6 +43,7 @@ from .late_items import router as late_items_router
 from .next_meeting import router as next_meeting_router
 from .readiness import router as readiness_router
 from .routes import router as core_router
+from .shared_votes import router as shared_votes_router
 from .submission_documents import router as submission_documents_router
 from .submission_review import router as submission_review_router
 from .uploaded_pdfs import router as uploaded_pdfs_router
@@ -58,8 +60,9 @@ router.include_router(core_router, prefix="/api/agendas", tags=["agendas"])
 router.include_router(items_router, prefix="/api/agendas", tags=["agendas"])
 router.include_router(item_updates_router, prefix="/api/agendas", tags=["agendas"])
 router.include_router(motions_router, prefix="/api/agendas", tags=["agendas"])
+router.include_router(shared_votes_router, prefix="/api/agendas", tags=["agendas"])
 for _part in (item_documents_router, item_filing_router, document_edits_router, packets_router, uploaded_pdfs_router):
     router.include_router(_part, prefix="/api/agendas", tags=["agendas"])
-for _part in (public_agenda_router, captions_router, comments_router, document_compliance_router, minutes_router):
+for _part in (public_agenda_router, captions_router, comments_router, document_compliance_router, minutes_router, member_notes_router):
     router.include_router(_part, prefix="/api/agendas", tags=["agendas"])
 router.include_router(live_meeting_router, prefix="/api/agendas", tags=["agendas"])

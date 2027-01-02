@@ -31,4 +31,5 @@ export default {
       ),
     },
   },
+  sectionIcons: { claims: 'spending', checks: 'audit' },
 } satisfies SitePart;
