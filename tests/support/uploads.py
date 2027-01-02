@@ -7,6 +7,7 @@ ROUTES = {
     "ask_to_verify": "ADDRESS_PROOF",
     "upload_backlog_document": "AGENDA_FILE", "upload_council_submission_document": "AGENDA_FILE", "upload_document": "AGENDA_FILE",
     "import_past_file": "AGENDA_ARCHIVE",
+    "read_past_file_heading": "AGENDA_ARCHIVE",
     "upload_branding_hero": "CITY_BANNER", "upload_branding_logo": "CITY_LOGO",
     "upload_complaint_document": "COMPLAINT_FILE",
     "upload_contractor_coi": "CONTRACTOR_INSURANCE", "upload_contractor_document": "CONTRACTOR_INSURANCE",
