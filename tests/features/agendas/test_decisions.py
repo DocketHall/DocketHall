@@ -75,7 +75,7 @@ def test_the_list_is_narrowed_by_words_board_and_missing_votes(admin_client, mee
 def test_members_see_the_decisions_of_published_meetings_only(api_client, anon_client, meetings):
     member = staff("agendas.view", role="council_member")
     assert "Trees" not in dict(found(member)) and len(found(member)) == 3
-    assert anon_client.get(ROUTE).status_code == 401 and staff("forms.manage").get(ROUTE).status_code == 403
+    assert anon_client.get(ROUTE).status_code == 401 and staff(role="applicant").get(ROUTE).status_code == 403
 
 
 def test_the_list_can_be_downloaded(admin_client, meetings):
