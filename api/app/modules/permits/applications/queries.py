@@ -38,7 +38,7 @@ def active_type(conn: Conn, type_id: int) -> Row | None:
 
 def active_use(conn: Conn, use_id: int, type_id: int) -> Row | None:
     return conn.execute(
-        "SELECT id, name, fee_amount_cents, fee_is_yearly, fee_formula, upfront_fee_cents, escrow_cents, requires_plans FROM permit_uses "
+        "SELECT id, name, fee_amount_cents, fee_is_yearly, fee_formula, upfront_fee_cents, escrow_cents, requires_plans, custom_fields FROM permit_uses "
         "WHERE id = %s AND permit_type_id = %s AND is_active = TRUE",
         (use_id, type_id),
     ).fetchone()
@@ -66,9 +66,11 @@ def type_to_resubmit(conn: Conn, type_id: int | None) -> Row | None:
     ).fetchone()
 
 
-def price_columns(conn: Conn, use_id: int | None) -> Row | None:
-    """What an item costs, whether or not it is still offered."""
-    return conn.execute("SELECT fee_amount_cents, fee_is_yearly, fee_formula, upfront_fee_cents FROM permit_uses WHERE id = %s", (use_id,)).fetchone()
+def use_to_resubmit(conn: Conn, use_id: int | None) -> Row | None:
+    """What an item costs and asks, also when it is no longer offered."""
+    return conn.execute(
+        "SELECT fee_amount_cents, fee_is_yearly, fee_formula, upfront_fee_cents, custom_fields FROM permit_uses WHERE id = %s", (use_id,)
+    ).fetchone()
 
 
 # ------------------------------------------------------------------ permits
@@ -120,6 +122,7 @@ def update_draft(conn: Conn, permit_id: int, values: dict) -> None:
         "parcel_id = COALESCE(%(parcel_id)s, parcel_id), "
         "owner_name = COALESCE(%(owner_name)s, owner_name), "
         "contractor_id = %(contractor_id)s, contractor_name = %(contractor_name)s, contractor_license = %(contractor_license)s, "
+        "performed_by = %(performed_by)s, "
         "project_description = COALESCE(%(project_description)s, project_description), "
         "estimated_value_cents = CASE WHEN %(value_sent)s THEN %(estimated_value_cents)s ELSE estimated_value_cents END, "
         "project_name = COALESCE(%(project_name)s, project_name), "

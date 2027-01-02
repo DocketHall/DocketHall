@@ -16,6 +16,7 @@
  */
 
 
+import { useWatch } from 'react-hook-form';
 import Field from '../../../core/Field.jsx';
 import BusyButton from '../../../core/BusyButton.jsx';
 import Form from '../../../core/Form.jsx';
@@ -37,6 +38,7 @@ export const detailsOf = (permit: PermitDetail) => ({
   contractor_id: permit.contractor_id ? String(permit.contractor_id) : '',
   contractor_name: permit.contractor_name || '',
   contractor_license: permit.contractor_license || '',
+  performed_by: permit.performed_by || '',
   estimated_value: permit.estimated_value || '',
   project_description: permit.project_description || '',
   project_name: permit.project_name || '',
@@ -104,6 +106,7 @@ function ContractorSelect({ registeredContractors, form }: Values & { registered
 }
 
 function PropertyFields({ form, registeredContractors }: Values & { registeredContractors: RegisteredContractor[] }) {
+  const performedBy = useWatch({ control: form.control, name: 'performed_by' });
   return (
     <>
       <div className="row">
@@ -116,10 +119,17 @@ function PropertyFields({ form, registeredContractors }: Values & { registeredCo
           <input id="permitdetailworkspace-owner-name" {...form.register('owner_name')} />
         </div>
       </div>
-      {registeredContractors.length > 0 && (
+      <Field label="Who Does the Work">
+        <select {...form.register('performed_by')}>
+          {!performedBy && <option value="">Not recorded</option>}
+          <option value="contractor">A contractor</option>
+          <option value="owner">The owner</option>
+        </select>
+      </Field>
+      {performedBy !== 'owner' && registeredContractors.length > 0 && (
         <ContractorSelect registeredContractors={registeredContractors} form={form} />
       )}
-      <div className="row">
+      {performedBy !== 'owner' && <div className="row">
         <div className="field field-grow">
           <label htmlFor="permitdetailworkspace-contractor-name">Contractor Name</label>
           <input id="permitdetailworkspace-contractor-name" {...form.register('contractor_name')} />
@@ -128,7 +138,7 @@ function PropertyFields({ form, registeredContractors }: Values & { registeredCo
           <label htmlFor="permitdetailworkspace-contractor-license">Contractor License #</label>
           <input id="permitdetailworkspace-contractor-license" {...form.register('contractor_license')} />
         </div>
-      </div>
+      </div>}
       <div className="field">
         <label htmlFor="permitdetailworkspace-estimated-value">Estimated Value</label>
         <input id="permitdetailworkspace-estimated-value" inputMode="decimal" placeholder="e.g. $15,000" {...form.register('estimated_value')} />

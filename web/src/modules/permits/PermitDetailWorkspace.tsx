@@ -56,7 +56,7 @@ interface PermitDetailWorkspaceProps {
   onBack: () => void;
 }
 
-const PERMIT_TABS = ['overview', 'planning', 'fees', 'workflow', 'inspections', 'documents'];
+const PERMIT_TABS = ['overview', 'planning', 'fees', 'workflow', 'approvals', 'inspections', 'documents'];
 
 export default function PermitDetailWorkspace({ permit, me, isManager = false, inspectionsEnabled = true, onUpdated: keepPermit, onDeleted, onBack }: PermitDetailWorkspaceProps) {
   const permitId = permit.id;
@@ -71,7 +71,8 @@ export default function PermitDetailWorkspace({ permit, me, isManager = false, i
   const [sendReviewOpen, setSendReviewOpen] = useState(false);
   const [picked, setTab] = useTab(section, PERMIT_TABS);
   const planningShown = isManager || hasPlanning(permit);
-  const shown: Record<string, boolean> = { inspections: inspectionsEnabled, planning: planningShown };
+  const approvalsShown = isManager || [permit.agency_approvals, permit.conditions, permit.as_built_criteria].some((list) => (list || []).length > 0);
+  const shown: Record<string, boolean> = { inspections: inspectionsEnabled, planning: planningShown, approvals: approvalsShown };
   const tab = shown[picked] === false ? 'overview' : picked;
   const headingRef = useViewFocus(permit.id, { focusOnMount: true });
   const keepRef = useKeepFocus();
@@ -80,7 +81,7 @@ export default function PermitDetailWorkspace({ permit, me, isManager = false, i
   const contractorsOn = useFeature('permits', 'contractors');
   const showToast = useToast();
   const {
-    staffUsers, registeredContractors, customFieldDefs, linkCandidates,
+    staffUsers, registeredContractors, customFieldDefs, linkCandidates, outsideAgencies,
     paymentsEnabled, externalPayUrl, payInstructions, lookupFailures, retryLookups,
   } = usePermitLookups(permit, isManager, contractorsOn);
   const { busy, startPermitCheckout } = usePermitCheckout(permit.id, showToast);
@@ -142,7 +143,7 @@ export default function PermitDetailWorkspace({ permit, me, isManager = false, i
         <AsBuiltCard permit={permit} within={within} me={me} isManager={isManager} onUpdated={onUpdated} />
       )}
 
-      <PermitTabList planningShown={planningShown} permit={permit} tab={tab} setTab={setTab} isManager={isManager} inspectionsEnabled={inspectionsEnabled} />
+      <PermitTabList planningShown={planningShown} approvalsShown={approvalsShown} permit={permit} tab={tab} setTab={setTab} isManager={isManager} inspectionsEnabled={inspectionsEnabled} />
 
       <div className="permit-apply-layout">
       <div className="shrinkable">
@@ -153,6 +154,7 @@ export default function PermitDetailWorkspace({ permit, me, isManager = false, i
         isManager={isManager}
         inspectionsEnabled={inspectionsEnabled}
         staffUsers={staffUsers}
+        outsideAgencies={outsideAgencies}
         paymentAsked={paymentAsked}
         onUpdated={onUpdated}
       >

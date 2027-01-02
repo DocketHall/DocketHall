@@ -46,9 +46,14 @@ export default function CategoryBadges({ permitType, uses }: { permitType: Permi
           Decide in {counted(permitType.decision_days, 'Day')}{permitType.decision_days_extended ? ` (${permitType.decision_days_extended} if Extended)` : ''}
         </Tag>
       )}
+      {permitType.contractor_registration === 'required' && (
+        <Tag tone="warn" className="gap-left">
+          Registered Contractor Required
+        </Tag>
+      )}
       {permitType.requires_as_built && (
         <Tag tone="warn" className="gap-left">
-          As-Built Required
+          {permitType.as_built_criteria?.length ? 'As-Built by Criteria' : 'As-Built Required'}
         </Tag>
       )}
     </>

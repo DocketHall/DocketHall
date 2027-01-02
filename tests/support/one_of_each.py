@@ -65,11 +65,13 @@ NAMED = [
     ("/api/permits/uses", {"use_id": "permit_uses"}),
     ("/api/permits/surveys", {"survey_id": "property_surveys"}),
     ("/api/permits", {"permit_id": "permits", "doc_id": "permit_documents", "entry_id": "permit_fee_entries", "insp_id": "permit_inspections",
-                      "link_id": "permit_links", "step_id": "permit_workflow_steps"}),
+                      "link_id": "permit_links", "step_id": "permit_workflow_steps", "approval_id": "permit_agency_approvals",
+                      "condition_id": "permit_conditions"}),
     ("/api/records", {"req_id": "public_records_requests", "request_number": "public_records_requests.request_number",
                       "doc_id": "repository_documents", "file_id": "repository_files"}),
     ("/api/residency/verified", {"request_id": "ended_verifications"}),
     ("/api/residency", {"request_id": "address_verifications"}),
+    ("/api/spending", {"approval_id": "spending_approvals", "invoice_id": "spending_invoices"}),
     ("/api/subscriptions/bulletins", {"slug": "newsletter_issues.slug"}),
     ("/api/communications/newsletters/digests", {"issue_id": "newsletter_issues"}),
     ("/api/subscriptions", {"sub_id": "public_subscriptions"}),
@@ -118,6 +120,7 @@ def requests_that_say_enough(made) -> dict[str, dict]:
         "POST /api/notices/public/{notice_id}/respond": {"applicant_name": "Pat Doe", "applicant_email": contact["email"]},
         "POST /api/blog/public/posts/{post_id}/comments": {"author_name": "Pat Doe", "author_email": contact["email"], "body": "Thank you."},
         "PATCH /api/utilities/accounts/{account_id}": {"notes": "Gate code"},
+        "POST /api/spending/approvals/{approval_id}/decisions": {"decided_on": "2026-05-12", "reference": "Motion 4", "limit": "$5.00"},
     }.items()} | {
         "POST /api/agendas/{agenda_id}/captions": {"files": {"file": ("a.vtt", b"WEBVTT\n\n00:00.000 --> 00:01.000\nHello\n")}},
         "POST /api/calendar/spots/public/orders/{order_number}/details": {"data": {"payload": "{}"}, "files": None},
@@ -306,6 +309,8 @@ def one_of_each(owner, member) -> dict[str, object]:  # noqa: PLR0915
     new("permit_inspections", permit_id=permit)
     new("permit_links", source_permit_id=permit, target_permit_id=linked)
     new("permit_workflow_steps", permit_id=permit)
+    new("permit_agency_approvals", permit_id=permit)
+    new("permit_conditions", permit_id=permit)
     new("permit_ai_reviews", permit_id=permit, check_type="completeness")
     new("property_surveys", property_id=numbered("permit_parcels", "parcel_id", f"PID-{uid()}"), object_key=_file(), filename="plan.pdf")
     paper("contractor_documents", contractor_id=new("contractor_licenses", coi_object_key=_file(), coi_filename="plan.pdf"))
@@ -327,6 +332,9 @@ def one_of_each(owner, member) -> dict[str, object]:  # noqa: PLR0915
     new("utility_accounts", applicant_user_id=owner["id"], status="pending")
     new("payment_reversals", kind="refund")
     new("unapplied_payments")
+    approval = new("spending_approvals")
+    new("spending_decisions", approval_id=approval, decided_on="2026-03-10", limit_cents=5000)
+    new("spending_invoices", approval_id=approval, amount_cents=1000)
 
     # people and connections
     address = new("user_addresses", user_id=owner["id"], state="MN", zip_code="55000", connection="owner")

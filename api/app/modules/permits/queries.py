@@ -22,6 +22,7 @@ is hidden can be made to both.
 from __future__ import annotations
 
 from psycopg import sql
+from psycopg.types.json import Jsonb
 
 from ...text.search_words import containing, each_word
 from ...db.rows import Conn, Row, returned_row
@@ -171,6 +172,15 @@ def delete_draft(conn: Conn, permit_id: int) -> str | None:
         (permit_id,),
     ).fetchone()
     return row["permit_number"] if row else None
+
+
+def set_as_built_criteria_met(conn: Conn, permit_id: int, met: list[str]) -> None:
+    """With none of them met, a drawing that was asked for is no longer needed."""
+    conn.execute(
+        "UPDATE permits SET as_built_criteria_met = %s, as_built_status = CASE WHEN %s THEN as_built_status ELSE 'not_required' END, "
+        "updated_at = now() WHERE id = %s",
+        (Jsonb(met), bool(met), permit_id),
+    )
 
 
 def approve_as_built(conn: Conn, permit_id: int, username: str) -> None:

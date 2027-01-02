@@ -67,6 +67,7 @@ const MODULE_ROUTE_MAP = {
   citations: ['/app/citations-manage'],
   utilities: ['/app/utilities-manage'],
   gallery: ['/app/gallery-manage'],
+  spending: ['/app/spending'],
 };
 
 test.describe('Public & Authenticated Route Crawler + A11y Sanity', () => {

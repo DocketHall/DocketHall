@@ -173,6 +173,7 @@ Each of these is rendered dynamically in React via tab selection or direct URL (
   - [x] Arrow-key navigate tabs: `List`, `Create`, `Notifications`.
   - [x] Open a form (`/app/forms-manage/<id>`) and its **Submissions view** (`/app/forms-manage/<id>/submissions`).
 - [x] **Gallery Manage (`/app/gallery-manage` — `GalleryManagePage`):** Create album, upload photos, edit alt text/captions, reorder.
+- [ ] **Spending Approvals (`/app/spending` & `/app/spending/<id>` — `SpendingPage`):** Filter and search the list, add an approval, open it, add an invoice past the limit (a question that needs a reason), record a change of the limit.
 
 ### 3.8 Utilities, Citations & Billing
 - [x] **Utility Billing (`/app/utilities-manage` — `UtilityBillingWorkspace`):**

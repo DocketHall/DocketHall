@@ -65,6 +65,10 @@ A rule is written once, on the server where that is possible, and everything els
 | Whose permit it is when staff typed it in, and the address for the applicant | `api/app/modules/permits/applications/whose_permit.py` |
 | What a permit inspection needs before it gets a result: a reason, or a yes to open checklist items | `api/app/modules/permits/inspections/visit_rules.py`; `tabs/visitReason.ts` repeats the reason rule for work without a connection |
 | What holds a permit back from approval, issue and closing, and going past it | `api/app/modules/permits/status/holds.py` |
+| Whether the approval of another agency is in, expired or still awaited | `approval_state` and `outstanding` in `api/app/modules/permits/review/agencies.py` |
+| Whether a condition of a permit, or a document to record with the county, is met, and before which step it must be | `api/app/modules/permits/review/conditions.py` |
+| The questions an application is asked: those of its category, then those of its item | `questions_of` in `api/app/modules/permits/catalog/custom_fields.py` on the server, `questionsFor` in `web/src/modules/permits/customAnswers.ts` on screen |
+| Whether a permit needs an as-built drawing, or staff have still to decide it | `as_built_need` in `api/app/modules/permits/review/as_built.py` |
 | How many days the city has to decide on a permit, the last of them, and which dates staff may type for it | `api/app/modules/permits/catalog/decision_deadline.py`; the browser words the server's answer in `web/src/modules/permits/decisionDeadline.ts` |
 | What an applicant is told to do next | `api/app/modules/permits/status/emails.py`, sent as `what_next` with the permit |
 | Changing a permit's status, and the logs, email and webhook that go with it | `move_permit` in `api/app/modules/permits/status/changes.py` |
@@ -79,6 +83,7 @@ A rule is written once, on the server where that is possible, and everything els
 | When a certificate needs a reason or waits for unpaid consultant costs, and asking for it | `api/app/modules/permits/inspections/certificate_rule.py` |
 | The question before a bill or fee is marked paid or waived | `ask_to_mark_paid` and `ask_to_waive` in `api/app/payments/payment_receipts.py`; for late fees `_ask_to_charge` in `api/app/payments/late_fees.py` |
 | What a permit charges, received, holds in escrow and still asks for, and which consultant costs the escrow does not cover | `permit_fee_totals` in `api/app/modules/permits/fees/totals.py` |
+| What is spent and left of a spending approval, when it is near or over its limit, and the question before going past it | `api/app/modules/spending/totals.py`; the browser shows the server's amounts and adds up none |
 | What a bill still asks for, and which statuses are open | `api/app/payments/bill_status.py`; in a query, its `IS_OPEN` |
 | What only citations or only utility statements have | `api/app/payments/bill_parts.py`: tables of their own, read with the bill through `BILL_COLS` and written by `save_parts` |
 | Which utility account a bill belongs to | `_with_account` in `api/app/payments/bill_queries.py`, when the bill is written, and `give_bills_their_account`, when an account is made |

@@ -46,6 +46,35 @@ A permit has a deadline when its category does, or when you give it one. It is a
 
 You are warned in Action Items and in the daily digest before the deadline. The digest counts deadlines that are 14 days away or less. For Action Items, an administrator sets how many days before under [**SLA & Escalations**](/app/sla-rules). DocketHall counts the days; whether a law applies to this permit, and what the notice must say, is for the city to decide.
 
+### Track the approvals of other agencies
+
+Some projects also need the approval of another agency, such as a watershed district or the state. The permit is held until every required one is in.
+
+1. Open **Approvals & Conditions**. Under **Agency**, pick a name or type one. Leave **Required before the permit is issued** checked if the permit must wait for it, and select **Add Agency**.
+2. When the approval arrives, select **Edit** beside the agency. Enter the day under **Received**, the **Agency Permit Number** and, if there is one, the day it **Expires**. Select **Save Approval**.
+3. Add the approval itself under **Documents**.
+
+An approval counts through the day it expires. After that the permit waits for a new one, unless it is already issued. The applicant sees the same list, and **What happens next** names the agencies still awaited. To choose which names are offered, see [Set up permit types, fees and required documents](set-up-permit-types.md).
+
+### Keep the conditions of a permit
+
+List each condition of the approval on its own, so that the permit waits for it. A document that must be recorded with the county, such as a resolution or a deed restriction, goes on the same list.
+
+1. Open **Approvals & Conditions**. Under **Kind**, choose **Condition of Approval** or **Document to Record with the County**.
+2. Enter the words under **Condition** or **Document**. Under **Needed**, choose **Before the permit is issued** or **Before the permit is closed**. For a rule that goes on, such as hours of work, choose **Never holds the permit**. Select **Add Condition**.
+3. When a condition is met, select **Edit** beside it, enter the day under **Met On** and select **Save Condition**. For a recorded document, enter both **Recorded On** and **Document Number**.
+
+The applicant sees the list, and **What happens next** says what is still to be met. The permit PDF prints it. The text under **Conditions of Approval / Findings** in **Planning & Zoning** goes with the planning case and holds nothing. A renewal starts without the conditions of the permit before it.
+
+### Decide whether a project needs an as-built drawing
+
+Some categories ask for an as-built drawing only when the project meets one of the city's criteria. The permit is held until you decide.
+
+1. Open **Approvals & Conditions** and find **As-Built Drawing**.
+2. Check each one that the project meets, or none, and select **Save As-Built Decision**.
+
+With one or more checked, the applicant is asked for the drawing once the permit is issued, and the permit is not closed before it is approved. With none, no drawing is needed. You can change the decision until the permit is closed, but not to none once the drawing is approved.
+
 ### Print hearing letters for neighbors
 
 1. Open **Planning & Zoning** and enter the **Public Hearing Date**, **Hearing Time** and **Hearing Place**.
@@ -75,6 +104,12 @@ A permit that came with a purchase, such as a reserved spot, has no **Revoke Per
 
 The permit goes back to **Approved** or **Issued**, as it was, and the bills that the revocation waived are opened again. A reopened bill keeps its due date. Cancelled inspections stay cancelled, so schedule them again. A renewal that the revocation denied stays **Denied**: the license is due for renewal again, and can be renewed anew. The applicant is emailed that the revocation is withdrawn. A permit that followed a cancelled purchase, or was imported as revoked, has no **Reinstate Permit**.
 
+If the contractor is not registered, you can do this beside the contractor, until the permit is issued:
+
+- Select **Link** beside a registration with the same license or name. Check first that it is the same company.
+- Select **Register This Contractor** to start a registration from what was typed. It waits for review on [**Contractors & Licenses**](/app/contractors). You need permission to manage contractors.
+- Select **Email an Invitation**, enter the contractor's email and select **Send Invitation**. The contractor then registers online.
+
 ## What happens next
 
 - The applicant is emailed when the status changes. If the permit has no email address, the **Next step** box says so: tell the applicant yourself. A request for changes or a denial includes your notes. An approval includes them too, unless they are a request for changes that has been answered.
@@ -82,7 +117,7 @@ The permit goes back to **Approved** or **Issued**, as it was, and the bills tha
 - The permit PDF shows the expiration date, if there is one. An approval includes how to pay, when a fee is due.
 - A colleague you send it to is emailed a link. A **Submitted** permit moves to **Under Review**.
 - Approving a step starts the next one and emails its assignee.
-- Issuing sets the expiration date, if the category has an automatic one, and asks for an as-built drawing if the category requires it.
+- Issuing sets the expiration date, if the category has an automatic one, and asks for an as-built drawing if the permit needs one.
 - Under **More permit actions** you can open the receipt and, once issued or closed, the certificate: **Certificate of Occupancy PDF** for items marked **Gives occupancy certificate** in the catalog, and **Certificate of Completion PDF** for the others. **Permit PDF** is beside it.
 - If documents are missing or money is unpaid, the notice above the tabs says so.
 - If an inspection failed, is missing, or was cancelled and not done again, you must give a reason before the certificate is issued. After a permit is reinstated, that includes the inspections its revocation cancelled. The certificate then lists the results and does not say that the work passed. Your name and reason go in the audit log. The applicant can then download the same certificate. If an inspection fails after that, the certificate is no longer offered until you give a reason again. Before that, the applicant is offered it only if every inspection has passed. If the city turns off **Permit Inspections**, there are no certificates of occupancy.
@@ -93,11 +128,11 @@ The permit goes back to **Approved** or **Issued**, as it was, and the bills tha
 
 ## How to undo it
 
-Under **More details (status, fee, dates)**, set **Status** back and select **Save Review**. To undo a revocation, reinstate the permit as above. Email already sent cannot be recalled. **Delete Permit** removes the permit with its documents, fees and history for good; to keep the record, use **Withdrawn** or **Closed**. A permit with a payment, refund or escrow on record cannot be deleted.
+Under **More details (status, fee, dates)**, set **Status** back and select **Save Review**. To undo a revocation, reinstate the permit as above. Email already sent cannot be recalled. **Remove** takes an agency or a condition off the permit, after a question. **Delete Permit** removes the permit with its documents, fees and history for good; to keep the record, use **Withdrawn** or **Closed**. A permit with a payment, refund or escrow on record cannot be deleted.
 
 ## If something goes wrong
 
-- "Approve permit … anyway?", "Issue permit … anyway?" or "Close permit … anyway?": the question lists everything in the way. A missing required document or an unfinished review step holds an approval. A prerequisite permit, escrow and contractor compliance also hold the issue. An unpaid balance and unfinished inspections hold the closing. Settle them, or give a reason and go on. Staff can read the reason in the permit's activity log and the audit log; applicants cannot. Issuing the permit later asks again.
+- "Approve permit … anyway?", "Issue permit … anyway?" or "Close permit … anyway?": the question lists everything in the way. A missing required document or an unfinished review step holds an approval. A prerequisite permit, the required approvals of other agencies, conditions to be met first, an open decision about the as-built drawing, escrow and contractor compliance also hold the issue. An unpaid balance, conditions not met and unfinished inspections hold the closing. Settle them, or give a reason and go on. Staff can read the reason in the permit's activity log and the audit log; applicants cannot. Issuing the permit later asks again.
 - "Use these dates on permit …?": a date is possible but unlikely, such as a hearing after the deadline to decide. Check it, then go on or cancel.
 - "The deadline was …, and a notice sent after it extends nothing.": check the date of the notice. If the applicant agreed to more time, enter this permit's own number of days.
 - The default step, **Staff Review & Approval**, holds nothing until it is assigned to somebody. Other steps do until they are finished.

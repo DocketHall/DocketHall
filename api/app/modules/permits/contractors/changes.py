@@ -32,6 +32,8 @@ from ....db.rows import Conn, Row, require_row, returned_row
 from ....messages.told import was_told
 from ....saving.two_editors import NOT_NAMED
 from ....saving.writes import NOW, update_row
+from . import queries
+from ..activity import log_activity
 from .licenses import (
     _CONTRACTOR_COLS,
     approval_email,
@@ -108,6 +110,16 @@ def sync_contractor_active_coi(conn: Conn, contractor_id: int) -> None:
     save_contractor(conn, contractor_id, {column: active[column] for column in NO_COI} if active else NO_COI)
 
 
+def _link_waiting_permits(conn: Conn, contractor: Row, username: str) -> None:
+    """Name a contractor whom staff have just approved on the open permits that gave the license number."""
+    for permit_id in queries.permits_waiting_for(conn, contractor["license_number"]):
+        queries.name_contractor(conn, permit_id, contractor["id"])
+        log_activity(
+            conn, permit_id, "Contractor Linked", username,
+            f"{contractor['business_name']} ({contractor['license_number']}) is registered now",
+        )
+
+
 def add_contractor(body: ContractorIn, user: dict) -> dict:
     """Add a contractor license to the registry."""
     lic = body.license_number
@@ -147,6 +159,8 @@ def add_contractor(body: ContractorIn, user: dict) -> dict:
                     body.notes.strip(),
                 ),
             ))
+        if status == "active":
+            _link_waiting_permits(conn, row, user["username"])
         record_audit(user["username"], "permits.contractor_create", "contractor_licenses", str(row["id"]), f"{lic} ({biz})", conn=conn)
     return row_to_contractor(row, city_today())
 
@@ -174,6 +188,8 @@ def edit_contractor(contractor_id: int, body: ContractorPatch, user: dict) -> di
         row = save_contractor(conn, contractor_id, changes)
         ask_before_stopping(conn, cur, new_status)  # after everything that could refuse the change
         follow_contractor_status(conn, contractor_id, new_status or cur["status"], actor=user["username"])
+        if row["status"] == "active":
+            _link_waiting_permits(conn, row, user["username"])
         contractor = row_to_contractor(row, city_today(conn))
         if cur["status"] == "pending" and row["status"] == "active":
             subject, text = approval_email(contractor)

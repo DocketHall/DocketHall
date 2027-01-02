@@ -48,7 +48,7 @@ from .fees.totals import override_assessed_fee, set_status_without_ledger
 from .fees.credit_notices import tell_applicant_of_credit
 from .parcels.property_links import link_moved_permit
 from .fees.value_fees import recharge_after_value_change
-from .contractors.licenses import next_contractor_link
+from .contractors.licenses import next_contractor_link, who_does_the_work
 from .review.reviewers import require_reviewers
 from .review.review_steps import change_step, sync_assigned_to_from_workflow
 from .schema import PAYMENT_STATUSES, PERMIT_STATUSES
@@ -161,7 +161,9 @@ def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dic
         conn, cur, clean_planning_data(planning) if planning is not None else None, clean_planning_data(cur["planning_data"]),
         expires=_if_new(expires, cur["expires_at"]), final=_if_new(final_date, cur["assessment_final_date"]),
     )
-    next_cid, next_cname, next_clicense = next_contractor_link(conn, body, cur, user)
+    performed_by, (next_cid, next_cname, next_clicense) = who_does_the_work(
+        body.performed_by, cur["performed_by"], next_contractor_link(conn, body, cur, user), cur["permit_kind"],
+    )
     exp_clause: sql.Composable = sql.SQL("")
     exp_params: tuple = ()
     if body.expires_at is not None:
@@ -198,6 +200,7 @@ def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dic
             "contractor_id = %s, "
             "contractor_name = %s, "
             "contractor_license = %s, "
+            "performed_by = %s, "
             "project_description = COALESCE(%s, project_description), "
             "estimated_value_cents = CASE WHEN %s THEN %s ELSE estimated_value_cents END, "
             "project_name = COALESCE(%s, project_name), "
@@ -224,6 +227,7 @@ def save_permit_fields(conn: Conn, permit_id: int, body: PermitPatchIn, cur: dic
             next_cid,
             next_cname,
             next_clicense,
+            performed_by,
             body.project_description.strip() if body.project_description is not None else None,
             body.estimated_value is not None, read_cents(body.estimated_value),
             body.project_name.strip() if body.project_name is not None else None,
@@ -291,7 +295,7 @@ def moved_property(before: dict, after: dict) -> bool:
 _DETAIL_FIELDS = (
     "applicant_name", "applicant_email", "applicant_phone", "property_address",
     "building_name", "suite_name", "parcel_id", "owner_name",
-    "contractor_id", "contractor_name", "contractor_license", "project_description", "estimated_value",
+    "contractor_id", "contractor_name", "contractor_license", "performed_by", "project_description", "estimated_value",
     "project_name",
 )
 
