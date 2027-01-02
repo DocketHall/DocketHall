@@ -301,6 +301,7 @@ def test_more_in_a_month_or_quarter_than_was_approved_asks_first(admin_client):
     approval = approve(admin_client, limit="$30,000.00", month_limit="$250.00", quarter_limit="$600.00", code=" AUTH-GG-01 ")
     assert (approval["code"], approval["month_limit"], approval["quarter_limit"]) == ("AUTH-GG-01", "$250.00", "$600.00")
     assert ", $250.00 a month, $600.00 a quarter" in sql("SELECT summary FROM core_audit_log WHERE action = 'spending.approval_created'")[0]
+    add(admin_client, approve(admin_client), "9", "$200.00", invoiced_on="2026-04-30")  # of another approval
     add(admin_client, approval, "1", "$250.00", invoiced_on="2026-04-30")  # exactly the limit
     url = f"{URL}/{approval['id']}/invoices"
     asked = str(question(admin_client.post(url, json=invoice("2", "$0.01", invoiced_on="2026-04-01"))))

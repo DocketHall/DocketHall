@@ -36,7 +36,9 @@ SHARED = {
 def secretary(admin_client):
     bodies = ok(admin_client.get(f"{URL}/preferences"))["bodies"]
     ok(admin_client.put(f"{URL}/preferences", json={"bodies": [*{*bodies, PARKS, COUNCIL}]}))
-    client = staff("agendas.own_boards")
+    client, colleague = staff("agendas.own_boards"), staff("agendas.own_boards")
+    client.colleague_id = colleague.user_id
+    ok(admin_client.put(f"{URL}/board-editors/{colleague.user_id}", json={"boards": [COUNCIL]}))
     ok(admin_client.put(f"{URL}/board-editors/{client.user_id}", json={"boards": [PARKS]}))
     return client
 
@@ -143,8 +145,8 @@ def test_they_publish_their_own_agenda_and_read_published_ones_of_others(admin_c
 
 def test_staff_choose_the_boards(admin_client, secretary):
     url = f"{URL}/board-editors/{secretary.user_id}"
-    person = next(p for p in ok(admin_client.get(f"{URL}/board-editors")) if p["id"] == secretary.user_id)
-    assert person["boards"] == [PARKS]
+    boards = {p["id"]: p["boards"] for p in ok(admin_client.get(f"{URL}/board-editors"))}
+    assert (boards[secretary.user_id], boards[secretary.colleague_id]) == ([PARKS], [COUNCIL])
     assert ok(admin_client.put(url, json={"boards": [COUNCIL, PARKS, COUNCIL]}))["boards"] == [COUNCIL, PARKS]
     assert admin_client.put(url, json={"boards": ["Chess Club"]}).status_code == 400
     assert admin_client.put(f"{URL}/board-editors/{staff('agendas.view').user_id}", json={"boards": [PARKS]}).status_code == 404
