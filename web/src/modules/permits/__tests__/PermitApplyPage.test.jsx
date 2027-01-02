@@ -396,6 +396,65 @@ describe('filling in an application', () => {
     expect(screen.queryByLabelText(/^Height/)).toBeNull();
   });
 
+  describe('what the account of the applicant knows', () => {
+    const question = (key, type, label) => ({ key, section: '', label, type, required: false, help_text: '' });
+    const asking = { ...catalog, types: [{ ...building, custom_fields: [question('mail', 'address', 'Mailing address'), question('cell', 'phone', 'Cell'), question('signed', 'name', 'Signature')] }, annual] };
+    const home = { id: 1, label: 'Home', line1: '5 Elm St', line2: '', city: 'Oakridge', state: 'MN', zip_code: '55000', connection: 'owner', is_mailing: true };
+    const cabin = { ...home, id: 2, label: 'Cabin', line1: '9 Lake Rd', connection: 'renter', is_mailing: false };
+    const HOME = '5 Elm St, Oakridge, MN 55000';
+    const me = { id: 15, email: 'pat@example.com', first_name: 'Pat', last_name: 'Resident', phone: '651-555-0199', addresses: [home, cabin], permissions: ['permits.submit'] };
+    const open = (props = {}, routes = {}) => show({ 'GET /api/permits/catalog': asking, ...routes }, { me, ...props });
+
+    it('answers the questions about the applicant, but never signs for them', async () => {
+      await open();
+      expect(screen.getByLabelText(/^Mailing address/)).toHaveValue(HOME);
+      expect(screen.getByLabelText(/^Cell/)).toHaveValue('651-555-0199');
+      expect(screen.getByLabelText(/^Signature/)).toHaveValue('');
+      click('Save Draft');
+      await message('saved');
+      expect(sent()[0].custom_data).toEqual({ mail: HOME, cell: '651-555-0199' });
+    });
+
+    it('keeps an answer that was changed or emptied', async () => {
+      await open();
+      type(/^Mailing address/, 'PO Box 7');
+      type(/^Cell/, '');
+      click('Save Draft');
+      await message('saved');
+      expect(sent()[0].custom_data).toEqual({ mail: 'PO Box 7', cell: '' });
+    });
+
+    it('fills in nothing when staff apply for somebody else', async () => {
+      await open({ me: { ...me, permissions: ['permits.manage', 'permits.submit'] } });
+      expect(screen.getByLabelText(/^Mailing address/)).toHaveValue('');
+      expect(screen.getByLabelText(/^Owner Name/)).toHaveValue('');
+    });
+
+    it('adds nothing to an application that the city sent back', async () => {
+      sessionStorage.setItem('dockethall_permit_draft_id', '88');
+      await open({ at: '/app/permits-apply' }, { [`GET ${PERMITS}/88`]: { id: 88, permit_number: 'PRM-88', status: 'needs_info', permit_type_id: 1, permit_use_id: 11, custom_data: {} } });
+      await screen.findByRole('heading', { name: /Correct Application/ });
+      expect(screen.getByLabelText(/^Mailing address/)).toHaveValue('');
+    });
+
+    it('names the applicant as the owner only at an address that they own', async () => {
+      await open();
+      const owner = screen.getByLabelText(/^Owner Name/);
+      const choose = (id) => type(/^Which address is this about/, id);
+      expect(owner).toHaveValue('');
+      choose('1');
+      await waitFor(() => expect(owner).toHaveValue('Pat Resident'));
+      choose('2');
+      await waitFor(() => expect(owner).toHaveValue(''));
+      choose('1');
+      await waitFor(() => expect(owner).toHaveValue('Pat Resident'));
+      type(/^Owner Name/, 'Resident Trust');
+      choose('2');
+      await settle();
+      expect(owner).toHaveValue('Resident Trust');
+    });
+  });
+
   it('keeps what was typed when it is refused', async () => {
     await show({ [`POST ${PERMITS}`]: new Error('You must accept the terms') });
     type(/^Applicant Full Name/, 'Pat');
