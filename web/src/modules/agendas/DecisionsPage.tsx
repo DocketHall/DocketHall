@@ -48,7 +48,7 @@ function DecisionRow({ decision: d, canApprove }: { decision: DecisionOut; canAp
         {formatDateOnly(d.meeting_date, '—')}
         <div className="muted small-text">{d.body}</div>
         <a href={`/api/agendas/${d.agenda_id}/minutes.pdf`} target="_blank" rel="noreferrer" className="small-text">
-          {d.minutes_approved ? 'Minutes' : 'Minutes (Draft)'}<span className="sr-only"> of {meeting} (opens in new tab)</span>
+          {d.minutes_approved ? 'Minutes' : 'Minutes (Draft)'}{' '}<span className="sr-only">of {meeting} (opens in new tab)</span>
         </a>
       </td>
       <td>
