@@ -55,6 +55,9 @@ _WRITTEN_DAYS = [re.compile(_START + pattern + _END) for pattern in (
 # A last "-1" is what a website adds to the name of a file that it already has.
 _THREE_PAIRS = re.compile(r"(?<!\d)(?<!\d )(\d\d?) (\d\d?) (\d\d)(?= \d$|(?! ?\d))")
 
+_DAY_ALONE = re.compile(rf"{_START}{_MONTH} {_DAY}{_END}")
+_YEAR_ALONE = re.compile(_START + _YEAR + _END)
+
 _SPECIAL = re.compile(r"\b(special|emergency)\b")
 _CLOSED = re.compile(r"\b(closed|executive) (session|meeting|minutes)\b")
 # Not "3 minutes", which a speaker gets, and not "approval of minutes", which many agendas list.
@@ -108,6 +111,21 @@ def _meeting_day(words: str, today: date) -> date | None:
     return next((day for day in days if len(days) == 1 and day <= today), None)
 
 
+def _day_of_year(words: str, around: list[str], today: date) -> date | None:
+    """The day of a name like "Feb 24 Packet", with the year of the folder that it is in: "2022 Minutes".
+
+    A folder that is only a number says when a website was given the file, which can be years later.
+    """
+    days = {(found["month"], found["day"]) for found in _DAY_ALONE.finditer(words)}
+    named = next((folder for folder in around if re.search("[a-z]", folder)), "")
+    years = set(_YEAR_ALONE.findall(named))
+    if len(days) != 1 or len(years) != 1 or _YEAR_ALONE.search(words):
+        return None
+    [(month, day)], [year] = days, years
+    found = _day(int(year), _MONTHS[month], int(day))
+    return found if found and found <= today else None
+
+
 def _board(words: str, bodies: list[str]) -> str:
     """The one board that is named, in full or by a word that no other board has."""
     def named(said: str) -> bool:
@@ -140,13 +158,13 @@ def looks_closed(text: str) -> bool:
 
 
 def read_name(name: str, bodies: list[str], today: date) -> NameReading:
-    """What the name says. Folders before it, as in "Parks/2019 Minutes/May 8.pdf", say the board and the kind if the name does not."""
+    """What the name says. Folders before it, as in "Parks/2019 Minutes/May 8.pdf", say the rest."""
     *folders, file_name = name.split("/")
     stem, ext = os.path.splitext(file_name)
     words = _plain(stem)
     around = [_plain(folder) for folder in reversed(folders)]
     return NameReading(
-        meeting_date=_meeting_day(words, today),
+        meeting_date=_meeting_day(words, today) or _day_of_year(words, around, today),
         body=next(filter(None, (_board(said, bodies) for said in (words, *around))), ""),
         file_kind=next(filter(None, (_kind(said, ext.lower()) for said in (words, *around))), None),
         special=is_special(stem), notes=[LOOKS_CLOSED] if looks_closed(stem) else [],

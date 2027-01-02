@@ -138,6 +138,8 @@ NOTICE_FILE = UploadKind(
 )
 PDF_TO_CHECK = UploadKind(".pdf", max_bytes=50 * _MIB)
 PERMIT_DOCUMENT = UploadKind(*_GENERAL, ".dwg", ".dxf", max_bytes=env_settings.max_permit_doc_bytes)
+# Read in the browser only, for what it says about the files of an old website.
+SITE_EXPORT = UploadKind(".xml", max_bytes=100 * _MIB)
 RECORD_FILE = UploadKind(*_GENERAL, ".zip", max_bytes=env_settings.max_repo_file_bytes)
 SPOT_APPLICATION = UploadKind(".pdf", ".jpg", ".jpeg", ".png", ".webp", ".heic", max_bytes=8 * _MIB)
 SPREADSHEET = UploadKind(".csv", max_bytes=5 * _MIB)

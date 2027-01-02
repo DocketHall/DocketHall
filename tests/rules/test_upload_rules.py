@@ -32,6 +32,8 @@ KINDS = {name: kind for name, kind in vars(file_types).items() if isinstance(kin
 
 # A resident's file on a complaint: the same route, and fewer kinds in the box.
 OFFERED_ONLY = {"COMPLAINT_EVIDENCE"}
+# Never sent: the browser reads it.
+READ_IN_THE_BROWSER = {"SITE_EXPORT"}
 
 
 def _python():
@@ -48,7 +50,7 @@ def _file_routes():
 
 def test_every_route_that_takes_a_file_says_what_kind():
     assert sorted(_file_routes()) == sorted(ROUTES), "Check the file by a kind of storage/file_types.py, then list the route in tests/support/uploads.py."
-    assert set(ROUTES.values()) | OFFERED_ONLY == set(KINDS)
+    assert set(ROUTES.values()) | OFFERED_ONLY | READ_IN_THE_BROWSER == set(KINDS)
 
 
 def test_only_these_look_at_the_first_bytes_of_a_file():
