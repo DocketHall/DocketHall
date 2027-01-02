@@ -132,5 +132,6 @@ ANYONE_MAY_NAME = {
 
 # The answer is the same whatever record these name, and why that is right.
 SAME_ANSWER = {
+    "PUT /api/calendar/spots/periods/{period_id} renewals_from_id": "the one season made here is the one that is changed, and it cannot follow itself",
     "POST /api/pdf/public/remediation-requests source_id": "it is kept with the request for staff, and nothing of the record is looked up or shown",
 }
