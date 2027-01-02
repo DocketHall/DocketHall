@@ -38,8 +38,9 @@ def test_a_fee_that_staff_list_is_on_the_schedule_until_it_is_hidden(admin_clien
     ok(admin_client.patch(f"/api/fees/{fee['id']}", json={"is_public": False}))
     assert "Other fees" not in groups()
     assert [f["name"] for f in ok(admin_client.get("/api/fees"))] == ["Copies"]
+    ok(admin_client.post("/api/fees", json={"name": "Maps", "fee": "$5.00"}), 201)
     ok(agree(admin_client, "DELETE", f"/api/fees/{fee['id']}"))
-    assert ok(admin_client.get("/api/fees")) == []
+    assert [f["name"] for f in ok(admin_client.get("/api/fees"))] == ["Maps"]
     assert admin_client.patch(f"/api/fees/{fee['id']}", json={"fee": "$1.00"}).status_code == 404
     assert admin_client.delete(f"/api/fees/{fee['id']}").status_code == 404
 
