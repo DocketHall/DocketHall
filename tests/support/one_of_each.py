@@ -71,6 +71,7 @@ NAMED = [
                       "doc_id": "repository_documents", "file_id": "repository_files"}),
     ("/api/residency/verified", {"request_id": "ended_verifications"}),
     ("/api/residency", {"request_id": "address_verifications"}),
+    ("/api/spending", {"approval_id": "spending_approvals", "invoice_id": "spending_invoices"}),
     ("/api/subscriptions/bulletins", {"slug": "newsletter_issues.slug"}),
     ("/api/communications/newsletters/digests", {"issue_id": "newsletter_issues"}),
     ("/api/subscriptions", {"sub_id": "public_subscriptions"}),
@@ -119,6 +120,7 @@ def requests_that_say_enough(made) -> dict[str, dict]:
         "POST /api/notices/public/{notice_id}/respond": {"applicant_name": "Pat Doe", "applicant_email": contact["email"]},
         "POST /api/blog/public/posts/{post_id}/comments": {"author_name": "Pat Doe", "author_email": contact["email"], "body": "Thank you."},
         "PATCH /api/utilities/accounts/{account_id}": {"notes": "Gate code"},
+        "POST /api/spending/approvals/{approval_id}/decisions": {"decided_on": "2026-05-12", "reference": "Motion 4", "limit": "$5.00"},
     }.items()} | {
         "POST /api/agendas/{agenda_id}/captions": {"files": {"file": ("a.vtt", b"WEBVTT\n\n00:00.000 --> 00:01.000\nHello\n")}},
         "POST /api/calendar/spots/public/orders/{order_number}/details": {"data": {"payload": "{}"}, "files": None},
@@ -329,6 +331,9 @@ def one_of_each(owner, member) -> dict[str, object]:  # noqa: PLR0915
     new("utility_accounts", applicant_user_id=owner["id"], status="pending")
     new("payment_reversals", kind="refund")
     new("unapplied_payments")
+    approval = new("spending_approvals")
+    new("spending_decisions", approval_id=approval, decided_on="2026-03-10", limit_cents=5000)
+    new("spending_invoices", approval_id=approval, amount_cents=1000)
 
     # people and connections
     address = new("user_addresses", user_id=owner["id"], state="MN", zip_code="55000", connection="owner")

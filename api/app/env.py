@@ -151,7 +151,7 @@ class Settings:
     tenant_base_domain = _text("", "Domain whose subdomains name a city")
     allow_tenant_header = _only_true("Accept the `X-Tenant-Slug` header. For testing only")
     city_timezone = _text("", "Time zone for a city that has not chosen one")
-    enabled_modules = _optional("Comma-separated modules a new city starts with. Unset means all")
+    enabled_modules = _optional("Comma-separated modules a new city starts with. Unset means all but those that start off, such as Spending Approvals")
     enable_experimental_features = _flag("Show and allow enabling experimental features on the Modules screen. For testing only")
     seed_sample_code = _only_true("Load a sample municipal code into the library of a new city")
     default_fee_schedule_url = _text("", "Fee schedule link a new permit portal starts with")

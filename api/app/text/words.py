@@ -34,6 +34,8 @@ WORDS: dict[str, dict[str, str]] = {
     },
     "dispute_status": {"contested": "Contested", "upheld": "Upheld", "dismissed": "Dismissed", "waived": "Waived"},
     "payment_status": _PAYMENT,
+    "spending_status": {"open": "Open", "closed": "Closed"},
+    "spending_level": {"no_limit": "No limit set", "within": "Within the limit", "near": "Near the limit", "over": "Over the limit"},
     "payment_method": {
         "check": "Check", "cash": "Cash", "ach": "ACH / Bank Transfer", "card": "Card", "money_order": "Money Order",
         "stripe": "Online card payment", "cash_or_check": "Cash or check", "other": "Other",

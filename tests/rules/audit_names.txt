@@ -442,6 +442,17 @@ sla.run_digest
 [sla_rule]
 sla.update_rule
 
+[spending_approvals]
+spending.approval_created
+spending.approval_deleted
+spending.approval_updated
+spending.exported
+spending.limit_changed
+
+[spending_invoices]
+spending.invoice_added
+spending.invoice_deleted
+
 [spot_bookings]
 spot_booking.cancelled
 spot_booking.tagged

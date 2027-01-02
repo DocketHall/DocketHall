@@ -27,6 +27,16 @@
     "refunded": "Refunded",
     "partial_refund": "Partly refunded"
   },
+  "spending_status": {
+    "open": "Open",
+    "closed": "Closed"
+  },
+  "spending_level": {
+    "no_limit": "No limit set",
+    "within": "Within the limit",
+    "near": "Near the limit",
+    "over": "Over the limit"
+  },
   "payment_method": {
     "check": "Check",
     "cash": "Cash",

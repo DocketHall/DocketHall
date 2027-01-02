@@ -520,6 +520,19 @@ PATCH /api/records/{doc_id}
 POST /api/records/{doc_id}/files
 DELETE /api/records/{doc_id}/files/{file_id}
 
+[any of: spending.manage] +token
+POST /api/spending/approvals
+DELETE /api/spending/approvals/{approval_id}
+PATCH /api/spending/approvals/{approval_id}
+POST /api/spending/approvals/{approval_id}/decisions
+POST /api/spending/approvals/{approval_id}/invoices
+DELETE /api/spending/approvals/{approval_id}/invoices/{invoice_id}
+
+[any of: spending.manage, spending.view] +token
+GET /api/spending/approvals
+GET /api/spending/approvals.csv
+GET /api/spending/approvals/{approval_id}
+
 [any of: settings.manage] +token
 GET /api/docs/feedback
 GET /api/backup/readiness
