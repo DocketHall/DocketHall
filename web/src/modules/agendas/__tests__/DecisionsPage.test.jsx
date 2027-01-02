@@ -27,7 +27,7 @@ vi.mock('../../../core/api.js', async (original) => ({ ...(await original()), ap
 const decision = (fields) => ({
   agenda_id: 9, item_id: 1, motion_id: null, agenda_title: 'June', body: 'City Council', meeting_date: '2026-06-09', number: '2026-14', title: 'Snow contract',
   motion: 'Hire Woodchuck', minutes_action: 'Passed', minutes_motion_by: 'Ann Lee', minutes_second_by: 'Cy Ode', minutes_vote: '2-1', votes: 'Aye: Ann Lee',
-  minutes_approved: true, ...fields,
+  minutes_approved: true, follow_ups: [], ...fields,
 });
 
 beforeEach(() => {
@@ -36,7 +36,7 @@ beforeEach(() => {
     const asked = new URL(path, 'http://localhost').searchParams;
     if (asked.get('q') === 'nothing') return [];
     if (asked.get('body')) return [decision({ item_id: 2, title: 'Trees', body: 'Parks Committee' })];
-    return [decision(), decision({ item_id: 2, title: 'Trees', body: 'Parks Committee', votes: '', minutes_approved: false })];
+    return [decision({ follow_ups: [{ title: 'Mail a notice', assigned_to: 'Pat', target_date: '2026-07-01', todo_status: 'in_progress' }] }), decision({ item_id: 2, title: 'Trees', body: 'Parks Committee', votes: '', minutes_approved: false })];
   });
 });
 
@@ -46,10 +46,13 @@ it('lists the decisions, and narrows them on the server', async () => {
   expect(screen.getAllByText('Moved by Ann Lee, seconded by Cy Ode')).toHaveLength(2);
   expect(screen.getByText('Not recorded by member')).toBeInTheDocument();
   expect(screen.getByRole('link', { name: /^Minutes \(Draft\) of June/ })).toHaveAttribute('href', '/api/agendas/9/minutes.pdf');
+  expect(screen.getByRole('list', { name: 'Follow-ups of Snow contract' })).toHaveTextContent('Mail a notice In Progress Pat, due 1 Jul 2026');
   fireEvent.change(screen.getByLabelText('Board'), { target: { value: 'Parks Committee' } });
   await waitFor(() => expect(screen.queryByText('Snow contract')).toBeNull());
   expect(screen.getByRole('option', { name: 'City Council' })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('checkbox'));
+  fireEvent.click(screen.getByLabelText('Only with a follow-up that is not done'));
+  await waitFor(() => expect(mockApi.mock.calls.at(-1)[0]).toContain('unfinished=true'));
+  fireEvent.click(screen.getByLabelText('Only where the vote of each member is not recorded'));
   await waitFor(() => expect(mockApi.mock.calls.at(-1)[0]).toContain('unnamed=true'));
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'nothing' } });
   expect(await screen.findByText('No decisions match.')).toBeInTheDocument();

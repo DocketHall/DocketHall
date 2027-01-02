@@ -78,6 +78,33 @@ def test_members_see_the_decisions_of_published_meetings_only(api_client, anon_c
     assert anon_client.get(ROUTE).status_code == 401 and staff(role="applicant").get(ROUTE).status_code == 403
 
 
+def test_follow_ups_are_shown_to_the_council_only_when_staff_say_so(admin_client, meetings):
+    snow = ok(admin_client.get(ROUTE, params={"q": "woodchuck"}))[0]["item_id"]
+
+    def follow_up(title, **fields):
+        made = ok(admin_client.post("/api/agendas/backlog", json={"title": title, "source_item_id": snow, **fields}), 201)
+        return next(todo for todo in made if todo["title"] == title)
+
+    follow_up("Ask the attorney")
+    later = follow_up("Mail a notice", council_sees=True, assigned_to="Pat", target_date="2026-08-01")
+    first = follow_up("Sign it", council_sees=True, target_date="2026-07-01")
+    member = staff("agendas.view", role="council_member")
+
+    def shown():
+        return [f["title"] for f in ok(member.get(ROUTE, params={"q": "woodchuck"}))[0]["follow_ups"]]
+
+    assert shown() == ["Sign it", "Mail a notice"]
+    assert ok(member.get(ROUTE, params={"q": "woodchuck"}))[0]["follow_ups"][1] == {
+        "title": "Mail a notice", "assigned_to": "Pat", "target_date": "2026-08-01", "todo_status": "open"}
+    ok(admin_client.patch(f"/api/agendas/backlog/{first['id']}", json={"todo_status": "done"}))
+    assert shown() == ["Mail a notice", "Sign it"]
+    assert found(member, unfinished=True) == [("Snow contract", "Passed"), ("Snow contract", "Failed")]
+    lines = admin_client.get(f"{ROUTE}.csv", params={"q": "woodchuck"}).content.decode("utf-8-sig")
+    assert lines.splitlines()[1].endswith(",Mail a notice")
+    ok(admin_client.patch(f"/api/agendas/backlog/{later['id']}", json={"council_sees": False}))
+    assert shown() == ["Sign it"] and found(member, unfinished=True) == []
+
+
 def test_the_list_can_be_downloaded(admin_client, meetings):
     answer = admin_client.get(f"{ROUTE}.csv", params={"q": "woodchuck"})
     heading, line = csv.reader(io.StringIO(answer.content.decode("utf-8-sig")))

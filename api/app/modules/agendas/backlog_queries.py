@@ -30,7 +30,7 @@ def backlog_items(conn: Conn, limit: int | None, offset: int) -> list[Row]:
         "       i.recommended_motion, i.fiscal_impact, i.revision_status, "
         "       i.target_body, i.target_date, i.todo_status, i.assigned_to, "
         "       i.recurrence, i.recurrence_month, i.source_agenda_id, a.title AS source_agenda_title, "
-        "       i.source_item_id, i.completed_at, i.created_at, i.folder "
+        "       i.source_item_id, i.council_sees, i.completed_at, i.created_at, i.folder "
         "FROM agenda_items i "
         "LEFT JOIN agendas a ON a.id = i.source_agenda_id "
         "WHERE i.agenda_id IS NULL "

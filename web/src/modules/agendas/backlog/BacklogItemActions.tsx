@@ -104,6 +104,24 @@ export default function BacklogItemActions({ it, isDone, agendas, onNavigate }: 
       >
         {isDone ? 'Reopen' : 'Mark Done'}
       </button>
+      {it.source_item_id && (
+        <button
+          type="button"
+          className="btn sm"
+          aria-label={`${it.council_sees ? 'Hide from Council' : 'Show to Council'}: ${it.title}`}
+          data-focus-key={`backlog-council-${it.id}`}
+          data-focus-group="backlog-council"
+          onClick={async (e) => {
+            const restore = holdFocus(e.currentTarget);
+            await api(`/api/agendas/backlog/${it.id}`, { method: 'PATCH', body: JSON.stringify({ council_sees: !it.council_sees }) });
+            await refresh('/api/agendas');
+            announce(it.council_sees ? `${it.title} is for staff only` : `Council members now see ${it.title}`);
+            restore();
+          }}
+        >
+          {it.council_sees ? 'Hide from Council' : 'Show to Council'}
+        </button>
+      )}
       <button
         type="button"
         className="btn sm danger"

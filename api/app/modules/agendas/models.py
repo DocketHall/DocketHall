@@ -75,6 +75,8 @@ class BacklogItemIn(ItemIn):
     recurrence_month: int | None = None
     source_agenda_id: int | None = None
     source_item_id: int | None = None
+    # Shown to council members beside the decision on the item it comes from.
+    council_sees: bool = False
     folder: str = Field(default="", max_length=500)
 
 
@@ -94,6 +96,7 @@ class BacklogItemPatch(BaseModel):
     recurrence: RecurrenceType | None = None
     recurrence_month: int | None = None
     advance_recurring: bool = True
+    council_sees: bool | None = None
     folder: str | None = Field(default=None, max_length=500)
 
 
