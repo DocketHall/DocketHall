@@ -21,7 +21,7 @@ import pytest
 from PIL import Image, ImageDraw, ImageFont
 
 from app.db import pool
-from app.modules.agendas import past_meetings, scan_queue
+from app.modules.agendas import meeting_queries, past_meetings, scan_queue
 from app.modules.agendas.file_names import LOOKS_CLOSED, heading_day, read_heading, read_name
 from app.modules.agendas.pages_text import joined, with_pages
 from tests.support.agendas import finalize, get_agenda, make_agenda, patch_agenda
@@ -261,6 +261,11 @@ def test_minutes_in_a_word_file_become_a_pdf_once(clerk):
     assert not ok(send(clerk, raw, name="May 8.docx", file_kind="minutes"))["added"]
 
 
+def test_the_items_of_another_meeting_are_not_what_a_packet_hides(admin_client, clerk):
+    make_agenda(admin_client, "Budget", "Trees")
+    assert ok(send(clerk))["notes"] == []
+
+
 def test_the_files_of_two_meetings_stay_apart(clerk, ocr):
     """Each has an item of the same name, and each packet its own place among the scans."""
     sql("DELETE FROM agenda_scan_queue")
@@ -465,3 +470,34 @@ def test_pages_are_put_into_a_text_where_they_belong():
     assert with_pages("a\f\fc", {2: " b\x00\fb "}) == "a\fb b\fc"
     assert with_pages("a", {}) == "a" and joined(["", " ", ""]) == ""
     assert len(joined(["x" * 600_000])) == 500_000
+
+
+@pytest.fixture()
+def others(clerk, waiting):
+    """What has the same file and waits longer: the minutes of another meeting, and the packet of this one."""
+    other = make_agenda(clerk)["id"]
+    sql("UPDATE agendas SET uploaded_minutes_key = (SELECT uploaded_minutes_key FROM agendas WHERE id = %s), uploaded_minutes_text = 'kept' WHERE id = %s", waiting, other)
+    sql("INSERT INTO agenda_scan_queue (agenda_id, kind, object_key, next_attempt_at) "
+        "SELECT v.agenda_id, v.kind, q.object_key, now() + interval '1 day' FROM agenda_scan_queue q, (VALUES (%s::bigint, 'minutes'), (%s, 'packet')) v (agenda_id, kind)",
+        other, waiting)
+    return [(other, "minutes"), (waiting, "packet")]
+
+
+def test_reading_a_scan_changes_nothing_else_with_that_file(others, ocr):
+    assert scan_queue.read_next_scan() == 1
+    assert sql("SELECT uploaded_minutes_text FROM agendas WHERE id = %s", others[0][0]) == ("kept",)
+    assert rows("SELECT agenda_id, kind FROM agenda_scan_queue ORDER BY kind") == others
+
+
+def test_a_scan_that_waits_lets_nothing_else_start_sooner(others, monkeypatch):
+    monkeypatch.setattr(scan_queue, "extract_pdf_document", lambda _raw, **_: {"pages_text": [""], "used_ocr": False, "unread_pages": [1]})
+    assert scan_queue.read_next_scan() == 0
+    assert rows("SELECT agenda_id, kind FROM agenda_scan_queue WHERE next_attempt_at > now() + interval '12 hours' ORDER BY kind") == others
+
+
+def test_the_next_part_of_a_long_scan_is_kept_for_that_scan_only(waiting, others, monkeypatch):
+    read_as(monkeypatch, (["one", ""], [2]))
+    assert scan_queue.read_next_scan() == 1
+    assert rows("SELECT agenda_id, kind FROM agenda_scan_queue WHERE pages_left = '{}' ORDER BY kind") == others
+    with pool.connection() as conn:  # where the next part goes on
+        assert [meeting_queries.uploaded_text(conn, agenda, "minutes") for agenda in (waiting, others[0][0])] == ["one", "kept"]

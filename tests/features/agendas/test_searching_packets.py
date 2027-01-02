@@ -185,3 +185,31 @@ def test_an_attachment_that_cannot_be_read_is_given_up_on(attached, monkeypatch,
         read_next()  # it waits first
         sql("UPDATE agenda_document_texts SET next_attempt_at = now() WHERE next_attempt_at IS NOT NULL")
     assert len(asked) == MAX_ATTEMPTS
+
+
+@pytest.mark.parametrize("answer", [RuntimeError("damaged"), (["one", ""], [2], True), (["one"], [], False)], ids=["fails", "goes on", "done"])
+def test_what_was_read_is_kept_for_that_attachment_and_that_file_only(attached, monkeypatch, answer):
+    from app.modules.agendas import document_texts
+
+    _, document = attached
+    # A copied agenda has the same file.
+    copied = sql(
+        "INSERT INTO agenda_documents (agenda_item_id, position, title, filename, content_type, size_bytes, sha256, object_key) "
+        "SELECT agenda_item_id, 2, title, filename, content_type, size_bytes, sha256, object_key FROM agenda_documents WHERE id = %s RETURNING id", document)[0]
+    sql("INSERT INTO agenda_document_texts (document_id, object_key, text) VALUES (%s, 'agendas/bid.pdf', 'kept')", copied)
+    stored = "SELECT text, next_attempt_at IS NULL, pages_left FROM agenda_document_texts WHERE document_id = %s"
+    _, read_next = _reads(monkeypatch, answer, answer)
+    read_next()
+    assert sql(stored, copied) == ("kept", True, [])
+
+    give = document_texts.read_part
+
+    def replaced_meanwhile(*args):
+        sql("UPDATE agenda_document_texts SET object_key = 'agendas/other.pdf', text = 'newer', next_attempt_at = NULL, pages_left = '{}' "
+            "WHERE document_id = %s", document)
+        return give(*args)
+
+    monkeypatch.setattr(document_texts, "read_part", replaced_meanwhile)
+    sql("UPDATE agenda_document_texts SET next_attempt_at = now() WHERE document_id = %s", document)
+    read_next()
+    assert sql(stored, document) == ("newer", True, [])
