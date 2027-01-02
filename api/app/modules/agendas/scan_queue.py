@@ -22,6 +22,7 @@ of backups: after a restore, a scan that was still waiting is found only by its 
 from __future__ import annotations
 
 from collections.abc import Callable
+from dataclasses import dataclass
 from datetime import timedelta
 import logging
 
@@ -40,9 +41,9 @@ from .values import UploadedPdfKind
 logger = logging.getLogger(__name__)
 
 MAX_ATTEMPTS = 4
-_WAIT = timedelta(minutes=10)
+WAIT = timedelta(minutes=10)
 # After this long, a scan that was being read when the server stopped is started again.
-_LEASE = timedelta(hours=1)
+LEASE = timedelta(hours=1)
 
 
 def add(conn: Conn, agenda_id: int, kind: UploadedPdfKind, object_key: str) -> None:
@@ -62,40 +63,67 @@ def _claim() -> Row | None:
             "WHERE (agenda_id, kind) = (SELECT agenda_id, kind FROM agenda_scan_queue WHERE next_attempt_at <= now() "
             "ORDER BY next_attempt_at, agenda_id, kind LIMIT 1 FOR UPDATE SKIP LOCKED) "
             "RETURNING agenda_id, kind, object_key, attempts, pages_left",
-            (_LEASE,),
+            (LEASE,),
         ).fetchone()
 
 
-def _read(job: Row) -> bool:
-    """Save the words of one PDF, or of its next part. False if OCR had no time for it, so that it is tried again."""
-    stored = open_stored_file(job["object_key"], AGENDA_PDF.max_bytes)
+@dataclass(frozen=True)
+class PartRead:
+    """What one turn read of a PDF: all of it, or these pages of a long scan."""
+
+    pages: list[str]
+    asked: list[int]
+    unread: list[int]
+    used_ocr: bool
+
+    @property
+    def was_busy(self) -> bool:
+        """There are scanned pages, and OCR read none of them."""
+        return bool(self.unread) and not self.used_ocr
+
+    @property
+    def goes_on(self) -> bool:
+        """Each part must leave fewer pages than the one before, or the rest cannot be read at all."""
+        return self.used_ocr and bool(self.unread) and (not self.asked or len(self.unread) < len(self.asked))
+
+    def text_with(self, before: str) -> str:
+        """The text of the file so far, where ``before`` is what the earlier parts gave."""
+        if not self.asked:
+            return joined(self.pages)
+        return with_pages(before, {page: self.pages[page - 1] for page in self.asked if page not in self.unread})
+
+
+def read_part(object_key: str, max_bytes: int, asked: list[int]) -> PartRead:
+    """Read a stored PDF, or only these of its scanned pages, counted from 1."""
+    stored = open_stored_file(object_key, max_bytes)
     try:
         raw = b"".join(stored.chunks())
     finally:
         stored.close()
-    part = job["pages_left"]
-    found = extract_pdf_document(raw, ocr_pages=part or None)
-    unread = [page for page in found["unread_pages"] if not part or page in part]
-    if unread and not found["used_ocr"] and job["attempts"] < MAX_ATTEMPTS:
+    found = extract_pdf_document(raw, ocr_pages=asked or None)
+    unread = [page for page in found["unread_pages"] if not asked or page in asked]
+    return PartRead(found["pages_text"], asked, unread, found["used_ocr"])
+
+
+def _read(job: Row) -> bool:
+    """Save the words of one PDF, or of its next part. False if OCR had no time for it, so that it is tried again."""
+    part = read_part(job["object_key"], AGENDA_PDF.max_bytes, job["pages_left"])
+    if part.was_busy and job["attempts"] < MAX_ATTEMPTS:
         return False
     agenda_id, kind = job["agenda_id"], job["kind"]
     with pool.connection() as conn, conn.transaction():
-        text = joined(found["pages_text"])
-        if part:
-            read_now = {page: found["pages_text"][page - 1] for page in part if page not in unread}
-            text = with_pages(meeting_queries.uploaded_text(conn, agenda_id, kind), read_now)
+        text = part.text_with(meeting_queries.uploaded_text(conn, agenda_id, kind))
         # A file that replaced this one in the meantime keeps its own words.
-        saved = found["used_ocr"] and meeting_queries.save_scanned_text(conn, agenda_id, kind, object_key=job["object_key"], text=text)
-        # Each part must leave fewer pages than the one before, or the rest cannot be read at all.
-        if saved and unread and (not part or len(unread) < len(part)):
-            _go_on_with(conn, job, unread)
+        saved = part.used_ocr and meeting_queries.save_scanned_text(conn, agenda_id, kind, object_key=job["object_key"], text=text)
+        if saved and part.goes_on:
+            _go_on_with(conn, job, part.unread)
             return True
         if saved:
             log_agenda_event(conn, agenda_id, "scan_read", note=f"Read the scanned pages of the {kind}")
             if kind == "minutes" and looks_closed(text[:HEADING]):
                 log_agenda_event(conn, agenda_id, "scan_read", note=LOOKS_CLOSED)
-        if unread:
-            pages = counted(len(unread), "page")
+        if part.unread:
+            pages = counted(len(part.unread), "page")
             log_agenda_event(conn, agenda_id, "scan_unread", note=f"{pages} of the {kind} could not be read, so a search does not find the words there")
         _done(conn, job)
     return True
@@ -121,7 +149,7 @@ def _try_later(job: Row) -> None:
     with pool.connection() as conn:
         conn.execute(
             "UPDATE agenda_scan_queue SET next_attempt_at = now() + %s WHERE agenda_id = %s AND kind = %s AND object_key = %s",
-            (_WAIT, job["agenda_id"], job["kind"], job["object_key"]),
+            (WAIT, job["agenda_id"], job["kind"], job["object_key"]),
         )
 
 

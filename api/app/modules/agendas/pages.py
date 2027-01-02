@@ -23,7 +23,7 @@ from ...registry.module_parts import LinkPreview
 from ...registry.notification_items import ActionItem, Bell, table_exists
 from ...registry import is_feature_enabled
 from ...db.rows import Conn, returned_row
-from ...text.search_words import containing, each_word
+from ...text.search_words import each_word
 from .finality import AGENDA_IS_FINALIZED, MINUTES_ARE_APPROVED
 from .notifications import (
     council_proposal_items,
@@ -32,32 +32,27 @@ from .notifications import (
     public_comment_items,
     speaker_items,
 )
-from .text_search import text_matches, word_starts
+from .text_search import attachment_matches, place_link, place_name, places_found, text_matches, word_starts
 
 
 def search(conn: Conn, words: str) -> list[dict]:
     """Finalized agendas, their items, packets and approved minutes."""
     results: list[dict] = []
-    for r in conn.execute(
+    found = conn.execute(
         "SELECT a.id, a.title, a.body, a.meeting_date, "
-        "  CASE WHEN a.uploaded_packet_text ILIKE %(like)s THEN "
-        "    ts_headline('english', a.uploaded_packet_text, websearch_to_tsquery('english', %(query)s), "
-        "                'MaxWords=18, MinWords=6, StartSel=\"\", StopSel=\"\", MaxFragments=1') "
-        f"  WHEN {MINUTES_ARE_APPROVED} AND a.uploaded_minutes_text ILIKE %(like)s THEN "
-        "    ts_headline('english', a.uploaded_minutes_text, websearch_to_tsquery('english', %(query)s), "
-        "                'MaxWords=18, MinWords=6, StartSel=\"\", StopSel=\"\", MaxFragments=1') "
-        "  ELSE COALESCE(( "
+        "  COALESCE(( "
         "    SELECT ai.title FROM agenda_items ai "
         "    WHERE ai.agenda_id = a.id "
         "      AND concat_ws(' ', ai.title, ai.description, ai.recommended_motion, "
         f"           CASE WHEN {MINUTES_ARE_APPROVED} THEN ai.minutes_notes END) ILIKE ALL(%(words)s) "
         "    ORDER BY ai.position ASC, ai.id ASC LIMIT 1 "
-        "  ), '') END AS snippet "
+        "  ), '') AS item "
         "FROM agendas a "
         f"WHERE {AGENDA_IS_FINALIZED} "
         "AND ( "
         "  concat_ws(' ', a.title, a.body) ILIKE ALL(%(words)s) "
         f"  OR {text_matches(published_only=True)} "
+        f"  OR {attachment_matches(published_only=True)} "
         "  OR EXISTS ( "
         "    SELECT 1 FROM agenda_items ai WHERE ai.agenda_id = a.id "
         "    AND concat_ws(' ', ai.title, ai.description, ai.recommended_motion, "
@@ -65,10 +60,13 @@ def search(conn: Conn, words: str) -> list[dict]:
         "  ) "
         ") "
         "ORDER BY a.meeting_date DESC NULLS LAST, a.id DESC LIMIT 6",
-        {"like": containing(words), "query": words, "starts": word_starts(words), "words": each_word(words)},
-    ).fetchall():
+        {"query": words, "starts": word_starts(words), "words": each_word(words)},
+    ).fetchall()
+    places = places_found(conn, [r["id"] for r in found], words, published_only=True)
+    for r in found:
+        place = places.get(r["id"], [None])[0]
         meta = " · ".join(x for x in (r["body"], in_words(r["meeting_date"])) if x)
-        snippet = " ".join((r["snippet"] or "").split())
+        snippet = " ".join((place["excerpt"] if place else r["item"]).split())
         subtitle = f"{meta} — {snippet}" if (meta and snippet) else (snippet or meta)
         results.append({
             "module_id": "agendas",
@@ -78,6 +76,8 @@ def search(conn: Conn, words: str) -> list[dict]:
             "subtitle": subtitle,
             "tab": "agendas",
             "slug": str(r["id"]),
+            "file_url": place_link(place) if place else None,
+            "file_name": place_name(place) if place else None,
         })
     return results
 

@@ -145,8 +145,9 @@ TOOLS: list[AssistantTool] = [
     ),
     AssistantTool(
         name="search_agendas",
-        description="Search municipal meeting agendas, agenda items, uploaded PDF agenda packets, and uploaded PDF minutes "
-                    "by keyword or phrase. Returns matching agendas with text excerpts.",
+        description="Search municipal meeting agendas, agenda items, PDF agenda packets, their attachments, and PDF minutes "
+                    "by keyword or phrase. Returns matching agendas with text excerpts. found_in_files gives the file, page and "
+                    "link of each place: name the meeting and the page in the answer, and give the link.",
         handler=handlers.search_agendas_tool,
         permissions=(),
         parameters={

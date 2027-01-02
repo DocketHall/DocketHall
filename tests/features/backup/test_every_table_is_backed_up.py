@@ -41,6 +41,8 @@ LEFT_OUT = {
     "agenda_pdf_sizes",
     # Scans waiting to be read: one that still waited is then found by its meeting and not by its words.
     "agenda_scan_queue",
+    # The words of attachments: they are read again after a restore.
+    "agenda_document_texts",
 }
 
 

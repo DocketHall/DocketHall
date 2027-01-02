@@ -99,4 +99,22 @@ CREATE TABLE agenda_scan_queue (
 ALTER TABLE agenda_scan_queue ADD COLUMN pages_left INTEGER[] NOT NULL DEFAULT '{}';
 """,
     ),
+    Migration(
+        "0008",
+        "text_of_attachments",
+        """
+-- The words of the PDFs attached to agenda items, so that a search finds them. Filled in by document_texts.py.
+CREATE TABLE agenda_document_texts (
+    document_id     BIGINT PRIMARY KEY REFERENCES agenda_documents(id) ON DELETE CASCADE,
+    object_key      TEXT NOT NULL,
+    text            TEXT NOT NULL DEFAULT '',
+    pages_left      INTEGER[] NOT NULL DEFAULT '{}',
+    attempts        INTEGER NOT NULL DEFAULT 0,
+    -- NULL once the file was read or given up on.
+    next_attempt_at TIMESTAMPTZ,
+    search          tsvector GENERATED ALWAYS AS (to_tsvector('english', text)) STORED
+);
+CREATE INDEX agenda_document_texts_search_idx ON agenda_document_texts USING GIN (search);
+""",
+    ),
 )

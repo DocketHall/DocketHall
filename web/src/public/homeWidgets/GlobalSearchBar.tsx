@@ -143,8 +143,8 @@ export default function GlobalSearchBar({ onSelectTab }: { onSelectTab: SelectTa
           ) : (
             <div className="stack-md scroll-y">
               {results.map((item, idx) => (
+                <div key={`${item.module_id}-${idx}`}>
                 <button
-                  key={`${item.module_id}-${idx}`}
                   type="button"
                   onClick={() => {
                     if (item.href && isExternalHttpUrl(item.href)) {
@@ -166,6 +166,12 @@ export default function GlobalSearchBar({ onSelectTab }: { onSelectTab: SelectTa
                   <Tag className="nowrap">{item.module_label}</Tag>
                   </div>
                 </button>
+                {item.file_url && (
+                  <a href={item.file_url} target="_blank" rel="noreferrer" className="small-text">
+                    Open {item.file_name}<span className="sr-only"> of {item.title} (opens in a new tab)</span>
+                  </a>
+                )}
+                </div>
               ))}
             </div>
           )}

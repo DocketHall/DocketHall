@@ -192,6 +192,7 @@ def search_agendas_tool(call: ToolCall) -> ToolResult:
         return ""
 
     agendas_out = []
+    places = text_search.places_found(conn, [r["id"] for r in rows], q, published_only=published_only)
     for r in rows:
         item_rows = text_search.matching_items(conn, r["id"], terms, 4, published_only=published_only)
         p_snip = " ".join((r["packet_snip"] or "").split()) or _fallback_excerpt(r["uploaded_packet_text"] or "")
@@ -207,6 +208,13 @@ def search_agendas_tool(call: ToolCall) -> ToolResult:
             "uploaded_minutes_name": wrap_untrusted(r["uploaded_minutes_name"]) if manages else "",
             "packet_excerpt": wrap_untrusted(p_snip[:600]) if p_snip else "",
             "minutes_excerpt": wrap_untrusted(m_snip[:600]) if m_snip else "",
+            "found_in_files": [
+                {
+                    "where": wrap_untrusted(text_search.place_name(place)), "page": place["page"],
+                    "excerpt": wrap_untrusted(" ".join(place["excerpt"].split())), "link": text_search.place_link(place),
+                }
+                for place in places.get(r["id"], [])[:5]
+            ],
             "matched_items": [
                 {"title": wrap_untrusted(ir["title"]), "section": wrap_untrusted(ir["section"]), "description": wrap_untrusted((ir["description"] or "")[:200])}
                 for ir in item_rows

@@ -26,7 +26,7 @@ PERMITS_DAILY = ["compliance_digest", "recurring_renewals"]
 SPOTS_DAILY = ["abandoned_attachments"]
 MODULES_DAILY = [*PERMITS_DAILY, *SPOTS_DAILY]
 EVERY_MINUTE = ["scheduled_agendas", "scheduled_notices", "scheduled_blog_posts", "waiting_form_answers"]
-QUEUES = ["waiting_packets", "waiting_scans"]
+QUEUES = ["waiting_packets", "waiting_scans", "unread_attachments"]
 SHARED_BEFORE = ["expired_sessions", "sla_escalation_digest", "late_fees_and_delinquency"]
 SHARED_AFTER = ["scheduled_offsite_backup", "retention_policies"]
 # What each daily run is recorded as.
