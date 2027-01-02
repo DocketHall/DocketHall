@@ -93,3 +93,8 @@ def note_code_updated(conn: Conn, number: str, day: date) -> None:
         "UPDATE agenda_ordinances SET code_updated_on = %s, updated_at = now() WHERE LOWER(number) = LOWER(%s) AND code_updated_on IS NULL",
         (day, number.strip()),
     )
+
+
+def numbers(conn: Conn) -> list[str]:
+    """The number of every ordinance on the checklist."""
+    return [row["number"] for row in conn.execute("SELECT TRIM(number) AS number FROM agenda_ordinances").fetchall()]
