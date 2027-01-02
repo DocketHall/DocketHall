@@ -19,7 +19,7 @@ city, and the guide says so.
 """
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 
 from ...auth.config import require_not_demo_mode
@@ -35,15 +35,12 @@ from .staff_answers import NoteSavedOut, PacketNotesOut
 
 router = APIRouter()
 
+# Signed in themselves: a token never gets at private notes.
+_IN_PERSON = [Depends(require_session_authenticated)]
+
 
 class NoteIn(BaseModel):
     note: str = Field(..., max_length=20_000)
-
-
-def get_note_writer(request: Request) -> dict:
-    """Somebody who may read packets, signed in themselves: a token never gets at private notes."""
-    require_session_authenticated(request)
-    return get_agenda_viewer_user(request)
 
 
 def _agenda(conn: Conn, agenda_id: int, user: dict) -> Row:
@@ -53,8 +50,8 @@ def _agenda(conn: Conn, agenda_id: int, user: dict) -> Row:
     return agenda
 
 
-@router.get("/{agenda_id}/my-notes", response_model=PacketNotesOut)
-def read_my_notes(agenda_id: int, user: dict = Depends(get_note_writer)):
+@router.get("/{agenda_id}/my-notes", dependencies=_IN_PERSON, response_model=PacketNotesOut)
+def read_my_notes(agenda_id: int, user: dict = Depends(get_agenda_viewer_user)):
     with pool.connection() as conn:
         agenda = _agenda(conn, agenda_id, user)
         notes = member_note_queries.notes_of(conn, user["id"], agenda_id)
@@ -70,8 +67,8 @@ def read_my_notes(agenda_id: int, user: dict = Depends(get_note_writer)):
     }
 
 
-@router.put("/{agenda_id}/my-note", response_model=NoteSavedOut)
-def save_my_note(agenda_id: int, body: NoteIn, user: dict = Depends(get_note_writer)):
+@router.put("/{agenda_id}/my-note", dependencies=_IN_PERSON, response_model=NoteSavedOut)
+def save_my_note(agenda_id: int, body: NoteIn, user: dict = Depends(get_agenda_viewer_user)):
     # audit-exempt: the note is private, and so is that it was written
     require_not_demo_mode("Saving private notes")
     note = body.note.strip()
@@ -81,8 +78,8 @@ def save_my_note(agenda_id: int, body: NoteIn, user: dict = Depends(get_note_wri
     return {"note": note}
 
 
-@router.put("/{agenda_id}/items/{item_id}/my-note", response_model=NoteSavedOut)
-def save_my_item_note(agenda_id: int, item_id: int, body: NoteIn, user: dict = Depends(get_note_writer)):
+@router.put("/{agenda_id}/items/{item_id}/my-note", dependencies=_IN_PERSON, response_model=NoteSavedOut)
+def save_my_item_note(agenda_id: int, item_id: int, body: NoteIn, user: dict = Depends(get_agenda_viewer_user)):
     # audit-exempt: the note is private, and so is that it was written
     require_not_demo_mode("Saving private notes")
     note = body.note.strip()
