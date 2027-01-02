@@ -15,6 +15,10 @@ Search every motion with a recorded result, across all meetings.
 
 Staff who manage agendas, and council members who can view published agendas. Council members see the decisions of published meetings, also while the minutes are a draft.
 
+## Before you start
+
+Record the result of each motion in the minutes. A motion without a result is not listed.
+
 ## Steps
 
 1. Open **Decisions** in the menu.
@@ -29,6 +33,10 @@ Staff who manage agendas, and council members who can view published agendas. Co
 The list is made from the minutes. When you correct a motion in the minutes, it changes here too.
 
 Follow-ups show under the item. Staff make them with **Create Todo** in the ⋯ menu of the agenda item, and choose "Staff and council members" under **Who Sees It**. Council members see the title, the person, the day and whether it is done. They do not see the notes.
+
+## How to undo it
+
+Looking something up changes nothing. To correct a decision, correct its motion in the minutes.
 
 ## If something goes wrong
 
