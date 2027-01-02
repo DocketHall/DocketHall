@@ -30,7 +30,6 @@ from ...auth.config import require_not_demo_mode
 from ...auth.sessions import require_permission
 from ...db import pool
 from ...db.rows import Row
-from ...processes.separate_process import WORKER, PdfJobError, run_job
 from ...refusals import Conflict, NotFound, Refusal
 from ...storage import read_upload
 from ...storage.file_types import CLAIMS_REPORT
@@ -40,12 +39,11 @@ from ...values.money import format_cents
 from . import claim_queries
 from .approvals import InvoiceIn, add_invoice_to, approval_detail
 from .answers import ClaimOut, ClaimsImportOut, SpendingApprovalDetailOut
-from .claims_history import TITLE, Claim, read_claims
+from .claims_history import TITLE, read_claims
+from .report_lines import pages_with
 from .values import ClaimFilter
 
 router = APIRouter(prefix="/api/spending", tags=["spending"])
-
-_MOST_WORDS = 200_000
 
 
 class CountIn(BaseModel):
@@ -60,15 +58,6 @@ def _answer(row: Row) -> dict:
         "claimed_on": day_text(row["claimed_on"]), "may_count": row["may_count"], "amount": format_cents(row["amount_cents"]),
         "accounts": [{"code": a["code"], "amount": format_cents(a["cents"])} for a in row["accounts"]],
     }
-
-
-def _claims_in(data: bytes) -> list[Claim]:
-    try:
-        return read_claims(run_job(WORKER, "placed_words", data, only=TITLE, max_words=_MOST_WORDS)[0])
-    except PdfJobError as exc:
-        raise Refusal(str(exc), status_code=exc.status_code) from exc
-    except ValueError as exc:  # a rule of the reader, such as a password
-        raise Refusal(str(exc)) from exc
 
 
 @router.get("/claims", response_model=list[ClaimOut])
@@ -86,7 +75,7 @@ def list_claims(
 def import_claims(file: UploadFile = File(...), user: dict = Depends(require_permission("spending.manage"))):
     """All of the report or nothing. The same report can be imported again: what is there is brought up to date."""
     require_not_demo_mode("Importing claims")
-    claims = _claims_in(read_upload(file, CLAIMS_REPORT))
+    claims = read_claims(pages_with(TITLE, read_upload(file, CLAIMS_REPORT)))
     done: Counter[str] = Counter()
     counted_differently = []
     with pool.connection() as conn, conn.transaction():

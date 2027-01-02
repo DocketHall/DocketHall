@@ -69,7 +69,7 @@ export const STATES = [
     '/app/gallery-manage', '/app/spending', '/app/claims', '/app/records-repo/foia', '/app/complaints-manage/work_orders', '/app/complaints-manage/assets', '/app/spots',
     '/app/directory-manage/boards', '/app/directory-manage/faqs', '/app/utilities-manage/accounts', '/app/utilities-manage/batch',
     '/app/utilities-manage/delinquency', '/app/utilities-manage/rates', '/app/utilities-manage/ledger', '/app/citations-manage/create',
-    '/app/citations-manage/contests', '/app/citations-manage/tools', '/app/citations-manage/reconciliation', '/app/calendar-manage/events',
+    '/app/checks', '/app/citations-manage/contests', '/app/citations-manage/tools', '/app/citations-manage/reconciliation', '/app/calendar-manage/events',
   ]),
   ...records('public', ['/notices/{notice}', '/forms/{form}', '/gallery/{album}']),
   showing('public', '/codification/{section}', 'A sign over 6 square feet needs a permit.'),

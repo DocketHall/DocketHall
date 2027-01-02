@@ -45,4 +45,27 @@ CREATE INDEX spending_claims_same_idx ON spending_claims (lower(vendor), amount_
 CREATE INDEX spending_claims_invoice_idx ON spending_claims (invoice_id) WHERE invoice_id IS NOT NULL;
 """,
     ),
+    Migration(
+        "0002",
+        "payments",
+        """
+-- Every check and electronic payment, payroll too, as the accounting program reports it.
+CREATE TABLE spending_payments (
+    id           BIGSERIAL PRIMARY KEY,
+    number       TEXT NOT NULL,
+    paid_on      DATE NOT NULL,
+    vendor       TEXT NOT NULL,
+    description  TEXT NOT NULL DEFAULT '',
+    voided       BOOLEAN NOT NULL DEFAULT FALSE,
+    amount_cents BIGINT NOT NULL,
+    accounts     JSONB NOT NULL DEFAULT '[]'::jsonb,
+    created_by   TEXT NOT NULL DEFAULT '',
+    created_at   TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+-- Electronic payments use a number again on another day.
+CREATE UNIQUE INDEX spending_payments_number_idx ON spending_payments (lower(number), paid_on);
+CREATE INDEX spending_payments_day_idx ON spending_payments (paid_on);
+CREATE INDEX spending_claims_check_idx ON spending_claims (lower(check_number));
+""",
+    ),
 )

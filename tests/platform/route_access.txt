@@ -544,12 +544,14 @@ POST /api/spending/approvals/{approval_id}/invoices
 DELETE /api/spending/approvals/{approval_id}/invoices/{invoice_id}
 POST /api/spending/claims/import
 POST /api/spending/claims/{claim_id}/count
+POST /api/spending/payments/import
 
 [any of: spending.manage, spending.view] +token
 GET /api/spending/approvals
 GET /api/spending/approvals.csv
 GET /api/spending/approvals/{approval_id}
 GET /api/spending/claims
+GET /api/spending/payments/compared
 
 [any of: settings.manage] +token
 GET /api/docs/feedback

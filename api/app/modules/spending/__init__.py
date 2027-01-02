@@ -15,7 +15,7 @@
 
 from ...registry import CivicModule
 from ...registry.module_parts import BackupTable
-from . import claims, migrations, routes, schema
+from . import claims, migrations, payments, routes, schema
 
 BACKUP_TABLES: list[BackupTable] = [
     (
@@ -40,6 +40,12 @@ BACKUP_TABLES: list[BackupTable] = [
         True,
     ),
     (
+        "spending_payments",
+        ["id", "number", "paid_on", "vendor", "description", "voided", "amount_cents", "accounts", "created_by", "created_at"],
+        {"accounts"},
+        True,
+    ),
+    (
         "spending_claims",
         [
             "id", "number", "claimed_on", "vendor", "description", "check_number", "approved", "voided", "amount_cents", "accounts",
@@ -56,7 +62,7 @@ MODULE = CivicModule(
     description="Keep what the council approved for a purpose and a vendor, the invoices against it, and what is left. It is not accounting: it holds no funds and makes no payments.",
     position=120,
     starts_on=False,
-    routers=[routes.router, claims.router],
+    routers=[routes.router, claims.router, payments.router],
     tables=schema.TABLES,
     migrations=migrations.MIGRATIONS,
     backup_tables=BACKUP_TABLES,
@@ -73,6 +79,7 @@ MODULE = CivicModule(
             "items": [
                 {"section": "spending", "label": "Spending Approvals", "permission": "spending.view"},
                 {"section": "claims", "label": "Claims", "permission": "spending.view"},
+                {"section": "checks", "label": "Checks Compared", "permission": "spending.view"},
             ],
         },
     ],
