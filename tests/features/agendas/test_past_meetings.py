@@ -437,3 +437,26 @@ def test_pages_are_put_into_a_text_where_they_belong():
     assert with_pages("a\f\fc", {2: " b\x00\fb "}) == "a\fb b\fc"
     assert with_pages("a", {}) == "a" and joined(["", " ", ""]) == ""
     assert len(joined(["x" * 600_000])) == 500_000
+
+
+@pytest.fixture()
+def others(clerk, waiting):
+    """What has the same file and waits longer: the minutes of another meeting, and the packet of this one."""
+    other = make_agenda(clerk)["id"]
+    sql("UPDATE agendas SET uploaded_minutes_key = (SELECT uploaded_minutes_key FROM agendas WHERE id = %s), uploaded_minutes_text = 'kept' WHERE id = %s", waiting, other)
+    sql("INSERT INTO agenda_scan_queue (agenda_id, kind, object_key, next_attempt_at) "
+        "SELECT v.agenda_id, v.kind, q.object_key, now() + interval '1 day' FROM agenda_scan_queue q, (VALUES (%s::bigint, 'minutes'), (%s, 'packet')) v (agenda_id, kind)",
+        other, waiting)
+    return [(other, "minutes"), (waiting, "packet")]
+
+
+def test_reading_a_scan_changes_nothing_else_with_that_file(others, ocr):
+    assert scan_queue.read_next_scan() == 1
+    assert sql("SELECT uploaded_minutes_text FROM agendas WHERE id = %s", others[0][0]) == ("kept",)
+    assert rows("SELECT agenda_id, kind FROM agenda_scan_queue ORDER BY kind") == others
+
+
+def test_a_scan_that_waits_lets_nothing_else_start_sooner(others, monkeypatch):
+    monkeypatch.setattr(scan_queue, "extract_pdf_document", lambda _raw, **_: {"pages_text": [""], "used_ocr": False, "unread_pages": [1]})
+    assert scan_queue.read_next_scan() == 0
+    assert rows("SELECT agenda_id, kind FROM agenda_scan_queue WHERE next_attempt_at > now() + interval '12 hours' ORDER BY kind") == others
