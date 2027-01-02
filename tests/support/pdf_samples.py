@@ -11,6 +11,7 @@ from pathlib import Path
 from PIL import Image
 
 from tests.support.agendas import make_agenda
+from tests.support.office import word
 from tests.support.payments import import_batch, make_bill, make_permit, ok, sql, uid
 from tests.support.permits import permit_with_status
 from tests.support.questions import agree
@@ -159,12 +160,20 @@ def legislative_documents(admin) -> dict[str, bytes]:
     return found
 
 
+def minutes_from_word(admin) -> dict[str, bytes]:
+    """Old minutes that were a Word file when they were imported."""
+    added = ok(admin.post("/api/agendas/past-meetings/files", files={"file": ("May 8.docx", word(), "application/octet-stream")}, data={
+        "body": "City Council", "meeting_date": "2012-05-08", "file_kind": "minutes"}))
+    return {"minutes_from_word.pdf": _pdf(admin, f"/api/agendas/{added['agenda_id']}/minutes.pdf")}
+
+
 def every_sample(admin, applicant, anon) -> dict[str, bytes]:
     office(admin)
     found: dict[str, bytes] = {}
     for part in (
         permit_papers(admin, applicant), permit_reports(admin, applicant), compliance_certificate_without_passing(admin),
         violation_notices(admin), bills(admin), form_submission(admin, anon), code_section(admin), legislative_documents(admin),
+        minutes_from_word(admin),
     ):
         assert not found.keys() & part.keys()
         found.update(part)
