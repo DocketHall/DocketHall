@@ -61,7 +61,7 @@ it('selects all but those that look closed or are still being read', async () =>
   fireEvent.click(screen.getByRole('checkbox', { name: /^Approve their minutes/ }));
   fireEvent.change(screen.getByLabelText(/^Reason for publishing/), { target: { value: ' Old files ' } });
   fireEvent.click(screen.getByRole('button', { name: 'Publish 2 Meetings' }));
-  await waitFor(() => expect(sent).toEqual([{ agenda_ids: [4, 2], approve_minutes: true, reason: 'Old files' }]));
+  await waitFor(() => expect(sent).toEqual([{ agenda_ids: [2, 4], approve_minutes: true, reason: 'Old files' }]));
 });
 
 it('keeps one that could not be published, with the reason', async () => {
