@@ -58,14 +58,26 @@ export function WaitingPersonForm({ headingRef, mapId, editing, onClose }: {
     <div className="card">
       <h2 ref={headingRef}>{editing ? `Edit ${editing.name}` : 'Add somebody to the list'}</h2>
       <Form of={form} className="form-stack">
-        <Field label="Name" required><input maxLength={200} {...form.register('name')} /></Field>
+        <Field label="Name" required>
+          <input maxLength={200} {...form.register('name')} />
+        </Field>
         <div className="field-row">
-          <Field label="Email" hint="An offer is emailed to this address."><input type="email" autoComplete="off" maxLength={EMAIL_LENGTH} {...form.register('email')} /></Field>
-          <Field label="Phone"><input type="tel" autoComplete="off" maxLength={PHONE_LENGTH} {...form.register('phone')} /></Field>
-          <Field label="Waiting since" hint="Blank = today. An earlier date gives an earlier place."><input type="date" {...form.register('joined_on')} /></Field>
+          <Field label="Email" hint="An offer is emailed to this address.">
+            <input type="email" autoComplete="off" maxLength={EMAIL_LENGTH} {...form.register('email')} />
+          </Field>
+          <Field label="Phone">
+            <input type="tel" autoComplete="off" maxLength={PHONE_LENGTH} {...form.register('phone')} />
+          </Field>
+          <Field label="Waiting since" hint="Blank = today. An earlier date gives an earlier place.">
+            <input type="date" {...form.register('joined_on')} />
+          </Field>
         </div>
-        <Field label="What they need, such as the size of the boat"><input maxLength={500} {...form.register('note')} /></Field>
-        <Field label="Staff note, such as a deposit received"><input maxLength={500} {...form.register('staff_note')} /></Field>
+        <Field label="What they need, such as the size of the boat">
+          <input maxLength={500} {...form.register('note')} />
+        </Field>
+        <Field label="Staff note, such as a deposit received">
+          <input maxLength={500} {...form.register('staff_note')} />
+        </Field>
         <div className="form-actions">
           <BusyButton type="submit" className="btn primary" busy={form.busy}>{editing ? 'Save' : 'Add to the list'}</BusyButton>
           {editing && <button type="button" className="btn" onClick={onClose}>Cancel editing</button>}
@@ -110,7 +122,9 @@ export function SpotOfferForm({ headingRef, person, map, periods, onClose }: {
                 {map.groups.flatMap((g) => g.spots).filter((s) => !s.is_blocked).map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
               </select>
             </Field>
-            <Field label="Kept for them until" required><input type="datetime-local" {...form.register('until')} /></Field>
+            <Field label="Kept for them until" required>
+              <input type="datetime-local" {...form.register('until')} />
+            </Field>
           </div>
           <div className="form-actions">
             <BusyButton type="submit" className="btn primary" busy={form.busy}>Offer the spot</BusyButton>

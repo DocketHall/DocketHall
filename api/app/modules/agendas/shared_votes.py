@@ -29,6 +29,7 @@ from ...db import pool
 from ...refusals import Conflict, NotFound
 from ...text.words import counted
 from ...values.bounded_types import RequiredText
+from ...values.field_errors import field_error
 from . import item_queries, queries
 from .finality import require_minutes_unlocked
 from .helpers import load_agenda, log_agenda_event, touch_agenda
@@ -42,7 +43,7 @@ router = APIRouter()
 
 
 class SharedVoteIn(VotePatch):
-    item_ids: list[int] = Field(..., min_length=2, max_length=500)
+    item_ids: list[int] = Field(..., min_length=1, max_length=500)
     # Without a result nothing was decided.
     minutes_action: RequiredText = Field(..., max_length=1000)
 
@@ -68,6 +69,9 @@ def record_shared_vote(agenda_id: int, body: SharedVoteIn, user: dict = Depends(
                 raise Conflict(f"Item {item['position']} already has a recorded vote. Leave it out, or clear its vote first.")
             notes = "\n".join(part for part in (item["minutes_notes"], said) if part)
             queries.update_item(conn, item_id, {**vote, "minutes_notes": notes})
+        # After the items are found, and not in the model, so that the same item named twice is no second one.
+        if len(item_ids) < 2:
+            raise field_error("Choose two or more items for a shared vote", "item_ids", status_code=422)
         touch_agenda(conn, agenda_id, mark_amended=False)
         note = f"Recorded one vote for {counted(len(item_ids), 'item')}"
         log_agenda_event(conn, agenda_id, "minutes_updated", user["username"], note)

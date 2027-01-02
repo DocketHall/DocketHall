@@ -303,9 +303,9 @@ def edit_reservation(res_id: int, body: ReservationPatch, user: dict) -> dict:
             _require_no_conflict(conn, before, restoring=body.status == "restored")
         why = _ask_before(conn, before, changes.get("status", ""))
         changes |= _fee_changes(before, changes)
-        if before["deposit_returned_cents"] is not None and changes.get("payment_status", "paid") != "paid":
-            raise Conflict("It is recorded what became of the deposit. Undo that before you mark the fee as not paid.")
         saved = require_row(queries.update_reservation(conn, res_id, changes))
+        if saved["deposit_returned_cents"] is not None and saved["payment_status"] != "paid":
+            raise Conflict("It is recorded what became of the deposit. Undo that before you mark the fee as not paid.")
         updated = reservation_dict(saved)
         ask_to_settle(
             conn, f"reservation {updated['reservation_number']}", before["payment_status"], body.payment_status,
