@@ -23,6 +23,7 @@ from ....values.dates import in_words
 from ....env import settings as env_settings
 from ....pdf.lists import has_typed_list, typed_html
 from ....pdf.ua import blank, divider, qr_img_html
+from ....text.words import words_for
 from ..vote_rules import roll_call_words
 
 logger = logging.getLogger(__name__)
@@ -385,6 +386,8 @@ def _minutes_actions(item: dict) -> list[str]:
         actions.append(f"<strong>Second:</strong> {escape_html(item['minutes_second_by'])}")
     if item.get("minutes_vote"):
         actions.append(f"<strong>Vote:</strong> {escape_html(item['minutes_vote'])}")
+    if item.get("minutes_vote_needed"):
+        actions.append(f"<strong>Vote needed:</strong> {escape_html(words_for('vote_needed', item['minutes_vote_needed']))}")
     if roll_call := roll_call_words(item.get("minutes_roll_call")):
         actions.append(f"<strong>Roll call:</strong> {escape_html(roll_call)}")
     return actions
@@ -405,6 +408,9 @@ def _minutes_items_html(items: list[dict]) -> list[str]:
 
         action_parts = _minutes_actions(item)
         if action_parts:
+            parts.append(f'<p class="item-meta">{divider().join(action_parts)}</p>')
+        for motion in item.get("motions") or []:
+            action_parts = [f"<strong>Further motion:</strong> {escape_html(motion['motion'])}", *_minutes_actions(motion)]
             parts.append(f'<p class="item-meta">{divider().join(action_parts)}</p>')
         if item.get("minutes_notes"):
             parts.append(typed_html(item["minutes_notes"], cls="item-meta"))

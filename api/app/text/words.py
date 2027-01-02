@@ -157,6 +157,11 @@ WORDS: dict[str, dict[str, str]] = {
     "agenda_comment_status": {"approved": "Approved", "hidden": "Hidden"},
     "blog_comment_status": {"pending": "Pending", "approved": "Approved", "rejected": "Rejected"},
     "document_request_status": {"open": "Open", "in_progress": "In Progress", "fulfilled": "Fulfilled", "declined": "Declined"},
+    "vote_needed": {
+        "two_thirds_voting": "Two-thirds of those voting", "majority_members": "A majority of all members",
+        "two_thirds_members": "Two-thirds of all members", "three_fourths_members": "Three-fourths of all members",
+        "four_fifths_members": "Four-fifths of all members",
+    },
     "post_state": {"published": "Published", "draft": "Draft", "scheduled": "Scheduled", "expired": "Expired"},
     "publication": {"published": "Published", "hidden": "Hidden"},
     "compliance_due": {

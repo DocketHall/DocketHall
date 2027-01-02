@@ -19,8 +19,9 @@ import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import FormError from '../../../core/FormError.jsx';
 import LoadError from '../../../core/LoadError.jsx';
+import VoteNeededField from '../minutes/VoteNeededField.jsx';
 import RollCallVotes from './RollCallVotes.jsx';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 
 interface OwnProps extends ComponentProps<typeof RollCallVotes> {
   roster: string[];
@@ -31,12 +32,14 @@ interface OwnProps extends ComponentProps<typeof RollCallVotes> {
   saveCurrentItem: (advanceNext: boolean) => void;
   hasNext: boolean;
   unsaved: boolean;
+  /** The forms for the other motions on the item. */
+  children?: ReactNode;
 }
 
 /** Motion, second, roll call and notes for the current item. */
 export default function VotePanel({
   values, setValues, roster, rosterErr, loadRoster, rollCall, saveError, saving, saveCurrentItem,
-  hasNext, unsaved, attendance,
+  hasNext, unsaved, attendance, children,
 }: OwnProps) {
   return (
     <div className="card flush-bottom field-lg">
@@ -44,12 +47,17 @@ export default function VotePanel({
       <div className="row gap-below">
         <div className="field field-sm">
           <label htmlFor="livemeetingtab-action-outcome">Action / Outcome</label>
-          <input id="livemeetingtab-action-outcome" name="minutes_action" list="live-action-datalist" placeholder="e.g. Approved" value={values.minutes_action} onChange={(e) => setValues({ minutes_action: e.target.value })} />
+          <input id="livemeetingtab-action-outcome" name="minutes_action" list="minutes-action-datalist" placeholder="e.g. Approved" value={values.minutes_action} onChange={(e) => setValues({ minutes_action: e.target.value })} />
         </div>
         <div className="field field-sm">
           <label htmlFor="livemeetingtab-vote-tally">Vote Tally</label>
           <input id="livemeetingtab-vote-tally" name="minutes_vote" placeholder="e.g. 5-0" value={values.minutes_vote} onChange={(e) => setValues({ minutes_vote: e.target.value })} />
         </div>
+        <VoteNeededField
+          name="minutes_vote_needed"
+          value={values.minutes_vote_needed}
+          onChange={(e) => setValues({ minutes_vote_needed: e.target.value as typeof values.minutes_vote_needed })} // an option of the list
+        />
       </div>
       <div className="row gap-below">
         <div className="field field-sm">
@@ -95,6 +103,7 @@ export default function VotePanel({
         )}
         {unsaved && <span className="muted small-text">Unsaved changes</span>}
       </div>
+      {children}
     </div>
   );
 }

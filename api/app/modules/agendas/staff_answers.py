@@ -20,7 +20,7 @@ from __future__ import annotations
 from ...answers import LEFT_OUT, Answer
 from .answers import RollCallVoteOut
 from ...site_settings.values import HomeBlogPosition, HomeBlogStyle
-from .values import (AgendaCommentStatus, DocumentApproval, DocumentType, MediaType, MinutesStatus, ReadinessFix, Recurrence, RevisionStatus, SpeakerStance, SpeakerStatus, SubmissionStatus, TemplateKind, TodoStatus)
+from .values import (AgendaCommentStatus, DocumentApproval, DocumentType, MediaType, MinutesStatus, ReadinessFix, Recurrence, RevisionStatus, SpeakerStance, SpeakerStatus, SubmissionStatus, TemplateKind, TodoStatus, VoteNeeded)
 
 
 class UploadCheckOut(Answer):
@@ -86,6 +86,20 @@ class StaffRollCallVoteOut(Answer):
     member: str
 
 
+class AgendaMotionOut(Answer):
+    """A further motion on an item, besides the one that the item itself keeps."""
+
+    id: int
+    position: int
+    motion: str
+    minutes_action: str
+    minutes_motion_by: str
+    minutes_second_by: str
+    minutes_vote: str
+    minutes_roll_call: list[StaffRollCallVoteOut]
+    minutes_vote_needed: VoteNeeded
+
+
 class AgendaItemOut(Answer):
     id: int
     position: int
@@ -103,6 +117,8 @@ class AgendaItemOut(Answer):
     minutes_notes: str
     video_timestamp: str
     minutes_roll_call: list[StaffRollCallVoteOut]
+    minutes_vote_needed: VoteNeeded
+    motions: list[AgendaMotionOut]
     ordinance_number: str
     added_late: bool
     documents: list[AgendaDocumentOut]
@@ -445,6 +461,7 @@ class OrdinancePassageOut(Answer):
     minutes_second_by: str
     minutes_vote: str
     minutes_roll_call: list[RollCallVoteOut]
+    motions: list[AgendaMotionOut]
     agenda_id: int | None
     agenda_title: str
     body: str

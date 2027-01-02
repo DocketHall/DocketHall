@@ -35,7 +35,7 @@ NAMED = [
     ("/api/agendas/doc-templates", {"tpl_id": "document_templates"}),
     ("/api/agendas/templates", {"template_id": "agenda_templates"}),
     ("/api/agendas", {"agenda_id": "agendas", "item_id": "agenda_items", "doc_id": "agenda_documents",
-                      "comment_id": "agenda_public_comments", "speaker_id": "agenda_speakers"}),
+                      "comment_id": "agenda_public_comments", "speaker_id": "agenda_speakers", "motion_id": "agenda_item_motions"}),
     ("/api/ai/permits", {"permit_id": "permits"}),
     ("/api/blog", {"category_id": "blog_categories", "post_id": "blog_posts", "slug_or_id": "blog_posts", "comment_id": "blog_comments"}),
     ("/api/calendar/spots", {"booking_id": "spot_bookings", "group_id": "spot_groups", "map_id": "spot_maps", "order_id": "spot_orders",
@@ -234,6 +234,7 @@ def one_of_each(owner, member) -> dict[str, object]:  # noqa: PLR0915
     made["meeting_papers"] = add("agenda_documents", agenda_item_id=other_item, filename="plan.pdf", object_key=_file(), **file)
     new("agenda_public_comments", agenda_id=agenda, author_user_id=owner["id"])
     new("agenda_speakers", agenda_id=agenda)
+    new("agenda_item_motions", agenda_item_id=item)
     new("agenda_templates")
     new("document_templates")
     made["backlog_items"] = add("agenda_items")

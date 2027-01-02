@@ -28,6 +28,7 @@ from .captions import router as captions_router
 from .comments import router as comments_router
 from .live_meeting import router as live_meeting_router
 from .minutes import router as minutes_router
+from .motions import router as motions_router
 from .packets import document_router as document_compliance_router, router as packets_router
 from .public_agenda import router as public_agenda_router
 from .preferences import router as preferences_router
@@ -51,6 +52,7 @@ for _part in (next_meeting_router, readiness_router, late_items_router, cancelli
 router.include_router(core_router, prefix="/api/agendas", tags=["agendas"])
 router.include_router(items_router, prefix="/api/agendas", tags=["agendas"])
 router.include_router(item_updates_router, prefix="/api/agendas", tags=["agendas"])
+router.include_router(motions_router, prefix="/api/agendas", tags=["agendas"])
 for _part in (item_documents_router, item_filing_router, document_edits_router, packets_router, uploaded_pdfs_router):
     router.include_router(_part, prefix="/api/agendas", tags=["agendas"])
 for _part in (public_agenda_router, captions_router, comments_router, document_compliance_router, minutes_router):

@@ -60,6 +60,7 @@ A rule is written once, on the server where that is possible, and everything els
 | What a request to reserve a facility needs, and who is told of it | `reservations/reservation_requests.py` |
 | What status a reservation may move to, and what a restored one goes back to | `reservations/reservations.py` |
 | What else changes when a complaint gets a new status: its stage, when it closed, how it ended | `api/app/modules/complaints/case_status.py` |
+| How many ayes a motion needs, and whether the votes allow its result | `require_sound_vote` and `ayes_needed` in `api/app/modules/agendas/vote_rules.py`, for an item's own motion and for its further ones |
 | Whether an agenda is final, what may still change then, and who changes approved minutes | `api/app/modules/agendas/finality.py`; for the screens, `backlog/agendaRules.ts` |
 | Whose permit it is when staff typed it in, and the address for the applicant | `api/app/modules/permits/applications/whose_permit.py` |
 | What a permit inspection needs before it gets a result: a reason, or a yes to open checklist items | `api/app/modules/permits/inspections/visit_rules.py`; `tabs/visitReason.ts` repeats the reason rule for work without a connection |

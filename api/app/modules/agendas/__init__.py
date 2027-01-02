@@ -26,7 +26,7 @@ from .services import AGENDA_BACKLOG, MEETING_ITEMS
 from .stored_pdfs import STORED_PDFS
 from .readable_copy import READABLE_COPY
 from .sample import add_sample
-from . import pages, schema, tools
+from . import migrations, pages, schema, tools
 from .packets import make_waiting_packets
 from .publishing import run_scheduled_publishing
 from .routers import router
@@ -57,7 +57,16 @@ BACKUP_TABLES: list[BackupTable] = [
             "recurrence", "recurrence_month", "source_agenda_id", "source_item_id", "folder",
             "completed_at", "minutes_action", "minutes_motion_by", "minutes_second_by",
             "minutes_vote", "minutes_notes", "video_timestamp",
-            "minutes_roll_call", "ordinance_number", "added_late_at",
+            "minutes_roll_call", "ordinance_number", "added_late_at", "minutes_vote_needed",
+        ],
+        {"minutes_roll_call"},
+        True,
+    ),
+    (
+        "agenda_item_motions",
+        [
+            "id", "agenda_item_id", "position", "motion", "minutes_action", "minutes_motion_by", "minutes_second_by",
+            "minutes_vote", "minutes_roll_call", "minutes_vote_needed", "created_at",
         ],
         {"minutes_roll_call"},
         True,
@@ -160,6 +169,7 @@ MODULE = CivicModule(
     routers=[router],
     tables=schema.TABLES,
     add_defaults=schema.add_defaults,
+    migrations=migrations.MIGRATIONS,
     folded=(Folded(("0001", "0002", "0003"), None),),
     backup_tables=BACKUP_TABLES,
     readable_copy=READABLE_COPY,

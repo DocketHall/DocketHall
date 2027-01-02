@@ -38,6 +38,7 @@ export function snapshot(board: LiveBoard) {
     tally: `${tally.aye || 0} aye, ${tally.nay || 0} nay, ${tally.abstain || 0} abstain`,
     speaker: board.active_speaker?.speaker_name || '',
     vote: item?.minutes_vote || '',
+    motions: (item?.motions ?? []).map((m) => [`Further motion: ${m.motion}.`, m.minutes_action && `${m.minutes_action}.`, m.minutes_vote && `${m.minutes_vote}.`].filter(Boolean).join(' ')),
   };
 }
 
@@ -54,6 +55,7 @@ export function describeChanges(prev: Snapshot | null, next: Snapshot) {
     }
     if (prev.tally !== next.tally) parts.push(`Tally: ${next.tally}.`);
     if (next.vote && prev.vote !== next.vote) parts.push(`Result: ${next.vote}.`);
+    parts.push(...next.motions.filter((said) => !prev.motions.includes(said)));
   }
   if (next.speaker && prev.speaker !== next.speaker) parts.push(`Now speaking: ${next.speaker}.`);
   return parts.join(' ');
