@@ -31,7 +31,7 @@ from .models import CalendarEventIn, CalendarEventPatch
 
 def create_calendar_event_tool(args: dict, user: dict) -> ToolResult:
     texts = {k: text_arg(args, k) for k in ("title", "event_date", "start_time", "location", "description")}
-    event = create_event(CalendarEventIn(**texts, is_public=bool(args.get("is_public"))), user["username"])
+    event = create_event(CalendarEventIn.model_validate({**texts, "is_public": bool(args.get("is_public"))}), user["username"])
     return (
         {"ok": True, "event_id": event["id"], "title": event["title"], "event_date": event["event_date"], "rental_warning": event["rental_warning"]},
         {"summary": f"Created calendar event: {event['title']} ({in_words(event['event_date'])})", "route": "/app/calendar-manage"},
