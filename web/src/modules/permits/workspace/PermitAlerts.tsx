@@ -49,7 +49,7 @@ export default function PermitAlerts({ permit, tab, setTab, isManager }: {
       {(permit.outstanding_agencies || []).length > 0 && NOT_ISSUED_STATUSES.includes(permit.status) && !inNextStep(permit, isManager) && (
         <div className="between notice warning">
           <span><strong>Waiting for other agencies:</strong> {permit.outstanding_agencies.join(', ')}. The permit is not issued until the city has their approval.</span>
-          {tab !== 'approvals' && <button type="button" className="btn sm" onClick={() => setTab('approvals')}>Go to Agency Approvals</button>}
+          {tab !== 'approvals' && <button type="button" className="btn sm" onClick={() => setTab('approvals')}>Go to Approvals &amp; Conditions</button>}
         </div>
       )}
 

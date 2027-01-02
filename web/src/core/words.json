@@ -203,6 +203,20 @@
     "expired": "Expired",
     "not_required": "Not Required"
   },
+  "condition_kind": {
+    "condition": "Condition of Approval",
+    "recording": "Document to Record with the County"
+  },
+  "condition_state": {
+    "open": "Not Met",
+    "met": "Met",
+    "continuing": "Continuing"
+  },
+  "hold_step": {
+    "issued": "Before the permit is issued",
+    "closed": "Before the permit is closed",
+    "none": "Never holds the permit"
+  },
   "inspection_result": {
     "scheduled": "Scheduled",
     "passed": "Passed",

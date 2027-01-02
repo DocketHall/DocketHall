@@ -36,8 +36,11 @@ LinkType = Literal["enables", "related"]
 PermitPaymentStatus = Literal["unpaid", "paid", "waived", "refunded"]
 AsBuiltStatus = Literal["not_required", "pending_submission", "under_review", "revision_requested", "approved"]
 RevokedFrom = Literal["", PermitStatus]
+ConditionKind = Literal["condition", "recording"]
+HoldStep = Literal["issued", "closed", "none"]
 
 # No column holds these.
+ConditionState = Literal["open", "met", "continuing"]
 AgencyApprovalState = Literal["awaited", "received", "expired", "not_required"]
 ComplianceDue = Literal["ok", "due_soon", "overdue", "unscheduled", "non_compliant", "suspended", "inactive"]
 InspectionState = Literal["requested", "planned", "scheduled", "passed", "failed", "partial", "cancelled"]

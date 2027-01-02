@@ -45,4 +45,23 @@ MIGRATIONS: tuple[Migration, ...] = (
         ALTER TABLE permit_portal_settings ADD COLUMN outside_agencies JSONB NOT NULL DEFAULT '[]'::jsonb;
         """,
     ),
+    Migration(
+        "0010",
+        "conditions",
+        """
+        CREATE TABLE permit_conditions (
+            id              BIGSERIAL PRIMARY KEY,
+            permit_id       BIGINT NOT NULL REFERENCES permits(id) ON DELETE CASCADE,
+            kind            TEXT NOT NULL DEFAULT 'condition'
+                CONSTRAINT permit_conditions_kind_allowed CHECK (kind IN ('condition', 'recording')),
+            description     TEXT NOT NULL,
+            hold_step       TEXT NOT NULL DEFAULT 'issued'
+                CONSTRAINT permit_conditions_hold_step_allowed CHECK (hold_step IN ('issued', 'closed', 'none')),
+            met_on          DATE,
+            document_number TEXT NOT NULL DEFAULT '',
+            created_at      TIMESTAMPTZ NOT NULL DEFAULT now()
+        );
+        CREATE INDEX permit_conditions_permit_idx ON permit_conditions (permit_id, id);
+        """,
+    ),
 )

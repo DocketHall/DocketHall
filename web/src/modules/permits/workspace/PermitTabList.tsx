@@ -37,7 +37,7 @@ export default function PermitTabList({ permit, tab, setTab, isManager, inspecti
         planningShown && ['planning', 'Planning & Zoning'],
         ['fees', `Fees & Escrow (${(permit.fee_entries || []).length})`],
         ['workflow', isManager ? `Workflow & Messages (${workflow.length + messages.length})` : `Status & Messages (${messages.length})`],
-        approvalsShown && ['approvals', `Agency Approvals (${(permit.agency_approvals || []).length})`],
+        approvalsShown && ['approvals', `Approvals & Conditions (${(permit.agency_approvals || []).length + (permit.conditions || []).length})`],
         inspectionsEnabled && ['inspections', `Inspections (${inspections.length})`],
         ['documents', `Documents (${docs.length})`],
       ]}

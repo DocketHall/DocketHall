@@ -32,6 +32,7 @@ from .reports.operational import router as operational_report_router
 from .parcels.views import router as parcel_views_router
 from .parcels.records import router as parcels_router
 from .review.agency_routes import router as agency_router
+from .review.condition_routes import router as conditions_router
 from .review.public_hearing import router as public_hearing_router
 from .renewals.reminder_routes import router as reminders_router
 from .renewals.renewing import permit_router as renew_router, router as renewals_router
@@ -54,6 +55,7 @@ for _part in (
     contractors_router,
     workflow_router,
     agency_router,
+    conditions_router,
     inspections_router,
     messages_router,
     renew_router,

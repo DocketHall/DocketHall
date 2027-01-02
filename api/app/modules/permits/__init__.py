@@ -124,6 +124,12 @@ BACKUP_TABLES: list[BackupTable] = [
         True,
     ),
     (
+        "permit_conditions",
+        ["id", "permit_id", "kind", "description", "hold_step", "met_on", "document_number", "created_at"],
+        set(),
+        True,
+    ),
+    (
         "permit_inspections",
         [
             "id", "permit_id", "inspection_type", "scheduled_date", "requested_window",

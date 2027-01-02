@@ -122,3 +122,17 @@ def agency_approval(conn: Conn, permit_id: int, approval_id: int) -> Row | None:
 
 def delete_agency_approval(conn: Conn, approval_id: int) -> None:
     conn.execute("DELETE FROM permit_agency_approvals WHERE id = %s", (approval_id,))
+
+
+# ------------------------------------------------------------------ conditions
+
+
+def condition(conn: Conn, permit_id: int, condition_id: int) -> Row | None:
+    return conn.execute(
+        "SELECT kind, description, hold_step, met_on, document_number FROM permit_conditions WHERE id = %s AND permit_id = %s",
+        (condition_id, permit_id),
+    ).fetchone()
+
+
+def delete_condition(conn: Conn, condition_id: int) -> None:
+    conn.execute("DELETE FROM permit_conditions WHERE id = %s", (condition_id,))

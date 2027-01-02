@@ -65,6 +65,7 @@ A rule is written once, on the server where that is possible, and everything els
 | What a permit inspection needs before it gets a result: a reason, or a yes to open checklist items | `api/app/modules/permits/inspections/visit_rules.py`; `tabs/visitReason.ts` repeats the reason rule for work without a connection |
 | What holds a permit back from approval, issue and closing, and going past it | `api/app/modules/permits/status/holds.py` |
 | Whether the approval of another agency is in, expired or still awaited | `approval_state` and `outstanding` in `api/app/modules/permits/review/agencies.py` |
+| Whether a condition of a permit, or a document to record with the county, is met, and before which step it must be | `api/app/modules/permits/review/conditions.py` |
 | How many days the city has to decide on a permit, the last of them, and which dates staff may type for it | `api/app/modules/permits/catalog/decision_deadline.py`; the browser words the server's answer in `web/src/modules/permits/decisionDeadline.ts` |
 | What an applicant is told to do next | `api/app/modules/permits/status/emails.py`, sent as `what_next` with the permit |
 | Changing a permit's status, and the logs, email and webhook that go with it | `move_permit` in `api/app/modules/permits/status/changes.py` |

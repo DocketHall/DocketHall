@@ -165,7 +165,7 @@ def test_an_applicant_is_told_which_approvals_to_get(admin_client, applicant_cli
     get = "Get the approval of these agencies and send it to the city: DNR."
     assert read(applicant_client, permit)["what_next"] == f"Add these on the Documents tab: Design Plans. The city needs them to decide. {get}"
     ok(attach(applicant_client, permit), 201)
-    assert read(applicant_client, permit)["what_next"] == f"{get} The permit cannot be issued without it."
+    assert read(applicant_client, permit)["what_next"] == f"{get} The permit cannot be issued before that."
     set_status(permit, "approved")
     assert read(applicant_client, permit)["what_next"] == f"{get} Pay the $100.00 that is due. The city then issues your permit."
     sql("UPDATE permits SET payment_status = 'waived' WHERE id = %s", permit["id"])
