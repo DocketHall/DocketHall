@@ -30,7 +30,8 @@ from ...db.rows import Conn, Row
 from ...saving.writes import NOW
 from . import queries
 from .finality import is_council_finalized
-from .helpers import get_staff_user, log_agenda_event
+from .helpers import log_agenda_event
+from .own_boards import get_agenda_manager
 from .publishing import TOPIC, tell_of_change
 from .services import loaded_agenda
 from .staff_answers import AgendaDetailOut
@@ -52,7 +53,7 @@ def _lock_coming_meeting(conn: Conn, agenda_id: int) -> Row:
 
 
 @router.post("/{agenda_id}/cancel", response_model=AgendaDetailOut, response_model_exclude_unset=True)
-def cancel_meeting(agenda_id: int, user: dict = Depends(get_staff_user)):
+def cancel_meeting(agenda_id: int, user: dict = Depends(get_agenda_manager)):
     with pool.connection() as conn, conn.transaction():
         agenda = _lock_coming_meeting(conn, agenda_id)
         if agenda["cancelled_at"] is not None:
@@ -74,7 +75,7 @@ def cancel_meeting(agenda_id: int, user: dict = Depends(get_staff_user)):
 
 
 @router.post("/{agenda_id}/uncancel", response_model=AgendaDetailOut, response_model_exclude_unset=True)
-def uncancel_meeting(agenda_id: int, user: dict = Depends(get_staff_user)):
+def uncancel_meeting(agenda_id: int, user: dict = Depends(get_agenda_manager)):
     with pool.connection() as conn, conn.transaction():
         agenda = _lock_coming_meeting(conn, agenda_id)
         if agenda["cancelled_at"] is None:

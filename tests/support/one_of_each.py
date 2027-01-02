@@ -30,6 +30,7 @@ PDF_SOURCES = {"agenda_document": "meeting_papers", "agenda_packet": "agendas", 
 NAMED = [
     ("/api/agendas/backlog/for-agenda", {"agenda_id": "agendas"}),
     ("/api/agendas/backlog", {"item_id": "backlog_items", "doc_id": "backlog_documents"}),
+    ("/api/agendas/board-editors", {"user_id": "users"}),
     ("/api/agendas/council", {"sub_id": "council_submissions", "doc_id": "council_submission_documents"}),
     ("/api/admin/tokens", {"token_id": "personal_access_tokens"}),
     ("/api/agendas/doc-templates", {"tpl_id": "document_templates"}),
@@ -98,6 +99,7 @@ def requests_that_say_enough(made) -> dict[str, dict]:
     checked = {**checked, "keep_pdf_reason": "The plans need their layout."}
     return {name: {"json": body} for name, body in {
         "PATCH /api/users/{user_id}": {"title": "Clerk"},
+        "PUT /api/agendas/board-editors/{user_id}": {"boards": ["City Council"]},
         "PUT /api/my-account/addresses/{address_id}": {"label": "Home", "line1": "12 Oak St", "city": "Oakridge", "state": "MN", "zip_code": "55000", "connection": "owner"},
         "PUT /api/docs/{slug}": {"title": "Guide", "body": "Text", "audience": "staff"},
         "PUT /api/pdf/companions/{source_type}/{source_id}": {"title": "Plan", "html_content": "<p>Text</p>"},
@@ -213,7 +215,7 @@ def one_of_each(owner, member) -> dict[str, object]:  # noqa: PLR0915
     """
     from app.credentials.crypto import encrypt_secret
 
-    made: dict[str, object] = {"users": add("users", email="clerk@example.com")}
+    made: dict[str, object] = {"users": add("users", email="clerk@example.com", permissions='["agendas.own_boards"]')}
     made["staff"] = add("users", email="staff@example.com", role="admin")
 
     def new(table, **given):
@@ -242,6 +244,7 @@ def one_of_each(owner, member) -> dict[str, object]:  # noqa: PLR0915
     new("agenda_public_comments", agenda_id=agenda, author_user_id=owner["id"])
     new("agenda_speakers", agenda_id=agenda)
     numbered("agenda_member_notes", "agenda_id", agenda, user_id=member["id"])
+    add("agenda_board_editors", _id="user_id", user_id=made["users"], body="City Council")
     add("agenda_member_notes", agenda_item_id=item, user_id=member["id"])
     made["agenda_member_notes.agenda_item_id"] = item
     new("agenda_item_motions", agenda_item_id=item)

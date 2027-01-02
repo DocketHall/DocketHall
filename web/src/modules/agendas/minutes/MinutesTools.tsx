@@ -18,6 +18,7 @@
 import React from 'react';
 import BusyButton from '../../../core/BusyButton.jsx';
 import { FileButton } from '../../../core/FileInput.jsx';
+import { useAllBoards } from '../AllBoards.jsx';
 import MoreDetails from '../MoreDetails.jsx';
 import type { Agenda } from '../types.js';
 import type useMinutesPdf from './useMinutesPdf.js';
@@ -31,14 +32,15 @@ interface MinutesToolsProps {
 
 /** For minutes that were written elsewhere, and for looking up an ordinance. */
 export default function MinutesTools({ agenda, history, pdf }: MinutesToolsProps) {
+  const allBoards = useAllBoards();
   const { showOrdinances, toggleOrdinances } = history;
   const { uploadingMinutes, handleUploadMinutesPdf, handleRevertMinutesPdf } = pdf;
   return (
-    <MoreDetails label="Other tools (ready-made PDF, ordinance history)">
+    <MoreDetails label={allBoards ? 'Other tools (ready-made PDF, ordinance history)' : 'Other tools (ready-made PDF)'}>
     <div className="actions gap-above-sm">
-      <button type="button" className="btn sm" aria-expanded={showOrdinances} onClick={toggleOrdinances}>
+      {allBoards && <button type="button" className="btn sm" aria-expanded={showOrdinances} onClick={toggleOrdinances}>
         {showOrdinances ? 'Hide Ordinance History' : 'Ordinance Passage History'}
-      </button>
+      </button>}
       <FileButton
         kind="agenda_pdf"
         busy={uploadingMinutes}

@@ -46,9 +46,10 @@ from .agenda_pdf.packet_and_minutes import (
     meeting_title,
     resolve_minutes_base_url,
 )
+from .own_boards import get_agenda_manager, manages_agenda
 from .print_packets import register_print_packet_routes
 from .finality import is_council_finalized, named_finalized
-from .helpers import load_agenda, load_preferences, get_agenda_viewer_user, get_staff_user
+from .helpers import load_agenda, load_preferences, get_agenda_viewer_user
 from .schema import _SAFE_NAME_RE
 from . import item_documents, member_names, packet_queue, pdf_sizes
 from ...pdf.file_names import named_for
@@ -443,7 +444,7 @@ def get_packet_attachment_file(agenda_id: int, doc_id: int, request: Request):
     if not public:
         user = current_user(request)
         allowed = user is not None and bool(user) and (
-            has_permission(user, "agendas.manage")
+            manages_agenda(user, agenda_id)
             or (finalized and has_permission(user, "agendas.view"))
         )
         if not allowed:
@@ -473,11 +474,12 @@ def generate_agenda_pdf(
     summary: bool = False,
     user: dict = Depends(get_agenda_viewer_user),
 ):
+    manages = manages_agenda(user, agenda_id)
     with pool.connection() as conn:
         agenda = load_agenda(conn, agenda_id)
         if not agenda:
             raise NotFound("Agenda not found")
-        if not has_permission(user, "agendas.manage") and not is_council_finalized(conn, agenda_id):
+        if not manages and not is_council_finalized(conn, agenda_id):
             raise NotAllowed("Access restricted to published agendas")
         prefs = load_preferences(conn)
     return _or_please_wait(request, lambda: _build_packet_response(agenda, prefs, agenda_id, summary, download))
@@ -502,11 +504,12 @@ def generate_minutes_pdf(
     download: bool = False,
     user: dict = Depends(get_agenda_viewer_user),
 ):
+    manages = manages_agenda(user, agenda_id)
     with pool.connection() as conn:
         agenda = load_agenda(conn, agenda_id)
         if not agenda:
             raise NotFound("Agenda not found")
-        if not has_permission(user, "agendas.manage") and not is_council_finalized(conn, agenda_id):
+        if not manages and not is_council_finalized(conn, agenda_id):
             raise NotAllowed("Access restricted to published agendas")
         prefs = load_preferences(conn)
     return _build_minutes_response(agenda, prefs, agenda_id, download)
@@ -536,11 +539,12 @@ def check_agenda_packet_pdf_compliance(
     summary: bool = False,
     user: dict = Depends(get_agenda_viewer_user),
 ):
+    manages = manages_agenda(user, agenda_id)
     with pool.connection() as conn:
         agenda = load_agenda(conn, agenda_id)
         if not agenda:
             raise NotFound("Agenda not found")
-        if not has_permission(user, "agendas.manage") and not is_council_finalized(conn, agenda_id):
+        if not manages and not is_council_finalized(conn, agenda_id):
             raise NotAllowed("Access restricted to published agendas")
         prefs = load_preferences(conn)
     suffix = "Summary" if summary else "Packet"
@@ -565,11 +569,12 @@ def check_agenda_minutes_pdf_compliance(
     agenda_id: int,
     user: dict = Depends(get_agenda_viewer_user),
 ):
+    manages = manages_agenda(user, agenda_id)
     with pool.connection() as conn:
         agenda = load_agenda(conn, agenda_id)
         if not agenda:
             raise NotFound("Agenda not found")
-        if not has_permission(user, "agendas.manage") and not is_council_finalized(conn, agenda_id):
+        if not manages and not is_council_finalized(conn, agenda_id):
             raise NotAllowed("Access restricted to published agendas")
         prefs = load_preferences(conn)
     def _run():
@@ -585,7 +590,7 @@ def check_agenda_minutes_pdf_compliance(
 def check_agenda_document_pdf_compliance(
     agenda_id: int,
     doc_id: int,
-    _: dict = Depends(get_staff_user),
+    _: dict = Depends(get_agenda_manager),
 ):
     def _run():
         return check_pdf_compliance(item_documents.document_as_pdf(agenda_id, doc_id), f"document_{doc_id}.pdf")

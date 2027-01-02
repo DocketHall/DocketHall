@@ -55,6 +55,8 @@ class NavItem(TypedDict):
     section: str
     label: str
     permission: NotRequired[str]
+    # Another one that serves as well.
+    or_permission: NotRequired[str]
     # The switch it is hidden with.
     feature: NotRequired[str]
     icon: NotRequired[str]

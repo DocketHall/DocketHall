@@ -32,9 +32,10 @@ from ...values.bounded_types import RequiredText
 from ...values.field_errors import field_error
 from . import item_queries, queries
 from .finality import require_minutes_unlocked
-from .helpers import get_staff_user, load_agenda, log_agenda_event, touch_agenda
+from .helpers import load_agenda, log_agenda_event, touch_agenda
 from .listings import seat_count
 from .models import VotePatch
+from .own_boards import get_agenda_manager
 from .staff_answers import AgendaDetailOut
 from .vote_rules import require_sound_vote
 
@@ -48,7 +49,7 @@ class SharedVoteIn(VotePatch):
 
 
 @router.post("/{agenda_id}/shared-vote", response_model=AgendaDetailOut, response_model_exclude_unset=True)
-def record_shared_vote(agenda_id: int, body: SharedVoteIn, user: dict = Depends(get_staff_user)):
+def record_shared_vote(agenda_id: int, body: SharedVoteIn, user: dict = Depends(get_agenda_manager)):
     """All of the items or none. An item that has a result already is refused, so that no recorded vote is lost."""
     item_ids = sorted(set(body.item_ids))
     sent = body.model_dump(exclude={"item_ids"}, exclude_none=True)

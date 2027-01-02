@@ -43,7 +43,7 @@ from ...registry import require_public_card_enabled
 from ...db.rows import Conn, Row
 from . import meeting_queries, motion_queries, speaker_queries
 from .finality import is_council_finalized
-from .helpers import get_staff_user
+from .own_boards import get_agenda_manager
 from .participation import SIGNUP_CANCELLED, SIGNUP_CLOSED, meeting_of, speakers_open
 from .answers import LiveBoardOut, PublicSpeakerOut
 from .member_names import with_public_names
@@ -356,7 +356,7 @@ def get_public_live_board(agenda_id: int, response: Response):
 
 
 @router.get("/{agenda_id}/speakers", response_model=list[AgendaSpeakerOut], response_model_exclude_unset=True)
-def list_staff_speakers(agenda_id: int, _: dict = Depends(get_staff_user)):
+def list_staff_speakers(agenda_id: int, _: dict = Depends(get_agenda_manager)):
     with pool.connection() as conn:
         rows = speaker_queries.speakers(conn, agenda_id)
     return [_row_to_speaker(r, include_contact=True) for r in rows]
@@ -365,7 +365,7 @@ def list_staff_speakers(agenda_id: int, _: dict = Depends(get_staff_user)):
 @router.post(
     "/{agenda_id}/speakers", status_code=201, response_model=AgendaSpeakerOut, response_model_exclude_unset=True,
 )
-def add_staff_speaker(agenda_id: int, body: StaffSpeakerIn, user: dict = Depends(get_staff_user)):
+def add_staff_speaker(agenda_id: int, body: StaffSpeakerIn, user: dict = Depends(get_agenda_manager)):
     name = " ".join(body.speaker_name.split())
     with pool.connection() as conn, conn.transaction():
         if not meeting_queries.agenda_exists(conn, agenda_id):
@@ -396,7 +396,7 @@ def update_staff_speaker(
     agenda_id: int,
     speaker_id: int,
     body: SpeakerPatch,
-    user: dict = Depends(get_staff_user),
+    user: dict = Depends(get_agenda_manager),
 ):
     with pool.connection() as conn, conn.transaction():
         # Ensure only one speaker is 'speaking' at a time
@@ -413,7 +413,7 @@ def update_staff_speaker(
 
 
 @router.delete("/{agenda_id}/speakers/{speaker_id}", response_model=DeletedOut, response_model_exclude_unset=True)
-def delete_staff_speaker(agenda_id: int, speaker_id: int, user: dict = Depends(get_staff_user)):
+def delete_staff_speaker(agenda_id: int, speaker_id: int, user: dict = Depends(get_agenda_manager)):
     require_not_demo_mode("Deleting agenda speakers")
     with pool.connection() as conn:
         row = speaker_queries.delete_speaker(conn, agenda_id, speaker_id)
@@ -428,7 +428,7 @@ def delete_staff_speaker(agenda_id: int, speaker_id: int, user: dict = Depends(g
 def update_live_board(
     agenda_id: int,
     body: LiveBoardPatch,
-    user: dict = Depends(get_staff_user),
+    user: dict = Depends(get_agenda_manager),
 ):
     """Set the active agenda item and broadcast status for the Live Electronic Voting Board."""
     with pool.connection() as conn:

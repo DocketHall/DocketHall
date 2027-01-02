@@ -46,7 +46,7 @@ const agendasModule = {
   routes: [
     {
       path: ['agendas/:agendaId', 'agendas/:agendaId/contents', 'agendas/:agendaId/live', 'agendas/:agendaId/minutes'],
-      permission: 'agendas.manage',
+      permission: ['agendas.manage', 'agendas.own_boards'],
       component: AgendaDetailPage,
       props: ({ agendaId }: Params) => ({ agendaId: Number(agendaId) }),
     },
@@ -55,7 +55,12 @@ const agendasModule = {
     { path: 'agendas/past-meetings', permission: 'agendas.manage', component: ImportPastMeetingsPage },
     { path: 'agendas/past-meetings/publish', permission: 'agendas.manage', component: PublishPastMeetingsPage },
     {
-      path: ['agendas', 'agendas/agendas', 'agendas/queue', 'agendas/queue/add', 'agendas/create'],
+      path: ['agendas', 'agendas/agendas', 'agendas/create'],
+      permission: ['agendas.manage', 'agendas.own_boards'],
+      component: AgendasListPage,
+    },
+    {
+      path: ['agendas/queue', 'agendas/queue/add'],
       permission: 'agendas.manage',
       component: AgendasListPage,
     },

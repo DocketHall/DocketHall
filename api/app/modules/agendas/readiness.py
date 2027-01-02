@@ -25,8 +25,9 @@ from ...pdf_accessibility import companions as pdf_companions
 from ...db.rows import Conn, Row
 from ...text.words import counted
 from . import ordinance_queries
-from .helpers import get_staff_user, images_without_description, load_preferences, media_row, media_text_problem
+from .helpers import images_without_description, load_preferences, media_row, media_text_problem
 from .ordinance_steps import hearing_notice_problem
+from .own_boards import get_agenda_manager
 from .publishing import posting_deadline
 from .queries import agenda_details
 from .services import loaded_agenda
@@ -84,7 +85,7 @@ def _notes(agenda: dict) -> list[str]:
 
 
 @router.get("/{agenda_id}/readiness", response_model=AgendaReadinessOut, response_model_exclude_unset=True)
-def get_readiness(agenda_id: int, _: dict = Depends(get_staff_user)):
+def get_readiness(agenda_id: int, _: dict = Depends(get_agenda_manager)):
     with pool.connection() as conn:
         agenda = loaded_agenda(conn, agenda_id)
         stored = agenda_details(conn, agenda_id)

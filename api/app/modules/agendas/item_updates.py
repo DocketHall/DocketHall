@@ -24,9 +24,10 @@ from ...db.rows import Conn, Row
 from ...refusals import NotFound, Refusal
 from . import item_queries, queries
 from .finality import is_final, require_minutes_unlocked
-from .helpers import get_staff_user, load_agenda, log_agenda_event, touch_agenda
+from .helpers import load_agenda, log_agenda_event, touch_agenda
 from .listings import seat_count
 from .models import ItemPatch
+from .own_boards import get_agenda_manager
 from .vote_rules import require_sound_vote
 from .staff_answers import AgendaDetailOut
 
@@ -146,7 +147,7 @@ def change_item(conn: Conn, agenda_id: int, item_id: int, body: ItemPatch, user:
 
 @router.patch("/{agenda_id}/items/{item_id}", response_model=AgendaDetailOut, response_model_exclude_unset=True)
 def update_item(
-    agenda_id: int, item_id: int, body: ItemPatch, user: dict = Depends(get_staff_user)
+    agenda_id: int, item_id: int, body: ItemPatch, user: dict = Depends(get_agenda_manager)
 ):
     with pool.connection() as conn, conn.transaction():
         change_item(conn, agenda_id, item_id, body, user)

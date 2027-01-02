@@ -24,6 +24,7 @@ import { useTab } from '../../core/address.js';
 import { usePageTitle } from '../../core/pageTitle.js';
 import { focusElement } from '../../core/useViewFocus.js';
 import { agendaReturn } from './agendaReturn.js';
+import { BoardScope, useAllBoards } from './AllBoards.jsx';
 import AgendaFilterBar from './list/AgendaFilterBar.jsx';
 import AgendaListHeader from './list/AgendaListHeader.jsx';
 import AgendaListTabs from './list/AgendaListTabs.jsx';
@@ -34,15 +35,27 @@ import QuickStartCard from './list/QuickStartCard.jsx';
 import { queueName } from './list/queueName.js';
 import { matching, NO_FILTER, sectionsOf } from './list/agendaFilter.js';
 import useAgendaListData from './list/useAgendaListData.js';
+import type { UserPayload } from '../../core/types.js';
 
 // `create` is the list with the New Agenda dialog over it, so that the dialog has an address.
 const AGENDA_LIST_TABS = ['agendas', 'queue', 'create'];
 
 interface AgendasListPageProps {
+  me?: UserPayload | null;
   onNavigate: (hash: string) => void;
 }
 
-export default function AgendasListPage({ onNavigate }: AgendasListPageProps) {
+export default function AgendasListPage({ me = null, onNavigate }: AgendasListPageProps) {
+  return <BoardScope me={me}><AgendasList onNavigate={onNavigate} /></BoardScope>;
+}
+
+/** Nobody has chosen a board for this person yet, so there is nothing to write an agenda for. */
+function useNoBoardYet(loaded: boolean, bodies: unknown[]) {
+  const allBoards = useAllBoards();
+  return loaded && !allBoards && !bodies.length;
+}
+
+function AgendasList({ onNavigate }: { onNavigate: (hash: string) => void }) {
   const [guideOpen, setGuideOpen] = useState(false);
 
   const backlogOn = useFeature('agendas', 'backlog');
@@ -56,6 +69,7 @@ export default function AgendasListPage({ onNavigate }: AgendasListPageProps) {
     agendas, bodies, proposalBodies, categories, templates, submissions, dueBacklogCount, loaded, loadError, reload,
     subsErr, retrySubs,
   } = useAgendaListData({ backlogOn, proposalsOn });
+  const noBoardYet = useNoBoardYet(loaded, bodies);
   const [filter, setFilter] = useState(NO_FILTER);
   const matched = useMemo(() => matching(agendas, filter), [agendas, filter]);
 
@@ -80,7 +94,11 @@ export default function AgendasListPage({ onNavigate }: AgendasListPageProps) {
 
       {tab !== 'queue' && <QuickStartCard onOpenGuide={() => setGuideOpen(true)} />}
 
-      {loaded && tab === 'create' && (
+      {noBoardYet && (
+        <div className="card box-info">No board is set up for you yet. Ask the clerk to choose your boards under <strong>Agenda Preferences</strong>.</div>
+      )}
+
+      {loaded && tab === 'create' && !noBoardYet && (
         <NewAgendaDialog bodies={bodies} templates={templates} agendas={agendas} onClose={() => setTab('agendas')} onNavigate={onNavigate} />
       )}
       {guideOpen && <AgendaQuickGuideModal onClose={() => setGuideOpen(false)} onNavigate={onNavigate} />}

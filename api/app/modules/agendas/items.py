@@ -32,6 +32,7 @@ from ...tenancy import tenant_object_key
 from ...storage import document_bucket, document_storage, remove_storage_objects
 from . import item_document_queries, item_queries, queries
 from .finality import require_agenda_not_finalized, require_minutes_editable
+from .own_boards import get_agenda_manager, require_agenda
 from .services import add_item_to_agenda, remove_item
 from .helpers import (
     clear_item_minutes,
@@ -60,7 +61,7 @@ logger = logging.getLogger(__name__)
 
 
 @router.post("/{agenda_id}/items", status_code=201, response_model=AgendaDetailOut, response_model_exclude_unset=True)
-def add_item(agenda_id: int, body: ItemIn, user: dict = Depends(get_staff_user)):
+def add_item(agenda_id: int, body: ItemIn, user: dict = Depends(get_agenda_manager)):
     with pool.connection() as conn:
         add_item_to_agenda(conn, agenda_id, body, user)
         return load_agenda(conn, agenda_id)
@@ -69,7 +70,7 @@ def add_item(agenda_id: int, body: ItemIn, user: dict = Depends(get_staff_user))
 
 @router.post("/{agenda_id}/items/reorder", response_model=AgendaDetailOut, response_model_exclude_unset=True)
 def reorder_items(
-    agenda_id: int, body: ReorderItemsIn, user: dict = Depends(get_staff_user)
+    agenda_id: int, body: ReorderItemsIn, user: dict = Depends(get_agenda_manager)
 ):
     with pool.connection() as conn, conn.transaction():
         require_agenda_not_finalized(conn, agenda_id)
@@ -152,7 +153,7 @@ def insert_copied_item(
 
 
 @router.delete("/{agenda_id}/items/{item_id}", response_model=AgendaDetailOut, response_model_exclude_unset=True)
-def delete_item(agenda_id: int, item_id: int, user: dict = Depends(get_staff_user)):
+def delete_item(agenda_id: int, item_id: int, user: dict = Depends(get_agenda_manager)):
     require_not_demo_mode("Deleting agenda items")
     with pool.connection() as conn, conn.transaction():
         require_agenda_not_finalized(conn, agenda_id)
@@ -175,44 +176,49 @@ def delete_item(agenda_id: int, item_id: int, user: dict = Depends(get_staff_use
     return agenda
 
 
+def _copy_item(agenda_id: int, item_id: int, target_agenda_id: int, user: dict) -> dict | None:
+    with pool.connection() as conn:
+        item = item_queries.title_on_agenda(conn, agenda_id, item_id)
+        if not item:
+            raise NotFound("Agenda item not found")
+        target = item_queries.agenda_title(conn, target_agenda_id)
+        if not target:
+            raise NotFound("Target agenda not found")
+        require_agenda_not_finalized(conn, target_agenda_id, "Target agenda not found")
+        require_minutes_editable(conn, target_agenda_id, user)
+        sources = fetch_copy_sources(conn, [item_id])
+
+    prepared, copied_keys = copy_sources_in_storage(sources, target_agenda_id)
+    try:
+        with pool.connection() as conn, conn.transaction():
+            require_agenda_not_finalized(conn, target_agenda_id, "Target agenda not found")
+            require_minutes_editable(conn, target_agenda_id, user)
+            src, new_docs = prepared[0]
+            next_pos = next_item_position(conn, target_agenda_id, "", src["title"])
+            copied_id = insert_copied_item(conn, src, new_docs, target_agenda_id, next_pos)
+            require_ready_if_scheduled(conn, target_agenda_id, user, [copied_id])
+            touch_agenda(conn, target_agenda_id)
+            log_agenda_event(conn, agenda_id, f'copied item "{item["title"]}" to {target["title"]}', user["username"])
+            log_agenda_event(conn, target_agenda_id, f'received copy of item "{item["title"]}"', user["username"])
+            return load_agenda(conn, agenda_id)
+    except Exception:
+        if copied_keys:
+            remove_storage_objects(copied_keys)
+        raise
+
+
 @router.post("/{agenda_id}/items/{item_id}/move", response_model=AgendaDetailOut, response_model_exclude_unset=True)
 def move_item(
     agenda_id: int,
     item_id: int,
     body: MoveItemIn,
-    user: dict = Depends(get_staff_user),
+    user: dict = Depends(get_agenda_manager),
 ):
+    require_agenda(user, body.target_agenda_id)
     if body.target_agenda_id == agenda_id:
         raise Refusal("Item is already on this agenda")
     if body.make_copy:
-        with pool.connection() as conn:
-            item = item_queries.title_on_agenda(conn, agenda_id, item_id)
-            if not item:
-                raise NotFound("Agenda item not found")
-            target = item_queries.agenda_title(conn, body.target_agenda_id)
-            if not target:
-                raise NotFound("Target agenda not found")
-            require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
-            require_minutes_editable(conn, body.target_agenda_id, user)
-            sources = fetch_copy_sources(conn, [item_id])
-
-        prepared, copied_keys = copy_sources_in_storage(sources, body.target_agenda_id)
-        try:
-            with pool.connection() as conn, conn.transaction():
-                require_agenda_not_finalized(conn, body.target_agenda_id, "Target agenda not found")
-                require_minutes_editable(conn, body.target_agenda_id, user)
-                src, new_docs = prepared[0]
-                next_pos = next_item_position(conn, body.target_agenda_id, "", src["title"])
-                copied_id = insert_copied_item(conn, src, new_docs, body.target_agenda_id, next_pos)
-                require_ready_if_scheduled(conn, body.target_agenda_id, user, [copied_id])
-                touch_agenda(conn, body.target_agenda_id)
-                log_agenda_event(conn, agenda_id, f'copied item "{item["title"]}" to {target["title"]}', user["username"])
-                log_agenda_event(conn, body.target_agenda_id, f'received copy of item "{item["title"]}"', user["username"])
-                return load_agenda(conn, agenda_id)
-        except Exception:
-            if copied_keys:
-                remove_storage_objects(copied_keys)
-            raise
+        return _copy_item(agenda_id, item_id, body.target_agenda_id, user)
 
     with pool.connection() as conn, conn.transaction():
         item_queries.lock_two_agendas(conn, agenda_id, body.target_agenda_id)
@@ -338,8 +344,9 @@ def _relocate_items(conn: Conn, rows: list[Row], target_agenda_id: int) -> list[
 def move_section(
     agenda_id: int,
     body: MoveSectionIn,
-    user: dict = Depends(get_staff_user),
+    user: dict = Depends(get_agenda_manager),
 ):
+    require_agenda(user, body.target_agenda_id)
     section_name = body.section.strip()
     if body.target_agenda_id == agenda_id:
         raise Refusal("Section is already on this agenda")

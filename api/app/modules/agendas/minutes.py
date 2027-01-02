@@ -33,8 +33,9 @@ from ...tenancy import tenant_object_key
 from . import meeting_queries
 from .agenda_pdf.packet_and_minutes import MINUTES_DRAFT_END
 from .finality import require_agenda_not_finalized, require_minutes_editable
-from .helpers import load_agenda, load_preferences, next_item_position, get_staff_user, touch_agenda
+from .helpers import load_agenda, load_preferences, next_item_position, touch_agenda
 from .member_names import with_public_names
+from .own_boards import get_agenda_manager, require_agenda
 from .queries import insert_item
 from .schema import _SAFE_NAME_RE
 from .scheduled import require_ready_if_scheduled
@@ -85,7 +86,7 @@ def _attendance_from_roll_calls(items: list[dict]) -> str:
 @router.post("/{agenda_id}/generate-minutes-draft", response_model=AgendaDetailOut, response_model_exclude_unset=True)
 def generate_minutes_draft(
     agenda_id: int,
-    user: dict = Depends(get_staff_user),
+    user: dict = Depends(get_agenda_manager),
 ):
     """Make the minutes a draft, ready to read.
 
@@ -126,10 +127,11 @@ class SendMinutesForApprovalIn(BaseModel):
 def send_minutes_for_approval(
     agenda_id: int,
     body: SendMinutesForApprovalIn,
-    user: dict = Depends(get_staff_user),
+    user: dict = Depends(get_agenda_manager),
 ):
     """Create an agenda item on a subsequent agenda with this meeting's minutes PDF attached for approval."""
     require_not_demo_mode("Sending minutes for approval")
+    require_agenda(user, body.target_agenda_id)
     if body.target_agenda_id == agenda_id:
         raise Refusal("Select a different agenda to receive the minutes item.")
 

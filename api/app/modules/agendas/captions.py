@@ -28,8 +28,9 @@ from ...db import pool
 from ...registry import require_public_card_enabled
 from . import caption_queries
 from .finality import is_council_finalized
-from .helpers import load_agenda, get_staff_user
+from .helpers import load_agenda
 from ...storage import CAPTIONS, read_upload
+from .own_boards import get_agenda_manager
 from .staff_answers import AgendaDetailOut
 
 router = APIRouter()
@@ -50,7 +51,7 @@ def ask_to_drop_captions(name: str) -> None:
 
 
 @router.post("/{agenda_id}/captions", response_model=AgendaDetailOut, response_model_exclude_unset=True)
-def upload_media_captions(agenda_id: int, file: UploadFile = File(...), user: dict = Depends(get_staff_user)):
+def upload_media_captions(agenda_id: int, file: UploadFile = File(...), user: dict = Depends(get_agenda_manager)):
     """Attach a WebVTT caption file to the meeting recording."""
     require_not_demo_mode("Uploading caption files")
     raw = read_upload(file, CAPTIONS)
@@ -71,7 +72,7 @@ def upload_media_captions(agenda_id: int, file: UploadFile = File(...), user: di
 
 
 @router.delete("/{agenda_id}/captions", response_model=AgendaDetailOut, response_model_exclude_unset=True)
-def delete_media_captions(agenda_id: int, user: dict = Depends(get_staff_user)):
+def delete_media_captions(agenda_id: int, user: dict = Depends(get_agenda_manager)):
     require_not_demo_mode("Removing caption files")
     with pool.connection() as conn, conn.transaction():
         ask_to_drop_captions(_captions_name(conn, agenda_id))

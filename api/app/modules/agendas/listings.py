@@ -49,8 +49,8 @@ def _listed(r: Row) -> dict:
     }
 
 
-def staff_list(status: str | None, limit: int, offset: int) -> list[dict]:
-    """With when to post each agenda that is still to be published, for a meeting still to come."""
+def staff_list(status: str | None, limit: int, offset: int, *, boards: list[str] | None = None) -> list[dict]:
+    """With when to post each agenda that is still to be published, for a meeting still to come. Without boards, of all."""
     with pool.connection() as conn:
         settings, today = load_preferences(conn), city_today(conn)
 
@@ -60,7 +60,7 @@ def staff_list(status: str | None, limit: int, offset: int) -> list[dict]:
             deadline = posting_deadline(conn, settings, r["meeting_date"], r["meeting_time"])
             return deadline.isoformat() if deadline else None
 
-        return [{**_listed(r), "post_by": post_by(r)} for r in queries.staff_agenda_list(conn, status, limit, offset)]
+        return [{**_listed(r), "post_by": post_by(r)} for r in queries.staff_agenda_list(conn, status, limit, offset, boards)]
 
 
 def finalized_list(limit: int, offset: int) -> list[dict]:

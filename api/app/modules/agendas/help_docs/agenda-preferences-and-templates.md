@@ -55,5 +55,6 @@ Change the setting and save again. A deleted template cannot be recovered; save 
 
 ## Related
 
+- [Let a committee run its own agendas](let-a-committee-run-its-agendas.md)
 - [Build an agenda and packet](build-an-agenda.md)
 - [Publish a meeting agenda](publish-agenda.md)

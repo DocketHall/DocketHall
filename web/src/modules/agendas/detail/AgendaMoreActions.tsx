@@ -17,6 +17,7 @@
 
 import React from 'react';
 import { api } from '../../../core/api.js';
+import { useAllBoards } from '../AllBoards.jsx';
 import { useCloneAgenda } from '../rentalWarning.js';
 import HeaderMenu from './HeaderMenu.jsx';
 import PublishedActions from './PublishedActions.jsx';
@@ -40,6 +41,7 @@ interface AgendaMoreActionsProps {
 export default function AgendaMoreActions({
   me = null, agenda, setAgenda, configuredCategories, say, fail, runOnce, askConfirm, onNavigate,
 }: AgendaMoreActionsProps) {
+  const allBoards = useAllBoards();
   const clone = useCloneAgenda(onNavigate);
   return (
     <HeaderMenu label="More Actions" name="More agenda actions">
@@ -56,32 +58,34 @@ export default function AgendaMoreActions({
           >
             Clone Agenda
           </button>
-          <button
-            type="button"
-            className="btn sm align-start"
-            onClick={async () => {
-              close();
-              // A prompt resolves with the typed text, or null.
-              const name = (await askConfirm({
-                title: 'Save as Template',
-                promptLabel: 'Template name',
-                promptRequired: true,
-                promptDefault: `${agenda.body || 'Meeting'} Template`,
-                confirmLabel: 'Save Template',
-              })) as string | null;
-              if (!name) return;
-              try {
-                await api(`/api/agendas/${agenda.id}/save-template`, {
-                  method: 'POST', body: JSON.stringify({ name: name.trim() }),
-                });
-                say('Template saved.');
-              } catch (err) {
-                fail(err);
-              }
-            }}
-          >
-            Save as Template
-          </button>
+          {allBoards && (
+            <button
+              type="button"
+              className="btn sm align-start"
+              onClick={async () => {
+                close();
+                // A prompt resolves with the typed text, or null.
+                const name = (await askConfirm({
+                  title: 'Save as Template',
+                  promptLabel: 'Template name',
+                  promptRequired: true,
+                  promptDefault: `${agenda.body || 'Meeting'} Template`,
+                  confirmLabel: 'Save Template',
+                })) as string | null;
+                if (!name) return;
+                try {
+                  await api(`/api/agendas/${agenda.id}/save-template`, {
+                    method: 'POST', body: JSON.stringify({ name: name.trim() }),
+                  });
+                  say('Template saved.');
+                } catch (err) {
+                  fail(err);
+                }
+              }}
+            >
+              Save as Template
+            </button>
+          )}
         </>
       )}
     </HeaderMenu>

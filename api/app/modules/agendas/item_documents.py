@@ -53,8 +53,9 @@ from ...pdf.ua import is_placeholder_alt
 from . import item_document_queries, item_queries, late_items
 from .agenda_pdf import render_legislative_document_pdf, render_single_document_pdf
 from .finality import require_agenda_not_finalized
-from .helpers import load_agenda, load_preferences, renumber_docs, touch_agenda, validate_doc, get_staff_user
+from .helpers import load_agenda, load_preferences, renumber_docs, touch_agenda, validate_doc
 from .models import GenerateDocIn, TextDocIn
+from .own_boards import get_agenda_manager
 from .schema import AGENDA_IMAGE, _SAFE_NAME_RE
 from .services import files_of
 from .staff_answers import AgendaDetailOut
@@ -73,7 +74,7 @@ def upload_document(
     file: UploadFile = File(...),
     title: str = Form("", max_length=300),
     alt_text: str = Form("", max_length=2000),
-    user: dict = Depends(get_staff_user),
+    user: dict = Depends(get_agenda_manager),
 ):
     require_not_demo_mode("Uploading agenda documents")
     data = read_upload(file, AGENDA_FILE)
@@ -154,7 +155,7 @@ def create_text_document(
     agenda_id: int,
     item_id: int,
     body: TextDocIn,
-    user: dict = Depends(get_staff_user),
+    user: dict = Depends(get_agenda_manager),
 ):
     require_not_demo_mode("Creating agenda text documents")
     doc_title = body.title.strip()
@@ -210,7 +211,7 @@ def generate_document_from_template(
     agenda_id: int,
     item_id: int,
     body: GenerateDocIn,
-    user: dict = Depends(get_staff_user),
+    user: dict = Depends(get_agenda_manager),
 ):
     require_not_demo_mode("Generating agenda documents")
     doc_title = body.title.strip()
@@ -327,7 +328,7 @@ def generate_document_from_template(
     response_model=AgendaDetailOut, response_model_exclude_unset=True,
 )
 def delete_document(
-    agenda_id: int, item_id: int, doc_id: int, user: dict = Depends(get_staff_user)
+    agenda_id: int, item_id: int, doc_id: int, user: dict = Depends(get_agenda_manager)
 ):
     require_not_demo_mode("Deleting agenda documents")
     with pool.connection() as conn, conn.transaction():
@@ -358,7 +359,7 @@ def delete_document(
 
 
 @router.get("/{agenda_id}/documents/{doc_id}/download", response_class=Response)
-def download_document(agenda_id: int, doc_id: int, _: dict = Depends(get_staff_user)):
+def download_document(agenda_id: int, doc_id: int, _: dict = Depends(get_agenda_manager)):
     with pool.connection() as conn:
         row = item_document_queries.document_on_agenda(conn, agenda_id, doc_id)
     if not row:
@@ -432,7 +433,7 @@ def document_as_pdf(agenda_id: int, doc_id: int) -> bytes:
 
 
 @router.get("/{agenda_id}/documents/{doc_id}/pdf", response_class=Response)
-def view_document_as_pdf(agenda_id: int, doc_id: int, _: dict = Depends(get_staff_user)):
+def view_document_as_pdf(agenda_id: int, doc_id: int, _: dict = Depends(get_agenda_manager)):
     item, doc = _item_and_document(agenda_id, doc_id)
     raw_base = os.path.splitext(os.path.basename(doc["filename"] or "document"))[0]
     base = _SAFE_NAME_RE.sub("_", raw_base).strip("._") or "document"

@@ -90,6 +90,12 @@ BACKUP_TABLES: list[BackupTable] = [
         False,
     ),
     (
+        "agenda_board_editors",
+        ["user_id", "body"],
+        set(),
+        False,
+    ),
+    (
         "agenda_member_notes",
         ["id", "user_id", "agenda_id", "agenda_item_id", "note", "updated_at"],
         set(),
@@ -196,6 +202,7 @@ MODULE = CivicModule(
     readable_copy=READABLE_COPY,
     permissions=[
         {"key": "agendas.manage", "label": "Manage Agendas, Backlog & Agenda Preferences"},
+        {"key": "agendas.own_boards", "label": "Manage & Publish Agendas of Their Own Boards (Choose Boards in Agenda Preferences)"},
         {"key": "agendas.view", "label": "View Published Agendas & Packets"},
         {"key": "agendas.submit", "label": "Propose Agenda Items"},
     ],
@@ -208,9 +215,8 @@ MODULE = CivicModule(
             "id": "agenda-management",
             "label": "Agenda Management",
             "section_title": "Staff",
-            "permission": "agendas.manage",
             "items": [
-                {"section": "agendas", "label": "Manage Agendas", "permission": "agendas.manage"},
+                {"section": "agendas", "label": "Manage Agendas", "permission": "agendas.manage", "or_permission": "agendas.own_boards"},
                 {"section": "agendas/queue", "label": "Proposals", "permission": "agendas.manage", "badge": "council_submissions", "feature": "council_submissions"},
                 {"section": "agendas/ordinances", "label": "Ordinances", "permission": "agendas.manage"},
                 {"section": "preferences-agenda", "label": "Agenda Preferences", "permission": "agendas.manage"},
