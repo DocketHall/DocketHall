@@ -219,7 +219,6 @@ MODULE = CivicModule(
                 {"section": "agendas", "label": "Manage Agendas", "permission": "agendas.manage", "or_permission": "agendas.own_boards"},
                 {"section": "agendas/queue", "label": "Proposals", "permission": "agendas.manage", "badge": "council_submissions", "feature": "council_submissions"},
                 {"section": "agendas/ordinances", "label": "Ordinances", "permission": "agendas.manage"},
-                {"section": "agendas/decisions", "label": "Decisions", "permission": "agendas.manage"},
                 {"section": "preferences-agenda", "label": "Agenda Preferences", "permission": "agendas.manage"},
             ],
         },

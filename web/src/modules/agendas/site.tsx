@@ -33,7 +33,7 @@ export default {
       ),
     },
   },
-  sectionIcons: { 'preferences-agenda': 'settings', 'finalized-agendas': 'agendas', 'agendas/queue': 'audit', 'agendas/ordinances': 'codification', 'agendas/decisions': 'records', decisions: 'records' },
+  sectionIcons: { 'preferences-agenda': 'settings', 'finalized-agendas': 'agendas', 'agendas/queue': 'audit', 'agendas/ordinances': 'codification', decisions: 'records' },
   actionLabels: { agendas: 'Agendas' },
   tabs: [
     {
