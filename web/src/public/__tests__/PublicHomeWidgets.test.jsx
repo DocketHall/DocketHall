@@ -220,3 +220,17 @@ it('keeps the pictures of blog cards small, so that cards without one are not le
   expect(await screen.findByRole('img', { name: 'Picnic table' })).toHaveClass('blog-card-img');
   vi.unstubAllGlobals();
 });
+
+it('opens the file of a result at the page that has the words', async () => {
+  history.replaceState(null, '', '/');
+  const hit = { module_id: 'agendas', module_label: 'Agenda', title: 'March meeting', subtitle: 'The culvert', tab: 'agendas', slug: '4' };
+  const results = [{ ...hit, file_url: '/api/agendas/public/4/packet.pdf#page=3', file_name: 'Packet, page 3' }, { ...hit, title: 'May meeting' }];
+  vi.stubGlobal('fetch', vi.fn(async () => reply({ query: 'culvert', results })));
+  render(<GlobalSearchBar onSelectTab={() => {}} />);
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'culvert' } });
+  fireEvent.click(screen.getByRole('button', { name: 'Search' }));
+  const link = await screen.findByRole('link');
+  expect(link).toHaveAttribute('href', '/api/agendas/public/4/packet.pdf#page=3');
+  expect(link).toHaveTextContent('Open Packet, page 3 of March meeting');
+  vi.unstubAllGlobals();
+});

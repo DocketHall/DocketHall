@@ -27,6 +27,7 @@ from .stored_pdfs import STORED_PDFS
 from .readable_copy import READABLE_COPY
 from .sample import add_sample
 from . import migrations, pages, schema, tools
+from .document_texts import read_next_document
 from .packets import make_waiting_packets
 from .publishing import run_scheduled_publishing
 from .routers import router
@@ -259,7 +260,7 @@ MODULE = CivicModule(
     ),
     jobs=Jobs(
         minute={"scheduled_agendas": run_scheduled_publishing},
-        queue={"waiting_packets": make_waiting_packets, "waiting_scans": read_next_scan},
+        queue={"waiting_packets": make_waiting_packets, "waiting_scans": read_next_scan, "unread_attachments": read_next_document},
     ),
     content_tables=("agendas",),
     add_samples=add_sample,

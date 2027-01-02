@@ -23,6 +23,8 @@ Nothing to do.
 1. Go to [Agendas & Minutes](/agendas). Upcoming meetings come first, with the next one named.
 2. For earlier ones, select **Show past meetings**.
 3. Narrow the list by board, year or search words.
+
+The search on the home page also looks inside packets, approved minutes and attached PDFs. Under a meeting that it finds, select **Open** to read the file at the page with your words.
 4. Select **Summary** or **Full Packet** to read the agenda, or **Download Packet** to save it. The size is shown once it is known. An attached PDF can be a link in the packet, which opens as a file of its own.
 5. Select **Minutes**, where shown, to read what happened.
 6. Select **Watch Video** or **Listen Audio**, where shown.

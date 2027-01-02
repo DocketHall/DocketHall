@@ -24,7 +24,7 @@ from ..answers import PublicAnswer
 
 
 class SearchHitOut(PublicAnswer):
-    """``id``, ``href`` and ``slug`` are only on some kinds of hit."""
+    """``id``, ``href`` and ``slug`` are only on some kinds of hit. ``file_url`` opens the file in which the words are, at their page."""
 
     module_id: str
     module_label: str
@@ -34,6 +34,8 @@ class SearchHitOut(PublicAnswer):
     tab: str
     href: str | None = None
     slug: str | None = None
+    file_url: str | None = None
+    file_name: str | None = None
 
 
 class SearchOut(PublicAnswer):

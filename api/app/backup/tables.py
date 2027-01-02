@@ -32,6 +32,7 @@ _ACCOUNT_TABLES = {"users", "user_addresses", "address_verifications"}
 # agenda_packet_queue is left out: a packet that is missing is made when somebody opens it.
 # agenda_pdf_sizes is left out: a size that is missing is noted when somebody opens the PDF.
 # agenda_scan_queue is left out: a scan that still waited is then found by its meeting and not by its words.
+# agenda_document_texts is left out: the attachments are read again after a restore.
 # core_outbox is deliberately left out: its rows are waiting messages (bodies may hold one-time links)
 # that would be sent again after a restore.
 _CORE_TABLES: list[BackupTable] = [

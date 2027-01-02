@@ -71,6 +71,66 @@ def text_matches(*, published_only: bool) -> str:
     )
 
 
+_QUERY = "(websearch_to_tsquery('english', %(query)s) || to_tsquery('english', %(starts)s))"
+
+
+def attachment_matches(*, published_only: bool) -> str:
+    """SQL like ``text_matches``, for the PDFs attached to the items of an agenda ``a``.
+
+    Residents get those files only where no uploaded packet takes their place.
+    """
+    shown = "AND a.uploaded_packet_key = ''" if published_only else ""
+    return (
+        "(a.id IN (SELECT i.agenda_id FROM agenda_document_texts t JOIN agenda_documents d ON d.id = t.document_id "
+        f"JOIN agenda_items i ON i.id = d.agenda_item_id WHERE t.search @@ {_QUERY}) {shown})"
+    )
+
+
+def places_found(conn: Conn, agenda_ids: list[int], words: str, *, published_only: bool) -> dict[int, list[Row]]:
+    """Where the words are in the files of these agendas: the packet, the minutes, then the attachments.
+
+    For each file, the first page that has all the words, with the text around them. ``page`` is None where a text was
+    saved before its pages were told apart. Whether the agendas may be seen is for the caller to have checked.
+    """
+    _, minutes = _visible(published_only)
+    shown = "AND a.uploaded_packet_key = ''" if published_only else ""
+    rows = conn.execute(
+        "SELECT files.agenda_id, files.file, files.document_id, files.name, "
+        "  CASE WHEN files.text LIKE '%%' || chr(12) || '%%' THEN found.page END AS page, "
+        f"  ts_headline('english', found.words, {_QUERY}, "
+        "    'MaxWords=18, MinWords=6, StartSel=\"\", StopSel=\"\", MaxFragments=1') AS excerpt "
+        "FROM ( "
+        "  SELECT a.id AS agenda_id, 1 AS rank, 'packet' AS file, NULL::bigint AS document_id, a.uploaded_packet_name AS name, a.uploaded_packet_text AS text "
+        "  FROM agendas a WHERE a.id = ANY(%(ids)s) "
+        "  UNION ALL SELECT a.id, 2, 'minutes', NULL, a.uploaded_minutes_name, a.uploaded_minutes_text "
+        f"  FROM agendas a WHERE a.id = ANY(%(ids)s) AND {minutes} "
+        "  UNION ALL SELECT a.id, 3, 'attachment', d.id, COALESCE(NULLIF(d.title, ''), d.filename), t.text "
+        "  FROM agendas a JOIN agenda_items i ON i.agenda_id = a.id JOIN agenda_documents d ON d.agenda_item_id = i.id "
+        f"  JOIN agenda_document_texts t ON t.document_id = d.id WHERE a.id = ANY(%(ids)s) AND t.search @@ {_QUERY} {shown} "
+        ") files CROSS JOIN LATERAL ( "
+        "  SELECT page, words FROM unnest(string_to_array(files.text, chr(12))) WITH ORDINALITY AS pages(words, page) "
+        f"  WHERE to_tsvector('english', words) @@ {_QUERY} ORDER BY page LIMIT 1 "
+        ") found ORDER BY files.agenda_id, files.rank, files.document_id",
+        {"ids": agenda_ids, "query": words, "starts": word_starts(words)},
+    ).fetchall()
+    places: dict[int, list[Row]] = {}
+    for row in rows:
+        places.setdefault(row["agenda_id"], []).append(row)
+    return places
+
+
+def place_link(place: Row) -> str:
+    """The address of the file for residents, opened at the page."""
+    file = f"documents/{place['document_id']}/file" if place["document_id"] else f"{place['file']}.pdf"
+    return f"/api/agendas/public/{place['agenda_id']}/{file}{'#page=' + str(place['page']) if place['page'] else ''}"
+
+
+def place_name(place: Row) -> str:
+    """"Packet, page 34", for people."""
+    name = place["name"] if place["document_id"] else place["file"].capitalize()
+    return f"{name}, page {place['page']}" if place["page"] else name
+
+
 def word_starts(text: str) -> str:
     """Every word of ``text`` as the start of a word, for ``text_matches``."""
     return " & ".join(f"{word}:*" for word in re.findall(r"[^\W_]+", text))
@@ -94,6 +154,7 @@ def search_agendas(conn: Conn, query: str, terms: list[str], limit: int, *, publ
         f"WHERE {agendas} AND ( "
         "  a.title ILIKE %(phrase)s OR a.body ILIKE %(phrase)s "
         f"  OR {text_matches(published_only=published_only)} "
+        f"  OR {attachment_matches(published_only=published_only)} "
         f"  OR ({_has_every_word(terms, ('a.title', 'a.body'))}) "
         f"  OR EXISTS (SELECT 1 FROM agenda_items ai WHERE ai.agenda_id = a.id AND ({_item_has_every_word(terms, minutes)})) "
         ") "
