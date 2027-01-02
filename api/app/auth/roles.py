@@ -44,6 +44,8 @@ def effective_permissions(role: str, explicit: list[str] | None = None) -> list[
         perms.update(str(p).strip() for p in explicit if str(p).strip())
     if perms & {"agendas.submit", "agendas.own_boards"}:
         perms.add("agendas.view")  # whoever proposes for a meeting, or manages a board's, can read them
+    if "calendar.manage" in perms:
+        perms.add("spots.manage")  # whoever manages all reservations; the other may be given to somebody who runs only the spots
     return sorted(perms)
 
 

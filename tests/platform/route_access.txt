@@ -310,6 +310,8 @@ GET /api/calendar/programs/{program_id}/registrations/export
 GET /api/calendar/reservations
 DELETE /api/calendar/reservations/{res_id}
 PATCH /api/calendar/reservations/{res_id}
+
+[any of: calendar.manage, spots.manage] +token
 PATCH /api/calendar/spots/bookings/{booking_id}
 POST /api/calendar/spots/bookings/{booking_id}/cancel
 DELETE /api/calendar/spots/groups/{group_id}

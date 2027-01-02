@@ -71,4 +71,4 @@ def _line(r: Row) -> LedgerLine:
     )
 
 
-SPOT_FEE_LINES = FeeLines("spot", "calendar.manage", _fee_lines)
+SPOT_FEE_LINES = FeeLines("spot", "spots.manage", _fee_lines)

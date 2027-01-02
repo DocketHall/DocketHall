@@ -12,7 +12,7 @@ Draw a map of numbered spots, such as storage racks or seats, and put them on sa
 
 ## Who can do this
 
-Staff with the **Manage City Calendar, Events & Reservations** permission. The **Pick-a-Spot Reservations** module must be turned on under [**Manage Modules**](/app/modules). Not every city has this module. If it is not listed there, ask whoever runs your server.
+Anyone with the **Manage Pick-a-Spot Reservations** permission, such as an association that runs the docks for the city. It opens nothing else of the calendar. Staff with the **Manage City Calendar, Events & Reservations** permission have it too. The **Pick-a-Spot Reservations** module must be turned on under [**Manage Modules**](/app/modules). Not every city has this module. If it is not listed there, ask whoever runs your server.
 
 ## Before you start
 
