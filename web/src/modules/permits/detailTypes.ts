@@ -38,6 +38,7 @@ import type {
   ParcelOut,
   PermitActivityLogOut,
   PermitChecklistDetailOut,
+  PermitConditionOut,
   PermitDetailOut,
   PermitDocumentOut,
   PermitInspectionOut,
@@ -91,6 +92,8 @@ export interface Catalog {
 export type PermitDocument = PermitDocumentOut;
 
 export type AgencyApproval = AgencyApprovalOut;
+
+export type PermitCondition = PermitConditionOut;
 
 export type WorkflowStep = PermitWorkflowStepOut;
 

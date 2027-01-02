@@ -107,6 +107,18 @@ def _custom_data_parts(permit: dict) -> list[str]:
     return parts
 
 
+def _condition_parts(permit: dict) -> list[str]:
+    """The conditions, and the documents to record, with what came of each."""
+    lines = []
+    for c in permit["conditions"]:
+        done = "Recorded" if c["kind"] == "recording" else words_for("condition_state", "met")
+        state = f"{done} {in_words(c['met_on'])}" if c["met_on"] else words_for("condition_state", c["state"])
+        number = f", document {esc(c['document_number'])}" if c["document_number"] else ""
+        label = f"{words_for('condition_kind', 'recording')}: " if c["kind"] == "recording" else ""
+        lines.append(f"<li>{label}{esc(c['description'])} ({state}{number})</li>")
+    return [f"<h2>Conditions</h2><ul>{''.join(lines)}</ul>"] if lines else []
+
+
 def _history_parts(permit: dict) -> list[str]:
     """Linked permits, staff notes, workflow reviews and inspections."""
     parts: list[str] = []
@@ -155,6 +167,7 @@ def get_permit_pdf(
     if permit["project_description"]:
         parts.append(f"<h2>Project Description</h2>{typed_html(permit['project_description'])}")
     parts.extend(_custom_data_parts(permit))
+    parts.extend(_condition_parts(permit))
     parts.extend(_history_parts(permit))
     if check_url:
         parts.append(qr_verification_html(f"Permit {permit['permit_number']} ({words_for('permit_status', permit['status'])})", check_url, alt="QR code to verify this permit online"))

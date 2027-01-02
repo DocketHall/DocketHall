@@ -28,7 +28,7 @@ const BEFORE: Record<string, string> = {
 
 const TABS: Record<string, string> = {
   overview: 'Go to Overview & Review', planning: 'Go to Planning & Zoning', fees: 'Go to Fees & Escrow',
-  workflow: 'Go to Workflow & Messages', approvals: 'Go to Agency Approvals', inspections: 'Go to Inspections', documents: 'Go to Documents',
+  workflow: 'Go to Workflow & Messages', approvals: 'Go to Approvals & Conditions', inspections: 'Go to Inspections', documents: 'Go to Documents',
 };
 
 /** What the server says stands before the permit's next status. The workspace asks again whenever the permit changes. */

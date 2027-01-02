@@ -28,9 +28,11 @@ import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 function openAtCertificate(permit: PermitDetail) {
   const missing = permit.missing_documents || [];
   const balance = Number(permit.fee_summary?.balance_due_cents || 0);
+  const conditions = permit.conditions_before_closing || [];
   return [
     ...(missing.length > 0 ? [`Missing documents: ${missing.join(', ')}.`] : []),
     ...(balance > 0 ? [`Unpaid balance: ${formatMoney(balance / 100)}.`] : []),
+    ...(conditions.length > 0 ? [`Conditions not met: ${conditions.join('; ')}.`] : []),
   ].join(' ');
 }
 

@@ -24,7 +24,7 @@ Know your permit number, if you have more than one application.
 2. Find your application. Under its status the list names **Missing documents** and the **Amount due**, if any.
 3. Select **Open**.
 4. Read the status near the top. **Overview & Review** shows staff notes and fees, and **What happens next** says whether you have something to do. **Planning & Zoning**, if it is there, shows hearing dates and the **Decision Deadline**. The deadline has a date only once the city has found your application complete.
-   **Agency Approvals**, if it is there, lists the other agencies that must approve your project, and which approvals the city has. Send the city each one you get, under **Documents**.
+   **Approvals & Conditions**, if it is there, lists the other agencies that must approve your project, and which approvals the city has. It also lists the conditions of your permit, and which are met. Send the city each approval or proof you get, under **Documents**.
 5. Select **Status & Messages** to read messages.
 6. To ask a question, type it and select **Send Message**.
 

@@ -69,18 +69,23 @@ def _ask_agencies(permit: dict) -> str:
     return f"Get the approval of these agencies and send it to the city: {names}." if names else ""
 
 
+def _before_issue(permit: dict) -> list[str]:
+    conditions = "; ".join(permit["conditions_before_issue"])
+    return [step for step in (_ask_agencies(permit), f"Meet these conditions: {conditions}." if conditions else "") if step]
+
+
 def _while_reviewed(permit: dict) -> str:
     if missing := ", ".join(permit["missing_documents"]):
-        return f"Add these on the Documents tab: {missing}. The city needs them to decide. {_ask_agencies(permit)}".strip()
-    if agencies := _ask_agencies(permit):
-        return f"{agencies} The permit cannot be issued without it.{_city_has_until(permit['statutory_clock'])}"
+        return f"Add these on the Documents tab: {missing}. The city needs them to decide. {' '.join(_before_issue(permit))}".strip()
+    if steps := _before_issue(permit):
+        return f"{' '.join(steps)} The permit cannot be issued before that.{_city_has_until(permit['statutory_clock'])}"
     return _NOTHING_TO_DO + _city_has_until(permit["statutory_clock"])
 
 
 def _once_approved(permit: dict) -> str:
     summary = permit["fee_summary"]
     due = summary["balance_due_cents"] + summary["escrow_due_cents"]
-    steps = [step for step in (_ask_agencies(permit), f"Pay the {format_cents(due)} that is due." if due > 0 else "") if step]
+    steps = _before_issue(permit) + ([f"Pay the {format_cents(due)} that is due."] if due > 0 else [])
     return " ".join([*steps, "The city then issues your permit."]) if steps else _NEWS["approved"][2]
 
 
@@ -111,5 +116,7 @@ def what_next(permit: dict, inspections_on: bool) -> str:
     if status == "approved":
         return _once_approved(permit)
     if status == "issued":
-        return _once_issued(permit, inspections_on)
+        conditions = "; ".join(permit["conditions_before_closing"]) if permit["permit_kind"] != "annual_license" else ""
+        more = f" Before the city closes the permit, meet these conditions: {conditions}." if conditions else ""
+        return _once_issued(permit, inspections_on) + more
     return _NEWS[status][2]

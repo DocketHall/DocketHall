@@ -24,6 +24,7 @@ from ...text.stand_ins import same_person
 from .fees.totals import ListedFee
 from .inspections.visit_rules import state_words, visit_state
 from .review.agencies import approval_state
+from .review.conditions import condition_state
 
 
 _ANOTHER_APPLICANTS_PERMIT = {
@@ -220,6 +221,23 @@ def agency_approvals_by_permit(conn: Conn, ids: list[int], today: date) -> dict[
             "approval_number": r["approval_number"],
             "expires_on": day_text(r["expires_on"]),
             "state": approval_state(r, today),
+        })
+    return found
+
+
+def conditions_by_permit(conn: Conn, ids: list[int]) -> dict[int, list[dict]]:
+    """Conditions and documents to record, by permit."""
+    rows = conn.execute(
+        "SELECT id, permit_id, kind, description, hold_step, met_on, document_number "
+        "FROM permit_conditions WHERE permit_id = ANY(%s) ORDER BY id ASC",  # harmless: rows are grouped by permit and only the asked permits are read out, so more rows change nothing
+        (ids,),
+    ).fetchall()
+    found: dict[int, list[dict]] = {}
+    for r in rows:
+        found.setdefault(r["permit_id"], []).append({
+            **{name: r[name] for name in ("id", "kind", "description", "hold_step", "document_number")},
+            "met_on": day_text(r["met_on"]),
+            "state": condition_state(r),
         })
     return found
 

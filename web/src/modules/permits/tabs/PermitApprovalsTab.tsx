@@ -25,6 +25,7 @@ import Form from '../../../core/Form.jsx';
 import { useAppForm } from '../../../core/form.js';
 import StatusBadge from '../../../core/StatusBadge.jsx';
 import { useToast } from '../../../core/toast.jsx';
+import PermitConditions from './PermitConditions.jsx';
 import type { PermitDetailOut } from '../../../core/apiTypes/index.js';
 import type { AgencyApproval, PermitDetail } from '../detailTypes.js';
 
@@ -104,8 +105,17 @@ function ApprovalActions({ permit, approval, onEdit, onUpdated }: Pick<Tab, 'per
   );
 }
 
-/** The other agencies that must approve the project, and what each of them sent. The applicant reads the same list. */
+/** The other agencies that must approve the project, and the permit's conditions. The applicant reads the same lists. */
 export default function PermitApprovalsTab({ isManager, ...tab }: Tab & { isManager?: boolean }) {
+  return (
+    <>
+      {(isManager || (tab.permit.agency_approvals || []).length > 0) && <AgencyApprovals isManager={isManager} {...tab} />}
+      {(isManager || (tab.permit.conditions || []).length > 0) && <PermitConditions isManager={isManager} permit={tab.permit} onUpdated={tab.onUpdated} />}
+    </>
+  );
+}
+
+function AgencyApprovals({ isManager, ...tab }: Tab & { isManager?: boolean }) {
   const { permit, onUpdated } = tab;
   const [editing, setEditing] = useState<number | null>(null);
   const approvals = permit.agency_approvals || [];

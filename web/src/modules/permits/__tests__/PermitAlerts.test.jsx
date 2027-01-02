@@ -40,7 +40,7 @@ it('tells the applicant which agencies the permit waits for, until it is issued'
   const permit = { status: 'submitted', outstanding_agencies: ['DNR', 'County (expired)'] };
   const { rerender } = render(<PermitAlerts permit={permit} tab="overview" setTab={setTab} />);
   expect(screen.getByText(/Waiting for other agencies/).parentElement).toHaveTextContent('DNR, County (expired)');
-  screen.getByRole('button', { name: 'Go to Agency Approvals' }).click();
+  screen.getByRole('button', { name: 'Go to Approvals & Conditions' }).click();
   expect(setTab).toHaveBeenCalledWith('approvals');
   rerender(<PermitAlerts permit={permit} tab="approvals" setTab={setTab} />);
   expect(screen.queryByRole('button')).toBeNull();

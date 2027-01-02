@@ -95,6 +95,7 @@ def _permits() -> dict[str, Editor]:
         "permit application": Editor("permits", f"{url}/{{id}}", f"{url}/{{id}}/draft", ("project_description", "owner_name")),
         "review step": Editor("permit_workflow_steps", permit, f"{permit}/workflow/{{id}}", ("notes",)),
         "agency approval": Editor("permit_agency_approvals", permit, f"{permit}/agency-approvals/{{id}}", ("agency", "approval_number", "expires_on")),
+        "permit condition": Editor("permit_conditions", permit, f"{permit}/conditions/{{id}}", ("description", "document_number")),
         "inspection": Editor("permit_inspections", permit, f"{permit}/inspections/{{id}}", ("notes",)),
         "fee": Editor("permit_fee_entries", permit, f"{permit}/fees/{{id}}", ("description", "amount_cents")),
         "parcel": Editor("permit_parcels", f"{url}/parcels", f"{url}/parcels/{{id}}", ("owner_name", "notes")),

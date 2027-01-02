@@ -36,6 +36,7 @@ from .status.emails import what_next
 from .inspections.visit_rules import closing_issues
 from .applications.whose_permit import entered_for_others
 from .review.agencies import outstanding
+from .review.conditions import conditions_before
 from .review.reviewers import as_built_deciders, reviewers
 from ...text.words import words_for
 from ...registry import is_feature_enabled, permits_sold_by_modules
@@ -193,6 +194,7 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
 
     today, zone = city_today(conn), city_timezone(conn)
     agencies = related.agency_approvals_by_permit(conn, ids, today)
+    all_conditions = related.conditions_by_permit(conn, ids)
     inspections_on = is_feature_enabled("permits", "inspections")
     out = []
     for r in rows:
@@ -209,6 +211,7 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
             unpaid_fee = entry["entry_type"] == "fee" and entry["status"] == "unpaid"
             entry["owed_cents"] = owed_on_fee_line(f_entries, entry, fee_summary) if unpaid_fee else 0
         checklist = _document_checklist(r, documents, checklists.get(r["permit_use_id"], []), insured)
+        conditions = all_conditions.get(r["id"], [])
         inspections = insp_by_permit.get(r["id"], [])
         for visit in inspections:
             visit["can_cancel"] = not include_internal and not why_not_cancel(visit["state"], day_from(visit["scheduled_date"]), today)
@@ -226,6 +229,10 @@ def hydrate_permits(conn: Conn, rows: list[Row], include_internal: bool = True) 
             "workflow_steps": wf_by_permit.get(r["id"], []),
             "agency_approvals": agencies.get(r["id"], []),
             "outstanding_agencies": outstanding(agencies.get(r["id"], [])),
+            "conditions": conditions,
+            "conditions_before_issue": conditions_before(conditions, "issued"),
+            # What was passed over at issue is still to be met before the permit is closed.
+            "conditions_before_closing": conditions_before(conditions, "issued", "closed"),
             "inspections": inspections,
             "certificate_of_occupancy": certificate_state(
                 r["status"], inspections, r["certificate_override_at"], fee_summary, inspections_on=inspections_on

@@ -108,6 +108,9 @@ WORDS: dict[str, dict[str, str]] = {
         "city_engineer": "City Engineer", "building_inspector": "Building Inspector", "zoning_admin": "Zoning Admin", "clerk": "Clerk",
     },
     "agency_approval": {"awaited": "Not Received", "received": "Received", "expired": "Expired", "not_required": "Not Required"},
+    "condition_kind": {"condition": "Condition of Approval", "recording": "Document to Record with the County"},
+    "condition_state": {"open": "Not Met", "met": "Met", "continuing": "Continuing"},
+    "hold_step": {"issued": "Before the permit is issued", "closed": "Before the permit is closed", "none": "Never holds the permit"},
     "inspection_result": {
         "scheduled": "Scheduled", "passed": "Passed", "partial": "Passed in Part", "failed": "Failed", "cancelled": "Cancelled",
     },
