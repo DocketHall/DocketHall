@@ -372,12 +372,13 @@ def watchers_by_permit(conn: Conn, ids: list[int]) -> dict[int, list[dict]]:
 
 
 def type_settings_by_id(conn: Conn, type_ids: list[int]) -> dict[int, dict]:
-    """The as-built settings and the days to decide of these permit types."""
+    """The as-built and contractor settings and the days to decide of these permit types."""
     if not type_ids:
         return {}
     type_meta: dict[int, dict] = {}
     t_meta_rows = conn.execute(
-        "SELECT id, requires_as_built, as_built_criteria, as_built_requirements_text, as_built_approver_role, decision_days, decision_days_extended "
+        "SELECT id, requires_as_built, as_built_criteria, as_built_requirements_text, as_built_approver_role, contractor_registration, "
+        "       decision_days, decision_days_extended "
         "FROM permit_types WHERE id = ANY(%s)",
         (type_ids,),
     ).fetchall()
@@ -387,6 +388,7 @@ def type_settings_by_id(conn: Conn, type_ids: list[int]) -> dict[int, dict]:
             "as_built_criteria": tm["as_built_criteria"],
             "as_built_requirements_text": tm["as_built_requirements_text"] or "",
             "as_built_approver_role": tm["as_built_approver_role"] or "city_engineer",
+            "contractor_registration": tm["contractor_registration"],
             "decision_days": tm["decision_days"],
             "decision_days_extended": tm["decision_days_extended"],
         }

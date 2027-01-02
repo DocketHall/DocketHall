@@ -38,10 +38,15 @@ AsBuiltStatus = Literal["not_required", "pending_submission", "under_review", "r
 RevokedFrom = Literal["", PermitStatus]
 ConditionKind = Literal["condition", "recording"]
 HoldStep = Literal["issued", "closed", "none"]
+# Empty on an annual license, which does not ask, and on applications from before it was recorded.
+PerformedBy = Literal["", "contractor", "owner"]
+# What a kind of permit asks of its contractor before it is issued.
+ContractorRegistration = Literal["not_needed", "warn", "required"]
 
 # No column holds these.
 ConditionState = Literal["open", "met", "continuing"]
 AgencyApprovalState = Literal["awaited", "received", "expired", "not_required"]
+ContractorStanding = Literal["", "registered", "pending", "not_registered", "owner"]
 ComplianceDue = Literal["ok", "due_soon", "overdue", "unscheduled", "non_compliant", "suspended", "inactive"]
 InspectionState = Literal["requested", "planned", "scheduled", "passed", "failed", "partial", "cancelled"]
 ChecklistStatus = Literal["pending", "pass", "fail", "na"]

@@ -100,6 +100,9 @@ WORDS: dict[str, dict[str, str]] = {
     "permit_link": {
         "enabled_by": "Requires Prerequisite Permit", "enables": "Enables Follow-Up Permit", "related": "Related Project Permit",
     },
+    "contractor_standing": {
+        "registered": "Registered", "pending": "Pending review", "not_registered": "Not registered", "owner": "Owner doing the work",
+    },
     "as_built_status": {
         "not_required": "Not Required", "pending_submission": "Pending Submission", "under_review": "Under Review", "approved": "Approved",
         "revision_requested": "Revision Requested",

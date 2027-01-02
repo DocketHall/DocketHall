@@ -365,7 +365,7 @@ describe('filling in an application', () => {
     await submitWithoutDocuments();
     await message('Permit PRM-88 submitted');
     expect(sent()).toEqual([{
-      permit_type_id: 1, permit_use_id: 11, ...Object.fromEntries(values.map(([, key, value]) => [key, value])), contractor_id: null,
+      permit_type_id: 1, permit_use_id: 11, ...Object.fromEntries(values.map(([, key, value]) => [key, value])), contractor_id: null, performed_by: 'contractor',
       custom_data: { depth: '4 ft' }, accepted_terms: true, prerequisite_permit_id: 41, save_as_draft: false,
     }]);
     expect(onNavigate).toHaveBeenCalledWith('#my-permits');
@@ -763,7 +763,7 @@ describe('filling in an application', () => {
       type(/^Contractor Name/, 'Elm Co');
       type(/^Contractor State License/, 'GC-9');
       click('Save Draft');
-      await waitFor(() => expect(sent()).toEqual([expect.objectContaining({ contractor_id: null, contractor_name: 'Elm Co', contractor_license: 'GC-9' })]));
+      await waitFor(() => expect(sent()).toEqual([expect.objectContaining({ contractor_id: null, contractor_name: 'Elm Co', performed_by: 'contractor', contractor_license: 'GC-9' })]));
       await message('saved');
     });
   });

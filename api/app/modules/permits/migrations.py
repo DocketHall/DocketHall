@@ -82,4 +82,14 @@ MIGRATIONS: tuple[Migration, ...] = (
         ALTER TABLE permit_uses ADD COLUMN custom_fields JSONB NOT NULL DEFAULT '[]'::jsonb;
         """,
     ),
+    Migration(
+        "0013",
+        "who_does_the_work",
+        """
+        ALTER TABLE permits ADD COLUMN performed_by TEXT NOT NULL DEFAULT ''
+            CONSTRAINT permits_performed_by_allowed CHECK (performed_by IN ('', 'contractor', 'owner'));
+        ALTER TABLE permit_types ADD COLUMN contractor_registration TEXT NOT NULL DEFAULT 'not_needed'
+            CONSTRAINT permit_types_contractor_registration_allowed CHECK (contractor_registration IN ('not_needed', 'warn', 'required'));
+        """,
+    ),
 )

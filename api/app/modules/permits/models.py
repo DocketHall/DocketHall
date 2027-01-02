@@ -28,7 +28,7 @@ from ...payments.bill_fields import PaymentMethodIfAny
 from .catalog.decision_deadline import MOST_DAYS
 from .review.agencies import AGENCY_LENGTH
 from .review.as_built import CRITERION_LENGTH
-from .values import ApproverRole, ExpirationRule, PermitKind, PricingMode
+from .values import ApproverRole, ContractorRegistration, PerformedBy, ExpirationRule, PermitKind, PricingMode
 from .values import ComplianceResult, ComplianceStatus, ContractorStatus, FeeItemStatus
 
 PERMIT_FEE_LENGTH = 500  # characters in the fee of one permit, which may be in words
@@ -76,6 +76,7 @@ class PermitTypeIn(BaseModel):
     as_built_criteria: list[AsBuiltCriterion] = Field(default_factory=list, max_length=30)
     as_built_requirements_text: str = Field(default="", max_length=20000)
     as_built_approver_role: ApproverRole = "city_engineer"
+    contractor_registration: ContractorRegistration = "not_needed"
     # How long the city has to decide, and how long once an extension notice was sent. None is no deadline.
     decision_days: int | None = Field(default=None, ge=1, le=MOST_DAYS)
     decision_days_extended: int | None = Field(default=None, ge=1, le=MOST_DAYS)
@@ -104,6 +105,7 @@ class PermitTypePatch(BaseModel):
     as_built_criteria: list[AsBuiltCriterion] | None = Field(default=None, max_length=30)
     as_built_requirements_text: str | None = Field(default=None, max_length=20000)
     as_built_approver_role: ApproverRole | None = None
+    contractor_registration: ContractorRegistration | None = None
     decision_days: int | None = Field(default=None, ge=1, le=MOST_DAYS)
     decision_days_extended: int | None = Field(default=None, ge=1, le=MOST_DAYS)
 
@@ -226,6 +228,7 @@ class PermitCreateIn(BaseModel):
     contractor_id: int | None = None
     contractor_name: str = Field(default="", max_length=500)
     contractor_license: str = Field(default="", max_length=500)
+    performed_by: PerformedBy = ""
     project_description: str = Field(default="", max_length=20000)
     estimated_value: str = Field(default="", max_length=500)
     accepted_terms: bool = False
@@ -257,6 +260,7 @@ class PermitDraftPatchIn(BaseModel):
     contractor_id: int | None = None
     contractor_name: str | None = Field(default=None, max_length=500)
     contractor_license: str | None = Field(default=None, max_length=500)
+    performed_by: PerformedBy | None = None
     project_description: str | None = Field(default=None, max_length=20000)
     estimated_value: str | None = Field(default=None, max_length=500)
     accepted_terms: bool | None = None
@@ -296,6 +300,7 @@ class PermitPatchIn(BaseModel):
     contractor_id: int | None = None
     contractor_name: str | None = Field(default=None, max_length=500)
     contractor_license: str | None = Field(default=None, max_length=500)
+    performed_by: PerformedBy | None = None
     project_description: str | None = Field(default=None, max_length=20000)
     estimated_value: str | None = Field(default=None, max_length=500)
     project_name: str | None = Field(default=None, max_length=500)

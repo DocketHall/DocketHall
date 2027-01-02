@@ -16,6 +16,8 @@
  */
 
 
+import { useFeature } from '../../../core/features.js';
+import { inWords } from '../../../core/words.js';
 import { moneyText } from '../../../core/money.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import Tag from '../../../core/Tag.jsx';
@@ -70,10 +72,19 @@ function ParcelLine({ permit, isManager, onUpdated }: Omit<Filed, 'contractorChe
   );
 }
 
+const STANDING_TONES = { registered: 'ok', pending: 'warn', not_registered: 'neutral' } as const;
+
 function ContractorLine({ permit, isManager, contractorCheck }: Pick<Filed, 'permit' | 'isManager' | 'contractorCheck'>) {
+  const contractorsOn = useFeature('permits', 'contractors');
   return (
     <div>
-      <strong>Contractor:</strong> {permit.contractor_name || '—'} (Lic: {permit.contractor_license || '—'})
+      <strong>Contractor:</strong>{' '}
+      {permit.contractor_standing === 'owner'
+        ? inWords('contractor_standing', 'owner')
+        : <>{permit.contractor_name || '—'} (Lic: {permit.contractor_license || '—'})</>}
+      {contractorsOn && permit.contractor_standing && permit.contractor_standing !== 'owner' && (
+        <Tag tone={STANDING_TONES[permit.contractor_standing]} className="gap-left">{inWords('contractor_standing', permit.contractor_standing)}</Tag>
+      )}
       {contractorCheck?.matched && <ContractorStanding check={contractorCheck} isManager={isManager} />}
     </div>
   );

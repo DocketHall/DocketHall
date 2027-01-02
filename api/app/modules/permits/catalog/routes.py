@@ -163,6 +163,7 @@ def create_permit_type(body: PermitTypeIn, user: dict = Depends(require_permissi
             "as_built_criteria": Jsonb(each_once(body.as_built_criteria)),
             "as_built_requirements_text": body.as_built_requirements_text.strip(),
             "as_built_approver_role": body.as_built_approver_role,
+            "contractor_registration": body.contractor_registration,
             "decision_days": body.decision_days,
             "decision_days_extended": body.decision_days_extended,
         })
@@ -221,6 +222,7 @@ def update_permit_type(type_id: int, body: PermitTypePatch, user: dict = Depends
             "as_built_criteria": json.dumps(each_once(save["as_built_criteria"])) if "as_built_criteria" in save else None,
             "as_built_requirements_text": body.as_built_requirements_text.strip() if body.as_built_requirements_text is not None else None,
             "as_built_approver_role": body.as_built_approver_role,
+            "contractor_registration": body.contractor_registration,
             "decision_days": days.days,
             "decision_days_extended": days.extended,
         })

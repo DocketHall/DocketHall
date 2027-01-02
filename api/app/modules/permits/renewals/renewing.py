@@ -135,6 +135,7 @@ def renew_permit(
             "contractor_id": src.get("contractor_id"),
             "contractor_name": src["contractor_name"],
             "contractor_license": src["contractor_license"],
+            "performed_by": src["performed_by"],
             "project_description": src["project_description"],
             "estimated_value_cents": src["estimated_value_cents"],
             "accepted_terms": bool(src.get("accepted_terms")),
