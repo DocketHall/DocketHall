@@ -99,8 +99,9 @@ function resolvePage({ data, access, staffModuleMenus, path, adminRoutes }: Reso
 function moduleTools({ me, features, frontendMods }: WorkspaceData) {
   const modules = Object.values(frontendMods) as FrontendModule[]; // the registry's entries
   return {
-    headerTools: me?.does_staff_work ? modules.flatMap(m => (m.HeaderTool ? [{ id: m.id, Tool: m.HeaderTool }] : [])) : [],
-    residentTools: me?.browses_as_resident
+    headerTools: me?.uses_staff_assistant ? modules.flatMap(m => (m.HeaderTool ? [{ id: m.id, Tool: m.HeaderTool }] : [])) : [],
+    // One assistant is enough for a council member who has the one of the staff.
+    residentTools: me?.browses_as_resident && !me.uses_staff_assistant
       ? modules.flatMap(m => (m.ResidentTool && isFeatureOn(features, m.id, m.ResidentTool.feature) ? [{ id: m.id, Tool: m.ResidentTool.Tool }] : []))
       : [],
   };

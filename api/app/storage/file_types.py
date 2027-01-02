@@ -129,6 +129,8 @@ BACKUP_ARCHIVE = UploadKind(".zip", ".enc", max_bytes=512 * _MIB)
 CAPTIONS = UploadKind(".vtt", max_bytes=2 * _MIB)
 CODE_PDF = UploadKind(".pdf", max_bytes=env_settings.max_code_pdf_bytes)
 CODE_IMPORT = UploadKind(".pdf", ".zip", max_bytes=100 * _MIB, smaller=CODE_PDF)
+# A report of the accounting program, or the meeting packet it is in.
+CLAIMS_REPORT = UploadKind(".pdf", max_bytes=100 * _MIB)
 COMPLAINT_FILE = UploadKind(*_GENERAL, max_bytes=25 * _MIB)
 # From residents: private details cannot be removed from these.
 COMPLAINT_EVIDENCE = UploadKind(*_GENERAL, max_bytes=25 * _MIB, not_offered=(".heic", ".doc", ".xls"))

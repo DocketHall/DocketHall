@@ -26,7 +26,7 @@ from ...answers.paging import cut_page
 from ...registry import require_public_card_enabled
 from . import editing
 from .answers import PublicCalendarOut
-from .files import EventKind, event_file
+from .files import EventKind, calendar_to_follow, event_file
 from .models import CalendarEventIn, CalendarEventPatch
 from .public_month import public_month
 from ...answers import DeletedOut
@@ -57,6 +57,14 @@ def download_event_ics(kind: EventKind, item_id: int):
             "Content-Disposition": f'attachment; filename="{kind}-{item_id}.ics"',
             "X-Content-Type-Options": "nosniff",
         },
+    )
+
+
+@router.get("/public/feed.ics", dependencies=[Depends(require_public_card_enabled("calendar"))], response_class=Response)
+def follow_calendar(board: str = Query("", max_length=500)):
+    """The address that a calendar app subscribes to."""
+    return Response(
+        content=calendar_to_follow(board).encode("utf-8"), media_type="text/calendar", headers={"X-Content-Type-Options": "nosniff"},
     )
 
 

@@ -37,6 +37,7 @@ MODULE = CivicModule(
     migrations=schema.MIGRATIONS,
     backup_tables=AI_ASSISTANT_BACKUP_TABLES,
     permissions=[
+        {"key": "assistant.use", "label": "Use the Staff Assistant (for Council Members)"},
         {"key": "tokens.use", "label": "Use Personal Access Tokens"},
         {"key": "mcp.use", "label": "Use MCP Server"},
     ],

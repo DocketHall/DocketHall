@@ -25,17 +25,19 @@ import { refresh } from '../../core/loaded.js';
 import type { SpendingApprovalDetailOut } from '../../core/apiTypes/index.js';
 import DecisionFields, { EMPTY_DECISION, decisionSent } from './DecisionFields.jsx';
 
-const EMPTY = { purpose: '', vendor: '', account_code: '', ends_on: '', ...EMPTY_DECISION };
+const EMPTY = { purpose: '', vendor: '', account_code: '', code: '', ends_on: '', ...EMPTY_DECISION };
 
 /** Adds an approval, or changes `approval`: anything but its limit, which only another decision changes. */
-export default function ApprovalForm({ approval, onSaved }: {
+export default function ApprovalForm({ approval, start, onSaved }: {
   approval?: SpendingApprovalDetailOut;
+  /** What a link to this form filled in. */
+  start?: Partial<typeof EMPTY>;
   onSaved: (saved: SpendingApprovalDetailOut) => void;
 }) {
   const form = useAppForm({
     values: approval
-      ? { ...EMPTY, purpose: approval.purpose, vendor: approval.vendor, account_code: approval.account_code, ends_on: approval.ends_on }
-      : EMPTY,
+      ? { ...EMPTY, purpose: approval.purpose, vendor: approval.vendor, account_code: approval.account_code, code: approval.code, ends_on: approval.ends_on }
+      : { ...EMPTY, ...start },
     record: approval?.id,
     blankAfter: !approval,
     send: (values, { changes, opened }) => (approval
@@ -61,6 +63,9 @@ export default function ApprovalForm({ approval, onSaved }: {
       </div>
       {!approval && <DecisionFields register={(name) => register(name)} noLimit={noLimit} dateLabel="Date Approved" limitLabel="Limit" />}
       <div className="field-row">
+        <Field label="Authorization Code (optional)" hint="As the council's schedule has it, such as AUTH-GG-01.">
+          <input maxLength={50} {...register('code')} />
+        </Field>
         <Field label="Account Code (optional)">
           <input maxLength={100} {...register('account_code')} />
         </Field>

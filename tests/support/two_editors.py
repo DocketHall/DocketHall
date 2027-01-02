@@ -127,16 +127,19 @@ def _records() -> dict[str, Editor]:
         "season": Editor("spot_periods", "/api/calendar/spots/periods", "/api/calendar/spots/periods/{id}", ("name", "waiver_text", "pay_later_instructions", "sales_close_at", "price_cents"), "PUT", {
             "name": "Season", "sales_open_at": "2020-01-01T00:00", "starts_at": "2040-05-31T19:00", "ends_at": "2040-06-30T19:00", "price_cents": 500, "household_limit": 0, "map_ids": ["spot_maps"]}),
         "utility account": Editor("utility_accounts", "/api/utilities/accounts", "/api/utilities/accounts/{id}", ("notes",)),
-        "spending approval": Editor("spending_approvals", "/api/spending/approvals/{id}", "/api/spending/approvals/{id}", ("purpose", "vendor", "account_code", "ends_on")),
+        "spending approval": Editor("spending_approvals", "/api/spending/approvals/{id}", "/api/spending/approvals/{id}", ("purpose", "vendor", "account_code", "code", "ends_on")),
         "utility settings": Editor("utility_billing_settings", "/api/utilities/settings", "/api/utilities/settings", ("promo_notice", "water_min_charge"), "PUT"),
     }
 
 
 EDITORS = _website() | _meetings() | _permits() | _records()
 
-# Only one person has this form: a contractor, for their own registration.
+# Only one person has each of these forms: a contractor for their own registration, and whoever wrote a private note.
 OWN_FORMS = {
     "own registration": Editor("contractor_licenses", "/api/permits/contractors/mine", "/api/permits/contractors/mine", ("address", "insurance_carrier")),
+    "note on a meeting": Editor("agenda_member_notes", "/api/agendas/{agendas}/my-notes", "/api/agendas/{agendas}/my-note", ("note",), "PUT", key="agenda_id"),
+    "note on an item": Editor(
+        "agenda_member_notes", "/api/agendas/{agendas}/my-notes", "/api/agendas/{agendas}/items/{agenda_items}/my-note", ("note",), "PUT", key="agenda_item_id"),
 }
 
 # What each person makes of a text that is a list, or that must be an address.

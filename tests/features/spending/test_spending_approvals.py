@@ -295,3 +295,43 @@ def test_a_restored_backup_has_everything(admin_client):
     sql("DELETE FROM spending_approvals")
     ok(restore(admin_client, archive))
     assert read(staff("spending.view"), made) == was  # everyone is signed out by it
+
+
+def test_more_in_a_month_or_quarter_than_was_approved_asks_first(admin_client):
+    approval = approve(admin_client, limit="$30,000.00", month_limit="$250.00", quarter_limit="$600.00", code=" AUTH-GG-01 ")
+    assert (approval["code"], approval["month_limit"], approval["quarter_limit"]) == ("AUTH-GG-01", "$250.00", "$600.00")
+    assert ", $250.00 a month, $600.00 a quarter" in sql("SELECT summary FROM core_audit_log WHERE action = 'spending.approval_created'")[0]
+    add(admin_client, approval, "1", "$250.00", invoiced_on="2026-04-30")  # exactly the limit
+    url = f"{URL}/{approval['id']}/invoices"
+    asked = str(question(admin_client.post(url, json=invoice("2", "$0.01", invoiced_on="2026-04-01"))))
+    assert "$250.01 is spent in the month of" in asked and "quarter" not in asked
+    add(admin_client, approval, "3", "$250.00", invoiced_on="2026-05-01")
+    asked = str(question(admin_client.post(url, json=invoice("4", "$100.01", invoiced_on="2026-06-30"))))
+    assert "$600.01 is spent in the quarter of" in asked and "the month of" not in asked
+    add(admin_client, approval, "5", "$100.01", invoiced_on="2026-07-01")
+    late = ok(agree(admin_client, "POST", url, json=invoice("6", "$200.00", invoiced_on="2026-07-02"), reason="A burst pipe"), 201)
+    assert late["invoices"][0]["past_reason"] == "A burst pipe"
+
+
+def test_a_later_decision_changes_the_shorter_limits(admin_client):
+    approval = approve(admin_client, month_limit="$250.00")
+    later = {"decided_on": "2026-04-14", "reference": "Motion 4", "limit": "$1,000.00", "quarter_limit": "$500.00"}
+    changed = ok(admin_client.post(f"{URL}/{approval['id']}/decisions", json=later), 201)
+    assert (changed["month_limit"], changed["quarter_limit"]) == ("", "$500.00")
+    assert [d["month_limit"] for d in changed["decisions"]] == ["", "$250.00"]
+    for field in ("month_limit", "quarter_limit"):
+        assert refused(admin_client.post(URL, json={**APPROVAL, field: "-5"}), field)
+
+
+def test_an_approval_is_found_by_its_code(admin_client, two):
+    ok(admin_client.patch(f"{URL}/{two[1]['id']}", json={"code": " AUTH-WTR-02 "}))
+    assert [a["id"] for a in ok(admin_client.get(URL, params={"q": "auth-wtr"}))] == [two[1]["id"]]
+    assert read(admin_client, two[1])["code"] == "AUTH-WTR-02"
+
+
+def test_a_council_member_may_be_let_in_to_read(admin_client, two):
+    """The permission is not given with the role: the city decides."""
+    member = staff("spending.view", role="council_member")
+    assert len(ok(member.get(URL))) == 2
+    assert member.post(f"{URL}/{two[0]['id']}/invoices", json=invoice("B-1")).status_code == 403
+    assert staff(role="council_member").get(URL).status_code == 403

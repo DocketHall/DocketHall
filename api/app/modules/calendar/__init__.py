@@ -58,6 +58,7 @@ MODULE = CivicModule(
     rate_limits=[
         # Before the rule it falls under, or it would never count.
         ("GET", "/api/calendar/public/ics", 30, 60),
+        ("GET", "/api/calendar/public/feed.ics", 30, 60),
         ("GET", "/api/calendar/public", 60, 60),
         ("GET", "/api/calendar/programs/public", 60, 60),
         ("GET", "/api/calendar/programs/registrations/public-lookup", 60, 60),

@@ -26,6 +26,7 @@ from ...registry.offers import Bookings, PublicBookings, PublicMeeting
 from ...registry import find_offer
 from ...db.rows import Conn, Row
 from . import queries
+from .files import boards_to_follow
 from .meetings import published_meetings
 
 
@@ -97,6 +98,7 @@ def public_month(typed: str) -> dict:
         event_rows = queries.public_events(conn, start, end)
         bookings = _bookings(conn, start, end)
         meeting_rows = published_meetings(conn, start, end)
+        boards = boards_to_follow(conn)
     items = [
         *(_meeting_item(r) for r in meeting_rows),
         *(_event_item(r) for r in event_rows),
@@ -108,4 +110,5 @@ def public_month(typed: str) -> dict:
         "facilities": bookings.facilities,
         "items": sorted(items, key=_when),
         "booked_slots": bookings.booked_slots,
+        "boards": boards,
     }

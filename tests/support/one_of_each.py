@@ -72,7 +72,7 @@ NAMED = [
                       "doc_id": "repository_documents", "file_id": "repository_files"}),
     ("/api/residency/verified", {"request_id": "ended_verifications"}),
     ("/api/residency", {"request_id": "address_verifications"}),
-    ("/api/spending", {"approval_id": "spending_approvals", "invoice_id": "spending_invoices"}),
+    ("/api/spending", {"approval_id": "spending_approvals", "invoice_id": "spending_invoices", "claim_id": "spending_claims"}),
     ("/api/subscriptions/bulletins", {"slug": "newsletter_issues.slug"}),
     ("/api/communications/newsletters/digests", {"issue_id": "newsletter_issues"}),
     ("/api/subscriptions", {"sub_id": "public_subscriptions"}),
@@ -107,6 +107,8 @@ def requests_that_say_enough(made) -> dict[str, dict]:
         "PATCH /api/pdf/remediation-requests/{request_id}": {"status": "in_progress"},
         "POST /api/agendas/public/{agenda_id}/comments": {"body": "Please fix the road."},
         "POST /api/agendas/public/{agenda_id}/speakers": {"speaker_name": "Pat Doe", **contact},
+        "PUT /api/agendas/{agenda_id}/my-note": {"note": "Ask about the cost."},
+        "PUT /api/agendas/{agenda_id}/items/{item_id}/my-note": {"note": "Ask about the cost."},
         "POST /api/permits/{permit_id}/send-for-review": {"user_ids": [1]},
         "POST /api/permits/{permit_id}/fees/calculate": {"valuation_dollars": 1000, "add_to_ledger": True},
         "POST /api/ai/permits/{permit_id}/evaluate": {"check_type": "completeness"},
@@ -236,8 +238,12 @@ def one_of_each(owner, member) -> dict[str, object]:  # noqa: PLR0915
     made["other_agenda"] = add("agendas", body="City Council", meeting_date="2040-07-01")
     other_item = add("agenda_items", agenda_id=made["other_agenda"])
     made["meeting_papers"] = add("agenda_documents", agenda_item_id=other_item, filename="plan.pdf", object_key=_file(), **file)
+    made["waiting_meeting"] = add("agendas", body="City Council", meeting_date="2012-05-08", uploaded_packet_key=_file("imported/a.pdf"), uploaded_packet_name="a.pdf")
     new("agenda_public_comments", agenda_id=agenda, author_user_id=owner["id"])
     new("agenda_speakers", agenda_id=agenda)
+    numbered("agenda_member_notes", "agenda_id", agenda, user_id=member["id"])
+    add("agenda_member_notes", agenda_item_id=item, user_id=member["id"])
+    made["agenda_member_notes.agenda_item_id"] = item
     new("agenda_item_motions", agenda_item_id=item)
     new("agenda_templates")
     new("agenda_ordinances")
@@ -337,6 +343,7 @@ def one_of_each(owner, member) -> dict[str, object]:  # noqa: PLR0915
     approval = new("spending_approvals")
     new("spending_decisions", approval_id=approval, decided_on="2026-03-10", limit_cents=5000)
     new("spending_invoices", approval_id=approval, amount_cents=1000)
+    new("spending_claims", amount_cents=1000, approved=True)
 
     # people and connections
     address = new("user_addresses", user_id=owner["id"], state="MN", zip_code="55000", connection="owner")

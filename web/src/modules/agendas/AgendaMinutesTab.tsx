@@ -15,11 +15,12 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import React from 'react';
+import React, { useState } from 'react';
 import { useWatch } from 'react-hook-form';
 import LoadError from '../../core/LoadError.jsx';
 import AttendanceCard from './minutes/AttendanceCard.jsx';
 import ItemMinutesCard from './minutes/ItemMinutesCard.jsx';
+import SharedVoteDialog from './minutes/SharedVoteDialog.jsx';
 import OrdinanceHistory from './minutes/OrdinanceHistory.jsx';
 import useRoster from './live/useRoster.js';
 import useMinutesForm from './minutes/useMinutesForm.js';
@@ -38,6 +39,11 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onNavigate }
   const { roster, rosterErr, loadRoster } = useRoster(agenda.body);
   const history = useOrdinanceHistory();
   const items = agenda.items || [];
+  const [votingOn, setVotingOn] = useState<string | null>(null);
+  const undecided = (section: string) => items.filter((item) => (
+    (item.section || '').trim() === section && !item.minutes_action && !item.minutes_vote && !item.minutes_roll_call?.length
+  ));
+  const mayShareVote = (section: string) => /consent/i.test(section) && agenda.minutes_status !== 'approved' && undecided(section).length > 1;
   let lastSec: string | null = null;
 
   return (
@@ -72,14 +78,21 @@ export default function AgendaMinutesTab({ agenda, onAgendaUpdated, onNavigate }
         return (
           <React.Fragment key={item.id}>
             {showSec && (
-              <div className="kicker text-link gap-between">
-                <h2 className="plain-heading">{sec}</h2>
+              <div className="between wraps-head gap-between">
+                <div className="kicker text-link"><h2 className="plain-heading">{sec}</h2></div>
+                {mayShareVote(sec) && <button type="button" className="btn sm" onClick={() => setVotingOn(sec)}>Record One Vote for These Items</button>}
               </div>
             )}
             <ItemMinutesCard agendaId={agenda.id} item={item} rosterMembers={roster} attendance={attendance} locked={agenda.minutes_status === 'approved'} onSaved={onAgendaUpdated} />
           </React.Fragment>
         );
       })}
+      {votingOn !== null && (
+        <SharedVoteDialog
+          agendaId={agenda.id} section={votingOn} items={undecided(votingOn)} members={roster} attendance={attendance}
+          onSaved={onAgendaUpdated} onClose={() => setVotingOn(null)}
+        />
+      )}
     </div>
   );
 }

@@ -49,6 +49,7 @@ ALLOWED = """
     POST /api/agendas/{agenda_id}/items/reorder
     PATCH /api/agendas/{agenda_id}/items/{item_id}
     POST /api/agendas/{agenda_id}/items/{item_id}/motions
+    POST /api/agendas/{agenda_id}/shared-vote
     PATCH /api/agendas/{agenda_id}/items/{item_id}/motions/{motion_id}
     POST /api/agendas/{agenda_id}/items/{item_id}/move
     POST /api/agendas/{agenda_id}/items/{item_id}/move-to-backlog

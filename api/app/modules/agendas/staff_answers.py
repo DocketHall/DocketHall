@@ -67,6 +67,7 @@ class BacklogItemOut(Answer):
     source_agenda_id: int | None
     source_agenda_title: str
     source_item_id: int | None
+    council_sees: bool
     completed_at: str | None
     created_at: str
     folder: str
@@ -378,6 +379,7 @@ class AgendaPreferencesOut(Answer):
     official_newspaper: str
     hearing_notice_days: int
     ordinance_notice_closing: str
+    code_update_days: int
 
 
 class AgendaTemplateItemOut(Answer):
@@ -539,6 +541,13 @@ class NextNumberOut(Answer):
     number: str
 
 
+class FollowUpOut(Answer):
+    title: str
+    assigned_to: str
+    target_date: str
+    todo_status: TodoStatus
+
+
 class DecisionOut(Answer):
     """A motion with its result. ``votes`` is "" where the minutes do not say who voted how."""
 
@@ -557,6 +566,8 @@ class DecisionOut(Answer):
     minutes_vote: str
     votes: str
     minutes_approved: bool
+    # Of the item, so each of its motions has the same.
+    follow_ups: list[FollowUpOut]
 
 
 class OrdinanceMeetingOut(Answer):
@@ -587,6 +598,7 @@ class OrdinanceOut(Answer):
     published_on: str
     publication_proof_on: str
     code_updated_on: str
+    effective_on: str
     outcome: OrdinanceOutcome
     notes: str
     steps: list[OrdinanceStepOut]
@@ -646,3 +658,26 @@ class PastMeetingRefusedOut(Answer):
 class PastMeetingsPublishedOut(Answer):
     published: int
     refused: list[PastMeetingRefusedOut]
+
+
+class ItemWithNoteOut(Answer):
+    agenda_item_id: int
+    section: str
+    title: str
+    recommended_motion: str
+    note: str
+
+
+class PacketNotesOut(Answer):
+    """A meeting with the private notes of the person who asks."""
+
+    agenda_id: int
+    title: str
+    body: str
+    meeting_date: str
+    note: str
+    items: list[ItemWithNoteOut]
+
+
+class NoteSavedOut(Answer):
+    note: str

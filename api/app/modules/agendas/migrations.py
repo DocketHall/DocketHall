@@ -117,4 +117,41 @@ CREATE TABLE agenda_document_texts (
 CREATE INDEX agenda_document_texts_search_idx ON agenda_document_texts USING GIN (search);
 """,
     ),
+    Migration(
+        "0009",
+        "when_ordinances_take_effect",
+        """
+-- Empty when the ordinance names no day of its own.
+ALTER TABLE agenda_ordinances ADD COLUMN effective_on DATE;
+-- How soon after an adoption the city code is brought up to date. 0: the city has no such rule.
+ALTER TABLE agenda_preferences ADD COLUMN code_update_days INTEGER NOT NULL DEFAULT 0;
+""",
+    ),
+    Migration(
+        "0010",
+        "follow_ups_shown_to_the_council",
+        """
+-- A to-do that came from an agenda item, and that staff chose to show beside what was decided on that item.
+ALTER TABLE agenda_items ADD COLUMN council_sees BOOLEAN NOT NULL DEFAULT FALSE;
+""",
+    ),
+    Migration(
+        "0011",
+        "private_notes_on_a_packet",
+        """
+-- What one person wrote for themselves about a meeting, or about one item of it. The note of an item moves with the item.
+CREATE TABLE agenda_member_notes (
+    id             BIGSERIAL PRIMARY KEY,
+    user_id        BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    agenda_id      BIGINT REFERENCES agendas(id) ON DELETE CASCADE,
+    agenda_item_id BIGINT REFERENCES agenda_items(id) ON DELETE CASCADE,
+    note           TEXT NOT NULL DEFAULT '',
+    updated_at     TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT agenda_member_notes_about_one CHECK (num_nonnulls(agenda_id, agenda_item_id) = 1),
+    CONSTRAINT agenda_member_notes_one_each UNIQUE NULLS NOT DISTINCT (user_id, agenda_id, agenda_item_id)
+);
+CREATE INDEX agenda_member_notes_agenda_idx ON agenda_member_notes (agenda_id);
+CREATE INDEX agenda_member_notes_item_idx ON agenda_member_notes (agenda_item_id);
+""",
+    ),
 )

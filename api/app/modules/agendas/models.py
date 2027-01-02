@@ -75,6 +75,8 @@ class BacklogItemIn(ItemIn):
     recurrence_month: int | None = None
     source_agenda_id: int | None = None
     source_item_id: int | None = None
+    # Shown to council members beside the decision on the item it comes from.
+    council_sees: bool = False
     folder: str = Field(default="", max_length=500)
 
 
@@ -94,6 +96,7 @@ class BacklogItemPatch(BaseModel):
     recurrence: RecurrenceType | None = None
     recurrence_month: int | None = None
     advance_recurring: bool = True
+    council_sees: bool | None = None
     folder: str | None = Field(default=None, max_length=500)
 
 
@@ -256,6 +259,7 @@ class AgendaPreferencesIn(BaseModel):
     official_newspaper: str = Field(default="", max_length=500)
     hearing_notice_days: int = Field(default=10, ge=0, le=365)
     ordinance_notice_closing: str = Field(default="", max_length=2000)
+    code_update_days: int = Field(default=0, ge=0, le=365)
 
 
 class PublishPastMeetingsIn(BaseModel):

@@ -44,3 +44,5 @@ class PublicCalendarOut(PublicAnswer):
     facilities: list[FacilityOut]
     items: list[CalendarItemOut]
     booked_slots: list[BookedSlotOut]
+    # Those whose meetings a calendar app can follow by themselves.
+    boards: list[str] = []

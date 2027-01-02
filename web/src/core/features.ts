@@ -26,3 +26,8 @@ export function featuresFromModules(modules: Pick<ModuleStatusPayload, 'id' | 'e
 export function useFeature(moduleId: string, key: string) {
   return isFeatureOn(useContext(FeaturesContext), moduleId, key);
 }
+
+/** Whether a module is on, for a page that links to one of another module. */
+export function useModuleOn(moduleId: string) {
+  return moduleId in useContext(FeaturesContext);
+}

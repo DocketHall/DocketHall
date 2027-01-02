@@ -214,6 +214,24 @@ def plain_text(data: bytes, max_chars: int) -> tuple[str, bytes]:
     return "\f".join(chunks), b""
 
 
+def placed_words(data: bytes, only: str, max_words: int) -> tuple[list[list[list]], bytes]:
+    """The pages that say `only`, each as its words: [left, bottom, right, text]. For reports whose columns are only places on the page."""
+    pages: list[list[list]] = []
+    total = 0
+    with _open(stream=data) as doc:
+        if doc.needs_pass:
+            raise Refused("This PDF is protected by a password. Save a copy without one and try again.")
+        for page in doc:
+            if only not in page.get_text("text"):
+                continue
+            words = [[round(w[0], 1), round(w[3], 1), round(w[2], 1), w[4]] for w in page.get_text("words", sort=True)]
+            total += len(words)
+            if total > max_words:
+                raise Refused("This PDF has too many words for one report.")
+            pages.append(words)
+    return pages, b""
+
+
 def _lift_text(page: Any, scale: float) -> list[dict]:
     """Take the text off a page. Answers with its words, where they were in the image that will be drawn."""
     import pymupdf
@@ -297,4 +315,4 @@ def serve(jobs: dict[str, Job]) -> None:
 
 
 if __name__ == "__main__":
-    serve({"page_counts": page_counts, "readable": readable, "text": text, "plain_text": plain_text, "page_image": page_image, "joined": joined})
+    serve({"page_counts": page_counts, "readable": readable, "text": text, "plain_text": plain_text, "placed_words": placed_words, "page_image": page_image, "joined": joined})

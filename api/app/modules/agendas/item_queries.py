@@ -111,6 +111,11 @@ def set_section(conn: Conn, item_id: int, section: str) -> None:
     conn.execute("UPDATE agenda_items SET section = %s WHERE id = %s", (section, item_id))
 
 
+def numbered_items(conn: Conn) -> list[Row]:
+    """Every item with the number of an ordinance or a resolution."""
+    return conn.execute("SELECT TRIM(ordinance_number) AS number, title FROM agenda_items WHERE ordinance_number <> ''").fetchall()
+
+
 def set_ordinance_number(conn: Conn, agenda_id: int, item_id: int, number: str) -> None:
     conn.execute(
         "UPDATE agenda_items SET ordinance_number = %s WHERE id = %s AND agenda_id = %s",

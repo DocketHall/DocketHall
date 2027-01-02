@@ -112,6 +112,7 @@ def _load_backlog(conn: Conn, limit: int | None = None, offset: int = 0) -> list
             "source_agenda_id": it["source_agenda_id"],
             "source_agenda_title": it["source_agenda_title"] or "",
             "source_item_id": it["source_item_id"],
+            "council_sees": it["council_sees"],
             "completed_at": it["completed_at"].isoformat() if it["completed_at"] else None,
             "created_at": it["created_at"].isoformat() if it["created_at"] else None,
             "folder": it["folder"] or "",
@@ -188,12 +189,13 @@ def add_to_backlog(conn: Conn, body: BacklogItemIn) -> int:
         "recurrence_month": rec_month,
         "source_agenda_id": body.source_agenda_id,
         "source_item_id": body.source_item_id,
+        "council_sees": body.council_sees,
         "folder": body.folder.strip(),
     })
 
 
-def _sent_backlog_text(body: BacklogItemPatch) -> dict:
-    """The text columns a backlog change writes as they were sent."""
+def _sent_as_it_is(body: BacklogItemPatch) -> dict:
+    """The columns a backlog change writes as they were sent."""
     changes = {
         name: getattr(body, name).strip()
         for name in (
@@ -204,6 +206,8 @@ def _sent_backlog_text(body: BacklogItemPatch) -> dict:
     }
     if body.revision_status is not None:
         changes["revision_status"] = body.revision_status
+    if body.council_sees is not None:
+        changes["council_sees"] = body.council_sees
     return changes
 
 
@@ -242,7 +246,7 @@ def change_backlog_item(conn: Conn, item_id: int, body: BacklogItemPatch) -> Row
     if not saved:
         raise NotFound("Backlog item not found")
     recurs = _when_it_recurs(body, saved)
-    changes = {**_sent_backlog_text(body), **recurs, **_where_it_stands(body, saved, recurs, city_today(conn))}
+    changes = {**_sent_as_it_is(body), **recurs, **_where_it_stands(body, saved, recurs, city_today(conn))}
     return require_row(update_item(conn, item_id, changes, agenda_id=None, returning="id, title, todo_status, target_date"))
 
 

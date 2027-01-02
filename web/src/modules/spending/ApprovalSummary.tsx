@@ -18,6 +18,7 @@
 import type { Ref } from 'react';
 import { formatDateOnly } from '../../core/format.js';
 import type { SpendingApprovalDetailOut, SpendingApprovalOut } from '../../core/apiTypes/index.js';
+import { limitWords } from './limitWords.js';
 import ApprovalBadges from './ApprovalBadges.jsx';
 
 /** What was approved and what is left. The server works out the amounts. */
@@ -30,7 +31,7 @@ export default function ApprovalSummary({ approval, headingRef, canManage, onSta
 }) {
   const open = approval.status === 'open';
   const facts = [
-    ['Limit', approval.limit || 'No limit set'],
+    ['Limit', limitWords(approval)],
     ['Spent', approval.percent === null ? approval.spent : `${approval.spent} (${approval.percent}%)`],
     ['Left', approval.left || '—'],
     ['Approved', formatDateOnly(approval.approved_on)],
@@ -43,7 +44,7 @@ export default function ApprovalSummary({ approval, headingRef, canManage, onSta
         <h1 id="spending-approval" ref={headingRef} tabIndex={-1} className="flush wrap-anywhere">{approval.purpose}</h1>
         <ApprovalBadges approval={approval} />
       </div>
-      <p className="muted flush">{approval.vendor}</p>
+      <p className="muted flush">{[approval.code, approval.vendor].filter(Boolean).join(' · ')}</p>
       <dl className="card-grid flush">
         {facts.map(([name, value]) => <div key={name}><dt className="muted small-text">{name}</dt><dd className="flush">{value}</dd></div>)}
       </dl>

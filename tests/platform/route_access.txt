@@ -51,6 +51,7 @@ GET /api/calendar/programs/public
 GET /api/calendar/programs/registrations/public-lookup
 POST /api/calendar/programs/{program_id}/register
 GET /api/calendar/public
+GET /api/calendar/public/feed.ics
 GET /api/calendar/public/ics
 POST /api/calendar/reservations/public
 GET /api/calendar/reservations/public-lookup
@@ -253,6 +254,7 @@ POST /api/agendas/{agenda_id}/packet-pdf
 GET /api/agendas/{agenda_id}/readiness
 POST /api/agendas/{agenda_id}/save-template
 POST /api/agendas/{agenda_id}/sections/move
+POST /api/agendas/{agenda_id}/shared-vote
 GET /api/agendas/{agenda_id}/speakers
 POST /api/agendas/{agenda_id}/speakers
 DELETE /api/agendas/{agenda_id}/speakers/{speaker_id}
@@ -541,11 +543,16 @@ PATCH /api/spending/approvals/{approval_id}
 POST /api/spending/approvals/{approval_id}/decisions
 POST /api/spending/approvals/{approval_id}/invoices
 DELETE /api/spending/approvals/{approval_id}/invoices/{invoice_id}
+POST /api/spending/claims/import
+POST /api/spending/claims/{claim_id}/count
+POST /api/spending/payments/import
 
 [any of: spending.manage, spending.view] +token
 GET /api/spending/approvals
 GET /api/spending/approvals.csv
 GET /api/spending/approvals/{approval_id}
+GET /api/spending/claims
+GET /api/spending/payments/compared
 
 [any of: settings.manage] +token
 GET /api/docs/feedback
@@ -679,6 +686,9 @@ GET /api/agendas/{agenda_id}/minutes.pdf/compliance +token
 GET /api/agendas/{agenda_id}/packet.pdf +token
 GET /api/agendas/{agenda_id}/packet-print.pdf +token
 GET /api/agendas/{agenda_id}/packet.pdf/compliance +token
+GET /api/agendas/{agenda_id}/my-notes +no-token
+PUT /api/agendas/{agenda_id}/my-note +no-token
+PUT /api/agendas/{agenda_id}/items/{item_id}/my-note +no-token
 
 [any of: blog.manage, pages.manage, settings.manage] +token
 PUT /api/branding/home-text
