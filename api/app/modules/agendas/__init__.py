@@ -26,10 +26,11 @@ from .services import AGENDA_BACKLOG, MEETING_ITEMS
 from .stored_pdfs import STORED_PDFS
 from .readable_copy import READABLE_COPY
 from .sample import add_sample
-from . import pages, schema, tools
+from . import migrations, pages, schema, tools
 from .packets import make_waiting_packets
 from .publishing import run_scheduled_publishing
 from .routers import router
+from .scan_queue import read_next_scan
 
 BACKUP_TABLES: list[BackupTable] = [
     (
@@ -160,6 +161,7 @@ MODULE = CivicModule(
     routers=[router],
     tables=schema.TABLES,
     add_defaults=schema.add_defaults,
+    migrations=migrations.MIGRATIONS,
     folded=(Folded(("0001", "0002", "0003"), None),),
     backup_tables=BACKUP_TABLES,
     readable_copy=READABLE_COPY,
@@ -234,7 +236,7 @@ MODULE = CivicModule(
     ),
     jobs=Jobs(
         minute={"scheduled_agendas": run_scheduled_publishing},
-        queue={"waiting_packets": make_waiting_packets},
+        queue={"waiting_packets": make_waiting_packets, "waiting_scans": read_next_scan},
     ),
     content_tables=("agendas",),
     add_samples=add_sample,

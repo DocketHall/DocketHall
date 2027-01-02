@@ -28,6 +28,8 @@ DocumentApproval = Literal["pending", "approved", "declined"]
 SpeakerStance = Literal["in_favor", "opposed", "neutral"]
 SpeakerStatus = Literal["waiting", "speaking", "completed", "skipped", "cancelled"]
 AgendaCommentStatus = Literal["approved", "hidden"]
+# The PDFs that staff upload in place of those that are made.
+UploadedPdfKind = Literal["packet", "minutes"]
 TemplateKind = Literal["resolution", "ordinance", "proclamation", "memo"]
 
 # No column holds these.

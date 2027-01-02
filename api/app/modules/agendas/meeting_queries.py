@@ -130,6 +130,15 @@ def save_uploaded_pdf(
     )
 
 
+def save_scanned_text(conn: Conn, agenda_id: int, kind: Literal["packet", "minutes"], *, object_key: str, text: str) -> bool:
+    """Save the words that were read from a scan. False if that file is no longer the agenda's."""
+    key_col, _, text_col = _UPLOADED_PDF_COLS[kind]
+    return conn.execute(
+        sql.SQL("UPDATE agendas SET {} = %s WHERE id = %s AND {} = %s").format(sql.Identifier(text_col), sql.Identifier(key_col)),
+        (text, agenda_id, object_key),
+    ).rowcount == 1
+
+
 def clear_uploaded_pdf(conn: Conn, agenda_id: int, kind: Literal["packet", "minutes"]) -> None:
     key_col, name_col, text_col = _UPLOADED_PDF_COLS[kind]
     conn.execute(

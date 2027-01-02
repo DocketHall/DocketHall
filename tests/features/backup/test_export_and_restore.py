@@ -382,6 +382,7 @@ def test_backup_covers_all_persistent_tables_and_columns(admin_client):
     excluded_ephemeral = {
         "agenda_packet_queue",  # a packet that is missing is made when somebody opens it
         "agenda_pdf_sizes",  # a size that is missing is noted when somebody opens the PDF
+        "agenda_scan_queue",  # a scan that still waited is then found by its meeting and not by its words
         "core_outbox",  # waiting mail: restoring it would send old messages again
         "sessions",
         "personal_access_tokens",

@@ -13,11 +13,14 @@
 # You should have received a copy of the GNU Affero General Public License
 # along with this program.  If not, see <https://www.gnu.org/licenses/>.
 """Files of meetings from before the city used DocketHall: what their names say, and where they go."""
+import io
 from datetime import date, timedelta
 
 import pytest
+from PIL import Image, ImageDraw, ImageFont
 
 from app.db import pool
+from app.modules.agendas import scan_queue
 from app.modules.agendas.file_names import LOOKS_CLOSED, read_name
 from tests.support.agendas import finalize, get_agenda, make_agenda, patch_agenda
 from tests.support.integrations import audits, staff, stored
@@ -172,11 +175,19 @@ def test_parts_and_word_files_are_attached_in_order_and_make_the_packet(clerk, m
 
 
 def test_the_files_of_two_meetings_stay_apart(clerk):
-    """Each has an item of the same name."""
+    """Each has an item of the same name, and each packet its own place among the scans."""
+    sql("DELETE FROM agenda_scan_queue")
     made = {day: ok(send(clerk, name=f"{day}.pdf", file_kind="attachment", meeting_date=day))["agenda_id"] for day in ("2012-05-08", "2012-06-12")}
     for day, agenda in made.items():
         [item] = get_agenda(clerk, agenda)["items"]
         assert [d["filename"] for d in item["documents"]] == [f"{day}.pdf"]
+        ok(send(clerk, scan(f"Words of {day}"), meeting_date=day))
+    scan_queue.read_next_scan()
+    assert len(in_queue()) == 1
+    scan_queue.read_next_scan()
+    for day, agenda in made.items():
+        assert day in sql("SELECT uploaded_packet_text FROM agendas WHERE id = %s", agenda)[0]
+    assert not in_queue()
 
 
 def test_an_attachment_beside_an_uploaded_packet_says_that_residents_do_not_get_it(clerk):
@@ -240,3 +251,61 @@ def test_a_city_that_refuses_unreadable_files_refuses_them_here_unless_an_admini
 def test_nothing_is_imported_in_a_demo(clerk, monkeypatch):
     monkeypatch.setattr("app.auth.config.is_demo_mode", lambda: True)
     assert send(clerk).status_code == 403
+
+
+# ------------------------------------------------------------------ scans
+
+
+def scan(text):
+    picture = Image.new("RGB", (1100, 600), "white")
+    ImageDraw.Draw(picture).text((50, 80), text, fill="black", font=ImageFont.load_default(size=30))
+    out = io.BytesIO()
+    picture.save(out, format="PDF", resolution=130)
+    return out.getvalue()
+
+
+@pytest.fixture()
+def waiting(clerk):
+    """An agenda with scanned minutes, which are all that waits."""
+    sql("DELETE FROM agenda_scan_queue")
+    yield ok(send(clerk, scan("Closed session minutes about the sidewalk"), file_kind="minutes"))["agenda_id"]
+    sql("DELETE FROM agenda_scan_queue")
+
+
+def in_queue():
+    return rows("SELECT attempts FROM agenda_scan_queue")
+
+
+def history(agenda):
+    return [note for (note,) in rows("SELECT note FROM agenda_status_log WHERE agenda_id = %s ORDER BY id", agenda)]
+
+
+def test_a_scan_is_read_in_the_background_and_then_found_by_its_words(waiting):
+    assert sql("SELECT uploaded_minutes_text FROM agendas WHERE id = %s", waiting) == ("",)
+    assert scan_queue.read_next_scan() == 1
+    assert "sidewalk" in sql("SELECT uploaded_minutes_text FROM agendas WHERE id = %s", waiting)[0]
+    assert LOOKS_CLOSED in history(waiting) and not in_queue()
+
+
+def test_the_words_of_a_replaced_scan_are_not_kept(waiting):
+    sql("UPDATE agendas SET uploaded_minutes_key = 'agendas/other.pdf', uploaded_minutes_text = 'new' WHERE id = %s", waiting)
+    scan_queue.read_next_scan()
+    assert sql("SELECT uploaded_minutes_text FROM agendas WHERE id = %s", waiting) == ("new",) and not in_queue()
+
+
+def test_a_scan_that_keeps_failing_is_given_up_on_and_the_history_says_so(waiting, monkeypatch):
+    def broken(_raw):
+        raise RuntimeError("no luck")
+
+    monkeypatch.setattr(scan_queue, "extract_pdf_document", broken)
+    for attempt in range(1, scan_queue.MAX_ATTEMPTS):
+        assert scan_queue.read_next_scan() == 0 and [r[0] for r in in_queue()] == [attempt]
+        assert scan_queue.read_next_scan() == 0 and [r[0] for r in in_queue()] == [attempt]  # it waits first
+        sql("UPDATE agenda_scan_queue SET next_attempt_at = now()")
+    scan_queue.read_next_scan()
+    assert not in_queue() and "could not be read" in history(waiting)[-1]
+
+
+def test_a_scan_waits_while_ocr_is_busy(waiting, monkeypatch):
+    monkeypatch.setattr(scan_queue, "extract_pdf_document", lambda _raw: {"pages_text": [""], "used_ocr": False, "unread_pages": [1]})
+    assert scan_queue.read_next_scan() == 0 and [r[0] for r in in_queue()] == [1]
