@@ -123,7 +123,7 @@ def test_a_long_condition_is_cut_in_the_list_of_what_is_left(admin_client, permi
     add(admin_client, permit, "Plant " + "a hedge " * 60)
     set_status(permit, "approved")
     [text] = question(move(admin_client, permit, "issued"))["because"]
-    assert text.endswith("a hedge….") and 120 < len(text) < 150
+    assert text.endswith(" a….") and 120 < len(text) < 150
 
 
 def test_a_change_is_only_to_the_condition_of_that_permit(admin_client, applicant_client, permit):
@@ -192,7 +192,7 @@ def test_the_permit_prints_its_conditions(admin_client, applicant_client, permit
     add(admin_client, permit, "Deed", kind="recording", met_on="2026-01-05", document_number="A-9")
     add(admin_client, permit, "Fence", met_on="2026-01-06")
     text = printed()
-    for line in ("Plant <two> hedges (Not Met)", "Work by day (Continuing)", "Document to Record with the County: Deed (Recorded January 5, 2026, document A-9)", "Fence (Met January 6, 2026)"):
+    for line in ("Plant <two> hedges (Not Met)", "Work by day (Continuing)", "Document to Record with the County: Deed (Recorded 5 Jan 2026, document A-9)", "Fence (Met 6 Jan 2026)"):
         assert line.replace(" ", "") in text, text
 
 
