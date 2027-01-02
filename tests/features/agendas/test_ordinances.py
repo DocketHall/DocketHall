@@ -193,8 +193,11 @@ def test_the_notices_are_written_from_the_record(admin_client):
     assert "On 20 Jun 2026, City of Elm adopted Ordinance 2026-04. It sets standards." in text
     assert "only a summary" in text and "read at 1 Main St Elm" in text
     assert text.endswith("Summary complies with state law.\n\nPublished in the Elm Press on 1 Jul 2026.")
+    sql("UPDATE agenda_preferences SET official_newspaper = 'The Elm Press'")
     ok(admin_client.patch(url, json={"publish_as": "full"}))
-    assert "[Put the full text of the ordinance here.]" in ok(admin_client.get(f"{url}/notice?kind=adoption"))["text"]
+    full = ok(admin_client.get(f"{url}/notice?kind=adoption"))["text"]
+    assert "[Put the full text of the ordinance here.]" in full
+    assert full.endswith("Published in The Elm Press on 1 Jul 2026.")
 
 
 def test_adopting_an_item_into_the_code_completes_that_step(admin_client):
