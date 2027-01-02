@@ -27,7 +27,7 @@ from ...saving.ask_first import ask_first, ask_to_delete
 from ...audit import record_audit
 from ...auth.config import require_not_demo_mode
 from ...values.civic_time import city_today, is_federal_holiday
-from ...values.dates import in_words
+from ...values.dates import day_text, in_words
 from ...db import pool
 from ...values.field_errors import field_error
 from ...limits.lookup_guard import NumberGuard
@@ -70,6 +70,10 @@ def reservation_dict(r: Row) -> dict:
         "updated_at": r["updated_at"].isoformat() if r["updated_at"] else None,
         "contact_verified": bool(r["contact_verified"]),
         "approved_before_end": r["approved_before_end"],
+        "deposit_returned_cents": r["deposit_returned_cents"],
+        "deposit_settled_on": day_text(r["deposit_settled_on"]),
+        "deposit_reference": r["deposit_reference"],
+        "deposit_kept_reason": r["deposit_kept_reason"],
     }
 
 
@@ -290,6 +294,8 @@ def edit_reservation(res_id: int, body: ReservationPatch, user: dict) -> dict:
         why = _ask_before(conn, before, changes.get("status", ""))
         changes |= _fee_changes(before, changes)
         saved = require_row(queries.update_reservation(conn, res_id, changes))
+        if saved["deposit_returned_cents"] is not None and saved["payment_status"] != "paid":
+            raise Conflict("It is recorded what became of the deposit. Undo that before you mark the fee as not paid.")
         updated = reservation_dict(saved)
         ask_to_settle(
             conn, f"reservation {updated['reservation_number']}", before["payment_status"], body.payment_status,

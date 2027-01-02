@@ -21,7 +21,7 @@ from typing import Literal
 
 from pydantic import BaseModel, Field
 
-from ...values.bounded_types import Email, Phone, RequiredText, TypedCentsOrZero
+from ...values.bounded_types import Email, Phone, RequiredText, ShortStr, TypedCentsOrZero, TypedDay
 from ...values.fee_formulas import FORMULA_LENGTH
 from ...answers.rental_modes import HourRounding, RentalMode
 from .values import FeeStatus
@@ -85,3 +85,16 @@ class ReservationPatch(BaseModel):
     staff_notes: str | None = Field(None, max_length=5000)
     # Goes in the email about the new status, and nowhere else.
     message_to_renter: str = Field("", max_length=2000)
+
+
+class DepositIn(BaseModel):
+    """What became of a deposit that was paid."""
+
+    # Typed dollars, or a whole number of cents. 0 when the city keeps it all.
+    returned_cents: TypedCentsOrZero
+    # The check number or receipt.
+    reference: ShortStr = ""
+    # The renter reads this one.
+    kept_reason: str = Field("", max_length=1000)
+    # Today when left out.
+    settled_on: TypedDay | None = None

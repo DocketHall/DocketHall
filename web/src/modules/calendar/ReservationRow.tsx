@@ -17,6 +17,7 @@
 
 import StatusBadge from '../../core/StatusBadge.jsx';
 import { api, formatTime, formatDateOnly } from '../../core/api.js';
+import { formatCents } from '../../core/money.js';
 import ActionMenu from '../../core/ActionMenu.jsx';
 import { announce } from '../../core/announce.js';
 import BusyButton from '../../core/BusyButton.jsx';
@@ -39,14 +40,33 @@ function restoring(r: Reservation, patchReservation: Patch) {
   };
 }
 
-export default function ReservationRow({ r, busyResId, patchReservation, setEditingRes }: {
+/** What became of the deposit, once staff said so. */
+function depositNote(r: Reservation) {
+  if (r.deposit_returned_cents == null) return '';
+  const kept = r.deposit_cents - r.deposit_returned_cents;
+  return [
+    `Deposit on ${formatDateOnly(r.deposit_settled_on)}:`,
+    r.deposit_returned_cents > 0 && `${formatCents(r.deposit_returned_cents)} given back (${r.deposit_reference})${kept ? ',' : ''}`,
+    kept > 0 && `${formatCents(kept)} kept. ${r.deposit_kept_reason}`,
+  ].filter(Boolean).join(' ');
+}
+
+/** The city has a deposit of this renter, and nobody said yet what became of it. */
+function depositIsHeld(r: Reservation) {
+  return r.payment_status === 'paid' && r.deposit_cents > 0 && r.deposit_returned_cents == null;
+}
+
+export default function ReservationRow({ r, busyResId, patchReservation, setEditingRes, setDepositRes }: {
   r: Reservation;
   busyResId: number | null;
   patchReservation: Patch;
   setEditingRes: (reservation: Reservation) => void;
+  setDepositRes: (reservation: Reservation) => void;
 }) {
   // The server asks before it declines or cancels, and before an approval that clashes with something.
   const decide = (status: string) => patchReservation(r, { status }, `${r.reservation_number} ${status}`);
+
+  const deposit = depositNote(r);
 
   return (
     <tr>
@@ -93,6 +113,7 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
         >
           <WordOptions kind="payment_status" only={['unpaid', 'paid', 'waived']} />
         </select>
+        {deposit && <div className="muted small-text">{deposit}</div>}
       </td>
       <td>
         <StatusBadge kind="reservation_status" status={r.status} wrap={r.status === 'unconfirmed'} />
@@ -126,6 +147,24 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
               {
                 label: 'Edit or Write to Renter',
                 onClick: () => setEditingRes(r),
+              },
+              {
+                label: 'Record Deposit',
+                ariaLabel: `Record the deposit of reservation ${r.reservation_number}`,
+                hidden: !depositIsHeld(r),
+                onClick: () => setDepositRes(r),
+              },
+              {
+                label: 'Undo Deposit Record',
+                ariaLabel: `Undo the deposit record of reservation ${r.reservation_number}`,
+                hidden: !deposit,
+                onClick: async () => {
+                  const restore = holdFocus();
+                  await api(`/api/calendar/reservations/${r.id}/deposit`, { method: 'DELETE' });
+                  await refresh('/api/calendar');
+                  announce(`Undid the deposit record of ${r.reservation_number}`);
+                  restore();
+                },
               },
               {
                 label: 'Cancel Reservation',

@@ -26,6 +26,7 @@ from psycopg import sql
 
 from ...registry.notification_items import Bell
 from ...text.search_words import each_word
+from ...values.civic_time import CITY_TODAY_SQL
 from ...db.rows import Conn, Row, require_row, returned_row
 from ...saving.writes import NOW, insert_row, update_row
 
@@ -34,10 +35,13 @@ RESERVATION_COLS = (
     "id, reservation_number, facility_id, facility_name, event_date, "
     "rental_mode, start_time, end_time, event_title, "
     "requester_name, requester_email, requester_phone, notes, fee_cents, deposit_cents, fee_note, "
-    "payment_status, status, staff_notes, reviewed_by, created_at, updated_at, contact_verified, approved_before_end"
+    "payment_status, status, staff_notes, reviewed_by, created_at, updated_at, contact_verified, approved_before_end, "
+    "deposit_returned_cents, deposit_settled_on, deposit_reference, deposit_kept_reason"
 )
 _FACILITIES = f"SELECT {FACILITY_COLS} FROM reservable_facilities "
 _RESERVATIONS = f"SELECT {RESERVATION_COLS} FROM facility_reservations "
+# A deposit that was paid, and nobody said yet what became of it.
+_DEPOSIT_HELD = "payment_status = 'paid' AND deposit_cents > 0 AND deposit_returned_cents IS NULL"
 # The request an emailed link was sent for, while the link still works.
 _LINK_WORKS = "confirm_token_hash = %s AND status = 'unconfirmed' AND confirm_expires_at > now()"
 
@@ -129,9 +133,12 @@ def reservation_by_number(conn: Conn, number: str) -> Row | None:
 def _with_status(status: str) -> tuple[str, tuple]:
     """The condition for one status, or for all when it is empty, and its parameters.
 
+    "deposit_to_return" is not a status: it lists the rentals that are over, with a deposit that the city still has.
     Requests still waiting for their emailed link are listed only while the link works.
     """
     shown = "(status <> 'unconfirmed' OR confirm_expires_at > now())"
+    if status == "deposit_to_return":
+        return f"{_DEPOSIT_HELD} AND (event_date < {CITY_TODAY_SQL} OR status IN ('declined', 'cancelled'))", ()
     return (f"status = %s AND {shown}", (status,)) if status else (shown, ())
 
 
