@@ -20,6 +20,7 @@ from collections.abc import Iterator
 from datetime import date, timedelta
 from itertools import count, islice, takewhile
 
+from ...values.dates import require_order
 from ...values.field_errors import field_error
 from .values import Repeats
 
@@ -55,8 +56,7 @@ def days_until(first: date, repeats: Repeats, last: date | None) -> list[date]:
         return [first]
     if not last:
         raise field_error("Choose the last day for an event that repeats.", "repeats_until")
-    if last < first:
-        raise field_error("The event stops repeating before it starts.", "repeats_until")
+    require_order(first, last, "The event stops repeating before it starts.", "repeats_until")
     days = list(islice(takewhile(lambda day: day <= last, _days(first, repeats)), MOST_AT_ONCE + 1))
     if len(days) > MOST_AT_ONCE:
         raise field_error(f"That is more than {MOST_AT_ONCE} events. Choose an earlier day, and add the rest later.", "repeats_until")
