@@ -28,6 +28,9 @@ export const EMPTY_EVENT = {
   is_public: true,
 };
 
+/** A new event can repeat. Each day then is an event of its own, so an event that is there has nothing to choose. */
+export const NEW_EVENT = { ...EMPTY_EVENT, repeats: '', repeats_until: '' };
+
 /** Today and later first (soonest at the top), then past dates with the latest first. */
 export function upcomingFirst<R extends { event_date: string }>(rows: R[]) {
   const today = todayIso();

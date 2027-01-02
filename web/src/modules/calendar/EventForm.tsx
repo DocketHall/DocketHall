@@ -25,7 +25,7 @@ import { useAppForm } from '../../core/form.js';
 import { changedFields, formPayload } from '../../core/formFields.js';
 import { refresh } from '../../core/loaded.js';
 import { useToast } from '../../core/toast.jsx';
-import { EMPTY_EVENT } from './calendarEvents.js';
+import { EMPTY_EVENT, NEW_EVENT } from './calendarEvents.js';
 import type { CalendarEvent } from './types.js';
 import type { CalendarEventOut } from '../../core/apiTypes/index.js';
 
@@ -33,18 +33,22 @@ import type { CalendarEventOut } from '../../core/apiTypes/index.js';
 export default function EventForm({ editing, onClose }: { editing: CalendarEvent | null; onClose: () => void }) {
   const showToast = useToast();
   const form = useAppForm({
-    values: formPayload(EMPTY_EVENT, editing ?? EMPTY_EVENT),
+    values: { ...NEW_EVENT, ...formPayload(EMPTY_EVENT, editing ?? EMPTY_EVENT) },
     record: editing?.id,
     blankAfter: !editing,
     send: async (values, { opened }) => {
       const payload = formPayload(EMPTY_EVENT, values);
-      if (!editing) return api<CalendarEventOut>('/api/calendar/events', { method: 'POST', body: JSON.stringify(payload) });
-      const changes = changedFields(payload, opened);
+      const { repeats, repeats_until } = values;
+      if (!editing) {
+        return api<CalendarEventOut>('/api/calendar/events', { method: 'POST', body: JSON.stringify(repeats ? { ...payload, repeats, repeats_until } : payload) });
+      }
+      const changes = changedFields(payload, formPayload(EMPTY_EVENT, opened));
       if (!Object.keys(changes).length) return null;
       return api<CalendarEventOut>(`/api/calendar/events/${editing.id}`, { method: 'PATCH', body: JSON.stringify(changes), opened: editing });
     },
     done: async (saved) => {
-      showToast(editing ? 'Calendar event updated' : 'Calendar event added', 'ok');
+      const added = saved?.how_many_added ?? 1;
+      showToast(editing ? 'Calendar event updated' : added > 1 ? `${added} calendar events added` : 'Calendar event added', 'ok');
       if (saved?.rental_warning) {
         showToast(`Saved, but ${saved.rental_warning}. Contact the renter or move the event.`, 'error');
       }
@@ -52,7 +56,7 @@ export default function EventForm({ editing, onClose }: { editing: CalendarEvent
       await refresh('/api/calendar');
     },
   });
-  const [start, end] = useWatch({ control: form.control, name: ['start_time', 'end_time'] });
+  const [start, end, repeats] = useWatch({ control: form.control, name: ['start_time', 'end_time', 'repeats'] });
   return (
     <Form of={form} className="stack gap-below">
       <div className="row">
@@ -85,6 +89,24 @@ export default function EventForm({ editing, onClose }: { editing: CalendarEvent
           <input id="calendarmanagepage-notes-description" {...form.register('description')} />
         </div>
       </div>
+      {!editing && (
+        <div className="row">
+          <Field label="Repeats" className="field-sm" hint={repeats === 'monthly' ? 'On the same weekday, such as the second Tuesday.' : undefined}>
+            <select {...form.register('repeats')}>
+              <option value="">Does not repeat</option>
+              <option value="weekly">Every week</option>
+              <option value="two_weeks">Every two weeks</option>
+              <option value="monthly">Every month</option>
+              <option value="yearly">Every year</option>
+            </select>
+          </Field>
+          {repeats && (
+            <Field label="Repeats Until" className="field-sm" required>
+              <input type="date" {...form.register('repeats_until')} />
+            </Field>
+          )}
+        </div>
+      )}
       <div className="actions">
         <label className="check-label">
           <input type="checkbox" {...form.register('is_public')} />

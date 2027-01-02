@@ -19,3 +19,4 @@ from typing import Literal
 
 # No column holds these.
 ItemKind = Literal["meeting", "event", "reservation"]
+Repeats = Literal["", "weekly", "two_weeks", "monthly", "yearly"]

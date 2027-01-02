@@ -29,6 +29,16 @@ export default function EventRow({ ev, editingEvId, openEvent, closeEvent }: {
   openEvent: (ev: CalendarEvent) => void;
   closeEvent: () => void;
 }) {
+  async function remove(button: HTMLElement, more = '') {
+    const restore = holdFocus(button);
+    await api(`/api/calendar/events/${ev.id}${more}`, { method: 'DELETE' });
+    // With later ones gone too, the event that is open may be one of them.
+    if (more || editingEvId === ev.id) closeEvent();
+    await refresh('/api/calendar');
+    announce(`Removed ${ev.title}`);
+    restore();
+  }
+
   return (
     <tr>
       <td>{formatDateOnly(ev.event_date)}</td>
@@ -52,17 +62,20 @@ export default function EventRow({ ev, editingEvId, openEvent, closeEvent }: {
             className="btn sm danger"
             aria-label={`Delete event ${ev.title}`}
             data-focus-group="event-remove"
-            onClick={async (e) => {
-              const restore = holdFocus(e.currentTarget);
-              await api(`/api/calendar/events/${ev.id}`, { method: 'DELETE' });
-              if (editingEvId === ev.id) closeEvent();
-              await refresh('/api/calendar');
-              announce(`Removed ${ev.title}`);
-              restore();
-            }}
+            onClick={(e) => remove(e.currentTarget)}
           >
             Delete
           </button>
+          {ev.in_series && (
+            <button
+              type="button"
+              className="btn sm danger"
+              aria-label={`Delete event ${ev.title} on ${formatDateOnly(ev.event_date)} and later ones`}
+              onClick={(e) => remove(e.currentTarget, '?and_later=true')}
+            >
+              Delete This and Later
+            </button>
+          )}
         </RowActions>
       </td>
     </tr>

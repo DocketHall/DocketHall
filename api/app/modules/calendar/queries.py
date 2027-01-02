@@ -25,7 +25,7 @@ from ...text.search_words import each_word
 from ...db.rows import Conn, Row, returned_row
 from ...saving.writes import update_row
 
-_COLS = "id, title, event_date, start_time, end_time, location, category, description, is_public, created_by, created_at"
+_COLS = "id, title, event_date, start_time, end_time, location, category, description, is_public, created_by, created_at, series_id"
 EVENT_COLS = sql.SQL(_COLS)
 
 
@@ -79,15 +79,36 @@ def insert_event(conn: Conn, values: dict) -> Row:
     return returned_row(conn.execute(query, tuple(values.values())))
 
 
+def start_series(conn: Conn, event_id: int) -> Row:
+    """Make this event the first of those that repeat it."""
+    return returned_row(conn.execute(
+        sql.SQL("UPDATE calendar_events SET series_id = id WHERE id = %s RETURNING {}").format(EVENT_COLS), (event_id,)
+    ))
+
+
+def this_and_later(conn: Conn, event_id: int) -> list[int]:
+    """The event and those of its series after it, locked. Only the event itself when it does not repeat."""
+    rows = conn.execute(
+        "SELECT e.id FROM calendar_events e JOIN calendar_events this ON this.id = %s "
+        "WHERE e.id = this.id OR (e.series_id = this.series_id AND e.event_date > this.event_date) ORDER BY e.id FOR UPDATE OF e",
+        (event_id,),
+    ).fetchall()
+    return [row["id"] for row in rows]
+
+
+def delete_events(conn: Conn, event_ids: list[int]) -> None:
+    conn.execute("DELETE FROM calendar_events WHERE id = ANY(%s)", (event_ids,))
+
+
 def update_event(conn: Conn, event_id: int, changes: dict) -> Row | None:
     """Change the given columns. Return the row in ``EVENT_COLS`` order, or None if there is no such event."""
     return update_row(conn, "calendar_events", changes, {"id": event_id}, _COLS)
 
 
-def delete_event(conn: Conn, event_id: int) -> str | None:
-    """Delete an event and return its title, or None if there is no such event."""
-    row = conn.execute("DELETE FROM calendar_events WHERE id = %s RETURNING title", (event_id,)).fetchone()
-    return row[0] if row else None
+def lock_event(conn: Conn, event_id: int) -> str | None:
+    """The title of the event, which nobody else can delete until this is done. None if there is no such event."""
+    row = conn.execute("SELECT title FROM calendar_events WHERE id = %s FOR UPDATE", (event_id,)).fetchone()
+    return row["title"] if row else None
 
 
 def events_between(conn: Conn, first: date, last: date | None) -> list[Row]:

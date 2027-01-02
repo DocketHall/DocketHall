@@ -17,13 +17,13 @@
 from ...registry.module_parts import Alerts, BackupTable, PublicCard, PublicSite
 from ...registry import CivicModule
 from ...text.search_words import RECORD
-from . import routes, schema, search, tools
+from . import migrations, routes, schema, search, tools
 from .gatherings import CITY_GATHERINGS
 
 BACKUP_TABLES: list[BackupTable] = [
     (
         "calendar_events",
-        ["id", "title", "event_date", "start_time", "end_time", "location", "category", "description", "is_public", "created_by", "created_at"],
+        ["id", "title", "event_date", "start_time", "end_time", "location", "category", "description", "is_public", "created_by", "created_at", "series_id"],
         set(),
         True,
     ),
@@ -39,6 +39,7 @@ MODULE = CivicModule(
     },
     routers=[routes.router],
     tables=schema.TABLES,
+    migrations=migrations.MIGRATIONS,
     backup_tables=BACKUP_TABLES,
     permissions=[
         {"key": "calendar.manage", "label": "Manage City Calendar, Events & Reservations"},

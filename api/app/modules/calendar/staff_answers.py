@@ -32,4 +32,7 @@ class CalendarEventOut(Answer):
     is_public: bool
     created_by: str
     created_at: str
+    # Whether it was added with others because it repeats.
+    in_series: bool = LEFT_OUT
     rental_warning: str = LEFT_OUT
+    how_many_added: int = LEFT_OUT
