@@ -22,7 +22,7 @@ On **Cover Sheet & Timing** in [**Agenda Preferences**](/app/preferences-agenda)
 ## Steps
 
 1. Open [**Ordinances**](/app/agendas/ordinances) and select **Add Ordinance**.
-2. Fill in **Ordinance Number** and **Title**. Type the number as on the agenda item, so that its meetings and votes are found.
+2. Fill in **Ordinance Number** and **Title**. Type the number as on the agenda item, so that its meetings and votes are found. For a new one, **Use Next Number** fills in the number after the last one of this year.
 3. Fill in **City Code Section** if the ordinance changes the code, and **Public Hearing** if there is one. Each adds its steps.
 4. Under **What the Newspaper Prints**, choose the full text or a summary. For a summary, also fill in **Summary**.
 5. Select **Save Ordinance**.

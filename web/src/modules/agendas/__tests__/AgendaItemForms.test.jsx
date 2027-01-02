@@ -101,6 +101,18 @@ describe('drafting a document from a template', () => {
     }]);
   });
 
+  it('offers the next number of that kind for the year of the meeting', async () => {
+    await open();
+    fill('Template', '2');
+    routes['/api/agendas/next-number?kind=ordinance&year=2030'] = { number: '2030-05' };
+    click('Use Next Number');
+    await waitFor(() => expect(screen.getByLabelText('Document Number')).toHaveValue('2030-05'));
+    routes['/api/agendas/next-number?kind=ordinance&year=2030'] = new Error('No connection');
+    click('Use Next Number');
+    expect(await screen.findByRole('alert')).toHaveTextContent('No connection');
+    expect(screen.getByLabelText('Document Number')).toHaveValue('2030-05');
+  });
+
   it('keeps the draft when the agenda is finalized', async () => {
     const onGenerated = await open();
     fireEvent.change(body(), { target: { value: 'My draft' } });

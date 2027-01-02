@@ -535,6 +535,10 @@ class OrdinanceStepOut(Answer):
     late: bool
 
 
+class NextNumberOut(Answer):
+    number: str
+
+
 class DecisionOut(Answer):
     """A motion with its result. ``votes`` is "" where the minutes do not say who voted how."""
 

@@ -29,6 +29,7 @@ import { useAppForm } from '../../core/form.js';
 import type { Agenda, AgendaItem, DocumentTemplate, UpdateAgenda } from './types.js';
 import { useSpokenMessage } from '../../core/useSpokenMessage.js';
 import { inWords, counted } from '../../core/words.js';
+import NextNumberButton from './NextNumberButton.jsx';
 import type {
   AdoptedToCodeOut,
   AgendaDetailOut,
@@ -95,6 +96,7 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormPro
     },
     done: (updated) => onGenerated(updated),
   });
+  const docKind = useWatch({ control: form.control, name: 'doc_kind' });
 
   function fillFrom(template: DocumentTemplate) {
     const filled = { doc_kind: template.doc_kind || 'resolution', body: template.body_template || '' };
@@ -207,6 +209,9 @@ export function InlineTemplateDocForm({ agenda, item, onGenerated }: ItemFormPro
         <div className="field field-sm">
           <label htmlFor={`tpl-num-${item.id}`}>Document Number</label>
           <input id={`tpl-num-${item.id}`} placeholder="e.g. ORD-2026-04 or RES-2026-12" {...form.register('doc_number')} />
+          {(docKind === 'ordinance' || docKind === 'resolution') && (
+            <NextNumberButton kind={docKind} day={agenda.meeting_date} onNumber={(number) => form.set('doc_number', number)} onError={form.setError} />
+          )}
         </div>
         <div className="field field-sm">
           <label htmlFor={`tpl-date-${item.id}`}>Effective Date (optional)</label>

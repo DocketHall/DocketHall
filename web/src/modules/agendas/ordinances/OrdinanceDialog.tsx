@@ -25,6 +25,7 @@ import { useAppForm } from '../../../core/form.js';
 import ModalDialog from '../../../core/ModalDialog.jsx';
 import ModalHeader from '../../../core/ModalHeader.jsx';
 import { useToast } from '../../../core/toast.jsx';
+import NextNumberButton from '../NextNumberButton.jsx';
 import type { OrdinanceOut } from '../../../core/apiTypes/index.js';
 
 const BLANK = {
@@ -73,6 +74,7 @@ export default function OrdinanceDialog({ ordinance, onClose, onSaved }: Ordinan
           <Field label="Ordinance Number" required hint="Type it as on the agenda item. Meetings with the same number are then listed here.">
             <input {...form.register('number')} />
           </Field>
+          {!ordinance && <div><NextNumberButton kind="ordinance" onNumber={(number) => form.set('number', number)} onError={form.setError} /></div>}
           <Field label="Title" required>
             <input maxLength={900} placeholder="An ordinance amending…" {...form.register('title')} />
           </Field>

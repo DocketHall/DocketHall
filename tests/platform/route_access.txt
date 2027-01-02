@@ -198,6 +198,7 @@ POST /api/agendas/doc-templates
 DELETE /api/agendas/doc-templates/{tpl_id}
 PATCH /api/agendas/doc-templates/{tpl_id}
 GET /api/agendas/next-meeting
+GET /api/agendas/next-number
 POST /api/agendas/next-meeting
 GET /api/agendas/ordinance-history
 GET /api/agendas/ordinances

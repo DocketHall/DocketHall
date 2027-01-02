@@ -96,6 +96,14 @@ describe('the ordinances page', () => {
     expect(sentBodies(mockApi, 'POST', URL)).toEqual([expect.objectContaining({ number: '2026-04', title: 'Dogs', publish_as: 'full' })]);
   });
 
+  it('fills in the next number on request', async () => {
+    await open();
+    routes['/api/agendas/next-number?kind=ordinance'] = { number: '2026-05' };
+    fireEvent.click(screen.getByRole('button', { name: 'Add Ordinance' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Use Next Number' }));
+    await waitFor(() => expect(screen.getByLabelText(/^Ordinance Number/)).toHaveValue('2026-05'));
+  });
+
   it('sends only what changed on the one that is edited', async () => {
     await open();
     fireEvent.click(screen.getByRole('button', { name: 'Edit ordinance 2026-02' }));
