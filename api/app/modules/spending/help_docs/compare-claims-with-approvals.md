@@ -54,6 +54,8 @@ Most claims, such as the electric bill, have no approval of their own. Leave the
 - What is left of the approval changes at once on [**Spending Approvals**](/app/spending).
 - The import is kept in the audit log. Nobody is emailed.
 
+The staff assistant can answer questions about claims, approvals and checks, such as what one vendor billed this year. It uses only the reports that you imported, and it changes nothing. Check an answer against the list.
+
 ## How to undo it
 
 To take a claim back from an approval, open the approval and select **Delete** beside the invoice with the number of the claim. The claim stays in the list. Claims cannot be deleted here. Correct them in CTAS and import the report again.

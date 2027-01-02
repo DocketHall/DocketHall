@@ -40,7 +40,7 @@ Board = Annotated[str, Query(max_length=500)]
 _MOST_IN_FILE = 10_000
 
 
-def _decisions(conn: Conn, user: dict, q: str, body: str, unnamed: bool, unfinished: bool, limit: int, offset: int) -> list[dict]:
+def find_decisions(conn: Conn, user: dict, q: str, body: str, unnamed: bool, unfinished: bool, limit: int, offset: int) -> list[dict]:
     """The latest first. Who does not manage agendas gets only those of published meetings."""
     rows = decision_queries.decisions(
         conn, words=q, body=body, unnamed=unnamed, unfinished=unfinished,
@@ -71,13 +71,13 @@ def list_decisions(
 ):
     """``unnamed`` leaves only those that do not say how each member voted, ``unfinished`` those with an open follow-up."""
     with pool.connection() as conn:
-        return cut_page(response, _decisions(conn, user, q, body, unnamed, unfinished, limit + 1, offset), limit, offset)
+        return cut_page(response, find_decisions(conn, user, q, body, unnamed, unfinished, limit + 1, offset), limit, offset)
 
 
 @router.get("/decisions.csv", response_class=Response)
 def download_decisions(user: dict = Depends(get_agenda_viewer_user), q: Search = "", body: Board = "", unnamed: bool = False, unfinished: bool = False):
     with pool.connection() as conn:
-        found = _decisions(conn, user, q, body, unnamed, unfinished, _MOST_IN_FILE + 1, 0)
+        found = find_decisions(conn, user, q, body, unnamed, unfinished, _MOST_IN_FILE + 1, 0)
     lines = [["Date", "Board", "Meeting", "Number", "Item", "Motion", "Result", "Moved by", "Seconded by", "Vote", "Votes of members", "Minutes approved", "Open follow-ups"]]
     lines += [
         [

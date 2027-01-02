@@ -15,7 +15,7 @@
 
 from ...registry import CivicModule
 from ...registry.module_parts import BackupTable
-from . import claims, migrations, payments, routes, schema
+from . import claims, migrations, payments, routes, schema, tools
 
 BACKUP_TABLES: list[BackupTable] = [
     (
@@ -66,6 +66,7 @@ MODULE = CivicModule(
     tables=schema.TABLES,
     migrations=migrations.MIGRATIONS,
     backup_tables=BACKUP_TABLES,
+    assistant_tools=tools.TOOLS,
     permissions=[
         {"key": "spending.manage", "label": "Manage Spending Approvals & Their Invoices"},
         {"key": "spending.view", "label": "View Spending Approvals"},

@@ -64,7 +64,7 @@ def _for_staff(city_label: str, today_str: str) -> str:
         "politely decline and explain that you can only assist with municipal tasks in DocketHall. "
         "1) When the user asks a QUESTION about city rules, ordinances, limits, permits, policies, records, or schedules, "
         "ALWAYS search the relevant data using your read/search tools (search_city_code, get_city_code_section, "
-        "search_records, read_record_file, search_portal_info, list_agendas, search_agendas, list_permits, get_permit_details, list_complaints, get_complaint_details), "
+        "search_records, read_record_file, search_portal_info, list_agendas, search_agendas, search_decisions, list_spending_approvals, search_claims, list_permits, get_permit_details, list_complaints, get_complaint_details), "
         "read the returned text, and give a clear, accurate answer citing the specific Code Section or document title. "
         "For how to do something in DocketHall itself, use search_help, answer from the guide and link it with its url; "
         "if no guide covers it, say so rather than guessing at menu names. "

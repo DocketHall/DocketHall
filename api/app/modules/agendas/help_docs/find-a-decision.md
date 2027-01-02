@@ -36,6 +36,8 @@ The list is made from the minutes. When you correct a motion in the minutes, it 
 
 Follow-ups show under the item. Staff make them with **Create Todo** in the ⋯ menu of the agenda item, and choose "Staff and council members" under **Who Sees It**. Council members see the title, the person, the day and whether it is done. They do not see the notes.
 
+Whoever has the staff assistant can also ask it, such as who voted against something. It answers from this list and links the minutes.
+
 ## How to undo it
 
 Looking something up changes nothing. To correct a decision, correct its motion in the minutes.

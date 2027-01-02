@@ -50,7 +50,7 @@ class CountIn(BaseModel):
     approval_id: int
 
 
-def _answer(row: Row) -> dict:
+def claim_answer(row: Row) -> dict:
     return {
         **{name: row[name] for name in (
             "id", "number", "vendor", "description", "check_number", "approved", "voided", "approval_id", "approval_purpose", "alike",
@@ -68,7 +68,7 @@ def list_claims(
     """``look`` leaves those that may have been entered twice or that the report does not call approved."""
     with pool.connection() as conn:
         rows = claim_queries.claims(conn, show=show, words=q, limit=limit + 1, offset=offset)
-    return [_answer(row) for row in cut_page(response, rows, limit, offset)]
+    return [claim_answer(row) for row in cut_page(response, rows, limit, offset)]
 
 
 @router.post("/claims/import", response_model=ClaimsImportOut)
