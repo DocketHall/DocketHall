@@ -46,6 +46,7 @@ const STATUS_VARIANT_MAP: Partial<Record<string, Tone>> = {
   issued: 'ok',
   completed: 'ok',
   complete: 'ok',
+  met: 'ok',
   online: 'ok',
   closed_paid: 'ok',
   compliant: 'ok',
@@ -75,6 +76,7 @@ const STATUS_VARIANT_MAP: Partial<Record<string, Tone>> = {
   in_transit: 'info',
   // Warn / Amber
   pending: 'warn',
+  awaited: 'warn',
   draft: 'warn',
   partial: 'warn',
   waived: 'warn',

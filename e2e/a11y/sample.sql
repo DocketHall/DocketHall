@@ -1,3 +1,6 @@
+-- Spending Approvals is off on a new site too.
+INSERT INTO core_modules (module_id, enabled) VALUES ('spending', true) ON CONFLICT (module_id) DO UPDATE SET enabled = true;
+
 -- Pick-a-Spot is off on a new site. This turns it on, with a few spots for sale, so that its pages can be checked.
 INSERT INTO core_modules (module_id, enabled) VALUES ('spots', true) ON CONFLICT (module_id) DO UPDATE SET enabled = true;
 INSERT INTO spot_maps (name) VALUES ('Lake storage');

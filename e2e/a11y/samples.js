@@ -91,6 +91,8 @@ export async function makeSamples(page, browser, baseURL) {
 
   const notice = await post('/api/notices', { title: 'Water main work on Test Street', summary: 'Expect low pressure on Monday.', body: 'Crews replace a valve.', is_published: true });
   const form = await post('/api/forms', { title: 'Park survey', is_public: true, fields: [{ id: 'park', label: 'Which park do you visit most?', type: 'text', required: true }] });
+  const approval = await post('/api/spending/approvals', { purpose: 'Resurface Test Street', vendor: 'Test Paving', decided_on: day(-30), reference: 'Resolution 7', limit: '1000' });
+  await post(`/api/spending/approvals/${approval.id}/invoices`, { number: 'T-1', invoiced_on: day(-10), amount: '850', note: 'First half' });
   const album = await post('/api/gallery/albums', { title: 'Summer concerts', description: 'Music in the park', is_public: true });
   const known = async (url) => { const all = await api('get', url); return all.items || all.accounts || all.contractors || all; };
   if (!(await known('/api/permits/contractors')).length) await post('/api/permits/contractors', { license_number: 'T-100', business_name: 'Test Fences', contact_name: 'Lee Test', email: 'lee@example.com', license_expires_at: day(180) });
@@ -103,7 +105,7 @@ export async function makeSamples(page, browser, baseURL) {
   await api('patch', `/api/pages/${statement.id}`, { is_public: true });
 
   const idOf = (made) => made.id ?? made.item?.id;
-  const ids = Object.fromEntries(Object.entries({ permit, ownPermit, complaint, record, agenda, notice, form, album, ...stages }).map(([kind, made]) => [kind, idOf(made)]));
+  const ids = Object.fromEntries(Object.entries({ permit, ownPermit, complaint, record, agenda, notice, form, album, approval, ...stages }).map(([kind, made]) => [kind, idOf(made)]));
   ids.section = section;  // its number, which is its address
   const missing = Object.keys(ids).filter((kind) => !ids[kind]);
   if (missing.length) throw new Error(`No number for the sample ${missing.join(', ')}`);

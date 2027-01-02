@@ -27,6 +27,16 @@
     "refunded": "Refunded",
     "partial_refund": "Partly refunded"
   },
+  "spending_status": {
+    "open": "Open",
+    "closed": "Closed"
+  },
+  "spending_level": {
+    "no_limit": "No limit set",
+    "within": "Within the limit",
+    "near": "Near the limit",
+    "over": "Over the limit"
+  },
   "payment_method": {
     "check": "Check",
     "cash": "Cash",
@@ -184,6 +194,12 @@
     "enables": "Enables Follow-Up Permit",
     "related": "Related Project Permit"
   },
+  "contractor_standing": {
+    "registered": "Registered",
+    "pending": "Pending review",
+    "not_registered": "Not registered",
+    "owner": "Owner doing the work"
+  },
   "as_built_status": {
     "not_required": "Not Required",
     "pending_submission": "Pending Submission",
@@ -196,6 +212,26 @@
     "building_inspector": "Building Inspector",
     "zoning_admin": "Zoning Admin",
     "clerk": "Clerk"
+  },
+  "agency_approval": {
+    "awaited": "Not Received",
+    "received": "Received",
+    "expired": "Expired",
+    "not_required": "Not Required"
+  },
+  "condition_kind": {
+    "condition": "Condition of Approval",
+    "recording": "Document to Record with the County"
+  },
+  "condition_state": {
+    "open": "Not Met",
+    "met": "Met",
+    "continuing": "Continuing"
+  },
+  "hold_step": {
+    "issued": "Before the permit is issued",
+    "closed": "Before the permit is closed",
+    "none": "Never holds the permit"
   },
   "inspection_result": {
     "scheduled": "Scheduled",

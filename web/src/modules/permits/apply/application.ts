@@ -93,7 +93,8 @@ export function answersOf(d: PermitDetail): Application {
     suite_name: text(d.suite_name),
     parcel_id: text(d.parcel_id),
     owner_name: text(d.owner_name),
-    performed_by: byContractor ? 'contractor' : 'owner',
+    // An application from before this was saved says it by naming a contractor or none.
+    performed_by: d.performed_by || (byContractor ? 'contractor' : 'owner'),
     manual_contractor: byContractor && !d.contractor_id,
     contractor_id: idText(d.contractor_id),
     contractor_name: text(d.contractor_name),

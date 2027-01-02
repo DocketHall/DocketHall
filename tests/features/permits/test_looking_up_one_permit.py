@@ -119,7 +119,7 @@ def test_a_type_or_an_item_is_found_by_its_own_number_while_it_is_offered(api_cl
         assert [queries.type_to_edit(conn, n, or_retired=False)["name"] for n in types[:2]] == names
         assert [bool(queries.type_to_edit(conn, retired, or_retired=also)) for also in (False, True)] == [False, True]
         assert [queries.type_to_resubmit(conn, n)["name"] for n in types] == [*names, "Test type 2"]
-        assert [queries.price_columns(conn, n)["fee_amount_cents"] for n in uses] == [0, 1, 2]
+        assert [queries.use_to_resubmit(conn, n)["fee_amount_cents"] for n in uses] == [0, 1, 2]
         assert [queries.active_use(conn, n, types[0])["name"] for n in uses[:2]] == ["Use 0", "Use 1"]
         assert not queries.active_use(conn, uses[2], types[0]) and not queries.active_use(conn, uses[0], types[1])
         assert [queries.use_to_edit(conn, n, types[0], or_retired=False)["name"] for n in uses[:2]] == ["Use 0", "Use 1"]
@@ -167,7 +167,7 @@ def test_an_edited_application_is_written_to_its_own_permit(two):
                           "project_description", "estimated_value_cents", "accepted_terms"))
     with pool.connection() as conn:
         update_draft(conn, two[1]["id"], {**kept, "permit_type_name": "Fence", "permit_use_name": "", "permit_kind": "construction", "contractor_name": "",
-                                          "contractor_license": "", "project_name": "Edited", "custom_data": "{}", "email_changed": False, "value_sent": False})
+                                          "contractor_license": "", "performed_by": "", "project_name": "Edited", "custom_data": "{}", "email_changed": False, "value_sent": False})
     assert [name == "Edited" for name in column("permits", "project_name")] == [False, True]
 
 

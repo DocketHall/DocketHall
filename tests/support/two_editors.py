@@ -96,6 +96,8 @@ def _permits() -> dict[str, Editor]:
         "permit": Editor("permits", f"{url}/{{id}}", f"{url}/{{id}}", ("review_notes", "project_description", "owner_name", "property_address", "expires_at", "estimated_value")),
         "permit application": Editor("permits", f"{url}/{{id}}", f"{url}/{{id}}/draft", ("project_description", "owner_name")),
         "review step": Editor("permit_workflow_steps", permit, f"{permit}/workflow/{{id}}", ("notes",)),
+        "agency approval": Editor("permit_agency_approvals", permit, f"{permit}/agency-approvals/{{id}}", ("agency", "approval_number", "expires_on")),
+        "permit condition": Editor("permit_conditions", permit, f"{permit}/conditions/{{id}}", ("description", "document_number")),
         "inspection": Editor("permit_inspections", permit, f"{permit}/inspections/{{id}}", ("notes",)),
         "fee": Editor("permit_fee_entries", permit, f"{permit}/fees/{{id}}", ("description", "amount_cents")),
         "parcel": Editor("permit_parcels", f"{url}/parcels", f"{url}/parcels/{{id}}", ("owner_name", "notes")),
@@ -125,6 +127,7 @@ def _records() -> dict[str, Editor]:
         "season": Editor("spot_periods", "/api/calendar/spots/periods", "/api/calendar/spots/periods/{id}", ("name", "waiver_text", "pay_later_instructions", "sales_close_at", "price_cents"), "PUT", {
             "name": "Season", "sales_open_at": "2020-01-01T00:00", "starts_at": "2040-05-31T19:00", "ends_at": "2040-06-30T19:00", "price_cents": 500, "household_limit": 0, "map_ids": ["spot_maps"]}),
         "utility account": Editor("utility_accounts", "/api/utilities/accounts", "/api/utilities/accounts/{id}", ("notes",)),
+        "spending approval": Editor("spending_approvals", "/api/spending/approvals/{id}", "/api/spending/approvals/{id}", ("purpose", "vendor", "account_code", "ends_on")),
         "utility settings": Editor("utility_billing_settings", "/api/utilities/settings", "/api/utilities/settings", ("promo_notice", "water_min_charge"), "PUT"),
     }
 
@@ -142,7 +145,7 @@ LISTS = {
     "minutes_roll_call": ([{"member": "Lee", "vote": "aye"}], [{"member": "Patel", "vote": "nay"}]),
 }
 _DAYS, _TIMES, _AMOUNTS = ("2040-05-01", "2040-06-01"), ("2040-03-01T15:00:00Z", "2040-04-01T15:00:00Z"), ("$75.00", "$80.00")
-LISTS |= dict.fromkeys(("due_date", "expires_at", "bond_expires_at", "next_inspection_date", "expiration_date", "event_date", "registration_deadline", "reinspection_date", "compliance_date"), _DAYS)
+LISTS |= dict.fromkeys(("due_date", "expires_at", "expires_on", "bond_expires_at", "next_inspection_date", "expiration_date", "event_date", "registration_deadline", "reinspection_date", "compliance_date", "ends_on"), _DAYS)
 LISTS |= dict.fromkeys(("scheduled_publish_at", "publish_at"), _TIMES)
 LISTS |= dict.fromkeys(("amount_due", "amount_cents", "bond_amount", "fee_amount", "fee_formula", "estimated_cost", "estimated_value", "fee_estimate", "daily_fee", "deposit_amount", "citation_amount", "flat_fee"), _AMOUNTS)
 LISTS |= dict.fromkeys(("base_fee_cents", "upfront_fee_cents", "price_cents"), (7500, 8000))
@@ -168,6 +171,8 @@ _QUESTIONS = [{"key": name.lower(), "label": name, "type": "text"} for name in (
 LINES = {
     ("inspection", "checklist"): [{"item": name, "status": "pending", "note": ""} for name in ("Footing", "Año “Ties”", "Anchors")],
     ("permit type", "custom_fields"): _QUESTIONS,
+    ("permit item", "custom_fields"): _QUESTIONS,
+    ("permit type", "as_built_criteria"): ["Within 10 feet of a setback", "New foundation", "Over 1,000 square feet"],
     ("permit type", "workflow_template"): [{"step_name": name} for name in ("Zoning", "Fire", "Building")],
     ("permit type", "required_fields"): ["property_address", "owner_name", "estimated_value"],
     ("permit item", "extra_documents"): [{"name": name, "required": True} for name in ("Site plan", "Survey", "Photo")],
@@ -179,6 +184,7 @@ LINES = {
     ("agenda preferences", "sections"): ["Opening", "Consent", "Closing"],
     ("agenda preferences", "categories"): [{"name": name} for name in ("Drafts", "Ready", "In-Progress Agendas")],
     ("complaint settings", "ordinance_presets"): ["Noise", "Weeds", "Parking"],
+    ("permit portal", "outside_agencies"): ["DNR", "Watershed", "County"],
     ("utility settings", "fixed_charges"): [{"label": name, "amount": 5} for name in ("Main", "Meter", "Storm")],
     ("city settings", "home_hidden_cards"): ["agendas", "calendar", "records"],
 }
@@ -187,6 +193,7 @@ LINES = {
 # Lists as they can be stored, each with something that is easily written in two ways: a whole amount with decimals,
 # a missing name, a part that is not there, letters outside English.
 AWKWARD = {
+    "as_built_criteria": ["New foundation", "Año “Nuevo” wall"],
     "bodies": ["City Council", "Año “Nuevo” Committee"],
     "proposal_bodies": ["City Council", "Año “Nuevo” Committee"],
     "categories": [{"name": "In-Progress Agendas"}, {"name": "Finalized Agendas", "warn_on_leave": None}],
@@ -201,6 +208,7 @@ AWKWARD = {
     "minutes_roll_call": [{"member": "Lee", "vote": "aye"}],
     "ordinance_presets": ["Noise", "Weeds"],
     "outside_rates": {"water_rate_per_unit": 12.0, "sewer_min_charge": 0.0, "water_tiers": [{"label": "", "up_to": 3000.0, "rate": 0.00005}], "fixed_charges": []},
+    "outside_agencies": ["DNR", "Año “Nuevo” District"],
     "planning_data": {"zoning_district": "R-1", "decision_days": None, "abutting_owners": [{"name": "Lee", "address": "", "parcel_id": ""}]},
     "required_fields": ["property_address"],
     "review_notes": ["Page 2 has a table."],

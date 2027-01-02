@@ -31,11 +31,11 @@ PERMIT_COLS = (
     "permit_type_id, permit_use_id, permit_type_name, permit_use_name, "
     "applicant_name, applicant_email, applicant_phone, "
     "property_address, building_name, suite_name, parcel_id, owner_name, "
-    "contractor_name, contractor_license, project_description, estimated_value_cents, "
+    "contractor_name, contractor_license, performed_by, project_description, estimated_value_cents, "
     "accepted_terms, status, fee_amount_cents, payment_status, review_notes, reviewed_by, "
     "assigned_to, created_at, updated_at, issued_at, closed_at, expires_at, "
     "permit_kind, renewed_from_id, project_name, custom_data, planning_data, contractor_id, "
-    "as_built_status, as_built_approved_by, as_built_approved_at, parcel_verified_by, "
+    "as_built_status, as_built_criteria_met, as_built_approved_by, as_built_approved_at, parcel_verified_by, "
     "assessment_final_date, escrow_required_cents, certificate_override_at, revocation_reason, revoked_from_status, " + SUBMITTED_AT
 )
 
