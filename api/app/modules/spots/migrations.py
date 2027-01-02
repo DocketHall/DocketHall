@@ -59,4 +59,12 @@ CREATE INDEX spot_waitlist_offered_period_idx ON spot_waitlist (offered_period_i
 CREATE INDEX spot_waitlist_offered_spot_idx ON spot_waitlist (offered_spot_id) WHERE offered_spot_id IS NOT NULL;
 """,
     ),
+    Migration(
+        "0003",
+        "reduced_prices",
+        """
+-- Why staff sold the spots for less than the price of the season. '' when they did not.
+ALTER TABLE spot_orders ADD COLUMN price_reason TEXT NOT NULL DEFAULT '';
+""",
+    ),
 )

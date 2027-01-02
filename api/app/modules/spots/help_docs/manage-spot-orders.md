@@ -22,6 +22,7 @@ Anyone with the **Manage Pick-a-Spot Reservations** permission, such as an assoc
 
 1. Open [**Pick-a-Spot**](/app/spots) and select **Reservations**. Choose **Season or show** and **Map**.
 2. To record a paper application, select the open spots. The form appears below the diagram. Fill in **Applicant name** and contact details, choose **Paid by** and enter the check or receipt number. For several spots, the **Same answers as** button copies the answers for the spot before. Check **The signed application and the payment are both in hand**, then select the **Record** button.
+   To charge less than the usual price, enter **Reduced price per spot ($)** and why. Enter 0 for a free spot. Name the rule that allows it, and leave out private details such as income, because all staff who manage spots can read it.
 3. For online buyers who chose to pay later, find them under **Awaiting payment**. Choose **Paid by**, enter the number and select **Record payment**. Select **Release** to put unpaid spots back on sale, or **Release all unpaid** to do so for everyone awaiting payment in that season or show. Both ask you to confirm.
 4. In the reservations table, type a **Sticker / ticket #** if you issue one. It saves when you leave the box.
 5. To cancel a spot, select **Cancel & refund**, or open the ⋯ menu beside it and select **Cancel only**. For a check or cash refund, enter the **Refund check number** or **Refund receipt number** in the box that opens, then select **Cancel and refund**. Every cancellation asks you to confirm, and says what becomes of the money and who is emailed.
@@ -51,6 +52,8 @@ A cancellation or release cannot be undone. Sell the spot again if it is still f
 - "Stripe could not refund the card": nothing was changed. Select **Cancel only** to free the spot, and give the money back another way.
 - A card refund can also fail days later. It is then listed as **Refund failed** under **Disputed and Refunded Payments** on a ledger screen, for staff who manage billing. Repay the buyer another way.
 - "This reservation can no longer be paid": the spot is gone or the order is closed.
+- "Nothing was paid for this spot": it was free of charge. Select **Cancel only**.
+- An online buyer should pay less: release their unpaid reservation, and record the sale yourself with the reduced price.
 
 ## Related
 

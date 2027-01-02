@@ -58,7 +58,7 @@ export default function SpotReservationsTable({ rows, loaded, period, busy, run,
                     {Object.entries(b.answers).filter(([, v]) => v).map(([k, v]) => <div key={k} className="muted">{period.fields.find((f) => f.key === k)?.label || k}: {v}</div>)}
                     {o.has_attachment && <a href={`${BASE}/orders/${o.id}/attachment`}>Download {o.attachment_name}</a>}
                   </td>
-                  <td>{paymentOf(o, b)}<div className="muted">{o.payment_method && inWords('payment_method', o.payment_method)} {o.payment_method === 'stripe' ? '' : o.payment_ref}</div></td>
+                  <td>{paymentOf(o, b)}<div className="muted">{o.payment_method && inWords('payment_method', o.payment_method)} {o.payment_method === 'stripe' ? '' : o.payment_ref}</div>{o.price_reason && <div className="muted">{formatCents(b.price_cents)}, reduced: {o.price_reason}</div>}</td>
                   <td>
                     <RowTextBox
                       aria-label={`Sticker or ticket number for ${b.map_name} ${b.spot_label}`}

@@ -189,6 +189,7 @@ describe('recording a paper application', () => {
     press('Record 1 spot');
     expect(await screen.findByRole('button', { name: 'Spot A3 Lee Fox, Dock A' })).toBeDisabled();
     expect(calls('POST', '/api/calendar/spots/orders')[0][1].body).toEqual({
+      reduced_price_cents: null, price_reason: '',
       name: 'Lee Fox', email: 'lee@home.example', phone: '555-0101', address: '2 Elm St', payment_method: 'check', payment_ref: '3344',
       application_received: true, period_id: 8, spot_ids: [103], answers: { 103: { boat: 'Heron' } },
     });

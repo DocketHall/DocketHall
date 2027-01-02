@@ -33,7 +33,7 @@ _PERIOD_COLS = (
 _ORDER_COLS = (
     "id, order_number, period_id, buyer_name, buyer_email, buyer_phone, buyer_address, total_cents, status, "
     "payment_status, payment_method, payment_ref, attachment_key, attachment_name, created_at, hold_expires_at, "
-    "details_completed_at, client_key, confirm_token_hash"
+    "details_completed_at, client_key, confirm_token_hash, price_reason"
 )
 # Orders not paid for that still keep their spots.
 _UNPAID = "status IN ('held', 'awaiting_payment')"

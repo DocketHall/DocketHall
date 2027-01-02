@@ -116,6 +116,9 @@ export interface PaperSale {
   address: string;
   payment_method: string;
   payment_ref: string;
+  /** What each spot costs instead of the price of the season, as typed. Blank is the usual price. */
+  reduced_price: string;
+  price_reason: string;
   application_received: boolean;
   /** By spot id. */
   answers: Record<number, SpotAnswers>;

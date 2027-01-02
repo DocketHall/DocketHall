@@ -50,7 +50,7 @@ def _staff_order_dict(conn: Conn, row: Row) -> dict:
     return {
         "id": row["id"], "order_number": row["order_number"], "period_id": row["period_id"], "buyer_name": row["buyer_name"], "buyer_email": row["buyer_email"],
         "buyer_phone": row["buyer_phone"], "buyer_address": row["buyer_address"], "total_cents": row["total_cents"], "status": row["status"],
-        "payment_status": row["payment_status"], "payment_method": row["payment_method"], "payment_ref": row["payment_ref"],
+        "payment_status": row["payment_status"], "payment_method": row["payment_method"], "payment_ref": row["payment_ref"], "price_reason": row["price_reason"],
         "has_attachment": bool(row["attachment_key"]), "attachment_name": row["attachment_name"], "created_at": row["created_at"].isoformat(),
         "pay_by": row["hold_expires_at"].astimezone(city_timezone(conn)).date().isoformat() if row["status"] == "awaiting_payment" else "",
         "bookings": bookings_for_order(conn, row["id"]),
@@ -70,7 +70,8 @@ def list_orders(period_id: int, search: str, limit: int, offset: int) -> list[di
 def _check_payment(body: PaymentIn | StaffOrderIn) -> str:
     """The payment reference. A check needs its number."""
     reference = body.payment_ref.strip()
-    if body.payment_method == "check" and not reference:
+    free = isinstance(body, StaffOrderIn) and body.reduced_price_cents == 0
+    if body.payment_method == "check" and not reference and not free:
         raise field_error("Enter the check number", "payment_ref")
     return reference
 
@@ -96,10 +97,16 @@ def create_order(body: StaffOrderIn, username: str) -> dict:
     if not body.application_received:
         raise field_error("Confirm that the signed application has been received", "application_received")
     reference = _check_payment(body)
+    reason = body.price_reason.strip()
+    if body.reduced_price_cents is not None and not reason:
+        raise field_error("Write why the price is reduced", "price_reason")
+    if reason and body.reduced_price_cents is None:
+        raise field_error("Enter the reduced price", "reduced_price_cents")
     with pool.connection() as conn, conn.transaction():
         period = get_period(conn, body.period_id)
         order_id, _ = create_held_order(
-            conn, body, period, hold_until=datetime.now(UTC) + timedelta(minutes=5), created_by=username
+            conn, body, period, hold_until=datetime.now(UTC) + timedelta(minutes=5), created_by=username,
+            reduced_to=body.reduced_price_cents, price_reason=reason,
         )
         for booking in bookings_for_order(conn, order_id):
             given = body.answers.get(booking["spot_id"], {})
@@ -108,7 +115,9 @@ def create_order(body: StaffOrderIn, username: str) -> dict:
         if not confirm_order(conn, order_id, method=body.payment_method, reference=reference, actor=username):
             raise Conflict("Those spots are no longer available")
         order = _load_and_confirm(conn, order_id)
-        record_audit(username, "spot_order.counter_sale", "spot_orders", order_id, order["order_number"], conn=conn)
+        record_audit(username, "spot_order.counter_sale", "spot_orders", order_id, order["order_number"] + (
+            f": reduced to {format_cents(body.reduced_price_cents)} a spot, {reason}" if body.reduced_price_cents is not None else ""
+        ), conn=conn)
         return order
 
 
@@ -245,6 +254,8 @@ def _require_refundable(booking: Row, body: CancelIn) -> None:
         return
     if booking["payment_status"] not in ("paid", "partial_refund"):
         raise Conflict("There is no payment to refund")
+    if not booking["price_cents"]:
+        raise Conflict("Nothing was paid for this spot, so choose Cancel only")
     if booking["payment_method"] != "stripe" and not body.refund_ref.strip():
         raise field_error("Enter the refund check number or receipt", "refund_ref")
 
