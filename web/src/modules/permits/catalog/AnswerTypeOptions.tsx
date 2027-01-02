@@ -26,10 +26,10 @@ export default function AnswerTypeOptions() {
       <option value="number">Number</option>
       <option value="date">Date</option>
       <optgroup label="About the person applying">
-        <option value="name">Applicant&apos;s Name</option>
-        <option value="email">Applicant&apos;s Email</option>
-        <option value="phone">Applicant&apos;s Phone</option>
-        <option value="address">Applicant&apos;s Address</option>
+        <option value="name">Applicant&rsquo;s Name</option>
+        <option value="email">Applicant&rsquo;s Email</option>
+        <option value="phone">Applicant&rsquo;s Phone</option>
+        <option value="address">Applicant&rsquo;s Address</option>
       </optgroup>
     </>
   );
