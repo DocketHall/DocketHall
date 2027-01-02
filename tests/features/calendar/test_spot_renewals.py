@@ -120,7 +120,7 @@ def test_after_the_most_seasons_others_get_a_turn(admin_client, anon_client, doc
     sell(admin_client, last, slips[1], "sam@example.com")
     ok(change(admin_client, now, renewals_most_seasons=3))
     assert states(anon_client, now, made)[:2] == ["kept", "kept"]
-    assert {r["spot_id"]: r["seasons"] for r in ok(admin_client.get(f"{SPOTS}/periods/{now}/renewals"))} == {slips[0]: 2, slips[1]: 1}
+    assert [(r["spot_id"], r["seasons"]) for r in ok(admin_client.get(f"{SPOTS}/periods/{now}/renewals"))] == [(slips[0], 2), (slips[1], 1)]
     ok(change(admin_client, now, renewals_most_seasons=2))
     assert states(anon_client, now, made)[:2] == ["open", "kept"]
 
