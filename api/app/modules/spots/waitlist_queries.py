@@ -85,7 +85,8 @@ def spots_for_the_list(conn: Conn, period_id: int) -> list[int]:
     """The spots on the maps of a period where somebody waits. Nobody can buy these online without an offer."""
     rows = conn.execute(
         "SELECT s.id FROM spots s JOIN spot_maps m ON m.id = s.map_id JOIN spot_period_maps pm ON pm.map_id = m.id "
-        "WHERE pm.period_id = %s AND m.waitlist <> '' AND EXISTS (SELECT 1 FROM spot_waitlist w WHERE w.map_id = m.id)",
+        "WHERE pm.period_id = %s "  # harmless: nobody can reserve the spots of any other map in this period
+        "AND m.waitlist <> '' AND EXISTS (SELECT 1 FROM spot_waitlist w WHERE w.map_id = m.id)",
         (period_id,),
     ).fetchall()
     return [r["id"] for r in rows]
@@ -103,4 +104,4 @@ def open_offers(conn: Conn, period_id: int) -> dict[int, str]:
 
 def lock_spot(conn: Conn, spot_id: int) -> None:
     """Make another offer of the same spot wait."""
-    conn.execute("SELECT 1 FROM spots WHERE id = %s FOR UPDATE", (spot_id,))
+    conn.execute("SELECT 1 FROM spots WHERE id = %s FOR UPDATE", (spot_id,))  # harmless: only takes a lock, and would take more of them
