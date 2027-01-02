@@ -15,12 +15,13 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-import { useEffect, useEffectEvent, useState } from 'react';
+import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { fetchAllPages } from '../../../core/fetchAllPages.js';
 import { listOf, useLoaded } from '../../../core/loaded.js';
 import { useApi } from '../../../core/useApi.js';
 import { applicantOf, contactOf, preselected, takeHandoff } from './loadApplication.js';
 import { useLateContact } from '../../../core/contactPrefill.js';
+import { addressText } from '../../../core/savedAddresses.js';
 import { answersOf, BLANK, draftOf } from './application.js';
 import type { Application, ApplicationForm, Draft } from './application.js';
 import type { Catalog, Me } from '../detailTypes.js';
@@ -103,4 +104,28 @@ export function useOwnDetails({ form, me, wanted, contractorsOn, setStart }: {
   useEffect(() => { if (own) fillFromRegistration(own); }, [own]);
   useEffect(() => { if (latest) fillFromPermit(latest); }, [latest]);
   useLateContact(wanted ? me : null, ({ email }) => form.prefill({ applicant_email: email }));
+}
+
+/**
+ * Names the applicant as the owner while the property is an address that their account says they own. For another
+ * address the name is taken out again, unless it was changed. `name` is blank when staff apply for somebody else.
+ */
+export function useOwnerOfAddress({ form, me, draft, asked, name, address }: {
+  form: ApplicationForm; me?: Me | null; draft: Draft | null; asked: boolean; name: string; address: string;
+}) {
+  const owns = asked && !draft?.correcting && Boolean(name) && (me?.addresses || []).some((a) => a.connection === 'owner' && addressText(a) === address.trim());
+  const filled = useRef(false);
+  const follow = useEffectEvent((isOwner: boolean) => {
+    const { owner_name } = form.getValues();
+    if (isOwner && !owner_name) {
+      form.prefill({ owner_name: name });
+      // A name that was taken out again counts as typing, which `prefill` leaves alone.
+      if (!form.getValues().owner_name) form.set('owner_name', name);
+      filled.current = true;
+    } else if (!isOwner && filled.current) {
+      filled.current = false;
+      if (owner_name === name) form.set('owner_name', '');
+    }
+  });
+  useEffect(() => follow(owns), [owns]);
 }

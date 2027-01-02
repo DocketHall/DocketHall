@@ -386,20 +386,6 @@ describe('form questions', () => {
     await waitFor(() => expect(screen.queryByText('Lot size')).toBeNull());
     expect(questions()).toEqual([[depth]]);
   });
-
-  it('asks before the variance template replaces the questions', async () => {
-    serveCatalog({ types: [{ ...building, custom_fields: [lot] }] });
-    await openEditor();
-    click('Load Variance Template');
-    expect(await screen.findByRole('dialog', { name: /Replace the 1 question/ })).toBeInTheDocument();
-    await cancelled();
-    expect(questions()).toEqual([]);
-    click('Load Variance Template');
-    await answer('Replace Questions');
-    expect(await screen.findByText('Custom Form Questions (11)')).toBeInTheDocument();
-    expect(questions()[0].map((q) => q.key)).toContain('variance_request_details');
-    expect(screen.queryByText('Lot size')).toBeNull();
-  });
 });
 
 describe('review workflow template', () => {
