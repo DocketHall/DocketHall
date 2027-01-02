@@ -48,7 +48,7 @@ export default function CalendarPublicTab({
   const single = mode === 'facility';
   const { config, paymentsEnabled, payMsg } = useCheckoutReturn(!single);
   const { month, setMonth, date, pick } = usePickedDay(day);
-  const { items, slots, facilities, loading, error, reload } = usePublicCalendar(month, { single, onlyFacility: facilityId });
+  const { items, slots, boards, facilities, loading, error, reload } = usePublicCalendar(month, { single, onlyFacility: facilityId });
 
   return (
     <div className="stack-lg">
@@ -66,6 +66,7 @@ export default function CalendarPublicTab({
           onRetry={reload}
           noSuchDay={Boolean(day) && !isDay(day)}
           showReservations={features.reservations !== false}
+          boards={boards}
         />
       )}
 
