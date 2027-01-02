@@ -61,6 +61,7 @@ def test_a_recorded_vote_is_never_replaced(admin_client, meeting):
 def test_the_vote_must_be_sound_and_for_items_of_this_meeting(admin_client, meeting):
     other = make_agenda(admin_client, "Elsewhere")
     assert vote(admin_client, meeting, 0).status_code == 422
+    assert vote(admin_client, meeting, 0, 0).status_code == 422
     assert vote(admin_client, meeting, 0, 1, minutes_action=" ").status_code == 422
     assert "more ayes than nays" in vote(admin_client, meeting, 0, 1, minutes_roll_call=[], minutes_vote="1-1").text
     assert vote(admin_client, {**meeting, "items": [*meeting["items"], *other["items"]]}, 0, 3).status_code == 404
