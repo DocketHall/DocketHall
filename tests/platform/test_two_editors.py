@@ -30,7 +30,7 @@ from tests.support.two_editors import AWKWARD, EDITORS, HELD, LINES, LISTS, MINE
 TITLE = "This was changed after you opened it. Replace the other text with yours?"
 # The log keeps no entry of its own for these, or keeps it under the meeting or by another name.
 # A part of a permit is logged under the permit, so the last entry can be about another part.
-_NOT_NAMED = {"review step", "inspection", "fee", "agenda item", "agenda paper", "backlog item", "agenda preferences", "meeting and minutes", "council proposal", "document template"}
+_NOT_NAMED = {"review step", "inspection", "fee", "agenda item", "further motion", "agenda paper", "backlog item", "agenda preferences", "meeting and minutes", "council proposal", "document template"}
 
 
 @pytest.fixture

@@ -25,7 +25,9 @@ import { announce } from '../../../core/announce.js';
 import BusyButton from '../../../core/BusyButton.jsx';
 import Form from '../../../core/Form.jsx';
 import { useUnsavedChanges } from '../../../core/unsavedChanges.js';
+import FurtherMotions from './FurtherMotions.jsx';
 import useAutosave from './useAutosave.js';
+import VoteNeededField from './VoteNeededField.jsx';
 import type { AgendaItem, UpdateAgenda } from '../types.js';
 import type { AgendaDetailOut } from '../../../core/apiTypes/index.js';
 
@@ -61,8 +63,10 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, attenda
     },
   });
   const autosave = useAutosave(form, !locked);
-  const [minutes_roll_call, minutes_vote, minutes_action] = useWatch({ control: form.control, name: ['minutes_roll_call', 'minutes_vote', 'minutes_action'] });
-  const outcome = { minutes_vote, minutes_action };
+  const [minutes_roll_call, minutes_vote, minutes_action, minutes_vote_needed] = useWatch({
+    control: form.control, name: ['minutes_roll_call', 'minutes_vote', 'minutes_action', 'minutes_vote_needed'],
+  });
+  const outcome = { minutes_vote, minutes_action, minutes_vote_needed };
   const [addedMembers, setAddedMembers] = useState<string[]>([]);
   const [newMember, setNewMember] = useState('');
   useUnsavedChanges(Boolean(newMember.trim()));
@@ -113,6 +117,7 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, attenda
             <label htmlFor={`agendaminutestab-vote-tally-${item.id}`}>Vote Tally</label>
             <input id={`agendaminutestab-vote-tally-${item.id}`} placeholder="e.g. 5-0" {...form.register('minutes_vote')} />
           </div>
+          <VoteNeededField {...form.register('minutes_vote_needed')} />
         </div>
 
         <div className="gap-below box-pad surface">
@@ -184,6 +189,7 @@ export default function ItemMinutesCard({ agendaId, item, rosterMembers, attenda
           {message && !form.error && <span className="ok-msg flush">{message}</span>}
         </div>
       </Form>
+      <FurtherMotions agendaId={agendaId} item={item} members={rosterMembers} attendance={attendance} onSaved={onSaved} />
     </div>
   );
 }

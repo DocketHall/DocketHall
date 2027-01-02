@@ -28,6 +28,7 @@ import useBroadcast from './live/useBroadcast.js';
 import useClerkActions from './live/useClerkActions.js';
 import useItemRecord from './live/useItemRecord.js';
 import useRoster from './live/useRoster.js';
+import FurtherMotions from './minutes/FurtherMotions.jsx';
 import type { Agenda, UpdateAgenda } from './types.js';
 
 interface LiveMeetingTabProps {
@@ -78,7 +79,7 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab }:
 
   return (
     <div id="live-meeting-pane" className="stack-lg">
-      <datalist id="live-action-datalist">
+      <datalist id="minutes-action-datalist">
         <option value="Approved" />
         <option value="Approved as Amended" />
         <option value="Denied" />
@@ -129,7 +130,11 @@ export default function LiveMeetingTab({ agenda, onAgendaUpdated, onSwitchTab }:
             saveCurrentItem={saveCurrentItem}
             hasNext={idx < items.length - 1}
             unsaved={Object.keys(changed).length > 0}
-          />
+          >
+            {calledToOrder && (
+              <FurtherMotions key={item.id} agendaId={agenda.id} item={item} members={roster} attendance={agenda.minutes_attendance} onSaved={onAgendaUpdated} />
+            )}
+          </VotePanel>
         )}
       </div>
       {boardOpen && <LiveVotingBoardModal agendaId={agenda.id} onClose={() => setBoardOpen(false)} />}

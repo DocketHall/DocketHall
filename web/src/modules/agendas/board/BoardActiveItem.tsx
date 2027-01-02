@@ -67,6 +67,18 @@ export default function BoardActiveItem({ active }: BoardActiveItemProps) {
       )}
 
       <BoardRollCall rollCall={rollCall} />
+      {(active.motions ?? []).map((motion) => (
+        <div key={motion.id} className="gap-above">
+          <h4 className="plain-heading">Further motion: {motion.motion}</h4>
+          <div className="cluster-tight small-text">
+            {motion.minutes_action && <span><strong>Action:</strong> {motion.minutes_action}</span>}
+            {motion.minutes_vote && <span><strong>Vote:</strong> {motion.minutes_vote}</span>}
+            {motion.minutes_motion_by && <span><strong>Motion:</strong> {motion.minutes_motion_by}</span>}
+            {motion.minutes_second_by && <span><strong>Second:</strong> {motion.minutes_second_by}</span>}
+          </div>
+          <BoardRollCall rollCall={motion.minutes_roll_call} />
+        </div>
+      ))}
     </div>
   );
 }

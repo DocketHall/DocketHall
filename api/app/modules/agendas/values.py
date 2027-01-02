@@ -29,6 +29,8 @@ SpeakerStance = Literal["in_favor", "opposed", "neutral"]
 SpeakerStatus = Literal["waiting", "speaking", "completed", "skipped", "cancelled"]
 AgendaCommentStatus = Literal["approved", "hidden"]
 TemplateKind = Literal["resolution", "ordinance", "proclamation", "memo"]
+# What a motion needs to pass. Empty for the usual vote: more ayes than nays.
+VoteNeeded = Literal["", "two_thirds_voting", "majority_members", "two_thirds_members", "three_fourths_members", "four_fifths_members"]
 
 # No column holds these.
 DocumentType = Literal["PDF", "DOCX", "XLSX", "PPTX", "CSV", "TEXT", "JPG", "PNG"]

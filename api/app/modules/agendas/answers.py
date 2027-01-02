@@ -142,6 +142,18 @@ class RollCallVoteOut(PublicAnswer):
     vote: str
 
 
+class LiveBoardMotionOut(PublicAnswer):
+    """A further motion on the item, besides its first."""
+
+    id: int
+    motion: str
+    minutes_action: str
+    minutes_motion_by: str
+    minutes_second_by: str
+    minutes_vote: str
+    minutes_roll_call: list[RollCallVoteOut]
+
+
 class LiveBoardItemOut(PublicAnswer):
     id: int
     position: int
@@ -153,6 +165,7 @@ class LiveBoardItemOut(PublicAnswer):
     minutes_second_by: str
     minutes_vote: str
     minutes_roll_call: list[RollCallVoteOut]
+    motions: list[LiveBoardMotionOut]
     tally: VoteTallyOut
 
 

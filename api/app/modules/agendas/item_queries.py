@@ -41,7 +41,7 @@ def agenda_date(conn: Conn, agenda_id: int) -> Row | None:
 def lock_agenda_state(conn: Conn, agenda_id: int) -> Row | None:
     """Whether the agenda and its minutes are final."""
     return conn.execute(
-        "SELECT status, finalized_at, minutes_status FROM agendas WHERE id = %s FOR UPDATE",
+        "SELECT body, status, finalized_at, minutes_status FROM agendas WHERE id = %s FOR UPDATE",
         (agenda_id,),
     ).fetchone()
 
@@ -89,7 +89,7 @@ def lock_item_to_change(conn: Conn, agenda_id: int, item_id: int) -> Row | None:
     """Where the item is and its recorded outcome."""
     return conn.execute(
         "SELECT id, position, section, minutes_action, minutes_motion_by, minutes_second_by, minutes_vote, minutes_roll_call, "
-        "       minutes_notes, ordinance_number "
+        "       minutes_notes, ordinance_number, minutes_vote_needed "
         "FROM agenda_items WHERE id = %s AND agenda_id = %s FOR UPDATE",
         (item_id, agenda_id),
     ).fetchone()

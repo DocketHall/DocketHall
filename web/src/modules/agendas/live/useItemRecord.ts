@@ -36,7 +36,7 @@ interface RecordOptions {
   seats: number;
 }
 
-const VOTE_FIELDS = ['minutes_action', 'minutes_vote', 'minutes_motion_by', 'minutes_second_by', 'minutes_roll_call'];
+const VOTE_FIELDS = ['minutes_action', 'minutes_vote', 'minutes_motion_by', 'minutes_second_by', 'minutes_roll_call', 'minutes_vote_needed'];
 
 /** Why a vote cannot be taken down now, or ''. Notes can always be saved. */
 function voteRefusal(changed: object, tally: string, calledToOrder: boolean, seats: number) {

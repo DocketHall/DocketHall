@@ -222,6 +222,9 @@ POST /api/agendas/{agenda_id}/items
 POST /api/agendas/{agenda_id}/items/reorder
 DELETE /api/agendas/{agenda_id}/items/{item_id}
 PATCH /api/agendas/{agenda_id}/items/{item_id}
+POST /api/agendas/{agenda_id}/items/{item_id}/motions
+DELETE /api/agendas/{agenda_id}/items/{item_id}/motions/{motion_id}
+PATCH /api/agendas/{agenda_id}/items/{item_id}/motions/{motion_id}
 POST /api/agendas/{agenda_id}/items/{item_id}/documents
 DELETE /api/agendas/{agenda_id}/items/{item_id}/documents/{doc_id}
 PATCH /api/agendas/{agenda_id}/items/{item_id}/documents/{doc_id}

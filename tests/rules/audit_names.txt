@@ -34,6 +34,7 @@ agenda.meeting_cancelled
 agenda.meeting_uncancelled
 agenda.minutes_approved
 agenda.minutes_reverted
+agenda.minutes_updated
 agenda.next_meeting_started
 agenda.public_comment_submitted
 agenda.send_minutes_for_approval
