@@ -26,6 +26,7 @@ describe('reservation pages', () => {
       },
       '/api/calendar/facilities/public/3/price': { total_cents: 5000, total_text: '$50.00', detail: '' },
       '/api/calendar/spots/public': { periods: [period(1, 'Lockers next', false), period(2, 'Lockers now', true)] },
+      '/api/calendar/spots/public/maps/1/waitlist': { waitlist: '', waiting: 0, may_join: 'no', mine: null },
       '/api/calendar/spots/public/periods': { id: 1, name: 'North', groups: [] },
       '/api/calendar/programs/public': [
         { id: 7, title: 'Camp', category: 'Camp', status: 'open', fee_text: '$20.00', capacity: 0, start_date: '2099-01-01' },
