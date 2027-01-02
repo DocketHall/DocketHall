@@ -51,6 +51,11 @@ function depositNote(r: Reservation) {
   ].filter(Boolean).join(' ');
 }
 
+/** The city has a deposit of this renter, and nobody said yet what became of it. */
+function depositIsHeld(r: Reservation) {
+  return r.payment_status === 'paid' && r.deposit_cents > 0 && r.deposit_returned_cents == null;
+}
+
 export default function ReservationRow({ r, busyResId, patchReservation, setEditingRes, setDepositRes }: {
   r: Reservation;
   busyResId: number | null;
@@ -146,7 +151,7 @@ export default function ReservationRow({ r, busyResId, patchReservation, setEdit
               {
                 label: 'Record Deposit',
                 ariaLabel: `Record the deposit of reservation ${r.reservation_number}`,
-                hidden: r.payment_status !== 'paid' || !r.deposit_cents || Boolean(deposit),
+                hidden: !depositIsHeld(r),
                 onClick: () => setDepositRes(r),
               },
               {
