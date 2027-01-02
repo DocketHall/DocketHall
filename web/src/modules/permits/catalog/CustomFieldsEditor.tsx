@@ -23,9 +23,7 @@ import { useAppForm } from '../../../core/form.js';
 import { validationError } from '../../../core/http.js';
 import AnswerTypeOptions from './AnswerTypeOptions.jsx';
 import EditQuestionForm from './EditQuestionForm.jsx';
-import { VARIANCE_TEMPLATE_FIELDS } from './constants.js';
 import type { CustomField } from '../detailTypes.js';
-import { counted } from '../../../core/words.js';
 
 const BLANK: { section: string; type: CustomField['type']; label: string; required: boolean } = { section: '', type: 'text', label: '', required: false };
 
@@ -66,19 +64,7 @@ export default function CustomFieldsEditor({ title, questions, onSave }: {
 
   return (
     <div className="divided stack-md">
-      <div className="between">
-        <strong>{title} ({fields.length})</strong>
-        <button
-          type="button"
-          className="btn sm"
-          onClick={async () => {
-            if (fields.length && !(await confirmAction({ title: `Replace the ${counted(fields.length, 'question')} on this form with the variance template?`, message: 'The questions on it now are deleted.', confirmLabel: 'Replace Questions', danger: true }))) return;
-            await saveList(VARIANCE_TEMPLATE_FIELDS);
-          }}
-        >
-          Load Variance Template
-        </button>
-      </div>
+      <strong>{title} ({fields.length})</strong>
       {fields.length > 0 && (
         <div className="list-grid">
           {fields.map((f, idx) => (

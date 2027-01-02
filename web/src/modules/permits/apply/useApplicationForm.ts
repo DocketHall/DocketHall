@@ -38,9 +38,11 @@ function confirmWithout(missing: string[]) {
 }
 
 /** The application being filled in, which is saved as a draft or submitted. */
-export function useApplicationForm({ start, setStart, draft, setDraft, forSomeoneElse, fromQueue, setChecking, onNavigate }: {
+export function useApplicationForm({ start, setStart, draft, setDraft, forSomeoneElse, fromQueue, setChecking, onNavigate, complete }: {
   start: { record: number | null; values: Application }; setStart: SetStart; draft: Draft | null; setDraft: (draft: Draft | null) => void;
   forSomeoneElse: boolean; fromQueue?: boolean; setChecking: (checking: boolean) => void; onNavigate: (hash: string) => void;
+  /** The answers with what is known of the applicant, as the page shows them. */
+  complete: (values: Application) => Application;
 }) {
   const showToast = useToast();
   const [submitted, setSubmitted] = useState<PermitDetail | null>(null);
@@ -59,7 +61,7 @@ export function useApplicationForm({ start, setStart, draft, setDraft, forSomeon
       const progress: Progress = { draft, submitted, uploaded: [], answers: null };
       if (!forSomeoneElse) saveKnownContact({ name: values.applicant_name, email: values.applicant_email, phone: values.applicant_phone });
       try {
-        return { ...await saveApplication(values, asDraft.current, progress), progress };
+        return { ...await saveApplication(complete(values), asDraft.current, progress), progress };
       } catch (error) {
         catchUp(values, progress);
         // A field to correct is on the form; anything else can be tried again from here.
