@@ -32,8 +32,9 @@ def _require(facts: dict[str, object]) -> None:
 
 def _closing(settings: Mapping[str, Any], published_on: date | None) -> list[str]:
     paper = settings["official_newspaper"]
+    the = "" if paper.lower().startswith("the ") else "the "
     when = f" on {long_date(published_on)}" if published_on else ""
-    return [settings["ordinance_notice_closing"], f"Published in the {paper}{when}." if paper else ""]
+    return [settings["ordinance_notice_closing"], f"Published in {the}{paper}{when}." if paper else ""]
 
 
 def hearing_notice(o: Mapping[str, Any], settings: Mapping[str, Any]) -> str:
