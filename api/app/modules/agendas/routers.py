@@ -20,6 +20,7 @@ from fastapi import APIRouter
 from .backlog import router as backlog_router
 from .council_submissions import router as council_submissions_router
 from .decisions import router as decisions_router
+from .document_numbers import router as document_numbers_router
 from .document_edits import router as document_edits_router
 from .item_documents import router as item_documents_router
 from .item_filing import router as item_filing_router
@@ -51,7 +52,7 @@ router.include_router(backlog_router, prefix="/api/agendas", tags=["agendas"])
 for _part in (council_submissions_router, submission_documents_router, submission_review_router):
     router.include_router(_part, prefix="/api/agendas", tags=["agendas"])
 # Before the routes with an agenda's number, which would take "next-meeting" for one.
-for _part in (decisions_router, ordinances_router, next_meeting_router, past_meetings_router, past_publishing_router, readiness_router, late_items_router, cancelling_router):
+for _part in (decisions_router, document_numbers_router, ordinances_router, next_meeting_router, past_meetings_router, past_publishing_router, readiness_router, late_items_router, cancelling_router):
     router.include_router(_part, prefix="/api/agendas", tags=["agendas"])
 router.include_router(core_router, prefix="/api/agendas", tags=["agendas"])
 router.include_router(items_router, prefix="/api/agendas", tags=["agendas"])
